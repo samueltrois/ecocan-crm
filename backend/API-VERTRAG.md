@@ -910,3 +910,47 @@ Unbekannter Typ → 422.
   (In docs/architektur.md heißt der Schalter `M365_MAIL_UMFANG=crm|alle_bekannten`; maßgeblich ist `EMAIL_ABLAGE`.)
 - `M365_ADAPTER=test|graph`; `test` liefert ein Beispiel-Postfach (oder `M365_TEST_DATEI`, JSON-Liste wie
   `app/integrationen/m365.py` `BEISPIEL_MAILS`). `graph` (OAuth-Anmeldung je Nutzer, Microsoft Graph) folgt in Phase 6 → 503.
+
+## Karte und Touren [K-18]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/karte/einstellungen` | angemeldet | 200 `{"kachel_url": "https://…/{z}/{x}/{y}.png", "geo_adapter", "routing_adapter"}` |
+| GET | `/karte/firmen?fahne=&status=&betreuer_id=` | angemeldet, R-02 | 200 `KarteAntwort`; 422 (unbekanntes Fähnchen). `fahne` und `status` wiederholbar |
+| POST | `/karte/geokodieren` `{"firma_ids"?: [..]}` | `firma.bearbeiten` | 200 `{"ergaenzt": 3, "nicht_gefunden": [7]}`; 503 `geo_nicht_konfiguriert` |
+| POST | `/touren/vorschlag` | angemeldet | 200 `TourVorschlag` (speichert nichts); 404 (Firma nicht sichtbar); 422 `stopp_doppelt`; 503 `geo_…` / `routing_nicht_konfiguriert` |
+| GET | `/touren?datum=&von=&bis=` | angemeldet | 200 `[TourAusgabe]` – eigene, mit `auswertung.alle` alle |
+| POST | `/touren` | angemeldet | 201 `TourAusgabe`; 404; 422; 503 |
+| GET | `/touren/{id}` | eigene / `auswertung.alle` | 200; 404 |
+| DELETE | `/touren/{id}` | nur eigene | 204; 404 |
+
+```jsonc
+// KarteAntwort
+{"heute": "2026-12-21", "zaehler": {"aktiv": 120, "faellig": 14, "inaktiv": 9},
+ "firmen": [{"id", "name", "strasse", "plz", "ort", "breite": 48.2085, "laenge": 16.3721,
+             "fahne": "aktiv"|"faellig"|"inaktiv", "status": {"code", "bezeichnung"}, "klassifizierung": {"code", "bezeichnung"}|null,
+             "letzter_besuch": "2026-11-11"|null, "besuch_faellig_ab": "2026-12-11"|null, "besuchsintervall_tage": 30|null,
+             "naechster_kontakt", "betreuer_id", "telefon"}],
+ "ohne_koordinaten": [{"id", "name", "plz", "ort", "fahne"}]}
+// TourVorschlagEingabe
+{"firma_ids": [3, 8, 5], "start": {"breite": 48.2082, "laenge": 16.3738}|null, "rueckkehr": true}
+// TourVorschlag
+{"adapter": "test", "gesamt_km": 412.3, "dauer_minuten": 412.3, "rueckweg_km": 160.2|null,
+ "stopps": [{"reihenfolge": 1, "firma": {"id", "name"}, "breite", "laenge", "km_vom_vorherigen", "minuten_vom_vorherigen"}],
+ "ohne_koordinaten": [{"id", "name"}]}
+// TourNeu
+{"datum": "2027-01-10", "firma_ids": [3, 8, 5], "start_adresse": "Büro"|null, "start": {…}|null, "rueckkehr": true, "optimieren": false}
+// TourAusgabe
+{"id", "benutzer_id", "datum", "start_adresse", "route": {…TourVorschlag…, "start", "rueckkehr"}, "stopps": [{"id", "name"}], "erstellt_am"}
+```
+
+- **Fähnchen:** `inaktiv` = `firma.aktiv` false; `faellig` = aktiv, `besuchsintervall_tage` gesetzt und noch nie besucht bzw.
+  letzter Besuch (jüngster Verlaufseintrag Art `besuch`) + Intervall ≤ heute; sonst `aktiv`. `besuchsintervall_tage` wird über
+  `PATCH /firmen/{id}` gepflegt.
+- **Koordinaten:** fehlende `geo_breite`/`geo_laenge` ergänzt der Worker stündlich (bzw. `POST /karte/geokodieren`). Für den
+  Vorschlag werden fehlende Koordinaten zusätzlich nur für die Berechnung ermittelt.
+- **Routenvorschlag:** Nächster Nachbar ab Start (ohne Start ab dem ersten Stopp der Eingabe) und 2-opt-Verbesserung auf
+  der Luftlinie; deterministisch. Strecke/Zeit je Abschnitt vom Routing-Adapter (`test`: Luftlinie × 1,3, 60 km/h).
+  Höchstens 50 Stopps. Firmen ohne Koordinaten hängt `POST /touren` am Ende an.
+- `GEO_ADAPTER=test|nominatim` (`test`: feste Koordinaten je österreichischer PLZ), `ROUTING_ADAPTER=test|osrm`,
+  `GEO_URL`, `ROUTING_URL` (Phase 6) → 503. `KARTE_KACHEL_URL` für die Kartenkacheln im Browser.

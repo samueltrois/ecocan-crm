@@ -80,6 +80,25 @@ def outlook_abgleichen() -> list[dict]:
         return alle_abgleichen(s)
 
 
+# --------------------------------------------------------------------------- Geocoding [K-18]
+
+
+def geocoding_ausfuehren(grenze: int = 500) -> dict:
+    """[K-18] Fehlende Koordinaten (geo_breite/geo_laenge) neuer Adressen über den Geo-Adapter ergänzen."""
+    from sqlalchemy import select
+
+    from app.karte_dienst import geocodieren_fehlende
+    from app.modelle import Firma
+
+    with neue_sitzung(kanal="job") as s:
+        firmen = list(s.scalars(select(Firma).where(Firma.geo_breite.is_(None), Firma.plz.is_not(None)).order_by(Firma.id).limit(grenze)))
+        n, fehlt = geocodieren_fehlende(s, firmen)
+        s.commit()
+    if n or fehlt:
+        log.info("Geocoding: %s ergänzt, %s nicht gefunden", n, len(fehlt))
+    return {"ergaenzt": n, "nicht_gefunden": fehlt}
+
+
 # --------------------------------------------------------------------------- Platzhalter
 
 
@@ -122,8 +141,8 @@ JOBS: list[JobDefinition] = [
                   "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht am 1. des Monats", True),
     JobDefinition("loeschfristen_entwuerfe", _platzhalter("T-06, T-08", "Löschfristen anwenden, abgelaufene Entwürfe schließen"),
                   "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen und Entwürfe", True),
-    JobDefinition("geocoding", _platzhalter("K-18", "Geocoding neuer Adressen"),
-                  "interval", {"hours": 1}, "K-18", "Geocoding stündlich", True),
+    JobDefinition("geocoding", geocoding_ausfuehren,
+                  "interval", {"hours": 1}, "K-18", "Geocoding stündlich", False),
 ]
 
 

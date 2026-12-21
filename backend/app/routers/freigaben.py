@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
 from app.fehler import ApiFehler
-from app.firmen_dienst import firma_anlegen, name_normalisieren, pruefen_fuer_anlage
+from app.firmen_dienst import firma_anlegen, name_normalisieren, pruefen_fuer_anlage, uid_pruefung_holen
 from app.personen_dienst import person_aenderung_ausfuehren, person_anlage_ausfuehren
 from app.modelle import Benachrichtigung, Benutzer, Freigabe
 from app.rechte import Angemeldet, recht_erforderlich
@@ -115,6 +115,9 @@ def post_firmenvorschlag(
     werte, _, _ = pruefen_fuer_anlage(sitzung, angemeldet, daten, eingabe.aehnliche_bestaetigt)
     daten["uid"] = werte["uid"]
     daten["firmenbuchnummer"] = werte["firmenbuchnummer"]
+    if eingabe.uid_pruefung_id is not None:  # [K-16] VIES-Ergebnis mit in den Vorschlag
+        p = uid_pruefung_holen(sitzung, eingabe.uid_pruefung_id, werte["uid"])
+        daten["vies"] = {"gueltig": p.gueltig, "name": p.name, "adresse": p.adresse, "geprueft_am": p.geprueft_am.isoformat()}
     # Derselbe Vorschlag soll nicht zweimal offen liegen (keine Doppeleinträge)
     gleiche = [func.firmenname_normalisieren(Freigabe.daten["name"].astext) == name_normalisieren(sitzung, werte["name"])]
     if werte["uid"]:

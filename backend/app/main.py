@@ -23,6 +23,7 @@ from app.routers import (
     konzerne,
     leads,
     personen,
+    recherche,
     system,
     telefon,
     verlauf,
@@ -60,6 +61,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(auth.router)
     api.include_router(benutzer.router)
     api.include_router(auswahl.router)
+    api.include_router(recherche.router)
     api.include_router(firmen.router)
     api.include_router(freigaben.router)
     api.include_router(personen.router)

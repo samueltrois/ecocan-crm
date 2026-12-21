@@ -718,3 +718,35 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
 - **Nebenstelle** → `benutzer.nebenstelle` (über `PATCH /benutzer/{id}`). Anrufe ohne bekannte Nebenstelle haben `benutzer: null`.
 - **Telefon-Adapter** `TELEFON_ADAPTER`: `test` (merkt sich den Wählauftrag, `anlage_ref` `test-…`), `tel_link` (Oberfläche
   öffnet `tel:`), jeder andere Name = konkrete Anlage, Phase 6 → 503.
+
+## Firmenanlage aus dem Internet [K-16]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| POST | `/firmen/recherche` `{"name"?, "website"?}` | `firma.anlegen` oder `firma.vorschlagen` | 200 `{"adapter": "test", "vorschlaege": [Vorschlag]}`; 403; 422 `eingabe_fehlt`; 503 `recherche_nicht_konfiguriert` / `vies_nicht_konfiguriert` |
+| GET | `/uid/{uid}/pruefung` | angemeldet | 200 `UidPruefung` (gespeichert als Nachweis); 422 `uid_ungueltig`; 503 `vies_nicht_konfiguriert` |
+
+```jsonc
+// Vorschlag
+{"daten": {"name": "Beispiel Leuchten GmbH", "strasse", "plz", "ort", "land": "AT", "uid": "ATU99000001",
+           "firmenbuchnummer": "999001A", "telefon": "+43…", "email", "website"},
+ "quelle": "https://…/impressum",
+ "uid_pruefung": UidPruefung|null,
+ "dublette": {"code": "dublette_uid"|"dublette_firmenbuchnummer", "meldung", "treffer": [...]}|null,   // K-02: Anlage gesperrt
+ "aehnliche": [{"id", "name", "plz", "ort", "aehnlichkeit", "sichtbar"}],                            // K-03
+ "uebernahme": "anlegen"|"vorschlagen"|"keine"}
+// UidPruefung
+{"id": 3, "uid": "ATU99000001", "gueltig": true|false|null, "name": "BEISPIEL LEUCHTEN GMBH", "adresse": "Lichtgasse 1, 1010 Wien",
+ "geprueft_am": "…", "adapter": "test"}
+```
+
+- **Es wird keine Firma angelegt.** Übernahme durch den Menschen: `daten` (ggf. korrigiert) + `status`, `naechster_kontakt` an
+  `POST /firmen` (Recht `firma.anlegen`) bzw. `POST /firmenvorschlaege` (Freigabe K-04) schicken, dazu
+  **`uid_pruefung_id`** = `uid_pruefung.id`. Beide prüfen K-02/K-03 wie immer; `uid_pruefung_id` muss zur UID passen
+  (sonst 422 `uid_pruefung_passt_nicht`). Beim Vorschlag steht das VIES-Ergebnis in `freigabe.daten.vies`
+  (`{"gueltig", "name", "adresse", "geprueft_am"}`).
+- `FirmaNeu` hat dafür das neue optionale Feld `uid_pruefung_id`.
+- Test-Adapter: Beispielfirmen „Beispiel Leuchten GmbH“ (beispiel-leuchten.example, ATU99000001), „Musterhallen Bau GmbH“
+  (musterhallen.example, ATU99000002), „Probe Elektrotechnik e.U.“ (ATU99000004), „Testwerk Licht AG“ (DE999000003).
+  Suche nach Wort im Namen oder nach Domain. VIES-Test: diese UIDs gültig, jede andere UID `gueltig: false`.
+- Variablen: `RECHERCHE_ADAPTER=test|web`, `VIES_ADAPTER=test|vies`, `VIES_URL` (Phase 6).

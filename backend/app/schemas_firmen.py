@@ -93,6 +93,9 @@ class FirmaNeu(_FirmaFelder):
     aehnliche_bestaetigt: bool = Field(
         default=False, description="[K-03] true = Neuanlage trotz ähnlicher Firmen ausdrücklich bestätigt"
     )
+    uid_pruefung_id: int | None = Field(
+        default=None, description="[K-16] Nachweis der VIES-Prüfung (GET /uid/{uid}/pruefung bzw. /firmen/recherche); muss zur UID passen"
+    )
 
     @model_validator(mode="after")
     def _geo(self):

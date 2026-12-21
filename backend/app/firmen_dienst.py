@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.auswahl import wert_id, werte_ids
 from app.config import einstellungen
 from app.fehler import ApiFehler
-from app.modelle import Auswahlwert, Benutzer, Firma, FirmaTyp, Konzern, Person
+from app.modelle import Auswahlwert, Benutzer, Firma, FirmaTyp, Konzern, Person, UidPruefung
 from app.rechte import Angemeldet
 from app.sichtbarkeit import firma_sichtbar
 
@@ -264,12 +264,25 @@ def vorbereiten(sitzung: Session, daten: dict) -> dict:
     return werte
 
 
+def uid_pruefung_holen(sitzung: Session, pruefung_id: int | None, uid: str | None) -> UidPruefung | None:
+    """[K-16] Nachweis der VIES-Prüfung zur Firma; 422, wenn es ihn nicht gibt oder er zu einer anderen UID gehört."""
+    if pruefung_id is None:
+        return None
+    p = sitzung.get(UidPruefung, pruefung_id)
+    if p is None or p.uid != uid:
+        raise ApiFehler(
+            422, "uid_pruefung_passt_nicht", "Die UID-Prüfung gehört nicht zu dieser UID.", {"feld": "uid_pruefung_id", "wert": pruefung_id}
+        )
+    return p
+
+
 def pruefen_fuer_anlage(sitzung: Session, angemeldet: Angemeldet, daten: dict, aehnliche_bestaetigt: bool) -> tuple[dict, list[int], bool]:
     """Alle Prüfungen vor einer Neuanlage: Normalisierung, K-02 (hart), K-03 (Bestätigung nötig).
 
     Rückgabe: (Spaltenwerte, Typ-IDs, ob ähnliche Firmen bestätigt wurden).
     """
     werte = vorbereiten(sitzung, daten)
+    uid_pruefung_holen(sitzung, daten.get("uid_pruefung_id"), werte["uid"])
     typ_ids = werte_ids(sitzung, "firmentyp", daten.get("typen") or [], "typen")
     dubletten_pruefen(
         sitzung,

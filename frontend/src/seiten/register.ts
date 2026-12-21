@@ -1,6 +1,7 @@
 // Gebaute Ansichten je Code aus ansichten.ts. Alle anderen zeigen noch den Platzhalter.
 import type { ComponentType } from 'react';
 import { FirmaAnlegen } from './FirmaAnlegen';
+import { FirmaDetail } from './firma/FirmaDetail';
 import { FirmenListe } from './FirmenListe';
 import { HeuteAnrufen } from './HeuteAnrufen';
 
@@ -8,4 +9,5 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   heute: HeuteAnrufen,
   firmen: FirmenListe,
   firmaAnlegen: FirmaAnlegen,
+  firmaDetail: FirmaDetail,
 };

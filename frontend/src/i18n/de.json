@@ -323,5 +323,77 @@
     "feldPruefen": "Bitte prüfen",
     "speichern": "Firma anlegen",
     "vorschlagSenden": "Vorschlag einreichen"
+  },
+  "firmaDetail": {
+    "zurListe": "Zur Firmenliste",
+    "klasse": "Klasse {{klasse}}",
+    "inaktiv": "Inaktiv",
+    "konzern": "Gehört zu Konzern",
+    "aehnlicheBestaetigt": "Trotz ähnlicher Firmen ausdrücklich neu angelegt am {{datum}}.",
+    "gespeichert": "Änderungen gespeichert.",
+    "stammdatenBearbeiten": "Stammdaten bearbeiten",
+    "gemeinde": "Gemeinde",
+    "adresse": "Adresse",
+    "betreuer": "Betreuer",
+    "abschnitte": {
+      "stammdaten": "Stammdaten",
+      "ansprechpartner": "Ansprechpartner",
+      "verlauf": "Verlauf",
+      "dokumente": "Dokumente"
+    }
+  },
+  "ansprechpartner": {
+    "hauptkontakt": "Hauptkontakt",
+    "zeitraum": "Ehemals tätig: {{von}} bis {{bis}}",
+    "telefonVon": "{{name}} anrufen",
+    "mobilVon": "{{name}} mobil anrufen",
+    "wechsel": "Firmenwechsel",
+    "wechselFuer": "Firmenwechsel für {{name}}",
+    "wechselTitel": "Firmenwechsel: {{name}}",
+    "wechselHinweis": "Die Person geht zur neuen Firma mit. Der Verlauf bleibt bei {{firma}} erhalten.",
+    "neueFirmaSuchen": "Neue Firma suchen",
+    "neueFirma": "Neue Firma",
+    "wechselDatum": "Wechsel am",
+    "neueFunktion": "Funktion bei der neuen Firma",
+    "wechselBestaetigen": "Wechsel speichern",
+    "gewechselt": "{{name}} ist jetzt bei:",
+    "zurNeuenFirma": "neue Firma öffnen",
+    "anlegen": "Ansprechpartner anlegen",
+    "anlegenTitel": "Neuer Ansprechpartner bei {{firma}}",
+    "keine": "Noch keine aktuellen Ansprechpartner.",
+    "ehemalige": "Ehemalige Ansprechpartner ({{count}})",
+    "felder": {
+      "anrede": "Anrede",
+      "titel": "Titel",
+      "vorname": "Vorname",
+      "nachname": "Nachname",
+      "funktion": "Funktion",
+      "abteilung": "Abteilung",
+      "telefon": "Telefon (Firma)",
+      "mobil": "Mobil (persönlich)",
+      "mobilHinweis": "Geht bei einem Firmenwechsel mit.",
+      "email": "E-Mail (Firma)"
+    }
+  },
+  "verlauf": {
+    "art": "Art",
+    "notiz": "Notiz",
+    "person": "Mit Ansprechpartner",
+    "betreff": "Betreff",
+    "text": "Notiz",
+    "speichern": "Notiz speichern",
+    "leer": "Noch keine Einträge im Verlauf.",
+    "von": "erfasst von {{kuerzel}}",
+    "mit": "mit {{name}}"
+  },
+  "dokumente": {
+    "datei": "Datei",
+    "kategorie": "Kategorie",
+    "beschreibung": "Beschreibung",
+    "hochladen": "Hochladen",
+    "leer": "Noch keine Dokumente abgelegt.",
+    "herunterladen": "Herunterladen",
+    "herunterladenDatei": "{{dateiname}} herunterladen",
+    "schonAbgelegtAls": "Schon abgelegt als „{{dateiname}}“."
   }
 }

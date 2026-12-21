@@ -415,5 +415,21 @@
     "zurFirma": "Zur angelegten Firma",
     "wurdeFreigegeben": "„{{name}}“ ist freigegeben und angelegt.",
     "wurdeAbgelehnt": "„{{name}}“ ist abgelehnt."
+  },
+  "konzerne": {
+    "anlegen": "Konzern anlegen",
+    "name": "Name des Konzerns",
+    "notiz": "Notiz",
+    "suche": "Konzern suchen",
+    "leer": "Keine Konzerne gefunden.",
+    "anzahlFirmen": "{{count}} Gesellschaften",
+    "anzahlFirmen_one": "1 Gesellschaft",
+    "anzahlFirmen_other": "{{count}} Gesellschaften"
+  },
+  "konzern": {
+    "hinweis": "Jede Gesellschaft ist ein eigener Kunde. Zugeordnet wird in den Stammdaten der Firma („Gehört zu Konzern“).",
+    "umsatzFolgt": "Der Konzernumsatz wird mit den Auswertungen (W-02) ergänzt.",
+    "gesellschaften": "Gesellschaften ({{count}})",
+    "keineFirmen": "Diesem Konzern sind noch keine (für Sie sichtbaren) Gesellschaften zugeordnet."
   }
 }

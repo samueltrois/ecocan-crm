@@ -460,5 +460,43 @@
     "frueher_one": "Früher bei 1 Firma",
     "frueher_other": "Früher bei {{count}} Firmen",
     "frueher": "Früher bei {{count}} Firmen"
+  },
+  "leads": {
+    "hinweis": "Website-Anfragen, Kundentipps aus Sprachnotizen und Messe-Kontakte. Umwandeln in Firma oder Projekt folgt.",
+    "leer": "Keine Leads in dieser Auswahl.",
+    "oeffnen": "Lead {{name}} öffnen",
+    "detailTitel": "Lead",
+    "tippVon": "Tipp von {{name}}",
+    "statusAendern": "Status ändern",
+    "statusGespeichert": "Status gespeichert.",
+    "filter": {
+      "status": "Status",
+      "quelle": "Lead-Quelle"
+    },
+    "status": {
+      "neu": "Neu",
+      "in_bearbeitung": "In Bearbeitung",
+      "umgewandelt": "Umgewandelt",
+      "verworfen": "Verworfen"
+    },
+    "kanal": {
+      "sprachnotiz": "Aus Sprachnotiz",
+      "mcp": "Aus Claude (MCP)",
+      "manuell": "Manuell erfasst",
+      "website": "Website",
+      "veranstaltung": "Veranstaltung",
+      "sonstiger": "Sonstiger Eingang"
+    },
+    "felder": {
+      "firma": "Firma",
+      "kontakt": "Kontakt",
+      "telefon": "Telefon",
+      "email": "E-Mail",
+      "tippgeber": "Tippgeber",
+      "eingang": "Eingang",
+      "erfasstVon": "Erfasst von",
+      "zugewiesen": "Zugewiesen an",
+      "nachricht": "Nachricht"
+    }
   }
 }

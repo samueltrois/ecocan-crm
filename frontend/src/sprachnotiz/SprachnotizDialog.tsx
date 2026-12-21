@@ -145,7 +145,13 @@ export function SprachnotizDialog({ firmaVorgabeId, schliessen }: SprachnotizDia
     const c = fehlerCode(err);
     // Ohne Transkription bzw. bei zu großer Aufnahme: Audio verwerfen, Texteingabe anbieten.
     // datei_zu_gross: 413 vom Proxy ohne JSON-Antwort
-    if (c === 'transkription_nicht_konfiguriert' || c === 'audio_zu_gross' || c === 'datei_zu_gross') {
+    // audio_format_unbekannt: 415, Aufnahmeformat des Browsers wird nicht angenommen
+    if (
+      c === 'transkription_nicht_konfiguriert' ||
+      c === 'audio_zu_gross' ||
+      c === 'datei_zu_gross' ||
+      c === 'audio_format_unbekannt'
+    ) {
       aufnahme.verwerfen();
       textRef.current?.focus();
     }

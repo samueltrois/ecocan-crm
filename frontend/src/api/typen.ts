@@ -142,8 +142,10 @@ export interface HeuteAnrufenEintrag {
   ueberfaellig_tage: number;
   status: Wert;
   status_sortierung: number;
-  /** laut Vertrag nur der Code (nicht {code, bezeichnung}) */
-  klassifizierung: string | null;
+  /** [K-11] wie überall {code, bezeichnung} (Vertrag Block K, Prio 2) */
+  klassifizierung: Wert | null;
+  /** veraltet, entfällt später; nicht verwenden */
+  klassifizierung_code?: string | null;
   telefon: string | null;
   betreuer_id: number | null;
 }

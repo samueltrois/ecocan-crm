@@ -47,15 +47,20 @@ async function fehlerLesen(antwort: Response): Promise<Partial<ApiFehlerDaten> |
   return null;
 }
 
-/** Hängt Abfrageparameter an; leere Werte (undefined, null, '') werden weggelassen. */
-export function mitParametern(
-  pfad: string,
-  parameter: Record<string, string | number | boolean | null | undefined>,
-): string {
+type Einzelwert = string | number | boolean | null | undefined;
+
+/**
+ * Hängt Abfrageparameter an; leere Werte (undefined, null, '') werden weggelassen.
+ * Listen werden wiederholt (z. B. `typ=a&typ=b`, [K-04] [K-18]).
+ */
+export function mitParametern(pfad: string, parameter: Record<string, Einzelwert | readonly Einzelwert[]>): string {
   const suche = new URLSearchParams();
   for (const [name, wert] of Object.entries(parameter)) {
-    if (wert !== undefined && wert !== null && wert !== '') {
-      suche.set(name, String(wert));
+    const werte: readonly Einzelwert[] = Array.isArray(wert) ? wert : [wert as Einzelwert];
+    for (const w of werte) {
+      if (w !== undefined && w !== null && w !== '') {
+        suche.append(name, String(w));
+      }
     }
   }
   const text = suche.toString();

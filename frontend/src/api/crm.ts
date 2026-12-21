@@ -25,7 +25,8 @@ import type {
   VerlaufNeu,
 } from './typen';
 
-type Parameter = Record<string, string | number | boolean | null | undefined>;
+type Einzelwert = string | number | boolean | null | undefined;
+type Parameter = Record<string, Einzelwert | readonly Einzelwert[]>;
 
 // Auswahllisten [R-03] [T-04]
 export function auswahllistenLaden(signal?: AbortSignal): Promise<Auswahlliste[]> {

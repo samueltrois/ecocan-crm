@@ -22,7 +22,6 @@ import { Link } from 'react-router';
 import { firmaAendern, heuteAnrufenLaden } from '../api/crm';
 import type { HeuteAnrufenEintrag } from '../api/typen';
 import { useAuth } from '../auth/kontext';
-import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { datumAnzeigen, lokalesDatum } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
@@ -42,7 +41,6 @@ function Eintrag({
   verschieben: (e: HeuteAnrufenEintrag) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const auswahl = useAuswahl();
   return (
     <Card withBorder padding="sm" radius="md" data-testid="heute-eintrag" data-firma-id={e.firma_id}>
       <Stack gap={6}>
@@ -53,7 +51,7 @@ function Eintrag({
           <Group gap={4} wrap="nowrap">
             {e.klassifizierung && (
               <Badge variant="outline" color="gray" title={t('heute.klassifizierung')}>
-                {auswahl.bezeichnung('klassifizierung', e.klassifizierung)}
+                {e.klassifizierung.bezeichnung}
               </Badge>
             )}
             <StatusBadge status={e.status} />

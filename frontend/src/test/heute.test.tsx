@@ -6,9 +6,9 @@ import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenu
 
 // Synthetische Testdaten. Server-Reihenfolge absichtlich NICHT alphabetisch.
 const EINTRAEGE = [
-  { firma_id: 11, name: 'Zeta Licht GmbH', naechster_kontakt: '2026-12-01', ueberfaellig_tage: 20, status: { code: 'angebot', bezeichnung: 'Angebot' }, status_sortierung: 10, klassifizierung: 'a', telefon: '+43111222333', betreuer_id: 1 },
-  { firma_id: 12, name: 'Alpha Bau AG', naechster_kontakt: '2026-12-21', ueberfaellig_tage: 0, status: { code: 'chance', bezeichnung: 'Chance' }, status_sortierung: 20, klassifizierung: null, telefon: null, betreuer_id: 2 },
-  { firma_id: 13, name: 'Beta Gemeinde', naechster_kontakt: '2026-11-01', ueberfaellig_tage: 50, status: { code: 'kontakt_halten', bezeichnung: 'Kontakt halten' }, status_sortierung: 40, klassifizierung: 'c', telefon: '+43999', betreuer_id: 1 },
+  { firma_id: 11, name: 'Zeta Licht GmbH', naechster_kontakt: '2026-12-01', ueberfaellig_tage: 20, status: { code: 'angebot', bezeichnung: 'Angebot' }, status_sortierung: 10, klassifizierung: { code: 'a', bezeichnung: 'A' }, klassifizierung_code: 'a', telefon: '+43111222333', betreuer_id: 1 },
+  { firma_id: 12, name: 'Alpha Bau AG', naechster_kontakt: '2026-12-21', ueberfaellig_tage: 0, status: { code: 'chance', bezeichnung: 'Chance' }, status_sortierung: 20, klassifizierung: null, klassifizierung_code: null, telefon: null, betreuer_id: 2 },
+  { firma_id: 13, name: 'Beta Gemeinde', naechster_kontakt: '2026-11-01', ueberfaellig_tage: 50, status: { code: 'kontakt_halten', bezeichnung: 'Kontakt halten' }, status_sortierung: 40, klassifizierung: { code: 'c', bezeichnung: 'C-Kunde' }, klassifizierung_code: 'c', telefon: '+43999', betreuer_id: 1 },
 ];
 
 function routen(protokoll: TestAnfrage[]) {
@@ -43,6 +43,8 @@ describe('k09: Heute anrufen [K-09] [K-08]', () => {
     const tel = erste.getByRole('link', { name: /\+43111222333/ });
     expect(tel).toHaveAttribute('href', 'tel:+43111222333');
     expect(within(karten[1] as HTMLElement).getByText(de.heute.keinTelefon)).toBeInTheDocument();
+    // [K-11] Bezeichnung kommt vom Server ({code, bezeichnung}), nicht aus der Auswahlliste
+    expect(within(karten[2] as HTMLElement).getByText('C-Kunde')).toBeInTheDocument();
   });
 
   it('k09: „Nur meine“ fragt mit der eigenen Benutzer-ID an', async () => {

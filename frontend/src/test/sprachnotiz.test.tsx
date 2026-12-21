@@ -491,6 +491,24 @@ describe('k21: Sprachnotiz – Aufnahme (MediaRecorder, keine Web Speech API)', 
     expect(dialog.getByLabelText(de.sprachnotiz.textOder)).toBeEnabled();
   });
 
+  it.each([
+    [415, { code: 'audio_format_unbekannt', meldung: 'x', details: { mime_typ: 'audio/x-test', erlaubt: ['audio/webm'] } }, de.fehler.api.audio_format_unbekannt],
+    [413, { code: 'audio_zu_gross', meldung: 'x', details: { max_bytes: 26214400 } }, 'höchstens 25 MB'],
+  ] as const)('k21: %s verwirft die Aufnahme, nennt den Grund und bietet Text an', async (status, antwort, text) => {
+    mikrofonSetzen(mitStream);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen([], { sprachnotiz: () => [status, antwort] }),
+    });
+    const { user, dialog } = await dialogOeffnen();
+    await user.click(dialog.getByRole('button', { name: de.sprachnotiz.aufnahmeStarten }));
+    await user.click(await dialog.findByRole('button', { name: /Aufnahme beenden/ }));
+    await user.click(await dialog.findByRole('button', { name: de.sprachnotiz.auswerten }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(text);
+    expect(dialog.queryByTestId('sprachnotiz-aufnahme')).not.toBeInTheDocument();
+    expect(dialog.getByLabelText(de.sprachnotiz.textOder)).toBeEnabled();
+  });
+
   it('k21: kein Quelltext verwendet die Spracherkennung des Browsers (SpeechRecognition)', () => {
     const src = resolve(process.cwd(), 'src');
     const dateien = (ordner: string): string[] =>

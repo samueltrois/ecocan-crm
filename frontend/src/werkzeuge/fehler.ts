@@ -45,6 +45,7 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   beschaeftigung_beendet: 'fehler.api.beschaeftigung_beendet',
   lead_umgewandelt: 'fehler.api.lead_umgewandelt',
   audio_zu_gross: 'fehler.api.audio_zu_gross',
+  audio_format_unbekannt: 'fehler.api.audio_format_unbekannt',
   eingabe_fehlt: 'fehler.api.eingabe_fehlt',
   aktion_ungueltig: 'fehler.api.aktion_ungueltig',
   firma_fehlt: 'fehler.api.firma_fehlt',
@@ -58,6 +59,7 @@ const STATUS_CODE: Readonly<Record<number, string>> = {
   403: 'keine_berechtigung',
   404: 'nicht_gefunden',
   413: 'datei_zu_gross',
+  415: 'audio_format_unbekannt',
   500: 'serverfehler',
 };
 
@@ -81,11 +83,13 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
     return '';
   }
   const code = fehlerCode(fehler);
-  if (code === 'datei_zu_gross') {
+  if (code === 'datei_zu_gross' || code === 'audio_zu_gross') {
     const max = fehlerDetails(fehler).max_bytes;
-    return typeof max === 'number'
-      ? t('fehler.api.datei_zu_gross_mit', { mb: Math.round((max / 1024 / 1024) * 10) / 10 })
-      : t('fehler.api.datei_zu_gross');
+    const mb = typeof max === 'number' ? Math.round((max / 1024 / 1024) * 10) / 10 : null;
+    if (code === 'audio_zu_gross') {
+      return mb !== null ? t('fehler.api.audio_zu_gross_mit', { mb }) : t('fehler.api.audio_zu_gross');
+    }
+    return mb !== null ? t('fehler.api.datei_zu_gross_mit', { mb }) : t('fehler.api.datei_zu_gross');
   }
   const schluessel = code ? FEHLER_SCHLUESSEL[code] : undefined;
   if (schluessel) {

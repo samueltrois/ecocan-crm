@@ -179,6 +179,8 @@
       "beschaeftigung_beendet": "Die Tätigkeit bei dieser Firma ist inzwischen beendet. Die Änderung kann nicht mehr übernommen werden.",
       "lead_umgewandelt": "Der Lead ist schon umgewandelt und kann nicht mehr geändert werden.",
       "audio_zu_gross": "Die Aufnahme ist zu lang. Bitte kürzer sprechen oder den Text eintippen.",
+      "audio_zu_gross_mit": "Die Aufnahme ist zu lang (höchstens {{mb}} MB). Bitte kürzer sprechen oder den Text eintippen.",
+      "audio_format_unbekannt": "Dieses Aufnahmeformat kann der Server nicht verarbeiten. Bitte den Text eintippen.",
       "eingabe_fehlt": "Bitte etwas sprechen oder Text eingeben.",
       "aktion_ungueltig": "Eine Angabe im Entwurf ist ungültig. Bitte prüfen.",
       "firma_fehlt": "Es ist keine Firma gewählt. Bitte zuerst die Firma auswählen.",

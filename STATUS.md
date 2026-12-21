@@ -51,3 +51,9 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
 7. **Website-System** (betrifft K-20)
 8. **KI-Dienst** für PDF-Auslesen und Zusammenfassungen: lokal mit Ollama oder Claude über API (betrifft A-06, K-15, W-05, P-19)
 9. **Docker ist auf diesem Mac nicht installiert.** Für T-03 (`docker compose up`) wird Docker Desktop (oder z. B. OrbStack/Colima) gebraucht. Bitte bis Phase 3 installieren.
+10. **Fragen aus Block K** (bis zur Antwort gilt der genannte Startwert):
+    - Wird, wer eine Firma anlegt oder vorschlägt, automatisch deren Betreuer? Startwert: nein. Ohne Recht „alle Firmen sehen“ sieht diese Person die neue Firma sonst nicht.
+    - Darf die externe Akquise Notizen anlegen und Dokumente hochladen? Startwert: nein, sie darf nur lesen. Schreiben setzt das Recht „Firma bearbeiten“ voraus.
+    - Ist ein Firmentyp Pflicht? Startwert: nein.
+    - Ähnlichkeitsprüfung: Allgemeine Wörter wie „Elektro“ oder „Bau“ können häufig eine Rückfrage auslösen. Die Schwelle ist einstellbar, Startwert 0,4. Gibt es Wörter, die beim Vergleich ignoriert werden sollen?
+    - Findet die Dublettenprüfung eine Firma, die die Person nicht sehen darf, zeigt sie nur Name, PLZ und Ort. Passt das so?

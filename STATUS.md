@@ -61,3 +61,8 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
     - Externe Akquise: Bei Sprachnotizen darf sie derzeit nur Tipps und Ansprechpartner-Vorschläge speichern. Besuchsnotizen und das Setzen des nächsten Kontakts brauchen das Recht „Firma bearbeiten“. Passt das so?
     - Datenschutz-Filter (K-21): Die Liste sensibler Begriffe (Gesundheit, Religion, Politik usw.) ist eine erste Fassung in `backend/app/datenschutz.py`. Bitte einmal durchsehen.
     - Wie lange bleiben die Texte von Sprachnotizen als Entwurf gespeichert (Löschfrist)?
+    - Vorlesen der Sprachnotiz-Zusammenfassung: Angeboten wird es nur mit einer Stimme, die lokal auf dem Gerät läuft, damit kein Text an einen Online-Dienst geht. In manchen Browsern fehlt der Knopf deshalb. Passt das so?
+
+## Bekannte Restpunkte (für die Abnahme vormerken)
+- T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.
+- Personenseite: Werbeeinwilligung (K-19) und DSGVO-Löschung (T-06) sind dort noch nicht eingebaut.

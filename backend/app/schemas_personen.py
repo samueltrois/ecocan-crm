@@ -172,7 +172,7 @@ class HeuteAnrufenEintrag(BaseModel):
     firma_id: int
     name: str
     naechster_kontakt: date
-    ueberfaellig_tage: int = Field(description="0 = heute fällig")
+    ueberfaellig_tage: int = Field(description="0 = heute fällig; negativ = erst in so vielen Tagen fällig (nur mit `bis`)")
     status: WertKurz
     status_sortierung: int
     klassifizierung: str | None

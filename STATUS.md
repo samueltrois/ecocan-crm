@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 21.12.2026 · Aktuelle Phase: **1 (Datenanalyse) – Liste 1 wartet auf Freigabe**
+Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – in Arbeit**
 
 ## Erledigt
 
@@ -12,6 +12,7 @@ Stand: 21.12.2026 · Aktuelle Phase: **1 (Datenanalyse) – Liste 1 wartet auf F
   - `PLAN.md`, `STATUS.md`
 - **Phase 1 – Datenanalyse, Liste 1**
   - `docs/datenanalyse.md` für Liste 1 (Kunden- und Projektliste) auf Basis der harmonisierten jsonl (51 Zeilen): Feldzuordnung, fehlende Felder, nicht zuordenbare Inhalte, Statuswerte, Auffälligkeiten, 8 Fragen.
+  - **Freigegeben von Samuel am 21.12.2026.**
 
 ## Entscheidungen von Samuel
 
@@ -19,7 +20,6 @@ Stand: 21.12.2026 · Aktuelle Phase: **1 (Datenanalyse) – Liste 1 wartet auf F
 
 ## Offen
 
-- Freigabe Phase 1 (Liste 1) durch Samuel
 - Datenanalyse für Liste 2 (Übersichtsliste) und Liste 3 (Bestellliste), sobald die Dateien in `daten/` liegen
 - Phasen 2–8 (siehe `PLAN.md`)
 - Alle 63 Anforderungen: noch keine umgesetzt (vor Phase 3 wird kein Code gebaut)

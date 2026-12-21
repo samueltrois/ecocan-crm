@@ -238,3 +238,166 @@ jeweils mit `-` davor absteigend.
 | 404 | `nicht_gefunden` (auch: Firma nach R-02 nicht sichtbar) |
 | 409 | `dublette_uid`, `dublette_firmenbuchnummer`, `dublette_gemeinde`, `aehnliche_firmen`, `vorschlag_vorhanden`, `freigabe_entschieden` |
 | 422 | `auswahlwert_unbekannt`, `uid_ungueltig`, `firmenbuchnummer_ungueltig`, `konzern_unbekannt`, `benutzer_unbekannt`, `firma_unbekannt`, `person_unbekannt`, `vorschlag_ungueltig`, `freigabetyp_nicht_unterstuetzt` |
+
+---
+
+# Block K, Scheibe B: Personen, Konzerne, Verlauf, Heute anrufen, Dokumente [K-05] [K-06] [K-07] [K-09] [K-10] [K-13]
+
+Schreibende Endpunkte dieser Scheibe verlangen `firma.bearbeiten` (Rollenvorlagen GF, Verkauf,
+Innendienst; **nicht** Externe Akquise), sonst 403 `keine_berechtigung`. Lesen darf jede angemeldete
+Person im Rahmen von R-02. Nicht sichtbare Firmen, Personen, Einträge oder Dokumente → 404.
+
+## Personen und Ansprechpartner [K-05] [K-07]
+
+Ein Mensch = eine `person`. Firmenbezogene Daten stehen in der **Beschäftigung** (Ansprechpartner bei
+einer Firma, `bis = null` = aktuell). Eine Person kann gleichzeitig bei mehreren Firmen tätig sein.
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/firmen/{id}/ansprechpartner?ehemalige=false` | angemeldet, R-02 | 200 `[AnsprechpartnerAusgabe]` (Hauptkontakt zuerst, dann Nachname; `ehemalige=true` zeigt beendete zusätzlich, am Ende); 404 |
+| GET | `/personen?suche=&firma_id=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[PersonAusgabe]` |
+| POST | `/personen` | `firma.bearbeiten` | 201 `PersonAusgabe`; 404 (Firma nicht sichtbar); 409 `beschaeftigung_vorhanden`; 422 |
+| GET | `/personen/{id}` | angemeldet, R-02 | 200 `PersonAusgabe`; 404 |
+| PATCH | `/personen/{id}` | `firma.bearbeiten` | 200 `PersonAusgabe`; 404; 422 (unbekannte Felder: `extra_forbidden`) |
+| DELETE | `/personen/{id}` | `firma.bearbeiten` | 204; 409 `person_in_verwendung` (z. B. Verlauf vorhanden). Nur für versehentlich angelegte Personen; DSGVO-Löschung folgt mit T-06 |
+| POST | `/personen/{id}/beschaeftigungen` | `firma.bearbeiten` | 201 `BeschaeftigungAusgabe`; 404; 409 `beschaeftigung_vorhanden` (bei dieser Firma schon aktuell) |
+| PATCH | `/beschaeftigungen/{id}` | `firma.bearbeiten` | 200 `BeschaeftigungAusgabe`; 404; 409; 422 `zeitraum_ungueltig` (bis < von) |
+| POST | `/personen/{id}/firmenwechsel` | `firma.bearbeiten` | 200 `PersonAusgabe`; 404; 409 `beschaeftigung_vorhanden`; 422 `keine_aktuelle_beschaeftigung` / `beschaeftigung_angeben` / `gleiche_firma` / `zeitraum_ungueltig` |
+
+```jsonc
+// PersonNeu
+{"anrede": "Frau"|null, "titel": "Dr."|null, "vorname": "Anna"|null, "nachname": "Beispiel",   // nachname Pflicht
+ "mobil": "+436641234567"|null,          // E.164, gehört zur Person (wandert bei K-07 mit)
+ "notiz": null,                          // nur geschäftlich Relevantes
+ "beschaeftigung": {"firma_id": 5, "funktion": "Einkauf", "abteilung": null,      // optional
+                    "telefon": "+43…"|null, "email": null, "ist_hauptkontakt": false, "von": null}}
+
+// PersonAenderung: anrede, titel, vorname, nachname, mobil, notiz (alle optional)
+
+// PersonAusgabe
+{"id": 1, "anrede": …, "titel": …, "vorname": …, "nachname": …, "name": "Dr. Anna Beispiel",
+ "mobil": …, "notiz": …, "werbung_erlaubt": false, "anonymisiert_am": null,
+ "beschaeftigungen": [BeschaeftigungAusgabe],      // aktuelle zuerst; nur bei sichtbaren Firmen
+ "erstellt_am": "…", "geaendert_am": "…"}
+
+// BeschaeftigungAusgabe
+{"id": 7, "person_id": 1, "firma": {"id": 5, "name": "…"}, "funktion": …, "abteilung": …,
+ "telefon": …, "email": …, "ist_hauptkontakt": false, "von": "2026-01-01"|null, "bis": null, "aktuell": true}
+
+// BeschaeftigungAenderung: funktion, abteilung, telefon, email, ist_hauptkontakt, von, bis (bis setzen = beenden)
+
+// AnsprechpartnerAusgabe
+{"beschaeftigung_id": 7, "person": {"id": 1, "name": "Dr. Anna Beispiel"},
+ "anrede", "titel", "vorname", "nachname", "mobil",
+ "funktion", "abteilung", "telefon", "email", "ist_hauptkontakt", "von", "bis", "aktuell"}
+
+// FirmenwechselEingabe [K-07]
+{"neue_firma_id": 9,
+ "beschaeftigung_id": 7|null,   // welche endet; nur nötig, wenn mehrere aktuell sind
+ "datum": "2027-02-01"|null,    // Standard heute: alte bis = datum, neue von = datum
+ "funktion": …, "abteilung": …, "telefon": …, "email": …, "ist_hauptkontakt": …}   // für die neue Beschäftigung
+```
+
+Firmenwechsel: dieselbe Person (keine Kopie), alte Beschäftigung bekommt `bis`, neue entsteht bei der
+neuen Firma. **Verlaufseinträge behalten ihre `firma_id`** und erscheinen weiter unter
+`/firmen/{alt}/verlauf`.
+
+## Konzerne [K-06]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/konzerne?suche=&seite=&pro_seite=` | angemeldet | 200 `Seite[KonzernAusgabe]` |
+| POST | `/konzerne` | `firma.bearbeiten` | 201 `KonzernAusgabe`; 409 `konzern_vorhanden` (Name ohne Rechtsform gleich, `details.treffer`) |
+| GET | `/konzerne/{id}` | angemeldet | 200 `KonzernAusgabe`; 404 |
+| PATCH | `/konzerne/{id}` | `firma.bearbeiten` | 200; 404; 409 |
+| GET | `/konzerne/{id}/firmen?seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[FirmaAusgabe]`; 404 |
+
+- `KonzernNeu` = `{"name": str, "notiz": str|null}`; `KonzernAusgabe` = `{"id","name","name_normalisiert","notiz","anzahl_firmen","erstellt_am","geaendert_am"}`
+  (`anzahl_firmen` zählt nur für Sie sichtbare Gesellschaften).
+- Zuordnung einer Gesellschaft: `PATCH /firmen/{id}` mit `{"konzern_id": 3}` (lösen: `null`); Filter
+  `GET /firmen?konzern_id=`. Jede Gesellschaft bleibt eine eigene Firma.
+- **Konzernumsatz:** noch nicht enthalten, kommt mit den Auswertungen (W-02,
+  `/auswertungen/umsatz-marge?gruppe=konzern`).
+
+## Kontaktverlauf [K-10]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/firmen/{id}/verlauf?art=&person_id=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[VerlaufAusgabe]`, neueste zuerst; 404 |
+| POST | `/verlauf` | `firma.bearbeiten` | 201 `VerlaufAusgabe`; 404 (Firma/Projekt/Person nicht sichtbar); 422 `bezug_fehlt` / `inhalt_fehlt` / `auswahlwert_unbekannt` |
+| GET | `/verlauf/{id}` | angemeldet, R-02 | 200; 404 |
+| PATCH | `/verlauf/{id}` | `firma.bearbeiten` | 200; 404; 422 (`firma_id`/`projekt_id` sind nicht änderbar → `extra_forbidden`) |
+
+```jsonc
+// VerlaufNeu
+{"firma_id": 5|null, "projekt_id": null,    // mindestens eines (422 bezug_fehlt)
+ "person_id": 1|null,
+ "art": "notiz",                            // Liste verlaufsart: notiz, telefon, email, besuch, sprachnotiz, import
+ "zeitpunkt": "2026-12-21T10:00:00+01:00"|null,   // Standard jetzt
+ "betreff": null, "text": "Angebot besprochen"}   // text oder betreff Pflicht (422 inhalt_fehlt)
+
+// VerlaufAenderung: person_id, art, zeitpunkt, betreff, text (alle optional)
+
+// VerlaufAusgabe
+{"id": 1, "firma": {"id": 5, "name": "…"}|null, "projekt_id": null,
+ "person": {"id": 1, "name": "…"}|null, "art": {"code": "notiz", "bezeichnung": "Notiz"},
+ "zeitpunkt": "…", "betreff": …, "text": …, "ki_zusammenfassung": null,
+ "quelle": "manuell"|"mcp"|"import"|…, "email_nachricht_id": null, "anruf_id": null,
+ "erfasst_von": {"id": 2, "kuerzel": "TVK", "name": "…"}, "erstellt_am": "…", "geaendert_am": "…"}
+```
+
+`quelle` ist `mcp` bei Anmeldung mit MCP-Token, sonst `manuell`. Änderungen stehen im Änderungsprotokoll.
+
+## Heute anrufen [K-09]
+
+| Methode | Pfad | Recht | Antwort |
+|---|---|---|---|
+| GET | `/heute-anrufen?benutzer=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[HeuteAnrufenEintrag]` (pro_seite Standard 100, max. 500) |
+
+- Fällig = Firma aktiv und `naechster_kontakt <= heute` (Datum der Datenbank, Sicht `v_heute_anrufen`).
+- Sortierung: Status nach `auswahlwert.sortierung` (Angebot, Chance, Interesse, Kontakt halten, derzeit
+  kein Bedarf), dann `naechster_kontakt` aufsteigend (am längsten fällig zuerst), dann Name.
+- `benutzer` = `benutzer.id` des Betreuers (z. B. die eigene id aus `/auth/ich`); leer = alle sichtbaren.
+- Erledigt wird ein Eintrag, indem `naechster_kontakt` per `PATCH /firmen/{id}` in die Zukunft gesetzt wird.
+
+```jsonc
+// HeuteAnrufenEintrag
+{"firma_id": 5, "name": "…", "naechster_kontakt": "2026-12-19", "ueberfaellig_tage": 2,
+ "status": {"code": "angebot", "bezeichnung": "Angebot"}, "status_sortierung": 10,
+ "klassifizierung": "a"|null, "telefon": "+43…"|null, "betreuer_id": 3|null}
+```
+
+## Dokumente [K-13]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| POST | `/dokumente` (multipart/form-data) | `firma.bearbeiten` | 201 `DokumentAusgabe`; 404 (Firma/Projekt nicht sichtbar); 409 `dokument_doppelt`; 413 `datei_zu_gross`; 422 `bezug_fehlt` / `datei_leer` / `auswahlwert_unbekannt` |
+| GET | `/dokumente?firma_id=&projekt_id=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[DokumentAusgabe]`, neueste zuerst; 404 (Firma nicht sichtbar) |
+| GET | `/dokumente/{id}` | angemeldet, R-02 | 200 `DokumentAusgabe`; 404 |
+| GET | `/dokumente/{id}/datei` | angemeldet, R-02 | 200 Datei (`Content-Type` = `mime_typ`, `Content-Disposition: attachment; filename*=utf-8''…`); 404 `nicht_gefunden` / `datei_fehlt` |
+
+- Formularfelder: `datei` (Pflicht), `firma_id` (K-13) und/oder `projekt_id`, `kategorie` (Code der
+  Liste `dokumentkategorie`: plan, lichtberechnung, foto, datenblatt, lieferanten_pdf, sonstiges),
+  `beschreibung`.
+- Größenlimit `DOKUMENT_MAX_BYTES` (Standard 25 MB) → 413, `details: {"max_bytes": n}`.
+- Dieselbe Datei (gleicher SHA-256) zweimal bei derselben Firma/demselben Projekt → 409
+  `dokument_doppelt`, `details: {"dokument_id", "dateiname"}`.
+- Ablage: `<DATEIEN_VERZEICHNIS>/dokumente/JJJJ/MM/<zufälliger Name>` (Docker: Volume `dateien` =
+  `/daten`, lokal Standard `uploads/`). Der Dateiname des Nutzers wird nie als Pfad verwendet.
+
+```jsonc
+// DokumentAusgabe
+{"id": 1, "dateiname": "Prüfbericht.pdf", "mime_typ": "application/pdf", "groesse_bytes": 12345,
+ "sha256": "…64 hex…", "kategorie": {"code": "datenblatt", "bezeichnung": "Datenblatt"}|null,
+ "beschreibung": null, "firma_id": 5, "projekt_id": null,
+ "hochgeladen_von": {"id": 2, "kuerzel": "TVK", "name": "…"}, "hochgeladen_am": "…"}
+```
+
+## Neue Fehlercodes (Scheibe B)
+
+| HTTP | code |
+|---|---|
+| 404 | `datei_fehlt` |
+| 409 | `beschaeftigung_vorhanden`, `person_in_verwendung`, `konzern_vorhanden`, `dokument_doppelt` |
+| 413 | `datei_zu_gross` |
+| 422 | `bezug_fehlt`, `inhalt_fehlt`, `datei_leer`, `zeitraum_ungueltig`, `keine_aktuelle_beschaeftigung`, `beschaeftigung_angeben`, `gleiche_firma`; Validierungsfehler `extra_forbidden` (Feld nicht erlaubt) |

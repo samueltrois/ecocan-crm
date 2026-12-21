@@ -8,6 +8,7 @@ import { Konzerne } from './Konzerne';
 import { FirmenListe } from './FirmenListe';
 import { HeuteAnrufen } from './HeuteAnrufen';
 import { Leads } from './Leads';
+import { MeineVorschlaege } from './MeineVorschlaege';
 import { PersonDetail } from './PersonDetail';
 
 export const SEITEN: Readonly<Record<string, ComponentType>> = {
@@ -20,4 +21,5 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   konzern: KonzernDetail,
   personDetail: PersonDetail,
   leads: Leads,
+  meineVorschlaege: MeineVorschlaege,
 };

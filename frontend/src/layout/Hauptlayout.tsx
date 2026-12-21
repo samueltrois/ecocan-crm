@@ -8,6 +8,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/kontext';
 import { AuswahlProvider } from '../werkzeuge/AuswahlProvider';
 import { aktiverPfad, HANDY_MEDIA_QUERY, navigationsSchluessel, sichtbareAnsichten } from './navigation';
+import { Benachrichtigungen } from './Benachrichtigungen';
 import { SprachnotizKnopf } from './Sprachnotiz';
 
 const FUSS_HOEHE = 64;
@@ -71,6 +72,7 @@ export function Hauptlayout() {
             </Text>
             <Group gap="sm" wrap="nowrap">
               {!istHandy && <SprachnotizKnopf schwebend={false} />}
+              <Benachrichtigungen />
               <Benutzermenue />
             </Group>
           </Group>

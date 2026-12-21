@@ -299,6 +299,11 @@
       "titel": "Hilfe",
       "kurz": "Hilfe",
       "beschreibung": "Handbuch zum EcoCan CRM."
+    },
+    "meineVorschlaege": {
+      "titel": "Meine Vorschläge",
+      "kurz": "Vorschläge",
+      "beschreibung": "Selbst eingereichte Vorschläge (Firmen, Ansprechpartner) mit Status und Entscheidung."
     }
   },
   "liste": {
@@ -600,6 +605,39 @@
       "erfasstVon": "Erfasst von",
       "zugewiesen": "Zugewiesen an",
       "nachricht": "Nachricht"
+    }
+  },
+  "benachrichtigungen": {
+    "titel": "Benachrichtigungen",
+    "ungelesen": "Ungelesen",
+    "filter": "Welche Benachrichtigungen",
+    "alleGelesen": "Alle als gelesen markieren",
+    "alsGelesen": "Gelesen",
+    "alsUngelesen": "Ungelesen",
+    "oeffnen": "{{titel}} öffnen",
+    "leer": "Keine Benachrichtigungen.",
+    "fehler": "Benachrichtigungen können gerade nicht geladen werden.",
+    "art": {
+      "freigabe_offen": "Freigabe offen",
+      "freigabe_entschieden": "Freigabe entschieden",
+      "website_anfrage": "Website-Anfrage",
+      "sonstige": "Hinweis"
+    },
+    "knopf": "Benachrichtigungen, {{anzahl}} ungelesen"
+  },
+  "meineVorschlaege": {
+    "hinweis": "Ihre Vorschläge, die auf eine Freigabe warten oder schon entschieden sind.",
+    "leer": "Keine Vorschläge in dieser Auswahl.",
+    "am": "eingereicht am {{zeitpunkt}}",
+    "kommentar": "Kommentar: {{kommentar}}",
+    "oeffnen": "Ergebnis öffnen",
+    "typ": {
+      "firma_anlage": "Neue Firma",
+      "person_anlage": "Neuer Ansprechpartner",
+      "person_aenderung": "Geänderter Ansprechpartner",
+      "mindestmarge": "Mindestmarge",
+      "ki_angebot": "KI-Angebot",
+      "sonstige": "Freigabe"
     }
   }
 }

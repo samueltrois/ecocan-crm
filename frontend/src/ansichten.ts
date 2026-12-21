@@ -19,6 +19,7 @@ import {
   IconPhoneCall,
   IconSettings,
   IconShieldCheck,
+  IconSend,
   IconShoppingCart,
   IconTimeline,
   IconUser,
@@ -231,6 +232,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'mehr',
     icon: IconShieldCheck,
     kennungen: ['K-04', 'K-21', 'A-03', 'A-06'],
+  },
+  {
+    // [K-04] [K-21] selbst beantragte Freigaben, für alle Angemeldeten
+    code: 'meineVorschlaege',
+    pfad: '/freigaben/meine',
+    titelSchluessel: 'ansichten.meineVorschlaege.titel',
+    kurzSchluessel: 'ansichten.meineVorschlaege.kurz',
+    beschreibungSchluessel: 'ansichten.meineVorschlaege.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconSend,
+    kennungen: ['K-04', 'K-21'],
   },
   {
     code: 'mailings',

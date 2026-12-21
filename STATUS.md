@@ -75,3 +75,4 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
     - Telefonnotiz bei unbekanntem Anrufer: Soll daraus ein Lead entstehen, oder soll eine Notiz auch ohne Firma möglich sein?
     - Soll es die Lead-Quelle „Telefonische Anfrage“ geben?
     Beides wird erst nach deiner Antwort gebaut. Bis dahin muss die Firma zugeordnet werden.
+- T-06: Löschung und Anonymisierung einer Person auf Knopfdruck ist noch nicht gebaut. Wenn sie kommt, muss sie auch die Protokolleinträge der neu protokollierten Tabellen schwärzen, also Rufnummern, Mail-Absender und -Empfänger und Mailing-Empfänger.

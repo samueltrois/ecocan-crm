@@ -1,5 +1,5 @@
 // Gebaute Ansichten je Code aus ansichten.ts. Alle anderen zeigen noch den Platzhalter.
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import { Anrufe } from './Anrufe';
 import { FirmaAnlegen } from './FirmaAnlegen';
 import { FirmaDetail } from './firma/FirmaDetail';
@@ -12,6 +12,9 @@ import { Leads } from './Leads';
 import { Mailings } from './mailings/Mailings';
 import { MeineVorschlaege } from './MeineVorschlaege';
 import { PersonDetail } from './PersonDetail';
+
+// [K-18] Die Karte (Leaflet) wird erst beim Öffnen geladen, damit die App am Handy schnell startet.
+const Karte = lazy(() => import('./karte/Karte').then((m) => ({ default: m.Karte })));
 
 export const SEITEN: Readonly<Record<string, ComponentType>> = {
   heute: HeuteAnrufen,
@@ -26,4 +29,5 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   leads: Leads,
   meineVorschlaege: MeineVorschlaege,
   mailings: Mailings,
+  karte: Karte,
 };

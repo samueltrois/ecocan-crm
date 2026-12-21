@@ -1,5 +1,5 @@
 // Routen. [R-01] Ohne Anmeldung -> Anmeldeseite; ohne Recht -> Hinweis „Keine Berechtigung“.
-import type { ComponentType, ReactNode } from 'react';
+import { Suspense, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ANSICHTEN, type Ansicht } from './ansichten';
 import { useAuth } from './auth/kontext';
@@ -30,7 +30,13 @@ function MitRecht({ ansicht }: { ansicht: Ansicht }) {
     return <Hinweisseite art="keineBerechtigung" />;
   }
   const Seite: ComponentType | undefined = SEITEN[ansicht.code];
-  return Seite ? <Seite /> : <Platzhalter ansicht={ansicht} />;
+  return Seite ? (
+    <Suspense fallback={<Laden />}>
+      <Seite />
+    </Suspense>
+  ) : (
+    <Platzhalter ansicht={ansicht} />
+  );
 }
 
 export function App() {

@@ -889,5 +889,50 @@
     "hinweis": "Mailings gehen nur an Personen mit Einwilligung. Jede Mail enthält einen Abmelde-Link.",
     "erlaubtSetzen": "Einwilligung eintragen",
     "widerspruchSetzen": "Widerspruch eintragen"
+  },
+  "karte": {
+    "legende": "Legende und Filter der Fähnchen",
+    "fahne": {
+      "aktiv": "Aktiv",
+      "faellig": "Besuch fällig",
+      "inaktiv": "Inaktiv"
+    },
+    "kachelHinweis": "Kartendaten © OpenStreetMap-Mitwirkende",
+    "letzterBesuch": "Letzter Besuch {{datum}}",
+    "faelligAb": "Besuch fällig ab {{datum}}",
+    "zurTour": "Zur Tour",
+    "ausTour": "Aus der Tour nehmen",
+    "fuerTour": "{{name}} für die Tour wählen",
+    "liste": {
+      "titel": "Firmen auf der Karte ({{anzahl}})"
+    },
+    "tour": {
+      "titel": "Tour planen",
+      "leer": "Firmen auf der Karte oder in der Liste für die Tour wählen (mindestens zwei).",
+      "standort": "Start am aktuellen Standort",
+      "standortFehler": "Der Standort ist nicht verfügbar. Die Tour beginnt bei der ersten Firma.",
+      "rueckkehr": "Zurück zum Start",
+      "vorschlagen": "Route vorschlagen",
+      "gesamt": "Gesamt {{km}} km, etwa {{minuten}} Minuten",
+      "abschnitt": "({{km}} km, {{minuten}} Min.)",
+      "rueckweg": "Rückweg {{km}} km",
+      "ohneKoordinaten": "Ohne Koordinaten (am Ende angehängt): {{namen}}",
+      "datum": "Datum der Tour",
+      "startAdresse": "Start (z. B. Büro)",
+      "speichern": "Tour speichern"
+    },
+    "tourGespeichert": "Die Tour für den {{datum}} ist gespeichert.",
+    "touren": {
+      "titel": "Gespeicherte Touren",
+      "leer": "Noch keine Touren gespeichert.",
+      "laden": "Anzeigen",
+      "loeschen": "Tour vom {{datum}} löschen"
+    },
+    "ohne": {
+      "titel": "Firmen ohne Koordinaten ({{anzahl}})",
+      "keine": "Alle Firmen haben Koordinaten.",
+      "ergaenzen": "Koordinaten ergänzen"
+    },
+    "geokodiert": "{{ergaenzt}} Firmen ergänzt, {{nichtGefunden}} nicht gefunden."
   }
 }

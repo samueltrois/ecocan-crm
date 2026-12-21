@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
-import { bildschirmSetzen } from './hilfen';
+import { bildschirmSetzen } from './bildschirm';
 
 // jsdom kennt weder matchMedia noch ResizeObserver; Mantine braucht beides.
 class ResizeObserverAttrappe {

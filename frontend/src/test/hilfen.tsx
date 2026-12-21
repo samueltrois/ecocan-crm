@@ -4,29 +4,12 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import type { BenutzerIch } from '../api/auth';
 import { App } from '../App';
-import { HANDY_MEDIA_QUERY } from '../layout/navigation';
 import { Wurzel } from '../Wurzel';
 import de from '../i18n/de.json';
 
 export { de };
 
-/** [T-01] matchMedia so setzen, dass nur die Handy-Abfrage passt (oder keine). */
-export function bildschirmSetzen(art: 'handy' | 'pc'): void {
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    configurable: true,
-    value: (query: string): MediaQueryList => ({
-      matches: art === 'handy' && query === HANDY_MEDIA_QUERY,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    }),
-  });
-}
+export { bildschirmSetzen } from './bildschirm';
 
 export const RECHTE_VERKAUF = [
   'firma.lesen_alle',

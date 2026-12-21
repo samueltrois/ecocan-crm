@@ -444,5 +444,21 @@
     "umsatzFolgt": "Der Konzernumsatz wird mit den Auswertungen (W-02) ergänzt.",
     "gesellschaften": "Gesellschaften ({{count}})",
     "keineFirmen": "Diesem Konzern sind noch keine (für Sie sichtbaren) Gesellschaften zugeordnet."
+  },
+  "person": {
+    "seit": "Seit {{von}}",
+    "aktuell": "Aktuell tätig",
+    "notiz": "Notiz zur Person",
+    "notizHinweis": "Nur geschäftlich Relevantes (z. B. Pensionierung, Nachfolger). Keine Gesundheitsangaben oder andere sensible Daten.",
+    "keinMobil": "Keine persönliche Mobilnummer",
+    "bearbeiten": "Person bearbeiten",
+    "bearbeitenTitel": "Person bearbeiten: {{name}}",
+    "aktuelleFirmen_one": "Aktuell bei 1 Firma",
+    "aktuelleFirmen_other": "Aktuell bei {{count}} Firmen",
+    "aktuelleFirmen": "Aktuell bei {{count}} Firmen",
+    "keineAktuelle": "Derzeit bei keiner (für Sie sichtbaren) Firma tätig.",
+    "frueher_one": "Früher bei 1 Firma",
+    "frueher_other": "Früher bei {{count}} Firmen",
+    "frueher": "Früher bei {{count}} Firmen"
   }
 }

@@ -7,6 +7,7 @@ import { KonzernDetail } from './KonzernDetail';
 import { Konzerne } from './Konzerne';
 import { FirmenListe } from './FirmenListe';
 import { HeuteAnrufen } from './HeuteAnrufen';
+import { PersonDetail } from './PersonDetail';
 
 export const SEITEN: Readonly<Record<string, ComponentType>> = {
   heute: HeuteAnrufen,
@@ -16,4 +17,5 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   freigaben: Freigaben,
   konzerne: Konzerne,
   konzern: KonzernDetail,
+  personDetail: PersonDetail,
 };

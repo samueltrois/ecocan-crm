@@ -303,6 +303,7 @@ class Lead(Basis):
     telefon: Mapped[str | None] = mapped_column(Text)
     nachricht: Mapped[str | None] = mapped_column(Text)
     rohdaten: Mapped[dict | None] = mapped_column(JSONB)
+    extern_ref: Mapped[str | None] = mapped_column(Text)  # [K-20] Migration 0002, UNIQUE (kanal, extern_ref)
     firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
     projekt_id: Mapped[int | None] = mapped_column(BigInteger)
     zugewiesen_an: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))

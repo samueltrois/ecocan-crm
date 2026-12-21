@@ -166,9 +166,15 @@ def upgrade() -> None:
     _ausfuehren(UPGRADE_PROTOKOLL)  # 1. [T-06]
     _ausfuehren(_trigger_sql())  # 2. [T-06]
     _ausfuehren(KANAL_SQL)  # 3. [T-06]
+    _ausfuehren(EXTERN_REF_SQL)  # 4. [K-20]
 
 
 def downgrade() -> None:
+    # 4. [K-20]
+    _ausfuehren(
+        "ALTER TABLE lead DROP CONSTRAINT lead_extern_ref_uk;\n"
+        "ALTER TABLE lead DROP COLUMN extern_ref;\n"
+    )
     # 3. [T-06]  (0001 hat keinen Spaltenkommentar)
     _ausfuehren(
         "ALTER TABLE aenderungsprotokoll DROP CONSTRAINT aenderungsprotokoll_kanal_ck;\n"

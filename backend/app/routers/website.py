@@ -4,7 +4,8 @@ POST /integrationen/website/anfrage ohne Login, gesichert per HMAC-SHA256 über 
 Anfragekörper (Kopf `X-Signatur: sha256=<hex>`, Schlüssel WEBSITE_SECRET). Die Felder des
 Formulars werden über eine konfigurierbare Zuordnung (WEBSITE_FELDZUORDNUNG, JSON) auf die
 Lead-Felder abgebildet; die Originaldaten stehen in lead.rohdaten. Dieselbe Anfrage zweimal
-(gleiche `anfrage_id` bzw. gleiche Daten) ergibt keinen zweiten Lead.
+(gleiche `anfrage_id`/`id`/`submission_id` bzw. gleiche Daten) ergibt keinen zweiten Lead: lead.extern_ref
+mit UNIQUE (kanal, extern_ref) und INSERT … ON CONFLICT DO NOTHING (Migration 0002).
 """
 
 import hashlib
@@ -14,8 +15,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy import cast, select, text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auswahl import wert_id
@@ -23,7 +23,7 @@ from app.config import einstellungen
 from app.db import db_sitzung, kontext_setzen
 from app.fehler import ApiFehler
 from app.integrationen import AdapterNichtKonfiguriert
-from app.modelle import Benachrichtigung, Lead
+from app.modelle import Benachrichtigung
 from app.schemas import Fehler
 
 router = APIRouter(tags=["Website"])
@@ -97,6 +97,62 @@ def signatur_pruefen(koerper: bytes, signatur: str | None) -> None:
         raise ApiFehler(401, "signatur_ungueltig", "Die Signatur der Anfrage ist ungültig.")
 
 
+# [K-20] Referenz der Anfrage, in PostgreSQL berechnet wie der Backfill in Migration 0002
+# (docs/architektur.md 10.4): erste nicht leere ID aus anfrage_id, id, submission_id (Groß/Klein egal,
+# ungekürzt), sonst sha256 über rohdaten::jsonb::text (unabhängig von der Reihenfolge der Schlüssel).
+EXTERN_REF_SQL = """
+SELECT coalesce(
+         (SELECT 'id:' || btrim(e.value #>> '{}')
+            FROM jsonb_each(l.rohdaten) e
+           WHERE lower(e.key) IN ('anfrage_id', 'id', 'submission_id')
+             AND jsonb_typeof(e.value) IN ('string', 'number')
+             AND btrim(e.value #>> '{}') <> ''
+           ORDER BY array_position(ARRAY['anfrage_id', 'id', 'submission_id'], lower(e.key))
+           LIMIT 1),
+         'sha256:' || encode(sha256(convert_to(l.rohdaten::text, 'UTF8')), 'hex'))
+  FROM (SELECT CAST(:daten AS jsonb) AS rohdaten) l
+"""
+
+LEAD_EINFUEGEN_SQL = """
+INSERT INTO lead (kanal, quelle_id, status, rohdaten, zusatzfelder, extern_ref,
+                  firmenname, kontaktname, email, telefon, nachricht)
+VALUES ('website', :quelle_id, 'neu', CAST(:daten AS jsonb), '{}', :extern_ref,
+        :firmenname, :kontaktname, :email, :telefon, :nachricht)
+ON CONFLICT ON CONSTRAINT lead_extern_ref_uk DO NOTHING
+RETURNING id
+"""
+
+
+def extern_ref_berechnen(sitzung: Session, daten: dict[str, Any]) -> str:
+    """[K-20] extern_ref einer Website-Anfrage (id:<ID> oder sha256:<Hash>)."""
+    return sitzung.execute(text(EXTERN_REF_SQL), {"daten": json.dumps(daten)}).scalar_one()
+
+
+def lead_idempotent_anlegen(sitzung: Session, daten: dict[str, Any], werte: dict[str, str | None]) -> tuple[int, bool]:
+    """[K-20] Legt den Lead an oder liefert den vorhandenen: (lead_id, neu).
+
+    INSERT … ON CONFLICT DO NOTHING statt Lesen vor dem Schreiben: Auch gleichzeitige identische
+    Anfragen ergeben genau einen Lead. Die zweite wartet auf das Commit der ersten und findet dann deren Lead.
+    """
+    extern_ref = extern_ref_berechnen(sitzung, daten)
+    parameter = {
+        "quelle_id": wert_id(sitzung, "lead_quelle", "website", "quelle"),
+        "daten": json.dumps(daten),
+        "extern_ref": extern_ref,
+        **werte,
+    }
+    for _ in range(2):  # zweiter Versuch nur, falls der vorhandene Lead gerade gelöscht wurde
+        neu_id = sitzung.execute(text(LEAD_EINFUEGEN_SQL), parameter).scalar()
+        if neu_id is not None:
+            return neu_id, True
+        vorhanden = sitzung.execute(
+            text("SELECT id FROM lead WHERE kanal = 'website' AND extern_ref = :r"), {"r": extern_ref}
+        ).scalar()
+        if vorhanden is not None:
+            return vorhanden, False
+    raise ApiFehler(409, "konflikt", "Die Anfrage konnte nicht eindeutig zugeordnet werden. Bitte erneut senden.")
+
+
 @router.post(
     "/integrationen/website/anfrage",
     response_model=AnfrageAntwort,
@@ -129,27 +185,11 @@ def post_website_anfrage(
     if not any(werte.values()):
         raise ApiFehler(422, "inhalt_fehlt", "Die Anfrage enthält weder Firma, Kontakt noch Nachricht.")
     kontext_setzen(sitzung, None, "integration")  # [T-06]
-    anfrage_id = _wert(daten, ["anfrage_id", "id", "submission_id"])
-    if anfrage_id:
-        gleich = select(Lead).where(Lead.kanal == "website", Lead.rohdaten["anfrage_id"].astext == anfrage_id)
-        vorhanden = sitzung.scalars(gleich).first() or sitzung.scalars(
-            select(Lead).where(Lead.kanal == "website", Lead.rohdaten["id"].astext == anfrage_id)
-        ).first()
-    else:
-        vorhanden = sitzung.scalars(select(Lead).where(Lead.kanal == "website", Lead.rohdaten == cast(daten, JSONB))).first()
-    if vorhanden is not None:
+    lead_id, neu = lead_idempotent_anlegen(sitzung, daten, werte)
+    if not neu:
+        sitzung.rollback()
         response.status_code = status.HTTP_200_OK
-        return AnfrageAntwort(lead_id=vorhanden.id, neu=False)
-    lead = Lead(
-        kanal="website",
-        quelle_id=wert_id(sitzung, "lead_quelle", "website", "quelle"),
-        status="neu",
-        rohdaten=daten,
-        zusatzfelder={},
-        **werte,
-    )
-    sitzung.add(lead)
-    sitzung.flush()
+        return AnfrageAntwort(lead_id=lead_id, neu=False)
     empfaenger = sitzung.execute(
         text("SELECT b.id FROM v_benutzer_recht r JOIN benutzer b ON b.id = r.benutzer_id WHERE r.recht_code = 'firma.anlegen' AND b.aktiv")
     ).scalars()
@@ -159,8 +199,8 @@ def post_website_anfrage(
         sitzung.add(
             Benachrichtigung(
                 benutzer_id=bid, art="website_anfrage", titel=titel, text=f"Anfrage von {wer}",
-                bezug_tabelle="lead", bezug_id=lead.id, schluessel=f"lead:{lead.id}:website:{bid}",
+                bezug_tabelle="lead", bezug_id=lead_id, schluessel=f"lead:{lead_id}:website:{bid}",
             )
         )
     sitzung.commit()
-    return AnfrageAntwort(lead_id=lead.id, neu=True)
+    return AnfrageAntwort(lead_id=lead_id, neu=True)

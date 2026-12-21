@@ -90,6 +90,28 @@ def token_pruefen(sitzung: Session, klartext: str | None, arten: tuple[str, ...]
     return eintrag
 
 
+# [T-08] [K-21] Über ein MCP-Token wird nur über Entwürfe geschrieben (Entscheidung des orchestrators):
+# erlaubt sind lesende Aufrufe, Entwürfe/Sprachnotizen (inkl. Bestätigen) und der Widerruf eigener Token.
+MCP_SCHREIBEN_ERLAUBT = ("/api/v1/entwuerfe", "/api/v1/sprachnotizen")
+LESEND = ("GET", "HEAD", "OPTIONS")
+
+
+def mcp_schreiben_pruefen(request: Request) -> None:
+    pfad = request.url.path.rstrip("/")
+    if request.method in LESEND:
+        return
+    if any(pfad == p or pfad.startswith(p + "/") for p in MCP_SCHREIBEN_ERLAUBT):
+        return
+    if request.method == "DELETE" and pfad.startswith("/api/v1/auth/token/"):
+        return
+    raise ApiFehler(
+        403,
+        "mcp_nur_ueber_entwurf",
+        "Über MCP wird nur über einen Entwurf geschrieben, den der Nutzer bestätigt (POST /entwuerfe, /sprachnotizen).",
+        {"kanal": "mcp"},
+    )
+
+
 def angemeldeter_benutzer(request: Request, sitzung: Session = Depends(db_sitzung)) -> Angemeldet:
     """FastAPI-Abhängigkeit: angemeldeter Benutzer oder 401 [R-01]."""
     if hasattr(request.state, "angemeldet"):
@@ -102,6 +124,8 @@ def angemeldeter_benutzer(request: Request, sitzung: Session = Depends(db_sitzun
     if benutzer is None or not benutzer.aktiv:
         raise nicht_angemeldet()
     kanal = KANAL_JE_TOKENART[eintrag.art]
+    if kanal == "mcp":
+        mcp_schreiben_pruefen(request)
     kontext_setzen(sitzung, benutzer.id, kanal)  # [T-06]
     eintrag.zuletzt_genutzt_am = jetzt()  # zugangstoken hat keinen Protokoll-Trigger
     sitzung.commit()  # neue Transaktion setzt den Protokoll-Kontext erneut (after_begin)

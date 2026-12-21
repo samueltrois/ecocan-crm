@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { AehnlicheFirma, FreigabeAusgabe } from '../api/typen';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 
 const RECHTE_INNENDIENST = ['firma.lesen_alle', 'firma.anlegen', 'firma.bearbeiten'];
 
@@ -170,5 +170,219 @@ describe('k04: Freigaben von Firmenvorschlägen', () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
     appRendern('/freigaben');
     expect(await screen.findByRole('heading', { name: de.fehler.keineBerechtigung.titel })).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// [K-21] [K-04] Ansprechpartner-Freigaben (person_anlage, person_aenderung)
+
+const RECHTE_INNENDIENST_PERSON = ['firma.lesen_alle', 'firma.anlegen', 'firma.bearbeiten', 'person.freigeben'];
+
+function personVorschlag(extra: Partial<FreigabeAusgabe> = {}): FreigabeAusgabe {
+  return vorschlag(11, '', {
+    typ: 'person_anlage',
+    erforderliches_recht: 'person.freigeben',
+    entwurf_id: 3,
+    bezug_tabelle: 'firma',
+    bezug_id: 5,
+    daten: {
+      anrede: 'Herr',
+      vorname: null,
+      nachname: 'Zettler',
+      funktion: 'Einkaufsleiter',
+      telefon: '+4312345',
+      firma_id: 5,
+      firma_name: 'Testbau Nord GmbH',
+      name: 'Herr Zettler',
+    },
+    ...extra,
+  });
+}
+
+function personAenderung(): FreigabeAusgabe {
+  return vorschlag(12, '', {
+    typ: 'person_aenderung',
+    erforderliches_recht: 'person.freigeben',
+    bezug_tabelle: 'firma',
+    bezug_id: 5,
+    daten: {
+      firma_id: 5,
+      firma_name: 'Testbau Nord GmbH',
+      person_id: 7,
+      beschaeftigung_id: 9,
+      name: 'Frau Altmann',
+      aenderungen: { funktion: 'Geschäftsführerin', bis: '2027-01-31' },
+      vorher: { funktion: 'Einkauf', bis: null },
+    },
+  });
+}
+
+const VORHANDEN = {
+  id: 7,
+  anrede: 'Herr',
+  titel: null,
+  vorname: 'Zeno',
+  nachname: 'Zettler',
+  name: 'Herr Zeno Zettler',
+  mobil: null,
+  notiz: null,
+  beschaeftigungen: [
+    { id: 2, person_id: 7, firma: { id: 9, name: 'Alte Probe AG' }, funktion: null, abteilung: null, telefon: null, email: null, ist_hauptkontakt: false, von: null, bis: null, aktuell: true },
+  ],
+};
+
+function personRouten(
+  protokoll: TestAnfrage[],
+  o: { personen?: unknown[]; entscheiden?: (a: TestAnfrage) => [number, unknown] } = {},
+) {
+  return (a: TestAnfrage): [number, unknown] | undefined => {
+    protokoll.push(a);
+    if (a.pfad === '/freigaben') {
+      const typ = a.parameter.get('typ');
+      const liste = typ === 'person_anlage' ? [personVorschlag()] : typ === 'person_aenderung' ? [personAenderung()] : [vorschlag(1, 'Tipp Firma')];
+      return [200, { eintraege: liste, gesamt: liste.length, seite: 1, pro_seite: 20 }];
+    }
+    if (a.pfad === '/personen') return [200, { eintraege: o.personen ?? [], gesamt: (o.personen ?? []).length, seite: 1, pro_seite: 10 }];
+    if (a.pfad === '/firmen/aehnliche') return [200, { suchbegriff_normalisiert: 'x', treffer: [] }];
+    if (a.pfad === '/freigaben/11/entscheiden' || a.pfad === '/freigaben/12/entscheiden') {
+      if (o.entscheiden) return o.entscheiden(a);
+      const basis = a.pfad.includes('/11/') ? personVorschlag() : personAenderung();
+      const body = a.body as { entscheidung: string };
+      return [
+        200,
+        {
+          ...basis,
+          status: body.entscheidung === 'freigeben' ? 'freigegeben' : 'abgelehnt',
+          ergebnis_tabelle: body.entscheidung === 'freigeben' ? 'beschaeftigung' : null,
+          ergebnis_id: body.entscheidung === 'freigeben' ? 20 : null,
+        },
+      ];
+    }
+    return undefined;
+  };
+}
+
+describe('k04 k21: Freigaben von Ansprechpartnern', () => {
+  it('k04 k21: nur mit person.freigeben startet die Ansicht bei neuen Ansprechpartnern und zeigt den Vorschlag', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(['firma.lesen_alle', 'person.freigeben']), routen: personRouten(protokoll) });
+    appRendern('/freigaben');
+    const karte = within(await screen.findByTestId('freigabe'));
+    expect(karte.getByText('Herr Zettler')).toBeInTheDocument();
+    expect(karte.getByRole('link', { name: 'Testbau Nord GmbH' })).toHaveAttribute('href', '/firmen/5?abschnitt=ansprechpartner');
+    expect(karte.getByText(/Einkaufsleiter/)).toBeInTheDocument();
+    expect(karte.getByText(de.freigaben.person.ausSprachnotiz)).toBeInTheDocument();
+    expect(protokoll.find((a) => a.pfad === '/freigaben')?.parameter.get('typ')).toBe('person_anlage');
+    // keine Firmen-Ähnlichkeitssuche mit dem Personennamen
+    expect(protokoll.some((a) => a.pfad === '/firmen/aehnliche')).toBe(false);
+  });
+
+  it('k04 k21: Freigeben legt den Ansprechpartner an und verlinkt die Ansprechpartner der Firma', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_INNENDIENST_PERSON), routen: personRouten(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    await user.click(await screen.findByRole('radio', { name: de.freigaben.typ.person_anlage }));
+    await screen.findByText('Herr Zettler');
+    await user.click(screen.getByRole('button', { name: de.freigaben.freigeben }));
+    await waitFor(() => expect(protokoll.find((a) => a.pfad === '/freigaben/11/entscheiden')?.body).toEqual({
+      entscheidung: 'freigeben',
+      kommentar: null,
+      aehnliche_bestaetigt: false,
+    }));
+    const meldung = await screen.findByRole('status');
+    expect(meldung).toHaveTextContent('„Herr Zettler“ ist freigegeben und gespeichert.');
+    expect(within(meldung).getByRole('link', { name: de.freigaben.zuDenAnsprechpartnern })).toHaveAttribute(
+      'href',
+      '/firmen/5?abschnitt=ansprechpartner',
+    );
+  });
+
+  it('k04 k21 k07: vorhandene Person wählen sendet person_id (keine zweite Person)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(['person.freigeben']), routen: personRouten(protokoll, { personen: [VORHANDEN] }) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const auswahl = within(await screen.findByTestId('freigabe-personen'));
+    expect(protokoll.find((a) => a.pfad === '/personen')?.parameter.get('suche')).toBe('Zettler');
+    await user.click(auswahl.getByRole('radio', { name: 'Herr Zeno Zettler (derzeit bei Alte Probe AG)' }));
+    await user.click(screen.getByRole('button', { name: de.freigaben.freigeben }));
+    await waitFor(() => expect(protokoll.find((a) => a.pfad === '/freigaben/11/entscheiden')?.body).toMatchObject({
+      entscheidung: 'freigeben',
+      person_id: 7,
+    }));
+  });
+
+  it('k04 k21: 409 ansprechpartner_vorhanden zeigt Hinweis mit Link zur Person, Freigabe bleibt offen', async () => {
+    apiAttrappe({
+      angemeldet: testBenutzer(['person.freigeben']),
+      routen: personRouten([], {
+        entscheiden: () => [409, { code: 'ansprechpartner_vorhanden', meldung: 'x', details: { person_id: 7 } }],
+      }),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    await user.click(await screen.findByRole('button', { name: de.freigaben.freigeben }));
+    const meldung = await screen.findByRole('alert');
+    expect(meldung).toHaveTextContent(de.fehler.api.ansprechpartner_vorhanden);
+    expect(within(meldung).getByRole('link', { name: de.freigaben.person.vorhandeneOeffnen })).toHaveAttribute('href', '/personen/7');
+    expect(screen.getByRole('button', { name: de.freigaben.ablehnen })).toBeEnabled();
+  });
+
+  it('k04 k21: Änderung zeigt bisher/neu, 409 beschaeftigung_beendet wird gemeldet', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(['person.freigeben']),
+      routen: personRouten(protokoll, { entscheiden: () => [409, { code: 'beschaeftigung_beendet', meldung: 'x', details: null }] }),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    await user.click(await screen.findByRole('radio', { name: de.freigaben.typ.person_aenderung }));
+    const tabelle = within(await screen.findByTestId('freigabe-aenderungen'));
+    expect(tabelle.getByText('Einkauf')).toBeInTheDocument();
+    expect(tabelle.getByText('Geschäftsführerin')).toBeInTheDocument();
+    expect(tabelle.getByText('31.01.2027')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Frau Altmann' })).toHaveAttribute('href', '/personen/7');
+    await user.click(screen.getByRole('button', { name: de.freigaben.freigeben }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(de.fehler.api.beschaeftigung_beendet);
+    expect(protokoll.find((a) => a.pfad === '/freigaben/12/entscheiden')?.body).toEqual({
+      entscheidung: 'freigeben',
+      kommentar: null,
+      aehnliche_bestaetigt: false,
+    });
+  });
+
+  it('k04 k21: Ablehnen eines Ansprechpartner-Vorschlags', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(['person.freigeben']), routen: personRouten(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    await user.type(await screen.findByLabelText(de.freigaben.kommentar), 'Schon bekannt');
+    await user.click(screen.getByRole('button', { name: de.freigaben.ablehnen }));
+    await waitFor(() =>
+      expect(protokoll.find((a) => a.pfad === '/freigaben/11/entscheiden')?.body).toMatchObject({ entscheidung: 'ablehnen', kommentar: 'Schon bekannt' }),
+    );
+  });
+
+  it('k04 k21: ohne person.freigeben keine Entscheidung über Ansprechpartner', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(['firma.lesen_alle', 'firma.anlegen']), routen: personRouten([]) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    await screen.findByText('Tipp Firma');
+    await user.click(screen.getByRole('radio', { name: de.freigaben.typ.person_anlage }));
+    await screen.findByText('Herr Zettler');
+    expect(screen.queryByRole('button', { name: de.freigaben.freigeben })).not.toBeInTheDocument();
+    expect(screen.getByText(de.freigaben.person.wartet)).toBeInTheDocument();
+  });
+});
+
+describe('k04 t01: Freigaben am Handy', () => {
+  it('k04 k21 t01: am Handy (375 px) sind Typ-Auswahl und Entscheidungsknöpfe bedienbar', async () => {
+    bildschirmSetzen('handy');
+    apiAttrappe({ angemeldet: testBenutzer(['person.freigeben']), routen: personRouten([]) });
+    appRendern('/freigaben');
+    expect(await screen.findByRole('button', { name: de.freigaben.freigeben })).toBeVisible();
+    expect(screen.getByRole('radio', { name: de.freigaben.typ.person_aenderung })).toBeInTheDocument();
+    expect(screen.getByTestId('untere-navigation')).toBeInTheDocument();
   });
 });

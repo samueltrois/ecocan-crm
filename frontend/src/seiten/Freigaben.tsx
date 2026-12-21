@@ -1,8 +1,10 @@
 // [K-04] Freigaben: offene Firmenvorschläge freigeben oder ablehnen (mit Kommentar).
 // Beim Freigeben gelten dieselben Prüfungen wie beim Anlegen: [K-02] harte Sperre, [K-03] ähnliche
 // Firmen müssen von der entscheidenden Person ausdrücklich bestätigt werden.
+// [K-21] [K-04] Ansprechpartner aus Sprachnotiz/MCP: person_anlage und person_aenderung (FreigabePerson.tsx).
 import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, Loader, SegmentedControl, Stack, Text, Textarea } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -17,27 +19,11 @@ import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
+import { HANDY_MEDIA_QUERY } from '../layout/navigation';
+import { PersonFreigabeKarte } from './FreigabePerson';
+import { STATUS_SCHLUESSEL, Zeile } from '../komponenten/FreigabeTeile';
 
 const PRO_SEITE = 20;
-
-const STATUS_SCHLUESSEL: Readonly<Record<FreigabeStatus, string>> = {
-  offen: 'freigaben.status.offen',
-  freigegeben: 'freigaben.status.freigegeben',
-  abgelehnt: 'freigaben.status.abgelehnt',
-  zurueckgezogen: 'freigaben.status.zurueckgezogen',
-};
-
-function Zeile({ label, wert }: { label: string; wert: string | null | undefined }) {
-  if (!wert) return null;
-  return (
-    <Text size="sm">
-      <Text span c="dimmed">
-        {label}:
-      </Text>{' '}
-      {wert}
-    </Text>
-  );
-}
 
 function Entscheidung({
   freigabe,
@@ -142,7 +128,7 @@ function Entscheidung({
   );
 }
 
-function FreigabeKarte({
+function FirmaFreigabeKarte({
   f,
   fertig,
   veraltet,
@@ -205,22 +191,54 @@ function FreigabeKarte({
   );
 }
 
+/** Typen, die diese Ansicht anzeigt; Standard = erster Typ, den die Person entscheiden darf. */
+const TYPEN = [
+  { typ: 'firma_anlage', recht: 'firma.anlegen', schluessel: 'freigaben.typ.firma_anlage', hinweis: 'freigaben.hinweis' },
+  { typ: 'person_anlage', recht: 'person.freigeben', schluessel: 'freigaben.typ.person_anlage', hinweis: 'freigaben.hinweisPerson' },
+  { typ: 'person_aenderung', recht: 'person.freigeben', schluessel: 'freigaben.typ.person_aenderung', hinweis: 'freigaben.hinweisPerson' },
+] as const;
+
+function FreigabeKarte(props: { f: FreigabeAusgabe; fertig: (f: FreigabeAusgabe) => void; veraltet: () => void }) {
+  return props.f.typ === 'person_anlage' || props.f.typ === 'person_aenderung' ? (
+    <PersonFreigabeKarte {...props} />
+  ) : (
+    <FirmaFreigabeKarte {...props} />
+  );
+}
+
 export function Freigaben() {
   const { t } = useTranslation();
+  const { hatEinesDerRechte } = useAuth();
+  const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
+  const [typ, setTyp] = useState<string>(() => (TYPEN.find((x) => hatEinesDerRechte([x.recht])) ?? TYPEN[0]).typ);
+  const typInfo = TYPEN.find((x) => x.typ === typ) ?? TYPEN[0];
   const [status, setStatus] = useState<FreigabeStatus>('offen');
   const [seite, setSeite] = useState(1);
   const [meldung, setMeldung] = useState<FreigabeAusgabe | null>(null);
   const [veraltetHinweis, setVeraltetHinweis] = useState(false);
-  const liste = useAnfrage(`freigaben|${status}|${seite}`, (signal) =>
-    freigabenLaden({ status, typ: 'firma_anlage', seite, pro_seite: PRO_SEITE }, signal),
+  const liste = useAnfrage(`freigaben|${typ}|${status}|${seite}`, (signal) =>
+    freigabenLaden({ status, typ, seite, pro_seite: PRO_SEITE }, signal),
   );
   const eintraege = liste.daten?.eintraege ?? [];
 
   return (
     <Stack gap="md" data-ansicht="freigaben">
       <Seitenkopf titel={t('ansichten.freigaben.titel')} />
+      <SegmentedControl
+        value={typ}
+        onChange={(v) => {
+          setTyp(v);
+          setSeite(1);
+          setMeldung(null);
+        }}
+        data={TYPEN.map((x) => ({ value: x.typ, label: t(x.schluessel) }))}
+        aria-label={t('freigaben.typFilter')}
+        maw={640}
+        fullWidth
+        orientation={istHandy ? 'vertical' : 'horizontal'}
+      />
       <Text size="sm" c="dimmed">
-        {t('freigaben.hinweis')}
+        {t(typInfo.hinweis)}
       </Text>
       <SegmentedControl
         value={status}
@@ -239,11 +257,18 @@ export function Freigaben() {
       {meldung && (
         <Alert color="green" variant="light" role="status" withCloseButton onClose={() => setMeldung(null)}>
           {meldung.status === 'freigegeben'
-            ? t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
+            ? meldung.ergebnis_tabelle === 'beschaeftigung'
+              ? t('freigaben.personFreigegeben', { name: String(meldung.daten.name ?? '') })
+              : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
             : t('freigaben.wurdeAbgelehnt', { name: String(meldung.daten.name ?? '') })}{' '}
-          {meldung.status === 'freigegeben' && meldung.ergebnis_id !== null && (
+          {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'firma' && meldung.ergebnis_id !== null && (
             <Anchor component={Link} to={`/firmen/${meldung.ergebnis_id}`}>
               {t('freigaben.zurFirma')}
+            </Anchor>
+          )}
+          {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'beschaeftigung' && typeof meldung.daten.firma_id === 'number' && (
+            <Anchor component={Link} to={`/firmen/${meldung.daten.firma_id}?abschnitt=ansprechpartner`}>
+              {t('freigaben.zuDenAnsprechpartnern')}
             </Anchor>
           )}
         </Alert>

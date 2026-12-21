@@ -427,7 +427,31 @@
     "ablehnen": "Ablehnen",
     "zurFirma": "Zur angelegten Firma",
     "wurdeFreigegeben": "„{{name}}“ ist freigegeben und angelegt.",
-    "wurdeAbgelehnt": "„{{name}}“ ist abgelehnt."
+    "wurdeAbgelehnt": "„{{name}}“ ist abgelehnt.",
+    "hinweisPerson": "Neue und geänderte Ansprechpartner aus Sprachnotizen und Claude. Erst nach der Freigabe werden sie gespeichert.",
+    "typFilter": "Art der Freigaben",
+    "typ": {
+      "firma_anlage": "Firmen",
+      "person_anlage": "Neue Ansprechpartner",
+      "person_aenderung": "Geänderte Ansprechpartner"
+    },
+    "zuDenAnsprechpartnern": "Zu den Ansprechpartnern der Firma",
+    "personFreigegeben": "„{{name}}“ ist freigegeben und gespeichert.",
+    "person": {
+      "bei": "bei",
+      "ausSprachnotiz": "Aus Sprachnotiz oder Claude",
+      "vorhandene": "Gibt es die Person schon?",
+      "vorhandeneHinweis": "Wählen Sie eine vorhandene Person, wenn es dieselbe ist (z. B. nach einem Firmenwechsel). Dann wird keine zweite Person angelegt.",
+      "neuAnlegen": "Nein, neue Person anlegen",
+      "personBei": "{{name}} (derzeit bei {{firmen}})",
+      "vorhandeneOeffnen": "Vorhandene Person öffnen",
+      "feld": "Angabe",
+      "bisher": "Bisher",
+      "neu": "Neu",
+      "bis": "Tätigkeit endet am",
+      "notiz": "Notiz zur Person (wird angehängt)",
+      "wartet": "Wartet auf die Freigabe durch den Innendienst."
+    }
   },
   "konzerne": {
     "anlegen": "Konzern anlegen",

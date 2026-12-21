@@ -57,6 +57,11 @@ HINWEISE = {
     "model_attributes_type": "Hier wird ein Objekt erwartet.",
     "list_type": "Hier wird eine Liste erwartet.",
     "value_error": "Der Wert ist ungültig.",
+    "extra_forbidden": "Dieses Feld ist hier nicht erlaubt.",
+    "date_from_datetime_parsing": "Hier wird ein Datum erwartet (JJJJ-MM-TT).",
+    "date_parsing": "Hier wird ein Datum erwartet (JJJJ-MM-TT).",
+    "datetime_parsing": "Hier wird ein Zeitpunkt erwartet (ISO 8601).",
+    "datetime_from_date_parsing": "Hier wird ein Zeitpunkt erwartet (ISO 8601).",
 }
 
 

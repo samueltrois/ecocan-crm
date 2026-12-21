@@ -98,3 +98,33 @@ def person_holen(sitzung: Session, angemeldet: Angemeldet, person_id: int) -> Pe
     if person is None:
         raise ApiFehler(404, "nicht_gefunden", "Die Person wurde nicht gefunden.", {"person_id": person_id})
     return person
+
+
+def projekt_sichtbar(angemeldet: Angemeldet, projekt_id_spalte) -> ColumnElement[bool]:
+    """Projekte [R-02]: sichtbar, wenn die Person verantwortlich ist, eine Provision hat oder eine
+    beteiligte Firma sehen darf."""
+    if sieht_alle(angemeldet):
+        return true()
+    me = angemeldet.benutzer.id
+    p = projekt_t.alias("p_sicht")
+    eigene = select(p.c.id).where(
+        or_(
+            p.c.verantwortlich_id == me,
+            exists(select(provision_t.c.id).where(provision_t.c.projekt_id == p.c.id, provision_t.c.benutzer_id == me)),
+            exists(
+                select(beteiligung_t.c.id).where(
+                    beteiligung_t.c.projekt_id == p.c.id, beteiligung_t.c.firma_id.in_(eigene_firmen_ids(me))
+                )
+            ),
+        )
+    )
+    return projekt_id_spalte.in_(eigene.scalar_subquery())
+
+
+def projekt_pruefen(sitzung: Session, angemeldet: Angemeldet, projekt_id: int) -> None:
+    """404, wenn es das Projekt nicht gibt oder es nicht sichtbar ist [R-02]."""
+    gefunden = sitzung.scalar(
+        select(projekt_t.c.id).where(projekt_t.c.id == projekt_id, projekt_sichtbar(angemeldet, projekt_t.c.id))
+    )
+    if gefunden is None:
+        raise ApiFehler(404, "nicht_gefunden", "Das Projekt wurde nicht gefunden.", {"projekt_id": projekt_id})

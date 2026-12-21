@@ -62,7 +62,9 @@ export function FirmaAnlegen() {
   );
   // Prüfung läuft, solange die Eingabe noch nicht entprellt oder die Antwort noch offen ist.
   const pruefungLaeuft = name.length >= MIN_ZEICHEN && (nameEntprellt !== name || aehnliche.laden);
-  const liveTreffer = pruefbar && nameEntprellt === name ? (aehnliche.daten?.treffer ?? []) : [];
+  // Bei einem Fehler der Prüfung keine alten Treffer zeigen; der Server prüft beim Speichern erneut (409).
+  const liveTreffer =
+    pruefbar && nameEntprellt === name && !aehnliche.fehler ? (aehnliche.daten?.treffer ?? []) : [];
   const treffer = liveTreffer.length > 0 ? liveTreffer : serverTreffer?.name === name ? serverTreffer.treffer : [];
   const bestaetigt = bestaetigtFuer === name && name !== '';
   const brauchtBestaetigung = treffer.length > 0;
@@ -151,6 +153,10 @@ export function FirmaAnlegen() {
                 <Loader size="xs" />
                 <Text size="sm">{t('firmaAnlegen.aehnlichePruefung')}</Text>
               </Group>
+            ) : aehnliche.fehler && treffer.length === 0 ? (
+              <Fehlerhinweis fehler={aehnliche.fehler}>
+                <Text size="sm">{t('firmaAnlegen.aehnlicheFehler')}</Text>
+              </Fehlerhinweis>
             ) : treffer.length === 0 ? (
               <Text size="sm" c="green.8">
                 {t('firmaAnlegen.keineAehnlichen')}

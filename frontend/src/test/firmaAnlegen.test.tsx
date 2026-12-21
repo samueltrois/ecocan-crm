@@ -145,6 +145,20 @@ describe('k03: ähnliche Firmen beim Tippen', () => {
     expect(posts(protokoll)[1]?.body).toMatchObject({ aehnliche_bestaetigt: true });
   });
 
+  it('k03: schlägt die Ähnlichkeitsprüfung fehl, steht das da (nicht „keine ähnlichen“)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_INNENDIENST),
+      routen: (a) =>
+        a.pfad === '/firmen/aehnliche' ? [500, { code: 'serverfehler', meldung: 'x', details: null }] : routen(protokoll)(a),
+    });
+    const user = userEvent.setup();
+    appRendern('/firmen/neu');
+    await pflichtfelderAusfuellen(user, 'Muster');
+    expect(await screen.findByText(de.firmaAnlegen.aehnlicheFehler)).toBeInTheDocument();
+    expect(screen.queryByText(de.firmaAnlegen.keineAehnlichen)).not.toBeInTheDocument();
+  });
+
   it('k08: ohne Status und nächsten Kontakt wird nicht gesendet', async () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_INNENDIENST), routen: routen(protokoll) });

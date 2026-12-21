@@ -103,6 +103,7 @@ export function FirmaDetail() {
       )}
 
       <Tabs
+        key={f.id}
         value={abschnitt}
         onChange={(wert) => {
           const neu = new URLSearchParams(suchParameter);

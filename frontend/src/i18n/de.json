@@ -321,7 +321,8 @@
     "sperreHinweis": "Bereits vorhanden:",
     "feldPruefen": "Bitte prüfen",
     "speichern": "Firma anlegen",
-    "vorschlagSenden": "Vorschlag einreichen"
+    "vorschlagSenden": "Vorschlag einreichen",
+    "aehnlicheFehler": "Die Suche nach ähnlichen Firmen ist gerade nicht möglich. Beim Speichern prüft der Server erneut."
   },
   "firmaDetail": {
     "zurListe": "Zur Firmenliste",

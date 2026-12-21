@@ -57,7 +57,7 @@ function Entscheidung({
   const [sendet, setSendet] = useState<'freigeben' | 'ablehnen' | null>(null);
   const aehnliche = useAnfrage(name.length >= 2 ? `aehnliche|${name}` : null, (signal) => aehnlicheFirmen(name, signal));
 
-  const treffer = serverTreffer.length > 0 ? serverTreffer : (aehnliche.daten?.treffer ?? []);
+  const treffer = serverTreffer.length > 0 ? serverTreffer : aehnliche.fehler ? [] : (aehnliche.daten?.treffer ?? []);
   const code = fehlerCode(fehler);
   const sperre = code?.startsWith('dublette_') ? trefferAusDetails(fehlerDetails(fehler)) : [];
 
@@ -89,6 +89,11 @@ function Entscheidung({
   return (
     <Stack gap="xs">
       {aehnliche.laden && <Loader size="xs" />}
+      {aehnliche.fehler !== null && serverTreffer.length === 0 && (
+        <Fehlerhinweis fehler={aehnliche.fehler}>
+          <Text size="sm">{t('firmaAnlegen.aehnlicheFehler')}</Text>
+        </Fehlerhinweis>
+      )}
       {treffer.length > 0 && (
         <Stack gap={4} data-testid="freigabe-aehnliche">
           <Text size="sm" fw={600} c="orange.8">

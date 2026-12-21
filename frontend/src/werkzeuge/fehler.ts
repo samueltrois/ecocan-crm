@@ -52,6 +52,27 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   entwurf_leer: 'fehler.api.entwurf_leer',
   ki_nicht_konfiguriert: 'fehler.api.ki_nicht_konfiguriert',
   transkription_nicht_konfiguriert: 'fehler.api.transkription_nicht_konfiguriert',
+  // Block K, Prio 2 [K-14] bis [K-20]
+  email_fehlt: 'fehler.api.email_fehlt',
+  nicht_verbunden: 'fehler.api.nicht_verbunden',
+  m365_nicht_konfiguriert: 'fehler.api.m365_nicht_konfiguriert',
+  kein_text: 'fehler.api.kein_text',
+  nummer_ungueltig: 'fehler.api.nummer_ungueltig',
+  nur_im_testmodus: 'fehler.api.nur_im_testmodus',
+  telefon_nicht_konfiguriert: 'fehler.api.telefon_nicht_konfiguriert',
+  uid_pruefung_passt_nicht: 'fehler.api.uid_pruefung_passt_nicht',
+  vies_nicht_konfiguriert: 'fehler.api.vies_nicht_konfiguriert',
+  recherche_nicht_konfiguriert: 'fehler.api.recherche_nicht_konfiguriert',
+  lead_verworfen: 'fehler.api.lead_verworfen',
+  freigabe_offen: 'fehler.api.freigabe_offen',
+  umwandlung_ungueltig: 'fehler.api.umwandlung_ungueltig',
+  platzhalter_unbekannt: 'fehler.api.platzhalter_unbekannt',
+  vorlage_unbekannt: 'fehler.api.vorlage_unbekannt',
+  mailing_nicht_offen: 'fehler.api.mailing_nicht_offen',
+  mailversand_nicht_konfiguriert: 'fehler.api.mailversand_nicht_konfiguriert',
+  stopp_doppelt: 'fehler.api.stopp_doppelt',
+  geo_nicht_konfiguriert: 'fehler.api.geo_nicht_konfiguriert',
+  routing_nicht_konfiguriert: 'fehler.api.routing_nicht_konfiguriert',
 };
 
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */

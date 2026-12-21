@@ -6,6 +6,7 @@ import { IconDots, IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/kontext';
+import { TestmodusBand } from '../komponenten/Testmodus';
 import { AuswahlProvider } from '../werkzeuge/AuswahlProvider';
 import { aktiverPfad, HANDY_MEDIA_QUERY, navigationsSchluessel, sichtbareAnsichten } from './navigation';
 import { Benachrichtigungen } from './Benachrichtigungen';
@@ -100,6 +101,7 @@ export function Hauptlayout() {
         )}
 
         <AppShell.Main pb={istHandy ? FUSS_HOEHE + 80 : undefined}>
+          <TestmodusBand />
           <Outlet />
         </AppShell.Main>
 

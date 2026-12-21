@@ -186,7 +186,27 @@
       "firma_fehlt": "Es ist keine Firma gewählt. Bitte zuerst die Firma auswählen.",
       "entwurf_leer": "Es ist nichts zum Speichern ausgewählt.",
       "ki_nicht_konfiguriert": "Die Auswertung ist noch nicht eingerichtet. Bitte die Verwaltung informieren.",
-      "transkription_nicht_konfiguriert": "Die Umwandlung von Sprache in Text ist noch nicht eingerichtet. Bitte den Text eintippen."
+      "transkription_nicht_konfiguriert": "Die Umwandlung von Sprache in Text ist noch nicht eingerichtet. Bitte den Text eintippen.",
+      "email_fehlt": "Für Ihr Benutzerkonto ist keine E-Mail-Adresse hinterlegt. Bitte die Verwaltung informieren.",
+      "nicht_verbunden": "Ihr Postfach ist nicht verbunden.",
+      "m365_nicht_konfiguriert": "Die Anbindung an Outlook ist noch nicht eingerichtet. Bitte die Verwaltung informieren.",
+      "kein_text": "Der Eintrag hat keinen Text zum Zusammenfassen.",
+      "nummer_ungueltig": "Die Telefonnummer ist ungültig.",
+      "nur_im_testmodus": "Das geht nur im Testmodus der Telefonie.",
+      "telefon_nicht_konfiguriert": "Die Telefonanlage ist noch nicht eingerichtet. Bitte die Verwaltung informieren.",
+      "uid_pruefung_passt_nicht": "Die UID wurde nach der Prüfung geändert. Bitte die UID erneut prüfen lassen oder die Recherche wiederholen.",
+      "vies_nicht_konfiguriert": "Die EU-Prüfung der UID (VIES) ist noch nicht eingerichtet.",
+      "recherche_nicht_konfiguriert": "Die Recherche im Internet ist noch nicht eingerichtet.",
+      "lead_verworfen": "Der Lead ist verworfen und kann nicht umgewandelt werden.",
+      "freigabe_offen": "Für diesen Lead wartet schon ein Vorschlag auf die Freigabe.",
+      "umwandlung_ungueltig": "Bitte entweder eine vorhandene Firma wählen oder eine neue Firma angeben.",
+      "platzhalter_unbekannt": "Der Text enthält unbekannte Platzhalter.",
+      "vorlage_unbekannt": "Die gewählte Textvorlage gibt es nicht.",
+      "mailing_nicht_offen": "Das Mailing ist schon versendet oder abgebrochen.",
+      "mailversand_nicht_konfiguriert": "Der Mailversand ist noch nicht eingerichtet. Bitte die Verwaltung informieren.",
+      "stopp_doppelt": "Eine Firma ist doppelt in der Tour.",
+      "geo_nicht_konfiguriert": "Die Geokodierung (Adresse zu Koordinaten) ist noch nicht eingerichtet.",
+      "routing_nicht_konfiguriert": "Die Routenplanung ist noch nicht eingerichtet."
     }
   },
   "ansichten": {
@@ -436,7 +456,8 @@
       "stammdaten": "Stammdaten",
       "ansprechpartner": "Ansprechpartner",
       "verlauf": "Verlauf",
-      "dokumente": "Dokumente"
+      "dokumente": "Dokumente",
+      "emails": "E-Mails"
     }
   },
   "ansprechpartner": {
@@ -481,7 +502,14 @@
     "speichern": "Notiz speichern",
     "leer": "Noch keine Einträge im Verlauf.",
     "von": "erfasst von {{kuerzel}}",
-    "mit": "mit {{name}}"
+    "mit": "mit {{name}}",
+    "zusammenfassen": "Zusammenfassen",
+    "neuZusammenfassen": "Neu zusammenfassen",
+    "kiZusammenfassung": "KI-Zusammenfassung",
+    "telefonnotiz": "Telefonnotiz zum Anruf",
+    "quelle": {
+      "outlook": "aus Outlook"
+    }
   },
   "dokumente": {
     "datei": "Datei",
@@ -638,6 +666,43 @@
       "mindestmarge": "Mindestmarge",
       "ki_angebot": "KI-Angebot",
       "sonstige": "Freigabe"
+    }
+  },
+  "testmodus": {
+    "kurz": "Testmodus",
+    "band": "Testmodus: {{dienste}} arbeiten mit Beispieldaten, ohne Verbindung nach außen.",
+    "dienst": {
+      "email": "E-Mail (Outlook)",
+      "geo": "Geokodierung",
+      "routing": "Routenplanung"
+    }
+  },
+  "emails": {
+    "eingehend": "Empfangen",
+    "ausgehend": "Gesendet",
+    "richtung": "Richtung",
+    "herkunftCrm": "aus dem CRM",
+    "herkunftOutlook": "aus Outlook",
+    "von": "Von {{adresse}}",
+    "an": "An {{adressen}}",
+    "firmen": "Zugeordnet:",
+    "ohneBetreff": "(ohne Betreff)",
+    "detailTitel": "E-Mail",
+    "oeffnen": "E-Mail „{{betreff}}“ öffnen",
+    "anzeigen": "Mail anzeigen",
+    "leer": "Keine E-Mails zu dieser Firma.",
+    "ablage": {
+      "nur_crm": "Abgelegt werden nur Mails, die zu einer aus dem CRM gesendeten Mail gehören (Antworten).",
+      "alle": "Abgelegt werden alle Mails mit Firmen, die im CRM bekannt sind."
+    },
+    "postfach": {
+      "titel": "Mein Outlook-Postfach",
+      "verbunden": "Verbunden mit {{konto}} seit {{zeitpunkt}}. Abgleich alle 10 Minuten.",
+      "nichtVerbunden": "Ihr Postfach ist nicht verbunden.",
+      "verbinden": "Outlook verbinden",
+      "trennen": "Trennen",
+      "abgleichen": "Jetzt abgleichen",
+      "ergebnis": "Abgleich fertig: {{neu}} neu, {{doppelt}} schon vorhanden, {{nichtZugeordnet}} ohne bekannte Firma, {{nichtAusCrm}} nicht aus dem CRM."
     }
   }
 }

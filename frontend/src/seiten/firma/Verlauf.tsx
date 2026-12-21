@@ -1,10 +1,17 @@
 // [K-10] Kontaktverlauf je Firma (neueste zuerst) mit manuellen Notizen (POST /verlauf).
 // [K-07] Einträge früherer Ansprechpartner bleiben hier sichtbar.
-import { Badge, Button, Card, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+// [K-15] „Zusammenfassen“ (POST /verlauf/{id}/zusammenfassen) zeigt die KI-Zusammenfassung; sensible Angaben
+//        entfernt der Server, angezeigt wird nur die Kategorie. [K-14] Mails im Verlauf öffnen den Mailtext.
+// [K-17] Telefonnotizen sind mit dem Anruf verknüpft.
+import { Alert, Badge, Button, Card, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { IconMail, IconPhoneCall, IconSparkles } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ansprechpartnerLaden, verlaufAnlegen, verlaufLaden } from '../../api/crm';
-import type { FirmaAusgabe } from '../../api/typen';
+import { verlaufZusammenfassen } from '../../api/prio2';
+import type { EntferntHinweis, FirmaAusgabe, VerlaufAusgabe } from '../../api/typen';
+import { EmailDialog } from '../../komponenten/EmailAnzeige';
+import { Entfernt } from '../../sprachnotiz/SprachnotizDialog';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
@@ -104,18 +111,117 @@ function NeueNotiz({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void 
   );
 }
 
-export function VerlaufAbschnitt({ firma }: { firma: FirmaAusgabe }) {
+function VerlaufEintrag({
+  v,
+  darfZusammenfassen,
+  mailOeffnen,
+}: {
+  v: VerlaufAusgabe;
+  darfZusammenfassen: boolean;
+  mailOeffnen: (id: number) => void;
+}) {
   const { t, i18n } = useTranslation();
+  const [eintrag, setEintrag] = useState(v);
+  const [entfernt, setEntfernt] = useState<EntferntHinweis[]>([]);
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [laeuft, setLaeuft] = useState(false);
+
+  async function zusammenfassen() {
+    setLaeuft(true);
+    setFehler(null);
+    try {
+      const neu = await verlaufZusammenfassen(eintrag.id);
+      setEintrag(neu);
+      setEntfernt(neu.entfernt ?? []);
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  return (
+    <Card withBorder padding="sm" radius="md" data-testid="verlauf-eintrag" data-verlauf-id={eintrag.id}>
+      <Stack gap={4}>
+        <Group gap="xs" wrap="wrap">
+          <Badge variant="light" size="sm">
+            {eintrag.art.bezeichnung}
+          </Badge>
+          <Text size="sm" c="dimmed">
+            {zeitpunktAnzeigen(eintrag.zeitpunkt, i18n.language)}
+          </Text>
+          {eintrag.erfasst_von && (
+            <Text size="sm" c="dimmed">
+              {t('verlauf.von', { kuerzel: eintrag.erfasst_von.kuerzel })}
+            </Text>
+          )}
+          {eintrag.person && <Text size="sm">{t('verlauf.mit', { name: eintrag.person.name })}</Text>}
+          {eintrag.anruf_id != null && (
+            <Badge variant="outline" color="gray" size="sm" leftSection={<IconPhoneCall size={12} />} data-testid="verlauf-anruf">
+              {t('verlauf.telefonnotiz')}
+            </Badge>
+          )}
+        </Group>
+        {eintrag.betreff && <Text fw={600}>{eintrag.betreff}</Text>}
+        {eintrag.text && (
+          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+            {eintrag.text}
+          </Text>
+        )}
+        {eintrag.ki_zusammenfassung && (
+          <Alert
+            color="violet"
+            variant="light"
+            icon={<IconSparkles size={16} />}
+            title={t('verlauf.kiZusammenfassung')}
+            data-testid="ki-zusammenfassung"
+            p="xs"
+          >
+            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+              {eintrag.ki_zusammenfassung}
+            </Text>
+          </Alert>
+        )}
+        <Entfernt entfernt={entfernt} testId="verlauf-entfernt" />
+        <Fehlerhinweis fehler={fehler} />
+        {(eintrag.email_nachricht_id != null || darfZusammenfassen) && (
+          <Group gap="xs" wrap="wrap">
+            {eintrag.email_nachricht_id != null && (
+              <Button
+                size="xs"
+                variant="default"
+                leftSection={<IconMail size={14} />}
+                onClick={() => mailOeffnen(eintrag.email_nachricht_id as number)}
+              >
+                {t('emails.anzeigen')}
+              </Button>
+            )}
+            {darfZusammenfassen && (
+              <Button size="xs" variant="light" leftSection={<IconSparkles size={14} />} onClick={() => void zusammenfassen()} loading={laeuft}>
+                {eintrag.ki_zusammenfassung ? t('verlauf.neuZusammenfassen') : t('verlauf.zusammenfassen')}
+              </Button>
+            )}
+          </Group>
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
+export function VerlaufAbschnitt({ firma }: { firma: FirmaAusgabe }) {
+  const { t } = useTranslation();
   const { hatEinesDerRechte } = useAuth();
   const [seite, setSeite] = useState(1);
+  const [mail, setMail] = useState<number | null>(null);
   const liste = useAnfrage(`verlauf|${firma.id}|${seite}`, (signal) =>
     verlaufLaden(firma.id, { seite, pro_seite: PRO_SEITE }, signal),
   );
   const eintraege = liste.daten?.eintraege ?? [];
+  const darfBearbeiten = hatEinesDerRechte(['firma.bearbeiten']);
 
   return (
     <Stack gap="md">
-      {hatEinesDerRechte(['firma.bearbeiten']) && (
+      {darfBearbeiten && (
         <NeueNotiz
           firma={firma}
           fertig={() => {
@@ -129,35 +235,11 @@ export function VerlaufAbschnitt({ firma }: { firma: FirmaAusgabe }) {
       {liste.daten && eintraege.length === 0 && <Text c="dimmed">{t('verlauf.leer')}</Text>}
       <Stack gap="xs" data-testid="verlauf-liste">
         {eintraege.map((v) => (
-          <Card key={v.id} withBorder padding="sm" radius="md" data-testid="verlauf-eintrag">
-            <Stack gap={4}>
-              <Group gap="xs" wrap="wrap">
-                <Badge variant="light" size="sm">
-                  {v.art.bezeichnung}
-                </Badge>
-                <Text size="sm" c="dimmed">
-                  {zeitpunktAnzeigen(v.zeitpunkt, i18n.language)}
-                </Text>
-                {v.erfasst_von && (
-                  <Text size="sm" c="dimmed">
-                    {t('verlauf.von', { kuerzel: v.erfasst_von.kuerzel })}
-                  </Text>
-                )}
-                {v.person && (
-                  <Text size="sm">{t('verlauf.mit', { name: v.person.name })}</Text>
-                )}
-              </Group>
-              {v.betreff && <Text fw={600}>{v.betreff}</Text>}
-              {v.text && (
-                <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-                  {v.text}
-                </Text>
-              )}
-            </Stack>
-          </Card>
+          <VerlaufEintrag key={`${v.id}|${v.geaendert_am ?? ''}`} v={v} darfZusammenfassen={darfBearbeiten} mailOeffnen={setMail} />
         ))}
       </Stack>
       {liste.daten && <Seitenblaettern gesamt={liste.daten.gesamt} seite={seite} proSeite={PRO_SEITE} aendern={setSeite} />}
+      <EmailDialog id={mail} schliessen={() => setMail(null)} />
     </Stack>
   );
 }

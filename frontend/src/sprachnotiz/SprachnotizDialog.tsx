@@ -49,11 +49,11 @@ const KATEGORIE_SCHLUESSEL: Readonly<Record<string, string>> = {
 /** Fehler, nach denen der Entwurf nicht mehr bestätigt werden kann -> neu beginnen. */
 const ENTWURF_VORBEI = new Set(['entwurf_abgelaufen', 'entwurf_nicht_offen']);
 
-function Entfernt({ entfernt }: { entfernt: EntferntHinweis[] }) {
+export function Entfernt({ entfernt, testId = 'sprachnotiz-entfernt' }: { entfernt: EntferntHinweis[]; testId?: string }) {
   const { t } = useTranslation();
   if (entfernt.length === 0) return null;
   return (
-    <Alert color="grape" variant="light" role="note" icon={<IconShieldLock size={18} />} data-testid="sprachnotiz-entfernt" title={t('sprachnotiz.entferntTitel')}>
+    <Alert color="grape" variant="light" role="note" icon={<IconShieldLock size={18} />} data-testid={testId} title={t('sprachnotiz.entferntTitel')}>
       <List size="sm" spacing={2}>
         {entfernt.map((e) => (
           <List.Item key={e.kategorie}>

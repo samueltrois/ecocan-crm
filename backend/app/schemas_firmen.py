@@ -1,0 +1,210 @@
+"""Pydantic-Schemas für Firmen, Konzerne, Freigaben und Auswahllisten [K-01] bis [K-04] [K-06] [K-08] [K-11] [K-12] [R-02] [R-03]."""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Generic, Literal, TypeVar
+
+from pydantic import BaseModel, Field, model_validator
+
+E164 = r"^\+[1-9][0-9]{4,14}$"
+T = TypeVar("T")
+
+
+class Seite(BaseModel, Generic[T]):
+    """Einheitlicher Umschlag für Listen mit Seitenblättern (?seite=&pro_seite=)."""
+
+    eintraege: list[T]
+    gesamt: int = Field(description="Anzahl aller Treffer über alle Seiten")
+    seite: int
+    pro_seite: int
+
+
+class WertKurz(BaseModel):
+    code: str
+    bezeichnung: str
+
+
+class BenutzerKurz(BaseModel):
+    id: int
+    kuerzel: str
+    name: str
+
+
+class KonzernKurz(BaseModel):
+    id: int
+    name: str
+
+
+# ---------------------------------------------------------------- Auswahllisten [R-03] [T-04]
+
+
+class AuswahlwertAusgabe(BaseModel):
+    id: int
+    code: str
+    bezeichnung: str
+    uebersetzungen: dict
+    sortierung: int
+    aktiv: bool
+    system: bool
+    merkmale: dict
+
+
+class AuswahllisteAusgabe(BaseModel):
+    code: str
+    bezeichnung: str
+    erweiterbar: bool
+    system: bool
+    werte: list[AuswahlwertAusgabe]
+
+
+# ---------------------------------------------------------------- Firmen
+
+
+class _FirmaFelder(BaseModel):
+    ist_gemeinde: bool | None = Field(default=None, description="[K-02] Gemeinde: ohne Nummer gilt Name + PLZ als eindeutig")
+    uid: str | None = Field(default=None, description="[K-02] UID, z. B. 'ATU 123 45678'; wird normalisiert (ATU12345678)")
+    firmenbuchnummer: str | None = Field(default=None, description="[K-02] z. B. 'FN 123456 a'; wird normalisiert (123456A)")
+    konzern_id: int | None = Field(default=None, description="[K-06] gehört zu Konzern")
+    strasse: str | None = None
+    plz: str | None = None
+    ort: str | None = None
+    land: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$", description="ISO-Code, Standard AT")
+    telefon: str | None = Field(default=None, pattern=E164, description="E.164, z. B. +43123456789")
+    email: str | None = None
+    website: str | None = None
+    geo_breite: Decimal | None = Field(default=None, ge=-90, le=90)
+    geo_laenge: Decimal | None = Field(default=None, ge=-180, le=180)
+    klassifizierung: str | None = Field(default=None, description="[K-11] Code der Liste klassifizierung: a, b, c")
+    lead_quelle: str | None = Field(default=None, description="[K-12] Code der Liste lead_quelle")
+    tippgeber_firma_id: int | None = None
+    tippgeber_person_id: int | None = None
+    betreuer_id: int | None = Field(default=None, description="[R-02] betreuender Benutzer")
+    besuchsintervall_tage: int | None = Field(default=None, gt=0)
+    aktiv: bool | None = None
+
+
+class FirmaNeu(_FirmaFelder):
+    """Neue Firma bzw. Firmenvorschlag [K-01] [K-02] [K-03] [K-04] [K-08] [K-11] [K-12]."""
+
+    name: str = Field(min_length=1)
+    status: str = Field(description="[K-08] Pflicht, Code der Liste kundenstatus (angebot, chance, interesse, kontakt_halten, kein_bedarf)")
+    naechster_kontakt: date = Field(description="[K-08] Pflichtdatum nächster Kontakt")
+    typen: list[str] = Field(default_factory=list, description="[K-01] Codes der Liste firmentyp, mehrere möglich")
+    aehnliche_bestaetigt: bool = Field(
+        default=False, description="[K-03] true = Neuanlage trotz ähnlicher Firmen ausdrücklich bestätigt"
+    )
+
+    @model_validator(mode="after")
+    def _geo(self):
+        if (self.geo_breite is None) != (self.geo_laenge is None):
+            raise ValueError("geo_breite und geo_laenge nur gemeinsam angeben")
+        return self
+
+
+class FirmaAenderung(_FirmaFelder):
+    """Teiländerung: nur gesendete Felder werden geändert. `typen` ersetzt alle Typen."""
+
+    name: str | None = Field(default=None, min_length=1)
+    status: str | None = None
+    naechster_kontakt: date | None = None
+    typen: list[str] | None = None
+
+
+class FirmaAusgabe(BaseModel):
+    id: int
+    name: str
+    name_normalisiert: str
+    ist_gemeinde: bool
+    uid: str | None
+    firmenbuchnummer: str | None
+    konzern: KonzernKurz | None
+    strasse: str | None
+    plz: str | None
+    ort: str | None
+    land: str
+    telefon: str | None
+    email: str | None
+    website: str | None
+    geo_breite: Decimal | None
+    geo_laenge: Decimal | None
+    status: WertKurz
+    naechster_kontakt: date
+    klassifizierung: WertKurz | None
+    lead_quelle: WertKurz | None
+    typen: list[WertKurz]
+    tippgeber_firma_id: int | None
+    tippgeber_person_id: int | None
+    betreuer: BenutzerKurz | None
+    besuchsintervall_tage: int | None
+    aktiv: bool
+    aehnliche_bestaetigt_von: int | None
+    aehnliche_bestaetigt_am: datetime | None
+    zusatzfelder: dict
+    erstellt_am: datetime
+    erstellt_von: int | None
+    geaendert_am: datetime
+
+
+class AehnlicheFirma(BaseModel):
+    id: int | None = Field(description="null, wenn die Firma für Sie nicht sichtbar ist [R-02]")
+    name: str
+    plz: str | None
+    ort: str | None
+    aehnlichkeit: float = Field(description="0–1 (Trigramm auf dem normalisierten Namen)")
+    sichtbar: bool
+
+
+class AehnlicheAntwort(BaseModel):
+    suchbegriff_normalisiert: str
+    treffer: list[AehnlicheFirma]
+
+
+# ---------------------------------------------------------------- Freigaben [K-04]
+
+
+class FreigabeAusgabe(BaseModel):
+    id: int
+    typ: str
+    status: str
+    erforderliches_recht: str
+    daten: dict
+    bezug_tabelle: str | None
+    bezug_id: int | None
+    ergebnis_tabelle: str | None
+    ergebnis_id: int | None
+    beantragt_von: BenutzerKurz
+    beantragt_am: datetime
+    entschieden_von: BenutzerKurz | None
+    entschieden_am: datetime | None
+    kommentar: str | None
+
+
+class FreigabeEntscheidung(BaseModel):
+    entscheidung: Literal["freigeben", "ablehnen"]
+    kommentar: str | None = None
+    aehnliche_bestaetigt: bool = Field(
+        default=False, description="[K-03] bei Freigabe: Anlage trotz ähnlicher Firmen ausdrücklich bestätigt"
+    )
+
+
+# ---------------------------------------------------------------- Konzerne [K-06]
+
+
+class KonzernNeu(BaseModel):
+    name: str = Field(min_length=1)
+    notiz: str | None = None
+
+
+class KonzernAenderung(BaseModel):
+    name: str | None = Field(default=None, min_length=1)
+    notiz: str | None = None
+
+
+class KonzernAusgabe(BaseModel):
+    id: int
+    name: str
+    name_normalisiert: str
+    notiz: str | None
+    anzahl_firmen: int = Field(description="Anzahl der für Sie sichtbaren Gesellschaften [R-02]")
+    erstellt_am: datetime
+    geaendert_am: datetime

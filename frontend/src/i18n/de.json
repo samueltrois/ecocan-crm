@@ -395,5 +395,25 @@
     "herunterladen": "Herunterladen",
     "herunterladenDatei": "{{dateiname}} herunterladen",
     "schonAbgelegtAls": "Schon abgelegt als „{{dateiname}}“."
+  },
+  "freigaben": {
+    "hinweis": "Firmenvorschläge aus dem Verkauf. Beim Freigeben wird die Firma mit denselben Dublettenprüfungen angelegt wie bei einer direkten Anlage.",
+    "filter": "Status der Freigaben",
+    "leer": "Keine Freigaben in dieser Auswahl.",
+    "status": {
+      "offen": "Offen",
+      "freigegeben": "Freigegeben",
+      "abgelehnt": "Abgelehnt",
+      "zurueckgezogen": "Zurückgezogen"
+    },
+    "beantragt": "Vorgeschlagen von {{name}} am {{zeitpunkt}}",
+    "entschieden": "Entschieden von {{name}} am {{zeitpunkt}}",
+    "kommentar": "Kommentar (optional)",
+    "bestaetigen": "Ich habe die ähnlichen Firmen geprüft. Es ist eine andere Firma, trotzdem anlegen.",
+    "freigeben": "Freigeben",
+    "ablehnen": "Ablehnen",
+    "zurFirma": "Zur angelegten Firma",
+    "wurdeFreigegeben": "„{{name}}“ ist freigegeben und angelegt.",
+    "wurdeAbgelehnt": "„{{name}}“ ist abgelehnt."
   }
 }

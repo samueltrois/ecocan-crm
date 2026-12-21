@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react';
 import { FirmaAnlegen } from './FirmaAnlegen';
 import { FirmaDetail } from './firma/FirmaDetail';
+import { Freigaben } from './Freigaben';
 import { FirmenListe } from './FirmenListe';
 import { HeuteAnrufen } from './HeuteAnrufen';
 
@@ -10,4 +11,5 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   firmen: FirmenListe,
   firmaAnlegen: FirmaAnlegen,
   firmaDetail: FirmaDetail,
+  freigaben: Freigaben,
 };

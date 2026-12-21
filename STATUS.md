@@ -57,3 +57,4 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
     - Ist ein Firmentyp Pflicht? Startwert: nein.
     - Ähnlichkeitsprüfung: Allgemeine Wörter wie „Elektro“ oder „Bau“ können häufig eine Rückfrage auslösen. Die Schwelle ist einstellbar, Startwert 0,4. Gibt es Wörter, die beim Vergleich ignoriert werden sollen?
     - Findet die Dublettenprüfung eine Firma, die die Person nicht sehen darf, zeigt sie nur Name, PLZ und Ort. Passt das so?
+    - „Heute anrufen“: Sollen standardmäßig alle fälligen Firmen erscheinen oder nur die eigenen? Startwert: alle, mit einem Umschalter auf „nur meine“.

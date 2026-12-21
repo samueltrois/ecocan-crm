@@ -11,6 +11,7 @@ import { personAendern, personLaden } from '../api/crm';
 import type { BeschaeftigungAusgabe, PersonAusgabe } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
+import { Werbeeinwilligung } from '../komponenten/Werbeeinwilligung';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { datumAnzeigen } from '../werkzeuge/datum';
 import { feldFehler, fehlerCode } from '../werkzeuge/fehler';
@@ -244,6 +245,8 @@ export function PersonDetail() {
           )}
         </Stack>
       </Card>
+
+      {!p.anonymisiert_am && <Werbeeinwilligung person={p} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />}
 
       <Title order={3} size="h4">
         {t('person.aktuelleFirmen', { count: aktuelle.length })}

@@ -264,7 +264,7 @@ export const ANSICHTEN: readonly Ansicht[] = [
     titelSchluessel: 'ansichten.mailings.titel',
     kurzSchluessel: 'ansichten.mailings.kurz',
     beschreibungSchluessel: 'ansichten.mailings.beschreibung',
-    rechte: [],
+    rechte: ['mailing.versenden'],
     nav: 'mehr',
     icon: IconMail,
     kennungen: ['K-19'],

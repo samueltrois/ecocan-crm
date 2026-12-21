@@ -794,5 +794,100 @@
     "notizSpeichern": "Notiz speichern",
     "notizGespeichert": "Die Telefonnotiz steht im Verlauf.",
     "zumVerlauf": "Zum Verlauf"
+  },
+  "mailings": {
+    "neu": "Neues Mailing",
+    "detailTitel": "Mailing",
+    "oeffnen": "Mailing {{name}} öffnen",
+    "leer": "Keine Mailings in dieser Auswahl.",
+    "statusFilter": "Status",
+    "reiter": {
+      "mailings": "Mailings",
+      "vorlagen": "Textvorlagen"
+    },
+    "status": {
+      "entwurf": "Entwurf",
+      "geplant": "Geplant",
+      "versendet": "Versendet",
+      "abgebrochen": "Abgebrochen"
+    },
+    "zaehler": "{{gesendet}} gesendet, {{offen}} offen, {{fehler}} Fehler, {{ausgeschlossen}} ausgeschlossen",
+    "geplantAm": "Versand geplant am {{zeitpunkt}}",
+    "versendetAm": "Versendet am {{zeitpunkt}}",
+    "versendet": "Das Mailing ist versendet. Jede Mail steht im Verlauf der Firma.",
+    "vorschauLaden": "Empfänger-Vorschau",
+    "senden": "Senden",
+    "sendenTitel": "Mailing senden?",
+    "sendenFrage": "„{{name}}“ jetzt an alle Empfänger senden? Personen ohne Einwilligung oder mit Widerspruch erhalten nichts.",
+    "jetztSenden": "Jetzt senden",
+    "abbrechen": "Mailing abbrechen",
+    "platzhalter": "Platzhalter:",
+    "platzhalterHinweis": "Platzhalter in doppelten geschweiften Klammern, z. B. {{beispiel}}. Der Abmelde-Link wird immer angehängt.",
+    "platzhalterUnbekannt": "Unbekannte Platzhalter: {{liste}}",
+    "felder": {
+      "name": "Name des Mailings",
+      "vorlage": "Textvorlage",
+      "betreff": "Betreff",
+      "inhalt": "Text",
+      "geplant": "Versand planen (optional)",
+      "geplantHinweis": "Leer lassen, um selbst mit „Senden“ zu versenden."
+    },
+    "zielgruppe": {
+      "titel": "Zielgruppe",
+      "hinweis": "Nichts gewählt bedeutet: keine Einschränkung.",
+      "firmentypen": "Firmentyp",
+      "status": "Status",
+      "klassifizierung": "A/B/C",
+      "plz": "PLZ beginnt mit",
+      "laender": "Länder",
+      "funktion": "Funktion enthält",
+      "betreuer": "Betreuer",
+      "nurHauptkontakt": "Nur Hauptkontakte",
+      "nurAktive": "Nur aktive Firmen",
+      "laenderBeispiel": "z. B. AT, DE",
+      "plzBeispiel": "z. B. 1, 80"
+    },
+    "vorschau": {
+      "zahlen": "{{empfaenger}} Empfänger, {{ausgeschlossen}} ausgeschlossen (von {{gesamt}})",
+      "beispiel": "Beispiel an {{an}}",
+      "person": "Person",
+      "firma": "Firma",
+      "email": "E-Mail",
+      "status": "Status"
+    },
+    "empfaenger": {
+      "offen": "Empfänger",
+      "gesendet": "Gesendet",
+      "fehler": "Fehler beim Senden",
+      "ausgeschlossen": "Ausgeschlossen"
+    },
+    "grund": {
+      "kein_einverstaendnis": "keine Werbeeinwilligung",
+      "widerspruch": "Widerspruch eingetragen"
+    },
+    "vorlagen": {
+      "artFilter": "Art der Vorlagen",
+      "art": {
+        "email": "E-Mail",
+        "textbaustein": "Textbaustein",
+        "nachfass": "Nachfass"
+      },
+      "leer": "Keine Vorlagen.",
+      "inaktiv": "inaktiv",
+      "neu": "Neue Textvorlage",
+      "name": "Name der Vorlage",
+      "anlegen": "Vorlage anlegen"
+    }
+  },
+  "werbung": {
+    "titel": "Werbung und Mailings",
+    "erlaubt": "Einwilligung erteilt",
+    "widerspruch": "Widerspruch",
+    "keine": "Keine Einwilligung",
+    "einwilligungAm": "Einwilligung seit {{zeitpunkt}}",
+    "widerspruchAm": "Widerspruch am {{zeitpunkt}}",
+    "hinweis": "Mailings gehen nur an Personen mit Einwilligung. Jede Mail enthält einen Abmelde-Link.",
+    "erlaubtSetzen": "Einwilligung eintragen",
+    "widerspruchSetzen": "Widerspruch eintragen"
   }
 }

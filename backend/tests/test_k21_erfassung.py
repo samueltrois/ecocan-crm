@@ -363,3 +363,16 @@ def test_k21_k12_leads_anlegen_lesen_aendern_mit_r02(client, testnutzer):
     assert client.get(f"{API}/leads/{lead['id']}").status_code == 404
     # TEA hat kein firma.bearbeiten
     assert client.patch(f"{API}/leads/{lead['id']}", json={"status": "verworfen"}).status_code == 403
+
+
+def test_k21_einrichtungen_des_gesundheitswesens_sind_kunden_und_bleiben(client, testnutzer):
+    """[K-21] Der Datenschutz-Filter entfernt Angaben über Personen, nicht Krankenhäuser als Kunden."""
+    firma = firma_anlegen(client, "Krankenhaus Nord")
+    als(client, "TVK")
+    e = sprachnotiz(client, "Besuch bei Firma Krankenhaus Nord, Tipp: Klinikum Süd plant neue OP-Beleuchtung, nächster Besuch im April.")
+    assert e["entfernt"] == []
+    assert e["erkannte_firma"]["id"] == firma["id"]
+    lead = next(a for a in e["aktionen"] if a["typ"] == "lead")
+    assert (lead["firmenname"], lead["nachricht"]) == ("Klinikum Süd", "plant neue OP-Beleuchtung")
+    assert bestaetigen(client, e["id"]).status_code == 200
+    assert client.get(f"{API}/leads").json()["eintraege"][0]["firmenname"] == "Klinikum Süd"

@@ -423,7 +423,7 @@ neuen Firma. **Verlaufseinträge behalten ihre `firma_id`** und erscheinen weite
   der bestätigenden Anfrage (`mcp`, `web`, `api`).
 - **Datenschutz (K-21, Art. 9 DSGVO):** Vor jeder Auswertung und vor jedem Speichern werden Satzteile mit
   sensiblen Angaben entfernt (Begriffsliste in `app/datenschutz.py`: Gesundheit, Religion, Politik,
-  Gewerkschaft, Sexualleben/Orientierung, ethnische Herkunft, genetisch/biometrisch, Straftaten). Das gilt
+  Gewerkschaft, Sexualleben/Orientierung, ethnische Herkunft, genetische Daten, Straftaten; nur auf Personen bezogen, Einrichtungen wie Krankenhaus, OP-Saal oder Pfarre bleiben). Das gilt
   für `/sprachnotizen`, `POST /entwuerfe` und jede Korrektur (`PATCH`). Im Entwurf steht unter `entfernt`
   nur die **Kategorie** (`{"kategorie", "hinweis", "anzahl"}`), nie der Text. Geschäftlich relevante
   Privatangaben bleiben (Pensionierung, Nachfolger, Elternkarenz als Abwesenheit) und landen bei Änderungen

@@ -13,24 +13,39 @@ import re
 from dataclasses import dataclass
 
 # (Kategorie, Hinweis, Muster) – Muster auf Kleinschreibung; bewusst eng gefasst, damit geschäftliche
-# Angaben (z. B. „Neubau Spital“, „Firma sucht Leuchten“, „Vertragspartei“, Nachname „Krebs“) bleiben.
+# Angaben (z. B. „Neubau Spital“, „OP-Beleuchtung“, „Gläubiger“, „katholische Pfarre“, „politische Gemeinde“,
+# „Firma sucht Leuchten“, Nachname „Krebs“) bleiben. Die Liste ist eine Heuristik und wird mit Samuel abgestimmt.
 SENSIBLE_BEGRIFFE: list[tuple[str, str, str]] = [
-    ("gesundheit", "Angabe zur Gesundheit", r"\bkrank|erkrank|krankheit|krankenstand"),
-    ("gesundheit", "Angabe zur Gesundheit", r"\b(?:im|ins|vom|aus dem|in der|in die)\s+(?:spital|krankenhaus|klinik|reha)\b"),
-    ("gesundheit", "Angabe zur Gesundheit", r"\boperation\b|\boperiert|\bop\b|-op\b|\bkur\s+(?:in|im)\b"),
-    ("gesundheit", "Angabe zur Gesundheit", r"\bdiagnose|\btherapie|\bchemo|\b(?:an|hat|mit)\s+krebs\b|herzinfarkt|schlaganfall"),
-    ("gesundheit", "Angabe zur Gesundheit", r"burn-?out|depressi|\bpsychisch|psychiat|demenz|alzheimer|diabet|allergi"),
-    ("gesundheit", "Angabe zur Gesundheit", r"\bverletz|\bunfall\b|bandscheib|\bgebrochen\b|\bschwanger|fehlgeburt"),
-    ("gesundheit", "Angabe zur Gesundheit", r"medikament|\barzt\b|\bärztin|\barztbesuch|\bbehinder|gesundheitlich"),
-    ("gesundheit", "Angabe zur Gesundheit", r"(?:alkohol|drogen|spiel)sucht|\bsüchtig|alkoholiker|\bcovid|\bcorona\b"),
-    ("religion", "Angabe zu Religion oder Weltanschauung", r"\breligi|\bkatholisch|\bevangelisch|\bprotestant|\bmuslim|\bmoslem"),
-    ("religion", "Angabe zu Religion oder Weltanschauung", r"\bislamisch|\bjüdisch|\bjude\b|\bjüdin|\bkonfession|\bgläubig|\batheist|\bramadan"),
-    ("politik", "Angabe zur politischen Meinung", r"\bpartei(?:mitglied|buch|zugehörig|freund)|\b(?:övp|spö|fpö|kpö|neos)\b|\bwählt\b|\bpolitisch"),
-    ("gewerkschaft", "Angabe zur Gewerkschaftszugehörigkeit", r"gewerkschaft|\bögb\b"),
-    ("sexualleben", "Angabe zu Sexualleben oder sexueller Orientierung", r"\bschwul|\blesbisch|homosexu|\bbisexu|transgender|transsexu|\bqueer|\bsexuell|sexualleben"),
+    # Gesundheit – nur auf Personen bezogen; Einrichtungen (Krankenhaus, Klinikum, OP-Saal, Psychiatrie,
+    # Demenzstation, behindertengerecht) sind Kunden bzw. Projekte und bleiben.
+    ("gesundheit", G := "Angabe zur Gesundheit",
+     r"\bkrank(?!en(?:haus|häuser|hauses|kasse|kassen|anstalt|pflege|versicherung|transport|zimmer|station|trage))|erkrank"),
+    ("gesundheit", G, r"\b(?:liegt|lag|musste|kam|kommt)\s+(?:\w+\s+){0,2}?(?:im|ins|aus dem)\s+(?:spital|krankenhaus|klinik)\b"),
+    ("gesundheit", G, r"\b(?:im|ins)\s+(?:spital|krankenhaus)$|\b(?:auf|in)\s+(?:der\s+)?reha\b|\bkur\s+(?:in|im)\b"),
+    ("gesundheit", G, r"\boperation\b|\boperiert|\b(?:eine|einer|der|seiner|ihrer)\s+op\b(?!-)|\b(?:knie|hüft|herz|augen|rücken|bandscheiben)-?op\b(?!-)"),
+    ("gesundheit", G, r"\bdiagnostiziert|\bdiagnose\s+\w*(?:krebs|krankheit)|\b(?:in|eine|seine|ihre)\s+therapie\b|\bchemo|\b(?:an|hat|hatte|mit)\s+krebs\b"),
+    ("gesundheit", G, r"herzinfarkt|schlaganfall|burn-?out|depressi|\bpsychisch|\bpsychiatrisch\s+(?:behandelt|in behandlung)"),
+    ("gesundheit", G, r"\bdement\b|\b(?:an|hat|hatte)\s+(?:demenz|alzheimer|diabetes)|\bdiabetiker|\ballergisch|\ballergie\b"),
+    ("gesundheit", G, r"\bverletzt\b|\bverletzung(?!sgefahr)|\bunfall\b|bandscheib|\bschwanger|fehlgeburt"),
+    ("gesundheit", G, r"\b(?:bein|arm|hand|fuß|fuss|hüfte|rippe|knöchel|schulter)\w*\s+(?:ist\s+|war\s+)?gebrochen|\bhat sich\s+\w+\s+gebrochen"),
+    ("gesundheit", G, r"\bmedikament(?:e|en)?\b|\b(?:zum|beim|vom)\s+(?:arzt|ärztin)\b|\barzttermin|\barztbesuch"),
+    ("gesundheit", G, r"\b(?:ist|sind|wurde)\s+(?:\w+\s+)?behindert\b|\bbehinderung\b|\bbehindertenausweis|gesundheitlich\w*\s+(?:probleme|gründe|gründen|beschwerden)"),
+    ("gesundheit", G, r"(?:alkohol|drogen|spiel)sucht|\bsüchtig|alkoholiker|\b(?:covid|corona)[\s-]?(?:positiv|erkrank|infiz)|\b(?:hat|hatte)\s+(?:covid|corona)\b"),
+    # Religion / Weltanschauung – nur als Eigenschaft einer Person („ist katholisch“), nicht „katholische Pfarre“
+    ("religion", R := "Angabe zu Religion oder Weltanschauung",
+     r"\b(?:ist|sind|war|lebt)\s+(?:\w+\s+)?(?:katholisch|evangelisch|protestantisch|muslim\w*|moslem\w*|jüdisch|jude|jüdin|"
+     r"gläubig(?!er)|religiös|atheist\w*|orthodox|konfessionslos)\b"),
+    ("religion", R, r"\breligion\b|\bkonfession\b|\bramadan\b|\bbetet\b"),
+    # Politik – nicht „politische Gemeinde“, nicht „der Kunde wählt Variante B“
+    ("politik", P := "Angabe zur politischen Meinung",
+     r"\bpartei(?:mitglied|buch|zugehörig|freund)|\b(?:övp|spö|fpö|kpö|neos)\b|\bwählt\s+(?:övp|spö|fpö|grün\w*|neos|kpö|rechts|links)"),
+    ("politik", P, r"\bpolitische\s+(?:einstellung|meinung|ansicht|gesinnung)|\bpolitisch\s+(?:aktiv|engagiert|links|rechts)"),
+    ("gewerkschaft", "Angabe zur Gewerkschaftszugehörigkeit", r"gewerkschaft(?!shaus)|\bögb\b(?!-)"),
+    ("sexualleben", "Angabe zu Sexualleben oder sexueller Orientierung",
+     r"\bschwul|\blesbisch|homosexu|\bbisexu|transgender|transsexu|\bqueer|\bsexuell|sexualleben"),
     ("herkunft", "Angabe zur ethnischen Herkunft", r"\bethnisch|\brasse\b|\bhautfarbe|migrationshintergrund"),
-    ("genetik_biometrie", "Genetische oder biometrische Angabe", r"\bgenetisch|\berbkrank|fingerabdr|\bbiometrisch"),
-    ("strafrecht", "Angabe zu Straftaten", r"\bvorstrafe|\bvorbestraft|\bverurteilt|\bin haft\b|gefängnis"),
+    ("genetik", "Genetische Angabe", r"\bgenetisch|\berbkrank"),
+    ("strafrecht", "Angabe zu Straftaten", r"\bvorstrafe|\bvorbestraft|\bverurteilt\b|\bin\s+haft\b|\bsaß\s+(?:\w+\s+)?im\s+gefängnis"),
 ]
 _MUSTER = [(k, h, re.compile(m)) for k, h, m in SENSIBLE_BEGRIFFE]
 

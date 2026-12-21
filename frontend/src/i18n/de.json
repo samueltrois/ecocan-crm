@@ -704,5 +704,28 @@
       "abgleichen": "Jetzt abgleichen",
       "ergebnis": "Abgleich fertig: {{neu}} neu, {{doppelt}} schon vorhanden, {{nichtZugeordnet}} ohne bekannte Firma, {{nichtAusCrm}} nicht aus dem CRM."
     }
+  },
+  "recherche": {
+    "titel": "Aus dem Internet übernehmen",
+    "hinweis": "Name oder Website der Firma eingeben. Die Daten werden nur vorgeschlagen: Sie übernehmen sie ins Formular, prüfen sie und bestätigen selbst.",
+    "eingabe": "Name oder Website der Firma",
+    "beispiel": "z. B. Beispiel Leuchten oder beispiel-leuchten.example",
+    "suchen": "Suchen",
+    "keine": "Keine Vorschläge gefunden.",
+    "fn": "FN {{fn}}",
+    "quelle": "Quelle:",
+    "uidGueltig": "UID gültig (EU-Prüfung)",
+    "uidUngueltig": "UID ungültig (EU-Prüfung)",
+    "uidUnbekannt": "EU-Prüfung ohne Ergebnis",
+    "uidAmtlich": "Laut EU-Prüfung: {{name}}, {{adresse}}",
+    "uidGeprueftAm": "Geprüft am {{zeitpunkt}}",
+    "uidNichtGeprueft": "UID {{uid}} (nicht geprüft)",
+    "uidNochNicht": "Die UID ist noch nicht über die EU-Prüfung (VIES) geprüft.",
+    "uidPruefen": "UID prüfen",
+    "dublette": "Diese Firma gibt es schon (gleiche UID oder Firmenbuchnummer). Eine Übernahme ist nicht möglich.",
+    "aehnliche": "Ähnliche Firmen gibt es schon. Bitte vor dem Speichern prüfen.",
+    "keineUebernahme": "Sie dürfen keine Firmen anlegen oder vorschlagen.",
+    "uebernehmen": "Daten übernehmen",
+    "uebernommen": "Die Daten von „{{name}}“ stehen im Formular. Bitte prüfen, Status und nächsten Kontakt setzen und dann speichern."
   }
 }

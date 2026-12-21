@@ -4,6 +4,8 @@
 // [K-02] 409 dublette_* = harte Sperre mit Treffern.
 // [K-04] Ohne firma.anlegen: „Firma vorschlagen“ -> POST /firmenvorschlaege, Freigabe durch den Innendienst.
 // [K-08] Status und nächster Kontakt sind Pflicht. [K-01] Typen mehrfach.
+// [K-16] Recherche aus dem Internet: Daten übernimmt ein Mensch ins Formular; die UID-Prüfung geht als
+//        uid_pruefung_id mit, solange die UID im Formular noch dieselbe ist.
 import { Alert, Button, Checkbox, Group, Loader, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconAlertTriangle, IconCheck, IconInfoCircle } from '@tabler/icons-react';
@@ -11,9 +13,11 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { aehnlicheFirmen, firmaAnlegen, firmaVorschlagen } from '../api/crm';
-import type { AehnlicheFirma } from '../api/typen';
+import { uidPruefen } from '../api/prio2';
+import type { AehnlicheFirma, RechercheVorschlag, UidPruefung } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
+import { FirmenRecherche, UidErgebnis } from '../komponenten/FirmenRecherche';
 import {
   FirmaFormular,
   LEERE_FIRMA,
@@ -27,6 +31,11 @@ import { fehlerCode, fehlerDetails, feldFehler } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 
 const MIN_ZEICHEN = 2;
+
+/** UID wie der Server vergleichen (ohne Leerzeichen, groß). */
+export function uidNormal(uid: string | null | undefined): string {
+  return (uid ?? '').replace(/[\s.-]/g, '').toUpperCase();
+}
 const HARTE_SPERREN = ['dublette_uid', 'dublette_firmenbuchnummer', 'dublette_gemeinde'];
 /** Fehlercodes, die ein bestimmtes Feld betreffen. */
 const FELD_JE_CODE: Readonly<Record<string, string>> = {
@@ -53,6 +62,13 @@ export function FirmaAnlegen() {
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
   const [vorschlagEingereicht, setVorschlagEingereicht] = useState<string | null>(null);
+  /** [K-16] Nachweis der UID-Prüfung (aus Recherche oder „UID prüfen“) */
+  const [uidPruefung, setUidPruefung] = useState<UidPruefung | null>(null);
+  const [uebernommen, setUebernommen] = useState<string | null>(null);
+  const [uidFehler, setUidFehler] = useState<unknown>(null);
+  const [uidLaeuft, setUidLaeuft] = useState(false);
+  // Die Prüfung gilt nur, solange die UID im Formular dieselbe ist (sonst 422 uid_pruefung_passt_nicht).
+  const gueltigePruefung = uidPruefung && uidNormal(uidPruefung.uid) === uidNormal(werte.uid) ? uidPruefung : null;
 
   const name = werte.name.trim();
   const [nameEntprellt] = useDebouncedValue(name, 400);
@@ -91,6 +107,37 @@ export function FirmaAnlegen() {
     setPflichtFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([feld]) => !(feld in aenderung))));
   }
 
+  function rechercheUebernehmen(v: RechercheVorschlag) {
+    const d = v.daten;
+    setzen({
+      name: d.name,
+      strasse: d.strasse ?? '',
+      plz: d.plz ?? '',
+      ort: d.ort ?? '',
+      land: d.land ?? 'AT',
+      uid: d.uid ?? '',
+      firmenbuchnummer: d.firmenbuchnummer ?? '',
+      telefon: d.telefon ?? '',
+      email: d.email ?? '',
+      website: d.website ?? '',
+    });
+    setUidPruefung(v.uid_pruefung);
+    setUebernommen(d.name);
+    setFehler(null);
+  }
+
+  async function uidPruefenKlick() {
+    setUidLaeuft(true);
+    setUidFehler(null);
+    try {
+      setUidPruefung(await uidPruefen(uidNormal(werte.uid)));
+    } catch (err) {
+      setUidFehler(err);
+    } finally {
+      setUidLaeuft(false);
+    }
+  }
+
   async function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const pflicht = pflichtfelderPruefen(werte);
@@ -101,6 +148,9 @@ export function FirmaAnlegen() {
     setSendet(true);
     setFehler(null);
     const daten = zuFirmaNeu(werte, bestaetigt);
+    if (gueltigePruefung) {
+      daten.uid_pruefung_id = gueltigePruefung.id;
+    }
     try {
       if (darfAnlegen) {
         const firma = await firmaAnlegen(daten);
@@ -111,6 +161,8 @@ export function FirmaAnlegen() {
         setWerte(LEERE_FIRMA);
         setBestaetigtFuer(null);
         setServerTreffer(null);
+        setUidPruefung(null);
+        setUebernommen(null);
       }
     } catch (err) {
       if (fehlerCode(err) === 'aehnliche_firmen') {
@@ -139,9 +191,33 @@ export function FirmaAnlegen() {
           {t('firmaAnlegen.vorschlagEingereicht', { name: vorschlagEingereicht })}
         </Alert>
       )}
+      <FirmenRecherche uebernehmen={rechercheUebernehmen} />
+      {uebernommen && (
+        <Alert color="blue" variant="light" icon={<IconInfoCircle size={18} />} role="status" data-testid="recherche-uebernommen">
+          {t('recherche.uebernommen', { name: uebernommen })}
+        </Alert>
+      )}
       <form onSubmit={(e) => void absenden(e)} noValidate>
         <Stack gap="md">
           <FirmaFormular werte={werte} setzen={setzen} feldfehler={feldfehler} />
+
+          {werte.uid.trim() !== '' && (
+            <Paper withBorder p="sm" radius="md" data-testid="uid-bereich">
+              <Stack gap="xs">
+                {gueltigePruefung ? (
+                  <UidErgebnis pruefung={gueltigePruefung} />
+                ) : (
+                  <Group gap="xs" wrap="wrap">
+                    <Text size="sm">{t('recherche.uidNochNicht')}</Text>
+                    <Button size="xs" variant="light" onClick={() => void uidPruefenKlick()} loading={uidLaeuft}>
+                      {t('recherche.uidPruefen')}
+                    </Button>
+                  </Group>
+                )}
+                <Fehlerhinweis fehler={uidFehler} />
+              </Stack>
+            </Paper>
+          )}
 
           <Paper withBorder p="sm" radius="md" data-testid="aehnliche-firmen" aria-live="polite">
             {name.length < MIN_ZEICHEN ? (

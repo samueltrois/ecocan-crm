@@ -49,6 +49,7 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Block K gebaut · 
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
 - Blöcke P, A, B, R, W, Z (Phase 4)
+- **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde, und die Firmenrecherche schlägt erfundene Firmen vor. Das Testmodus-Band nennt bisher nur E-Mail, Geokodierung und Routenplanung. Abhilfe: Endpunkt `GET /system/adapter` und ein vollständiges Band (spätestens Phase 6).
 - Oberfläche: Das Testmodus-Band nennt noch nicht alle Adapter, weil der API ein Endpunkt für den Gesamtzustand der Adapter fehlt. Textvorlagen lassen sich weder bearbeiten noch deaktivieren.
 - Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 

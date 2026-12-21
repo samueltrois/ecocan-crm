@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.modelle import Benutzer, BenutzerRecht, Recht, Rollenvorlage, RollenvorlageRecht, Team
@@ -15,6 +16,7 @@ from app.rechte import RECHT_BENUTZER_VERWALTEN, Angemeldet, recht_erforderlich,
 from app.schemas import (
     BenutzerAenderung,
     BenutzerAusgabe,
+    BenutzerAuswahl,
     BenutzerNeu,
     Fehler,
     RechtAbweichung,
@@ -95,6 +97,29 @@ def get_benutzer(_: Angemeldet = Depends(verwalten), sitzung: Session = Depends(
     """[R-01] Benutzer mit Rollenvorlage, Abweichungen und wirksamen Rechten."""
     alle = sitzung.scalars(select(Benutzer).order_by(Benutzer.nachname, Benutzer.vorname)).all()
     return [_ausgabe(sitzung, b) for b in alle]
+
+
+@router.get(
+    "/benutzer/auswahl",
+    response_model=list[BenutzerAuswahl],
+    summary="Benutzer zur Auswahl (z. B. Betreuer)",
+    responses={401: {"model": Fehler, "description": "nicht angemeldet"}},
+)
+def get_benutzer_auswahl(
+    alle: bool = False,
+    _: Angemeldet = Depends(angemeldeter_benutzer),
+    sitzung: Session = Depends(db_sitzung),
+):
+    """[R-02] [K-09] Für alle angemeldeten Personen: aktive Benutzer mit id, name, kuerzel und
+    ist_verkaeufer, z. B. für die Auswahl des Betreuers. `alle=true` zeigt auch inaktive (z. B.
+    ehemalige Mitarbeiter aus dem Import, für Filter). Keine Rechte, keine E-Mail-Adressen."""
+    q = select(Benutzer).order_by(Benutzer.nachname, Benutzer.vorname, Benutzer.id)
+    if not alle:
+        q = q.where(Benutzer.aktiv.is_(True))
+    return [
+        BenutzerAuswahl(id=b.id, kuerzel=b.kuerzel, name=b.name, ist_verkaeufer=b.ist_verkaeufer, aktiv=b.aktiv)
+        for b in sitzung.scalars(q)
+    ]
 
 
 @router.get("/benutzer/{benutzer_id}", response_model=BenutzerAusgabe, summary="Ein Benutzer", responses=FEHLER)

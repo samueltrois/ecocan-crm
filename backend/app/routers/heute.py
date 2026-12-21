@@ -50,6 +50,7 @@ def _faellig_bis(bis: date):
             status_w.bezeichnung.label("status"),
             status_w.sortierung.label("status_sortierung"),
             klass_w.code.label("klassifizierung"),
+            klass_w.bezeichnung.label("klassifizierung_bezeichnung"),
         )
         .join(status_w, status_w.id == Firma.status_id)
         .outerjoin(klass_w, klass_w.id == Firma.klassifizierung_id)
@@ -75,7 +76,15 @@ def get_heute_anrufen(
     """[K-09] Fällig = aktiv und nächster Kontakt heute oder früher (Datum der Datenbank).
     Sortierung: Status (Angebot, Chance, Interesse, Kontakt halten, derzeit kein Bedarf), dann
     nächster Kontakt aufsteigend, dann Name. [R-02] nur sichtbare Firmen."""
-    quelle = v_heute if bis is None else _faellig_bis(bis)
+    if bis is None:
+        k = aliased(Auswahlwert)
+        quelle = (
+            select(v_heute, k.bezeichnung.label("klassifizierung_bezeichnung"))
+            .outerjoin(k, (k.liste == "klassifizierung") & (k.code == v_heute.c.klassifizierung))
+            .subquery("heute")
+        )
+    else:
+        quelle = _faellig_bis(bis)
     q = select(quelle, func.current_date().label("heute")).where(firma_sichtbar(angemeldet, quelle.c.firma_id))
     if benutzer is not None:
         q = q.where(quelle.c.betreuer_id == benutzer)
@@ -96,7 +105,8 @@ def get_heute_anrufen(
                 ueberfaellig_tage=(heute - z.naechster_kontakt).days,
                 status=WertKurz(code=z.status_code, bezeichnung=z.status),
                 status_sortierung=z.status_sortierung,
-                klassifizierung=z.klassifizierung,
+                klassifizierung=WertKurz(code=z.klassifizierung, bezeichnung=z.klassifizierung_bezeichnung) if z.klassifizierung else None,
+                klassifizierung_code=z.klassifizierung,
                 telefon=z.telefon,
                 betreuer_id=z.betreuer_id,
             )

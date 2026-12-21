@@ -99,6 +99,16 @@ class RechteEingabe(BaseModel):
     abweichungen: list[RechtAbweichung]
 
 
+class BenutzerAuswahl(BaseModel):
+    """[R-02] [K-09] Kurzdaten für Auswahllisten (Betreuer), für alle angemeldeten Personen."""
+
+    id: int
+    kuerzel: str
+    name: str
+    ist_verkaeufer: bool
+    aktiv: bool
+
+
 class BenutzerAusgabe(BaseModel):
     id: int
     kuerzel: str

@@ -152,14 +152,18 @@ def post_firmenvorschlag(
 def get_freigaben(
     status_: Literal["offen", "freigegeben", "abgelehnt", "zurueckgezogen"] | None = Query(default=None, alias="status"),
     typ: Literal["firma_anlage", "person_anlage", "person_aenderung", "mindestmarge", "ki_angebot"] | None = None,
+    meine: bool = Query(default=False, description="true = nur selbst beantragte (z. B. Verkäufer: eigene Firmenvorschläge)"),
     seite: int = Query(default=1, ge=1),
     pro_seite: int = Query(default=50, ge=1, le=200),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
     """[K-04] Freigaben, die Sie entscheiden dürfen (Recht laut erforderliches_recht) oder selbst
-    beantragt haben. Älteste zuerst."""
+    beantragt haben. Älteste zuerst. `meine=true`: nur selbst beantragte, mit Status und Kommentar
+    der Entscheidung."""
     q = select(Freigabe).where(_sichtbar(angemeldet))
+    if meine:
+        q = q.where(Freigabe.beantragt_von == angemeldet.benutzer.id)
     if status_:
         q = q.where(Freigabe.status == status_)
     if typ:

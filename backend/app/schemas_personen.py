@@ -175,7 +175,8 @@ class HeuteAnrufenEintrag(BaseModel):
     ueberfaellig_tage: int = Field(description="0 = heute fällig; negativ = erst in so vielen Tagen fällig (nur mit `bis`)")
     status: WertKurz
     status_sortierung: int
-    klassifizierung: str | None
+    klassifizierung: WertKurz | None = Field(description="[K-11] {code, bezeichnung} wie überall")
+    klassifizierung_code: str | None = Field(description="veraltet: nur der Code (a, b, c), wie bis Scheibe C in `klassifizierung`")
     telefon: str | None
     betreuer_id: int | None
 

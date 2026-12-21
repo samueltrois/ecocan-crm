@@ -13,6 +13,7 @@ from app.db import engine_schliessen
 from app.routers import (
     auswahl,
     auth,
+    benachrichtigungen,
     benutzer,
     dokumente,
     erfassung,
@@ -67,6 +68,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(dokumente.router)
     api.include_router(erfassung.router)
     api.include_router(leads.router)
+    api.include_router(benachrichtigungen.router)
     app.include_router(api)
     return app
 

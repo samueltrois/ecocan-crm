@@ -604,3 +604,61 @@ Woche“, „in zwei Wochen“, „morgen“, „am Freitag“, „im Frühjahr�
 | 413 | `audio_zu_gross` |
 | 422 | `eingabe_fehlt`, `aktion_ungueltig`, `firma_fehlt`, `entwurf_leer` |
 | 503 | `ki_nicht_konfiguriert`, `transkription_nicht_konfiguriert` |
+
+---
+
+# Block K, Prio 2: E-Mail, KI-Zusammenfassung, Recherche, Telefonie, Karte, Mailings, Website [K-14] bis [K-20]
+
+Grundsatz: Jede Fremdsystem-Funktion ist auf CRM-Seite vollständig gebaut, hinter einer Adapter-Schnittstelle,
+per Umgebungsvariable wählbar, mit Adapter `test` (Beispieldaten, ohne Netz). Echte Anbindungen
+(Microsoft Graph, Telefonanlage, Website-System, VIES, Geocoding/Routing) folgen in Phase 6; bis dahin
+antworten sie mit **503 `<dienst>_nicht_konfiguriert`** und einer Meldung „… ist nicht konfiguriert …“.
+
+## Lücken aus dem Frontend
+
+| Methode | Pfad | Recht | Antwort |
+|---|---|---|---|
+| GET | `/benutzer/auswahl?alle=false` | angemeldet | 200 `[{"id", "kuerzel", "name", "ist_verkaeufer", "aktiv"}]`, sortiert nach Nachname; `alle=true` auch inaktive [K-09] [R-02] |
+| GET | `/benachrichtigungen?filter=alle\|ungelesen\|gelesen&seite=&pro_seite=` | angemeldet, nur eigene | 200 `Seite[{"id", "art", "titel", "text", "bezug_tabelle", "bezug_id", "erstellt_am", "gelesen_am"}]`, neueste zuerst |
+| GET | `/benachrichtigungen/anzahl` | angemeldet | 200 `{"ungelesen": 3}` |
+| POST | `/benachrichtigungen/{id}/gelesen?ungelesen=false` | nur eigene | 200 Benachrichtigung; 404 (fremd/unbekannt); `ungelesen=true` setzt zurück |
+| POST | `/benachrichtigungen/alle-gelesen` | angemeldet | 200 `{"markiert": 3}` |
+| GET | `/freigaben?meine=true` | angemeldet | nur selbst beantragte Freigaben (mit `status`, `kommentar`, `entschieden_von`) [K-04] |
+
+Arten (`art`) der Benachrichtigungen bisher: `freigabe_offen`, `freigabe_entschieden`, `website_anfrage` (K-20).
+`bezug_tabelle`/`bezug_id` zeigen auf `freigabe` bzw. `lead`.
+
+**`HeuteAnrufenEintrag.klassifizierung`** ist jetzt `{"code": "a", "bezeichnung": "A"} | null` wie überall.
+Abwärtskompatibel steht der reine Code zusätzlich in `klassifizierung_code` (veraltet, entfällt später).
+
+### Codes der Auswahllisten und Status (Systemwerte aus schema.sql)
+
+Auswahllisten (`GET /auswahllisten`, die API nimmt immer den `code`):
+
+| Liste | Codes (Bezeichnung) |
+|---|---|
+| `kundenstatus` (K-08, Sortierung = Reihenfolge „Heute anrufen“) | `angebot` (Angebot), `chance` (Chance), `interesse` (Interesse), `kontakt_halten` (Kontakt halten), `kein_bedarf` (derzeit kein Bedarf) |
+| `klassifizierung` (K-11) | `a` (A), `b` (B), `c` (C) |
+| `firmentyp` (K-01, erweiterbar) | `kunde`, `interessent`, `lieferant`, `partner_planer`, `partner_architekt`, `partner_elektriker` u. a. laut `GET /auswahllisten` |
+| `lead_quelle` (K-12, erweiterbar) | `messe`, `website`, `planer`, `telefonakquise`, `partner`, `kundentipp` (Merkmal `tippgeber`) |
+| `verlaufsart` (K-10, erweiterbar) | `notiz` (Notiz), `telefon` (Telefonat), `email` (E-Mail), `besuch` (Besuch), `sprachnotiz` (Sprachnotiz), `import` (Import) |
+| `projektrolle` (P-01) | `auftraggeber`, `architekt`, `planer`, `elektriker`, `lieferant` |
+| `projektphase` (P-03) | `anfrage`, `lichtplanung`, `angebot`, `verhandlung`, `auftrag`, `lieferung`, `abgeschlossen`, `verloren` |
+| `vertriebsweg` (P-04) | `direkt`, `elektriker` |
+| `dokumentkategorie` (K-13) | `plan`, `lichtberechnung`, `foto`, `datenblatt`, `lieferanten_pdf`, `sonstiges` |
+| `veranstaltungsart` (Z-04) | `messe`, `veranstaltung` |
+
+Feste Status (keine Auswahllisten, CHECK in der Datenbank):
+
+| Feld | Werte |
+|---|---|
+| `lead.status` | `neu`, `in_bearbeitung`, `umgewandelt`, `verworfen` |
+| `lead.kanal` | `website`, `mcp`, `sprachnotiz`, `manuell`, `veranstaltung` |
+| `freigabe.status` / `.typ` | `offen`, `freigegeben`, `abgelehnt`, `zurueckgezogen` / `firma_anlage`, `person_anlage`, `person_aenderung`, `mindestmarge`, `ki_angebot` |
+| `erfassung_entwurf.status` | `entwurf`, `bestaetigt`, `verworfen`, `ausgefuehrt`, `fehler`, `abgelaufen` |
+| `verlaufseintrag.quelle` | `manuell`, `import`, `outlook`, `telefonanlage`, `website`, `sprachnotiz`, `mcp` |
+| `email_nachricht.richtung` / `.herkunft` | `eingehend`, `ausgehend` / `crm`, `outlook_sync` |
+| `anruf.richtung` | `eingehend`, `ausgehend` |
+| `mailing.status` | `entwurf`, `geplant`, `versendet`, `abgebrochen` |
+| `mailing_empfaenger.status` | `offen`, `gesendet`, `fehler`, `ausgeschlossen` |
+| Kartenfähnchen (`fahne`, K-18) | `aktiv`, `faellig`, `inaktiv` |

@@ -11,7 +11,12 @@ export interface WaehlenBezug {
 
 export interface TelefonWert {
   /** Wählen über POST /telefon/waehlen; danach Dialog für die Telefonnotiz. */
-  waehlen: (nummer: string, bezug?: WaehlenBezug) => Promise<void>;
+  waehlen: (nummer: string, bezug?: WaehlenBezug, optionen?: { telSchonOffen?: boolean }) => Promise<void>;
+  /**
+   * true, wenn bekannt ist, dass das Handy selbst wählt (Adapter tel_link bzw. keine Anlage). Dann bleibt der
+   * tel:-Link sofort wirksam (Browser öffnen tel: nur direkt nach dem Tippen), der Anruf wird nebenbei gemeldet.
+   */
+  telLinkDirekt: () => boolean;
   /** Telefonnotiz zu einem vorhandenen Anruf erfassen. */
   notizErfassen: (anruf: AnrufAusgabe) => void;
 }
@@ -26,6 +31,10 @@ export function useWaehlen(): (ereignis: MouseEvent, nummer: string, bezug?: Wae
   const telefon = useContext(TelefonKontext);
   return (ereignis, nummer, bezug) => {
     if (!telefon || ereignis.metaKey || ereignis.ctrlKey) return;
+    if (telefon.telLinkDirekt()) {
+      void telefon.waehlen(nummer, bezug, { telSchonOffen: true });
+      return;
+    }
     ereignis.preventDefault();
     void telefon.waehlen(nummer, bezug);
   };

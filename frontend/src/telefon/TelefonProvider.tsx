@@ -177,6 +177,8 @@ export function TelefonProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<DialogZustand | null>(null);
   const [seit] = useState(() => new Date().toISOString());
   const letzter = useRef<{ seit: string; gesehen: Set<number> }>({ seit, gesehen: new Set() });
+  /** Nach dem ersten Wählen bekannt: wählt das Handy selbst (tel:)? */
+  const telDirekt = useRef(false);
 
   async function neueAnrufeAbfragen() {
     try {
@@ -205,10 +207,12 @@ export function TelefonProvider({ children }: { children: ReactNode }) {
 
   const wert = useMemo<TelefonWert>(
     () => ({
-      async waehlen(nummer, bezug) {
+      telLinkDirekt: () => telDirekt.current,
+      async waehlen(nummer, bezug, optionen) {
         try {
           const antwort = await telefonWaehlen({ nummer, firma_id: bezug?.firma_id, person_id: bezug?.person_id });
-          if (antwort.status === 'tel_link' && antwort.tel_link) {
+          telDirekt.current = antwort.status === 'tel_link';
+          if (antwort.status === 'tel_link' && antwort.tel_link && !optionen?.telSchonOffen) {
             telLink.oeffnen(antwort.tel_link);
           }
           let anruf: AnrufAusgabe | null = null;
@@ -223,7 +227,8 @@ export function TelefonProvider({ children }: { children: ReactNode }) {
         } catch (err) {
           if (fehlerCode(err) === 'telefon_nicht_konfiguriert') {
             // Ohne Anlage: das Handy wählt selbst
-            telLink.oeffnen(`tel:${nummer}`);
+            telDirekt.current = true;
+            if (!optionen?.telSchonOffen) telLink.oeffnen(`tel:${nummer}`);
             return;
           }
           setDialog({ art: 'gewaehlt', nummer, anruf: null, anrufId: null, bezug: bezug ?? null, adapter: null, fehler: err });

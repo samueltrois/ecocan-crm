@@ -104,6 +104,26 @@ describe('k17: Klick zum Wählen und Telefonnotiz', () => {
     expect(await dialog.findByRole('status')).toHaveTextContent(de.telefon.notizGespeichert);
   });
 
+  it('k17 t01: nach dem ersten Wählen mit tel_link bleibt der tel:-Link direkt wirksam, der Anruf wird nebenbei gemeldet', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/');
+    const link = within(await screen.findByTestId('heute-eintrag')).getByRole('link', { name: /\+43316123456/ });
+    await user.click(link);
+    await waitFor(() => expect(telLinkOeffnen).toHaveBeenCalledTimes(1));
+    await screen.findByTestId('anruf-dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('anruf-dialog')).not.toBeInTheDocument());
+    // zweiter Klick: Browser öffnet tel: selbst (kein preventDefault), POST /telefon/waehlen trotzdem
+    const ereignis = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(ereignis);
+    expect(ereignis.defaultPrevented).toBe(false);
+    await waitFor(() => expect(protokoll.filter((a) => a.pfad === '/telefon/waehlen')).toHaveLength(2));
+    expect(telLinkOeffnen).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('anruf-dialog')).toBeInTheDocument();
+  });
+
   it('k17: Adapter test wählt über die Anlage (kein tel:) und kennzeichnet den Testmodus', async () => {
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_VERKAUF),

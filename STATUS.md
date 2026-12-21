@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – wartet auf Freigabe**
+Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – in Arbeit**
 
 ## Erledigt
 
@@ -16,6 +16,7 @@ Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – wartet auf Freigabe**
 - **Phase 2 – Architektur (Entwurf)**
   - `docs/architektur.md`: Technikentscheidungen, Integrations-Adapter, Datenmodell, Rechtemodell, API-Übersicht, Ansichten, Hintergrundjobs, Abdeckungsmatrix (alle 63 Kennungen geprüft), 14 offene Punkte
   - `backend/schema.sql`: PostgreSQL-16-DDL. Syntax mit dem PostgreSQL-Parser geprüft (243 Anweisungen). Ausführung gegen eine echte Datenbank steht noch aus (erst in Phase 3 möglich, Docker fehlt).
+  - **Freigegeben von Samuel am 21.12.2026.**
 
 ## Entscheidungen von Samuel
 

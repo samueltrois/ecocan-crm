@@ -1,0 +1,199 @@
+"""KI-Adapter `test`: regelbasierte, deterministische Auswertung deutscher Sprachnotizen [K-21].
+
+Erkennt in gesprochenen Sätzen (je Satzteil):
+* die besuchte Firma („War gerade bei Firma X“, „Besuch bei X“, „Termin bei X“),
+* Tipps auf andere Firmen („Tipp: Nachbarfirma Y baut neue Halle“, „Tipp von Herrn Z: …“),
+* neue oder geänderte Ansprechpartner („Herr Z ist neuer Einkaufsleiter“, „neue Einkaufsleiterin ist
+  Frau Z“, „Frau Z ist Nachfolgerin“, „Herr Z geht im Juni in Pension“, „Frau Z ist bis Herbst in
+  Elternkarenz“, „Herr Z ist nicht mehr bei uns“, „Herr Z hat eine neue Durchwahl: +43 …“),
+* den nächsten Kontakt („nächster Besuch im März“, „wieder melden nächste Woche“, „Termin am 15.3.“).
+Die Notiz ist der (bereits datenschutzbereinigte) Text.
+"""
+
+import re
+
+from app.integrationen.ki import Auswertung, KiKontext, PersonAngabe, TippAngabe
+from app.datenschutz import satzteile
+from app.integrationen.ki.datum import datum_finden
+
+_N = r"[A-ZÄÖÜ][\wäöüßÄÖÜ'\-]*"
+_PERSON = rf"(?P<anrede>Herrn?|Frau)\s+(?:(?P<titel>DDr\.|Dr\.|Mag\.|Ing\.|DI|Prof\.)\s+)?(?P<name>{_N}(?:\s+{_N})?)"
+_STOPP = re.compile(
+    r"\s+(?:wegen|zum|zur|heute|gestern|morgen|in|im|am|um|kein|keine|aber|war|ist|hat|wo|wegen|bzgl\.?)\b.*$"
+)
+_VERBEN = (
+    r"baut|bauen|plant|planen|errichtet|saniert|renoviert|erweitert|sucht|braucht|benötigt|will|möchte|"
+    r"bekommt|investiert|modernisiert|übersiedelt|zieht|stellt\s+um|tauscht"
+)
+_KONTAKT_WORTE = re.compile(
+    r"nächste|wieder|erneut|melden|anrufen|nachfassen|wiedervorlage|termin|kontakt|besuch|treffen|vorbeischauen"
+)
+_KEINE_FUNKTION = {"Nachfolger", "Nachfolgerin", "Nicht"}
+
+
+def _firmenname(roh: str) -> str | None:
+    name = _STOPP.sub("", roh.strip()).strip(" .,:;–-\"„“")
+    return name or None
+
+
+def _person_aus(m: re.Match) -> PersonAngabe:
+    teile = m.group("name").split()
+    anrede = "Herr" if m.group("anrede").startswith("Herr") else "Frau"
+    return PersonAngabe(
+        nachname=teile[-1], vorname=" ".join(teile[:-1]) or None, anrede=anrede, titel=m.group("titel")
+    )
+
+
+def _telefon(wert: str) -> str | None:
+    ziffern = re.sub(r"[^\d+]", "", wert)
+    if ziffern.startswith("00"):
+        ziffern = "+" + ziffern[2:]
+    elif ziffern.startswith("0"):
+        ziffern = "+43" + ziffern[1:]
+    return ziffern if re.fullmatch(r"\+[1-9]\d{4,14}", ziffern) else None
+
+
+class TestAdapter:
+    name = "test"
+
+    def sprachnotiz_auswerten(self, text: str, kontext: KiKontext) -> Auswertung:
+        a = Auswertung(notiz=text.strip() or None)
+        personen: dict[str, PersonAngabe] = {}
+
+        def merken(p: PersonAngabe) -> PersonAngabe:
+            schluessel = p.nachname.lower()
+            vorhanden = personen.get(schluessel)
+            if vorhanden is None:
+                personen[schluessel] = p
+                return p
+            for feld in ("anrede", "titel", "vorname", "funktion", "hinweis", "telefon", "email"):
+                if getattr(vorhanden, feld) is None and getattr(p, feld) is not None:
+                    setattr(vorhanden, feld, getattr(p, feld))
+            vorhanden.ausgeschieden = vorhanden.ausgeschieden or p.ausgeschieden
+            return vorhanden
+
+        teile = [t.text for t in satzteile(text)]
+        tipp_teile: set[int] = set()
+
+        # Tipps auf andere Firmen
+        for i, t in enumerate(teile):
+            m = re.search(rf"\bTipp(?:\s+von\s+{_PERSON})?\s*:?\s*(?P<rest>.*)$", t)
+            rest = None
+            geber = None
+            if m:
+                rest = m.group("rest")
+                if m.group("name"):
+                    geber = m.group("name")
+            else:
+                m2 = re.search(r"\bNachbar(?:firma|betrieb)\b\s*(?P<rest>.*)$", t)
+                if m2:
+                    rest = "Nachbarfirma " + m2.group("rest")
+            if rest is None:
+                continue
+            tipp_teile.add(i)
+            rest = re.sub(r"^(?:die|der|das|eine?)\s+", "", rest.strip())
+            m3 = re.search(rf"^(?:Nachbarfirma|Nachbarbetrieb|Firma)?\s*(?P<name>.+?)\s+(?P<was>(?:{_VERBEN})\b.*)$", rest)
+            if m3:
+                a.tipps.append(TippAngabe(_firmenname(m3.group("name")), m3.group("was").strip(" ."), geber))
+            elif rest:
+                name = re.sub(r"^(?:Nachbarfirma|Nachbarbetrieb|Firma)\s+", "", rest)
+                a.tipps.append(TippAngabe(_firmenname(name), rest.strip(" ."), geber))
+
+        # Besuchte Firma
+        normale = [t for i, t in enumerate(teile) if i not in tipp_teile]
+        muster = [
+            r"\bFirma\s+(?P<name>.+)$",
+            r"\b(?:[Ww]ar|[Ww]aren|[Bb]in)\s+(?:\w+\s+){0,3}?bei\s+(?:der\s+|dem\s+)?(?P<name>[A-ZÄÖÜ].*)$",
+            r"\b(?:Besuch|Termin|Gespräch|Telefonat|Meeting)\s+(?:bei|mit)\s+(?:der\s+|dem\s+)?(?P<name>[A-ZÄÖÜ].*)$",
+        ]
+        for mu in muster:
+            for t in normale:
+                t = t.split(":")[0]  # „Telefonat mit X: Frau Y …“
+                if p := re.search(rf"\b{_PERSON}", t):
+                    t = t[: p.start()]  # nur der Teil vor der ersten Person
+                m = re.search(mu, t)
+                if m and (name := _firmenname(m.group("name"))):
+                    a.firmenname = name
+                    break
+            if a.firmenname:
+                break
+        a.besuch = bool(
+            re.search(r"\b(?:war|waren|bin)\s+(?:\w+\s+){0,3}?bei\b|\bbesucht\b|\bbesuch\s+bei\b", text, re.IGNORECASE)
+        )
+
+        # Ansprechpartner
+        person_teile: set[int] = set()
+        for i, t in enumerate(teile):
+            if i in tipp_teile:
+                continue
+            treffer = False
+            if m := re.search(rf"{_PERSON}\s+geht\s+(?P<wann>.*?)\s*in\s+(?:Pension|Rente|den\s+Ruhestand)", t):
+                p = merken(_person_aus(m))
+                wann = m.group("wann").strip()
+                p.hinweis = f"geht {wann} in Pension".replace("  ", " ") if wann else "geht in Pension"
+                treffer = True
+            elif m := re.search(rf"{_PERSON}\s+(?:ist|wurde)\s+(?:jetzt\s+|bereits\s+)?(?:pensioniert|in\s+Pension|im\s+Ruhestand)", t):
+                p = merken(_person_aus(m))
+                p.hinweis, p.ausgeschieden = "ist in Pension", True
+                treffer = True
+            if m := re.search(rf"Nachfolger(?P<in>in)?\s+(?:von\s+(?:Herrn?|Frau)\s+{_N}\s+)?(?:ist|wird)\s+{_PERSON}", t):
+                p = merken(_person_aus(m))
+                p.hinweis = p.hinweis or ("Nachfolgerin" if m.group("in") else "Nachfolger")
+                treffer = True
+            elif m := re.search(
+                rf"{_PERSON}\s+(?:ist|wird)\s+(?:der\s+|die\s+|sein\s+|seine\s+|ihr\s+|ihre\s+)?Nachfolger(?P<in>in)?", t
+            ):
+                p = merken(_person_aus(m))
+                p.hinweis = p.hinweis or ("Nachfolgerin" if m.group("in") else "Nachfolger")
+                treffer = True
+            if m := re.search(rf"{_PERSON}\s+(?:ist|geht)\s+(?P<rest>.*?(?:[Ee]ltern)?[Kk]arenz.*)$", t):
+                p = merken(_person_aus(m))
+                p.hinweis = f"ist {m.group('rest').strip(' .')}"
+                treffer = True
+            if m := re.search(
+                rf"{_PERSON}\s+(?:ist\s+nicht\s+mehr\s+(?:bei|im|in|dort|da)\b|hat\s+(?:die\s+Firma\s+|das\s+Unternehmen\s+)?"
+                rf"(?:verlassen|gekündigt)|arbeitet\s+nicht\s+mehr)",
+                t,
+            ):
+                p = merken(_person_aus(m))
+                p.ausgeschieden = True
+                treffer = True
+            if m := re.search(
+                rf"{_PERSON}\s+(?:ist|wird)\s+(?:jetzt\s+|nun\s+|ab\s+sofort\s+|seit\s+kurzem\s+)?"
+                rf"(?:der\s+|die\s+|unser\s+|unsere\s+)?(?:neue[rn]?\s+)?(?P<funktion>{_N})",
+                t,
+            ):
+                if m.group("funktion") not in _KEINE_FUNKTION:
+                    p = merken(_person_aus(m))
+                    p.funktion = m.group("funktion")
+                    treffer = True
+            elif m := re.search(rf"\bneue[rn]?\s+(?P<funktion>{_N})\s+(?:ist|wird)\s+{_PERSON}", t):
+                p = merken(_person_aus(m))
+                p.funktion = m.group("funktion")
+                treffer = True
+            if m := re.search(
+                rf"{_PERSON}\s+hat\s+(?:eine\s+)?neue\s+(?P<was>Durchwahl|Telefonnummer|Nummer|Handynummer|Mobilnummer|"
+                rf"E-Mail(?:-Adresse)?|Mailadresse)\s*:?\s*(?P<wert>[^\s,;]+(?:\s+\d+)*)",
+                t,
+            ):
+                p = merken(_person_aus(m))
+                if "mail" in m.group("was").lower():
+                    p.email = m.group("wert").strip(" .")
+                elif tel := _telefon(m.group("wert")):
+                    p.telefon = tel
+                treffer = True
+            if treffer:
+                person_teile.add(i)
+        a.personen = list(personen.values())
+
+        # Nächster Kontakt
+        for i, t in enumerate(teile):
+            if i in person_teile or i in tipp_teile:
+                continue
+            if _KONTAKT_WORTE.search(t.lower()) and (d := datum_finden(t, kontext.heute)):
+                a.naechster_kontakt = d
+                break
+
+        if not a.firmenname:
+            a.hinweise.append("Im Text wurde keine Firma genannt.")
+        return a

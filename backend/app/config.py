@@ -42,6 +42,14 @@ class Einstellungen(BaseSettings):
     dateien_verzeichnis: str = str(PROJEKT_DIR / "uploads")
     dokument_max_bytes: int = 25 * 1024 * 1024
 
+    # KI-Dienst und Transkription [K-21] [K-15] (docs/architektur.md, Abschnitt 2)
+    ki_adapter: str = "test"                # test | ollama | anthropic (Alias: claude)
+    ki_url: str | None = None               # z. B. http://ollama:11434 (Phase 6)
+    ki_modell: str | None = None
+    ki_api_key: str | None = None
+    transkription_adapter: str = "test"     # test | whisper_lokal
+    audio_max_bytes: int = 25 * 1024 * 1024  # Sprachnotiz: Audio wird nie gespeichert
+
     # MCP-Server [T-08]
     api_basis_url: str = "http://localhost:8000/api/v1"
     mcp_port: int = 8001

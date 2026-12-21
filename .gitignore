@@ -1,0 +1,10 @@
+# Echte oder nicht anonymisierte Daten nie ins Git
+daten/
+ergebnis_*.jsonl
+.env
+*.env.local
+__pycache__/
+node_modules/
+.DS_Store
+backups/
+uploads/

@@ -73,7 +73,7 @@ describe('k01 k08 k11 k12: Firmenliste mit Suche und Filtern', () => {
     });
   });
 
-  it('k01: Suche wird entprellt gesendet; „nur meine“ setzt betreuer_id', async () => {
+  it('k01: Suche wird entprellt gesendet; Betreuer „ich“ setzt die eigene betreuer_id', async () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
     const user = userEvent.setup();
@@ -84,8 +84,20 @@ describe('k01 k08 k11 k12: Firmenliste mit Suche und Filtern', () => {
     await waitFor(() => expect(letzte(protokoll)?.get('suche')).toBe('muster'));
     expect(protokoll.some((a) => a.parameter.get('suche') === 'm')).toBe(false);
 
-    await user.click(screen.getByLabelText(de.firmen.nurMeine));
+    await user.selectOptions(screen.getByLabelText(de.firmen.filter.betreuer), 'ich');
     await waitFor(() => expect(letzte(protokoll)?.get('betreuer_id')).toBe('1'));
+  });
+
+  it('k09 r02: Betreuer-Filter nach einer anderen Person (GET /benutzer/auswahl)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/firmen');
+    await screen.findAllByTestId('firma-zeile');
+    const feld = screen.getByLabelText(de.firmen.filter.betreuer);
+    await waitFor(() => expect(feld).toHaveTextContent('Anna Beispiel (AB)'));
+    await user.selectOptions(feld, '2');
+    await waitFor(() => expect(letzte(protokoll)?.get('betreuer_id')).toBe('2'));
   });
 
   it('k01: Seitenblättern fragt die nächste Seite an', async () => {

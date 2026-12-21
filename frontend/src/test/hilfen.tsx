@@ -112,6 +112,12 @@ export const AUSWAHLLISTEN = [
   })),
 }));
 
+/** Synthetische Personen für Betreuer-Auswahl [K-09] [R-02]. */
+export const BENUTZER_AUSWAHL = [
+  { id: 1, kuerzel: 'TV', name: 'Test Verkauf', ist_verkaeufer: true, aktiv: true },
+  { id: 2, kuerzel: 'AB', name: 'Anna Beispiel', ist_verkaeufer: true, aktiv: true },
+];
+
 export function apiAttrappe(optionen: {
   angemeldet: BenutzerIch | null;
   nachAnmeldung?: BenutzerIch;
@@ -151,6 +157,9 @@ export function apiAttrappe(optionen: {
     }
     if (pfad === '/auswahllisten' && methode === 'GET') {
       return json(200, AUSWAHLLISTEN);
+    }
+    if (pfad === '/benutzer/auswahl' && methode === 'GET') {
+      return json(200, BENUTZER_AUSWAHL);
     }
     return json(404, { code: 'nicht_gefunden', meldung: url, details: null });
   });

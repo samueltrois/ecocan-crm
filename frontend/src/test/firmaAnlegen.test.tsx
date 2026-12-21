@@ -273,3 +273,19 @@ describe('k04: Verkäufer schlagen vor, Innendienst legt an', () => {
     expect(dialog.getByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).toBeInTheDocument();
   });
 });
+
+describe('k09 r02: Betreuer im Firmenformular', () => {
+  it('k09 r02: Betreuer aus GET /benutzer/auswahl wählen, geht als betreuer_id mit', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_INNENDIENST), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/firmen/neu');
+    await pflichtfelderAusfuellen(user, 'Betreut GmbH');
+    const feld = screen.getByLabelText(de.firmaFormular.betreuer);
+    await waitFor(() => expect(feld).toHaveTextContent('Anna Beispiel (AB)'));
+    await user.selectOptions(feld, '2');
+    await waitFor(() => expect(speichernKnopf()).toBeEnabled());
+    await user.click(speichernKnopf());
+    await waitFor(() => expect(posts(protokoll).find((a) => a.pfad === '/firmen')?.body).toMatchObject({ betreuer_id: 2 }));
+  });
+});

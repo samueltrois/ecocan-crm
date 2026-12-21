@@ -1,9 +1,10 @@
 // Felder einer Firma, gemeinsam für „Firma anlegen“ und „Stammdaten bearbeiten“.
 // [K-01] Typen mehrfach, [K-02] UID/FN/Gemeinde, [K-06] Konzern, [K-08] Status + nächster Kontakt (Pflicht),
-// [K-11] A/B/C, [K-12] Lead-Quelle.
+// [K-11] A/B/C, [K-12] Lead-Quelle, [K-09] [R-02] Betreuer (GET /benutzer/auswahl).
 import { Checkbox, Group, NativeSelect, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { konzerneLaden } from '../api/crm';
+import { benutzerAuswahlLaden } from '../api/prio2';
 import type { FirmaAenderung, FirmaAusgabe, FirmaNeu } from '../api/typen';
 import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
@@ -19,6 +20,7 @@ export interface FirmaWerte {
   firmenbuchnummer: string;
   ist_gemeinde: boolean;
   konzern_id: string;
+  betreuer_id: string;
   strasse: string;
   plz: string;
   ort: string;
@@ -39,6 +41,7 @@ export const LEERE_FIRMA: FirmaWerte = {
   firmenbuchnummer: '',
   ist_gemeinde: false,
   konzern_id: '',
+  betreuer_id: '',
   strasse: '',
   plz: '',
   ort: '',
@@ -60,6 +63,7 @@ export function werteAusFirma(f: FirmaAusgabe): FirmaWerte {
     firmenbuchnummer: f.firmenbuchnummer ?? '',
     ist_gemeinde: f.ist_gemeinde,
     konzern_id: f.konzern ? String(f.konzern.id) : '',
+    betreuer_id: f.betreuer ? String(f.betreuer.id) : '',
     strasse: f.strasse ?? '',
     plz: f.plz ?? '',
     ort: f.ort ?? '',
@@ -93,6 +97,7 @@ export function zuFirmaNeu(w: FirmaWerte, aehnlicheBestaetigt: boolean): FirmaNe
     firmenbuchnummer: leerZuNull(w.firmenbuchnummer),
     ist_gemeinde: w.ist_gemeinde,
     konzern_id: w.konzern_id ? Number(w.konzern_id) : null,
+    betreuer_id: w.betreuer_id ? Number(w.betreuer_id) : null,
     strasse: leerZuNull(w.strasse),
     plz: leerZuNull(w.plz),
     ort: leerZuNull(w.ort),
@@ -129,6 +134,7 @@ export function FirmaFormular({ werte, setzen, feldfehler }: Props) {
   const { t } = useTranslation();
   const auswahl = useAuswahl();
   const konzerne = useAnfrage('konzerne-auswahl', (signal) => konzerneLaden({ pro_seite: 200 }, signal));
+  const benutzer = useAnfrage('benutzer-auswahl', (signal) => benutzerAuswahlLaden(false, signal));
 
   const ohne = [{ value: '', label: t('allgemein.keineAngabe') }];
   const bitteWaehlen = [{ value: '', label: t('allgemein.bitteWaehlen') }];
@@ -150,6 +156,14 @@ export function FirmaFormular({ werte, setzen, feldfehler }: Props) {
       {...extra}
     />
   );
+
+  const betreuerOptionen = [
+    ...ohne,
+    ...(benutzer.daten ?? []).map((b) => ({ value: String(b.id), label: `${b.name} (${b.kuerzel})` })),
+  ];
+  if (werte.betreuer_id && !betreuerOptionen.some((o) => o.value === werte.betreuer_id)) {
+    betreuerOptionen.push({ value: werte.betreuer_id, label: t('firmaFormular.betreuerNr', { id: werte.betreuer_id }) });
+  }
 
   return (
     <Stack gap="md">
@@ -185,6 +199,15 @@ export function FirmaFormular({ werte, setzen, feldfehler }: Props) {
           ))}
         </Group>
       </Checkbox.Group>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <NativeSelect
+          label={t('firmaFormular.betreuer')}
+          data={betreuerOptionen}
+          value={werte.betreuer_id}
+          onChange={(e) => setzen({ betreuer_id: e.currentTarget.value })}
+          error={feldfehler.betreuer_id}
+        />
+      </SimpleGrid>
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
         <NativeSelect
           label={t('firmaFormular.klassifizierung')}

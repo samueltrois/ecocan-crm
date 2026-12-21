@@ -360,7 +360,9 @@
     "telefon": "Telefon",
     "telefonBeispiel": "z. B. +43 1 234567",
     "email": "E-Mail",
-    "website": "Website"
+    "website": "Website",
+    "betreuer": "Betreuer",
+    "betreuerNr": "Person {{id}}"
   },
   "firmen": {
     "suche": "Suche",
@@ -375,7 +377,8 @@
       "klassifizierung": "A/B/C",
       "leadQuelle": "Lead-Quelle",
       "konzern": "Konzern",
-      "sortierung": "Sortierung"
+      "sortierung": "Sortierung",
+      "betreuer": "Betreuer"
     },
     "sortierung": {
       "name": "Name",

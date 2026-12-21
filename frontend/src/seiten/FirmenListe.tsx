@@ -1,11 +1,11 @@
 // Firmenliste mit Suche und Filtern: [K-01] Typ, [K-08] Status, [K-11] A/B/C, [K-12] Lead-Quelle,
-// [K-06] Konzern; Betreuer nur als „nur meine“ (R-02). Filter stehen in der Adresse (Zurück am Handy).
+// [K-06] Konzern, [K-09] [R-02] Betreuer (ich / jede Person aus GET /benutzer/auswahl).
+// Filter stehen in der Adresse (Zurück am Handy).
 import {
   Anchor,
   Badge,
   Button,
   Card,
-  Checkbox,
   Group,
   Loader,
   NativeSelect,
@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { firmenLaden, konzerneLaden } from '../api/crm';
+import { benutzerAuswahlLaden } from '../api/prio2';
 import type { FirmaAusgabe } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
@@ -145,15 +146,18 @@ export function FirmenListe() {
   const [suche, setSuche] = useState(suchParameter.get('suche') ?? '');
   const [sucheEntprellt] = useDebouncedValue(suche.trim(), 350);
   const seite = Math.max(1, Number(suchParameter.get('seite') ?? '1') || 1);
-  const nurMeine = suchParameter.get('meine') === '1';
+  // „ich“ = eigene Firmen; ältere Adressen mit meine=1 bedeuten dasselbe.
+  const betreuer = suchParameter.get('betreuer') ?? (suchParameter.get('meine') === '1' ? 'ich' : '');
+  const betreuerId = betreuer === 'ich' ? benutzer?.id : betreuer ? Number(betreuer) : undefined;
 
   const konzerne = useAnfrage('konzerne-auswahl', (signal) => konzerneLaden({ pro_seite: 200 }, signal));
+  const personen = useAnfrage('benutzer-auswahl', (signal) => benutzerAuswahlLaden(false, signal));
 
   const parameter: Record<string, string | number | undefined> = {
     suche: sucheEntprellt || undefined,
     seite,
     pro_seite: PRO_SEITE,
-    betreuer_id: nurMeine && benutzer ? benutzer.id : undefined,
+    betreuer_id: betreuerId,
   };
   for (const f of FILTER) {
     parameter[f] = suchParameter.get(f) ?? undefined;
@@ -166,6 +170,7 @@ export function FirmenListe() {
     if (wert) neu.set(name, wert);
     else neu.delete(name);
     neu.delete('seite');
+    if (name === 'betreuer') neu.delete('meine');
     setSuchParameter(neu, { replace: true });
   }
 
@@ -227,10 +232,18 @@ export function FirmenListe() {
           { value: '-erstellt_am', label: t('firmen.sortierung.erstellt') },
         ])}
       </SimpleGrid>
-      <Checkbox
-        label={t('firmen.nurMeine')}
-        checked={nurMeine}
-        onChange={(e) => filterSetzen('meine', e.currentTarget.checked ? '1' : '')}
+      <NativeSelect
+        label={t('firmen.filter.betreuer')}
+        data={[
+          ...alle,
+          { value: 'ich', label: t('firmen.nurMeine') },
+          ...(personen.daten ?? [])
+            .filter((p) => p.id !== benutzer?.id)
+            .map((p) => ({ value: String(p.id), label: `${p.name} (${p.kuerzel})` })),
+        ]}
+        value={betreuer}
+        onChange={(e) => filterSetzen('betreuer', e.currentTarget.value)}
+        maw={360}
       />
       <Fehlerhinweis fehler={liste.fehler} />
       {liste.laden && !liste.daten && <Loader aria-label={t('allgemein.laden')} />}

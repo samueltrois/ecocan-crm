@@ -96,6 +96,8 @@ export interface FirmaNeu {
   website: string | null;
   aktiv?: boolean;
   aehnliche_bestaetigt: boolean;
+  /** [K-16] Nachweis der UID-Prüfung aus der Recherche; muss zur UID passen */
+  uid_pruefung_id?: number | null;
 }
 
 export type FirmaAenderung = Partial<Omit<FirmaNeu, 'aehnliche_bestaetigt'>>;
@@ -174,6 +176,9 @@ export interface PersonAusgabe {
   mobil: string | null;
   notiz: string | null;
   werbung_erlaubt?: boolean;
+  /** [K-19] */
+  werbung_einwilligung_am?: string | null;
+  werbung_widerspruch_am?: string | null;
   anonymisiert_am?: string | null;
   beschaeftigungen: BeschaeftigungAusgabe[];
   erstellt_am?: string;
@@ -248,6 +253,10 @@ export interface VerlaufAusgabe {
   text: string | null;
   ki_zusammenfassung?: string | null;
   quelle: string;
+  /** [K-14] Mail im Verlauf, Text über GET /emails/{id} */
+  email_nachricht_id?: number | null;
+  /** [K-17] Telefonnotiz zu einem Anruf */
+  anruf_id?: number | null;
   erfasst_von: BenutzerKurz | null;
   erstellt_am?: string;
   geaendert_am?: string;
@@ -405,6 +414,8 @@ export interface LeadAusgabe {
   projekt_id: number | null;
   zugewiesen_an: BenutzerKurz | null;
   status: LeadStatus;
+  /** [K-20] mögliche vorhandene Firmen (nur Leads ohne Firma, nicht umgewandelt/verworfen) */
+  dubletten_hinweis?: DublettenHinweis[];
   erstellt_von: BenutzerKurz | null;
   erstellt_am: string;
   geaendert_am: string;
@@ -421,4 +432,307 @@ export interface PersonAenderung {
   nachname?: string;
   mobil?: string | null;
   notiz?: string | null;
+  /** [K-19] true setzt Einwilligung (hebt Widerspruch auf), false setzt Widerspruch */
+  werbung_erlaubt?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Block K, Prio 2 [K-14] bis [K-20] und Lücken aus dem Frontend
+
+export interface BenutzerAuswahl {
+  id: number;
+  kuerzel: string;
+  name: string;
+  ist_verkaeufer: boolean;
+  aktiv: boolean;
+}
+
+export interface Benachrichtigung {
+  id: number;
+  art: string;
+  titel: string;
+  text: string | null;
+  bezug_tabelle: string | null;
+  bezug_id: number | null;
+  erstellt_am: string;
+  gelesen_am: string | null;
+}
+
+export interface VerlaufZusammenfassung extends VerlaufAusgabe {
+  entfernt?: EntferntHinweis[];
+}
+
+// [K-14]
+export interface EmailAusgabe {
+  id: number;
+  internet_message_id: string;
+  richtung: 'eingehend' | 'ausgehend';
+  herkunft: 'crm' | 'outlook_sync';
+  absender: string;
+  empfaenger: string[];
+  betreff: string | null;
+  inhalt_text: string | null;
+  gesendet_am: string;
+  postfach_benutzer_id: number | null;
+  firmen: { id: number; name: string }[];
+  verlauf_ids: number[];
+}
+
+export interface OutlookStatus {
+  adapter: string;
+  verbunden: boolean;
+  konto: string | null;
+  verbunden_am: string | null;
+  delta: string | null;
+  ablage: 'nur_crm' | 'alle';
+}
+
+export interface AbgleichErgebnis {
+  neu: number;
+  doppelt: number;
+  nicht_zugeordnet: number;
+  nicht_aus_crm: number;
+  verlaufseintraege: number;
+}
+
+// [K-16]
+export interface UidPruefung {
+  id: number;
+  uid: string;
+  gueltig: boolean | null;
+  name: string | null;
+  adresse: string | null;
+  geprueft_am: string;
+  adapter: string;
+}
+
+export interface RechercheDaten {
+  name: string;
+  strasse?: string | null;
+  plz?: string | null;
+  ort?: string | null;
+  land?: string | null;
+  uid?: string | null;
+  firmenbuchnummer?: string | null;
+  telefon?: string | null;
+  email?: string | null;
+  website?: string | null;
+}
+
+export interface RechercheVorschlag {
+  daten: RechercheDaten;
+  quelle: string | null;
+  uid_pruefung: UidPruefung | null;
+  dublette: { code: string; meldung: string; treffer: AehnlicheFirma[] } | null;
+  aehnliche: AehnlicheFirma[];
+  uebernahme: 'anlegen' | 'vorschlagen' | 'keine';
+}
+
+export interface RechercheAntwort {
+  adapter: string;
+  vorschlaege: RechercheVorschlag[];
+}
+
+// [K-17]
+export interface TelefonTreffer {
+  art: 'person' | 'firma' | 'zentrale';
+  firma: { id: number; name: string } | null;
+  person: { id: number; name: string } | null;
+}
+
+export interface ErkennenAntwort {
+  nummer: string;
+  erkannt: TelefonTreffer | null;
+  treffer: TelefonTreffer[];
+}
+
+export interface WaehlenAntwort {
+  adapter: string;
+  status: 'gewaehlt' | 'tel_link' | string;
+  nummer: string;
+  tel_link: string | null;
+  anruf_id: number | null;
+}
+
+export interface AnrufAusgabe {
+  id: number;
+  richtung: 'eingehend' | 'ausgehend';
+  rufnummer: string;
+  benutzer: BenutzerKurz | null;
+  beginn: string;
+  dauer_sekunden: number | null;
+  angenommen: boolean | null;
+  anlage_ref: string | null;
+  erkannt_firma: { id: number; name: string } | null;
+  erkannt_person: { id: number; name: string } | null;
+  verlauf_ids: number[];
+}
+
+// [K-18]
+export type Fahne = 'aktiv' | 'faellig' | 'inaktiv';
+
+export interface KartenEinstellungen {
+  kachel_url: string;
+  geo_adapter: string;
+  routing_adapter: string;
+}
+
+export interface KartenFirma {
+  id: number;
+  name: string;
+  strasse: string | null;
+  plz: string | null;
+  ort: string | null;
+  breite: number;
+  laenge: number;
+  fahne: Fahne;
+  status: Wert;
+  klassifizierung: Wert | null;
+  letzter_besuch: string | null;
+  besuch_faellig_ab: string | null;
+  besuchsintervall_tage: number | null;
+  naechster_kontakt: string | null;
+  betreuer_id: number | null;
+  telefon: string | null;
+}
+
+export interface KarteAntwort {
+  heute: string;
+  zaehler: Record<Fahne, number>;
+  firmen: KartenFirma[];
+  ohne_koordinaten: { id: number; name: string; plz: string | null; ort: string | null; fahne: Fahne }[];
+}
+
+export interface GeoPunkt {
+  breite: number;
+  laenge: number;
+}
+
+export interface TourStopp {
+  reihenfolge: number;
+  firma: { id: number; name: string };
+  breite: number;
+  laenge: number;
+  km_vom_vorherigen: number | null;
+  minuten_vom_vorherigen: number | null;
+}
+
+export interface TourVorschlag {
+  adapter: string;
+  gesamt_km: number;
+  dauer_minuten: number;
+  rueckweg_km: number | null;
+  stopps: TourStopp[];
+  ohne_koordinaten: { id: number; name: string }[];
+  start?: GeoPunkt | null;
+  rueckkehr?: boolean;
+}
+
+export interface TourNeu {
+  datum: string;
+  firma_ids: number[];
+  start_adresse: string | null;
+  start: GeoPunkt | null;
+  rueckkehr: boolean;
+  optimieren: boolean;
+}
+
+export interface TourAusgabe {
+  id: number;
+  benutzer_id: number;
+  datum: string;
+  start_adresse: string | null;
+  route: TourVorschlag;
+  stopps: { id: number; name: string }[];
+  erstellt_am: string;
+}
+
+// [K-19]
+export interface Zielgruppe {
+  firmentypen?: string[];
+  status?: string[];
+  klassifizierung?: string[];
+  plz_beginnt_mit?: string[];
+  laender?: string[];
+  betreuer_ids?: number[];
+  firma_ids?: number[];
+  funktion_enthaelt?: string | null;
+  nur_hauptkontakt?: boolean;
+  nur_aktive_firmen?: boolean;
+}
+
+export type MailingStatus = 'entwurf' | 'geplant' | 'versendet' | 'abgebrochen';
+
+export interface MailingNeu {
+  name: string;
+  textvorlage_id: number | null;
+  betreff: string;
+  inhalt: string;
+  geplant_fuer: string | null;
+  zielgruppe: Zielgruppe;
+}
+
+export interface MailingAusgabe {
+  id: number;
+  name: string;
+  textvorlage_id: number | null;
+  betreff: string;
+  inhalt: string;
+  zielgruppe: Zielgruppe;
+  status: MailingStatus;
+  geplant_fuer: string | null;
+  versendet_am: string | null;
+  erstellt_von: BenutzerKurz | null;
+  erstellt_am: string;
+  geaendert_am: string;
+  zaehler: { offen: number; gesendet: number; fehler: number; ausgeschlossen: number };
+}
+
+export interface MailingVorschau {
+  gesamt: number;
+  anzahl_empfaenger: number;
+  anzahl_ausgeschlossen: number;
+  empfaenger: {
+    person: { id: number; name: string };
+    firma: { id: number; name: string };
+    email: string;
+    status: 'offen' | 'gesendet' | 'fehler' | 'ausgeschlossen';
+    grund: 'kein_einverstaendnis' | 'widerspruch' | null;
+  }[];
+  beispiel: { an: string; betreff: string; text: string } | null;
+}
+
+export interface Textvorlage {
+  id: number;
+  art: 'email' | 'textbaustein' | 'nachfass';
+  name: string;
+  betreff: string | null;
+  inhalt: string;
+  sprache: string;
+  aktiv: boolean;
+}
+
+// [K-20]
+export interface DublettenHinweis {
+  id: number | null;
+  name: string;
+  plz: string | null;
+  ort: string | null;
+  grund: 'email_ansprechpartner' | 'email_firma' | 'email_domain' | 'name';
+  aehnlichkeit: number | null;
+  sichtbar: boolean;
+}
+
+export interface LeadUmwandlung {
+  firma_id: number | null;
+  firma: FirmaNeu | null;
+  notiz_uebernehmen: boolean;
+}
+
+export interface UmwandlungAntwort {
+  lead: LeadAusgabe;
+  ergebnis: 'umgewandelt' | 'freigabe_beantragt';
+  firma: { id: number; name: string } | null;
+  freigabe_id: number | null;
+  verlauf_id: number | null;
 }

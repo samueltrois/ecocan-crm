@@ -167,9 +167,15 @@ def upgrade() -> None:
     _ausfuehren(_trigger_sql())  # 2. [T-06]
     _ausfuehren(KANAL_SQL)  # 3. [T-06]
     _ausfuehren(EXTERN_REF_SQL)  # 4. [K-20]
+    _ausfuehren(HERKUNFT_SQL)  # 5. [K-17]
 
 
 def downgrade() -> None:
+    # 5. [K-17]
+    _ausfuehren(
+        "ALTER TABLE anruf DROP CONSTRAINT anruf_herkunft_ck;\n"
+        "ALTER TABLE anruf DROP COLUMN herkunft;\n"
+    )
     # 4. [K-20]
     _ausfuehren(
         "ALTER TABLE lead DROP CONSTRAINT lead_extern_ref_uk;\n"

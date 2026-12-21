@@ -71,6 +71,9 @@ class AnrufAusgabe(BaseModel):
     dauer_sekunden: int | None
     angenommen: bool | None
     anlage_ref: str | None
+    herkunft: Literal["ereignis", "waehlen", "testanruf"] = Field(
+        description="Entstehung: ereignis = Meldung der Telefonanlage, waehlen = Klick zum Wählen, testanruf = simuliert"
+    )
     erkannt_firma: FirmaKurz | None = Field(description="null, wenn nicht erkannt oder für Sie nicht sichtbar (R-02)")
     erkannt_person: PersonKurz | None
     verlauf_ids: list[int] = Field(description="Telefonnotizen zu diesem Anruf")
@@ -133,6 +136,7 @@ def _anruf_ausgeben(sitzung: Session, angemeldet: Angemeldet, a: Anruf) -> Anruf
         dauer_sekunden=a.dauer_sekunden,
         angenommen=a.angenommen,
         anlage_ref=a.anlage_ref,
+        herkunft=a.herkunft,
         erkannt_firma=FirmaKurz(id=f.id, name=f.name) if f else None,
         erkannt_person=PersonKurz(id=p.id, name=personenname((p.titel, p.vorname, p.nachname))) if p else None,
         verlauf_ids=verlauf,
@@ -202,6 +206,7 @@ def post_telefon_ereignis(
     neu = anruf is None
     if neu:
         anruf = Anruf(
+            herkunft="ereignis",  # [K-17] bleibt bei späteren Meldungen mit gleicher anlage_ref unverändert
             anlage_ref=ereignis.anlage_ref,
             richtung=ereignis.richtung,
             rufnummer=nummer,
@@ -273,6 +278,7 @@ def post_waehlen(eingabe: WaehlenEingabe, angemeldet: Angemeldet = Depends(angem
     adapter = telefon_adapter()
     ergebnis = adapter.waehlen(angemeldet.benutzer.nebenstelle, n)
     anruf = Anruf(
+        herkunft="waehlen",  # [K-17]
         anlage_ref=ergebnis.anlage_ref,
         richtung="ausgehend",
         rufnummer=n,
@@ -306,6 +312,7 @@ def post_testanruf(eingabe: TestanrufEingabe, angemeldet: Angemeldet = Depends(a
     n = nummer_pruefen(eingabe.rufnummer, "rufnummer")
     t = erkennen(sitzung, n)
     a = Anruf(
+        herkunft="testanruf",  # [K-17]
         anlage_ref=f"test-{uuid.uuid4()}", richtung="eingehend", rufnummer=n, benutzer_id=angemeldet.benutzer.id,
         beginn=datetime.now(UTC), angenommen=True,
         erkannt_firma_id=t[0].firma_id if t else None, erkannt_person_id=t[0].person_id if t else None,
@@ -384,7 +391,9 @@ def post_telefonnotiz(
     person_id = eingabe.person_id if eingabe.person_id is not None else (a.erkannt_person_id if firma_id == a.erkannt_firma_id else None)
     if person_id is not None:
         person_holen(sitzung, angemeldet, person_id)
-    von_anlage = a.anlage_ref is not None  # Anruf ist der (Test-)Anlage bekannt
+    # [K-17] Anruf ist der (Test-)Anlage bekannt: gemeldet oder simuliert; gewählt nur, wenn der Adapter
+    # über die Anlage gewählt hat (anlage_ref), nicht beim reinen tel:-Link
+    von_anlage = a.herkunft in ("ereignis", "testanruf") or a.anlage_ref is not None
     v = Verlaufseintrag(
         firma_id=firma_id,
         person_id=person_id,

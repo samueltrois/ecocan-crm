@@ -392,6 +392,7 @@ class Anruf(Basis):
     angenommen: Mapped[bool | None] = mapped_column(Boolean)
     erkannt_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
     erkannt_person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    herkunft: Mapped[str] = mapped_column(Text)  # [K-17] Migration 0002: ereignis | waehlen | testanruf
     erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
 
 

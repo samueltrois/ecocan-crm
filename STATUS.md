@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – in Arbeit**
+Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – wartet auf Freigabe**
 
 ## Erledigt
 
@@ -13,6 +13,9 @@ Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – in Arbeit**
 - **Phase 1 – Datenanalyse, Liste 1**
   - `docs/datenanalyse.md` für Liste 1 (Kunden- und Projektliste) auf Basis der harmonisierten jsonl (51 Zeilen): Feldzuordnung, fehlende Felder, nicht zuordenbare Inhalte, Statuswerte, Auffälligkeiten, 8 Fragen.
   - **Freigegeben von Samuel am 21.12.2026.**
+- **Phase 2 – Architektur (Entwurf)**
+  - `docs/architektur.md`: Technikentscheidungen, Integrations-Adapter, Datenmodell, Rechtemodell, API-Übersicht, Ansichten, Hintergrundjobs, Abdeckungsmatrix (alle 63 Kennungen geprüft), 14 offene Punkte
+  - `backend/schema.sql`: PostgreSQL-16-DDL. Syntax mit dem PostgreSQL-Parser geprüft (243 Anweisungen). Ausführung gegen eine echte Datenbank steht noch aus (erst in Phase 3 möglich, Docker fehlt).
 
 ## Entscheidungen von Samuel
 
@@ -26,6 +29,7 @@ Stand: 21.12.2026 · Aktuelle Phase: **2 (Architektur) – in Arbeit**
 
 ## Fragen an Samuel
 
+0. **Fragen zur Architektur:** 14 Punkte in `docs/architektur.md`, Abschnitt 9 (u. a. Pflichtdatum auch für Lieferanten/Partner, Umsatzbasis für W-01/W-02, Startwerte für Mindestmarge und Ampel, Löschfristen, Projektnummernvergabe).
 1. **Fragen zu Liste 1** (Projektnummern, Kürzel WT/TW/ULC, Angebotsnummern, Pflichtdatum beim Import u. a.): siehe `docs/datenanalyse.md`, Abschnitt 6.
    Liste 2 und 3 folgen nach dem Prototyp für Liste 1 (Entscheidung oben).
 2. **Anonymisierung von `ergebnis_*.jsonl`.** Die Datei enthält offenbar echte, nicht anonymisierte Firmennamen. Ist das so gewollt, oder soll sie vor der weiteren Verarbeitung anonymisiert werden? Bis zur Klärung wird sie weder committet noch an externe Dienste geschickt.

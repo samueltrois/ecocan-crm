@@ -217,8 +217,9 @@ jeweils mit `-` davor absteigend.
 - Benachrichtigungen (Tabelle `benachrichtigung`): beim Einreichen an alle aktiven Personen mit
   `firma.anlegen` (`art = freigabe_offen`), nach der Entscheidung an den Antragsteller
   (`art = freigabe_entschieden`). Ein Endpunkt zum Lesen folgt.
-- Andere Freigabetypen (`person_anlage`, `mindestmarge`, …) lassen sich ablehnen; Freigeben folgt mit
-  K-21/A-03 (bis dahin 422 `freigabetyp_nicht_unterstuetzt`).
+- `person_anlage` und `person_aenderung` (K-21) lassen sich freigeben, siehe Scheibe C. Andere Typen
+  (`mindestmarge`, `ki_angebot`) lassen sich ablehnen; Freigeben folgt mit A-03/A-06 (bis dahin 422
+  `freigabetyp_nicht_unterstuetzt`).
 
 ```jsonc
 // FreigabeAusgabe
@@ -346,17 +347,19 @@ neuen Firma. **Verlaufseinträge behalten ihre `firma_id`** und erscheinen weite
  "erfasst_von": {"id": 2, "kuerzel": "TVK", "name": "…"}, "erstellt_am": "…", "geaendert_am": "…"}
 ```
 
-`quelle` ist `mcp` bei Anmeldung mit MCP-Token, sonst `manuell`. Änderungen stehen im Änderungsprotokoll.
+`quelle` ist `manuell`; Einträge aus bestätigten Entwürfen haben `sprachnotiz` bzw. `mcp` (Scheibe C). Mit einem MCP-Token ist `POST /verlauf` gesperrt (403 `mcp_nur_ueber_entwurf`). Änderungen stehen im Änderungsprotokoll.
 
 ## Heute anrufen [K-09]
 
 | Methode | Pfad | Recht | Antwort |
 |---|---|---|---|
-| GET | `/heute-anrufen?benutzer=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[HeuteAnrufenEintrag]` (pro_seite Standard 100, max. 500) |
+| GET | `/heute-anrufen?benutzer=&bis=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[HeuteAnrufenEintrag]` (pro_seite Standard 100, max. 500) |
 
 - Fällig = Firma aktiv und `naechster_kontakt <= heute` (Datum der Datenbank, Sicht `v_heute_anrufen`).
 - Sortierung: Status nach `auswahlwert.sortierung` (Angebot, Chance, Interesse, Kontakt halten, derzeit
   kein Bedarf), dann `naechster_kontakt` aufsteigend (am längsten fällig zuerst), dann Name.
+- `bis` (JJJJ-MM-TT, optional, Scheibe C): fällig bis zu diesem Tag statt heute (MCP `faellige_kunden(datum)`);
+  `ueberfaellig_tage` ist dann für spätere Tage negativ.
 - `benutzer` = `benutzer.id` des Betreuers (z. B. die eigene id aus `/auth/ich`); leer = alle sichtbaren.
 - Erledigt wird ein Eintrag, indem `naechster_kontakt` per `PATCH /firmen/{id}` in die Zukunft gesetzt wird.
 
@@ -401,3 +404,203 @@ neuen Firma. **Verlaufseinträge behalten ihre `firma_id`** und erscheinen weite
 | 409 | `beschaeftigung_vorhanden`, `person_in_verwendung`, `konzern_vorhanden`, `dokument_doppelt` |
 | 413 | `datei_zu_gross` |
 | 422 | `bezug_fehlt`, `inhalt_fehlt`, `datei_leer`, `zeitraum_ungueltig`, `keine_aktuelle_beschaeftigung`, `beschaeftigung_angeben`, `gleiche_firma`; Validierungsfehler `extra_forbidden` (Feld nicht erlaubt) |
+
+---
+
+# Block K, Scheibe C: Erfassung per Sprache, Entwürfe, Leads, MCP-Server [K-21] [T-08] [K-12] [K-04]
+
+## Grundsatz
+
+- **Ohne Bestätigung wird nichts gespeichert** (außer dem Entwurf selbst). Sprachnotiz und MCP-Werkzeuge
+  erzeugen einen `erfassung_entwurf` mit `zusammenfassung` zum Vorlesen. Erst
+  `POST /entwuerfe/{id}/bestaetigen` führt aus – serverseitig erzwungen.
+- Einen Entwurf sieht, korrigiert, bestätigt oder verwirft **nur der Ersteller** (alle anderen: 404).
+  Ausgeführt wird mit den **aktuellen Rechten** dieser Person (R-01, R-02).
+- Entwürfe **verfallen nach 30 Minuten** (`ablauf_am`; jede Korrektur startet die 30 Minuten neu).
+  Danach: Status `abgelaufen`, Bestätigen → 409 `entwurf_abgelaufen`.
+- `kanal` des Entwurfs: `mcp` bei MCP-Token, sonst `app_sprachnotiz`. Daraus folgen `verlaufseintrag.quelle`
+  (`mcp` / `sprachnotiz`) und `lead.kanal` (`mcp` / `sprachnotiz`). Das Änderungsprotokoll trägt den Kanal
+  der bestätigenden Anfrage (`mcp`, `web`, `api`).
+- **Datenschutz (K-21, Art. 9 DSGVO):** Vor jeder Auswertung und vor jedem Speichern werden Satzteile mit
+  sensiblen Angaben entfernt (Begriffsliste in `app/datenschutz.py`: Gesundheit, Religion, Politik,
+  Gewerkschaft, Sexualleben/Orientierung, ethnische Herkunft, genetisch/biometrisch, Straftaten). Das gilt
+  für `/sprachnotizen`, `POST /entwuerfe` und jede Korrektur (`PATCH`). Im Entwurf steht unter `entfernt`
+  nur die **Kategorie** (`{"kategorie", "hinweis", "anzahl"}`), nie der Text. Geschäftlich relevante
+  Privatangaben bleiben (Pensionierung, Nachfolger, Elternkarenz als Abwesenheit) und landen bei Änderungen
+  in `person.notiz`. Audio wird nie gespeichert (nur im Speicher, Transkript ohne sensible Angaben).
+
+## Sprachnotiz und Entwürfe [K-21] [T-08]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| POST | `/sprachnotizen` (multipart/form-data) | angemeldet | 201 `EntwurfAusgabe`; 404 (`firma_id` nicht sichtbar); 413 `audio_zu_gross`; 422 `eingabe_fehlt`; 503 `ki_nicht_konfiguriert` / `transkription_nicht_konfiguriert` |
+| POST | `/entwuerfe` | angemeldet | 201 `EntwurfAusgabe`; 404 (Firma/Person nicht sichtbar); 422 `aktion_ungueltig`, `keine_aktuelle_beschaeftigung`, `auswahlwert_unbekannt`, `validierung` |
+| GET | `/entwuerfe?status=entwurf&seite=&pro_seite=` | angemeldet | 200 `Seite[EntwurfAusgabe]`, nur eigene, neueste zuerst (`status` leer = alle) |
+| GET | `/entwuerfe/{id}` | Ersteller | 200 `EntwurfAusgabe`; 404 |
+| PATCH | `/entwuerfe/{id}` | Ersteller | 200 `EntwurfAusgabe`; 404; 409 `entwurf_abgelaufen` / `entwurf_nicht_offen`; 422 |
+| POST | `/entwuerfe/{id}/bestaetigen` | Ersteller + Rechte je Aktion | 200 `EntwurfAusgabe` (`status: ausgefuehrt`, `ergebnis`); 403 `keine_berechtigung` (`details: {"recht", "rechte"}`); 404; 409 `entwurf_abgelaufen` / `entwurf_nicht_offen` (z. B. doppelt bestätigt); 422 `firma_fehlt` / `entwurf_leer` / `keine_aktuelle_beschaeftigung` |
+| POST | `/entwuerfe/{id}/verwerfen` | Ersteller | 200 (`status: verworfen`); 404; 409 |
+
+**`POST /sprachnotizen`** – Formularfelder: `text` (diktiert) und/oder `audio` (Datei, wird mit dem
+Transkriptions-Adapter umgewandelt), optional `firma_id` (Firma vorgeben, z. B. Knopf auf der Firmenseite),
+`werkzeug`. Ablauf: Datenschutz-Filter → KI-Adapter (Text → Firmenname, Notiz, Personen, Tipps, Datum) →
+Zuordnung mit den Rechten des Nutzers: Firma über die Ähnlichkeitssuche (K-03) bzw. einen im Text
+vorkommenden Firmennamen, nur sichtbare Firmen (R-02); Ansprechpartner: gibt es die Person bei der Firma
+schon (aktuelle Beschäftigung, gleicher Name) → `person_aenderung_vorschlag`, sonst `person_vorschlag`.
+Nicht eindeutige oder nicht gefundene Firma → `erkannte_firma: null` und Hinweis; Bestätigen gibt dann
+422 `firma_fehlt`, bis die Firma per `PATCH` gesetzt ist.
+
+**Rechte beim Bestätigen** (alle werden vorab geprüft; bei Fehlern wird nichts gespeichert und der
+Entwurf bleibt offen):
+
+| Aktion (`typ`) | Wirkung nach Bestätigung | Recht |
+|---|---|---|
+| `notiz` | `verlaufseintrag` (Art laut `art`, z. B. `besuch`; `quelle` sprachnotiz/mcp; `erfasst_von` = Ersteller) | `firma.bearbeiten` + Firma sichtbar |
+| `naechster_kontakt` | `firma.naechster_kontakt = datum` | `firma.bearbeiten` + Firma sichtbar |
+| `person_vorschlag` | **nur** `freigabe` `person_anlage` (`erforderliches_recht = person.freigeben`, `entwurf_id`, `bezug = firma`); Benachrichtigung an alle mit `person.freigeben`. Gleicher Name schon offen für dieselbe Firma → kein zweiter Vorschlag (`bereits_offen`) | `firma.vorschlagen` |
+| `person_aenderung_vorschlag` | **nur** `freigabe` `person_aenderung` (`daten.aenderungen`, `daten.vorher`) | `firma.vorschlagen` |
+| `lead` | `lead` (`status neu`, `quelle` Standard `kundentipp`, `tippgeber_firma_id` = erkannte Firma, falls nicht angegeben). Gleicher offener Tipp (gleiche Firma bzw. gleicher Name, gleicher Tippgeber) → kein zweiter Lead (`bereits_offen`) | `firma.vorschlagen` |
+
+```jsonc
+// EntwurfNeu (POST /entwuerfe)
+{"werkzeug": "notiz_anlegen"|null,
+ "firma_id": 5|null,                     // für Aktionen ohne eigene firma_id
+ "aktionen": [Aktion, …]}                // mind. 1
+
+// Aktion (Feld "typ" unterscheidet)
+{"typ": "notiz", "firma_id": 5|null, "person_id": null, "art": "notiz", "betreff": null, "text": "…"}
+{"typ": "naechster_kontakt", "firma_id": 5|null, "datum": "2027-03-01"}
+{"typ": "person_vorschlag", "firma_id": 5|null, "anrede": "Herr", "titel": null, "vorname": null, "nachname": "Beispielmann",
+ "funktion": "Einkaufsleiter", "abteilung": null, "telefon": "+43…"|null, "mobil": null, "email": null, "notiz": null}
+{"typ": "person_aenderung_vorschlag", "firma_id": 5|null, "person_id": 7, "beschaeftigung_id": 9|null,
+ "aenderungen": {"funktion", "abteilung", "telefon", "email", "ist_hauptkontakt", "bis": "2027-01-31", "notiz"}}   // nur gesetzte Felder
+{"typ": "lead", "quelle": "kundentipp", "firmenname": "Musterhallen GmbH", "firma_id": null, "kontaktname": null,
+ "telefon": null, "email": null, "nachricht": "baut neue Halle", "tippgeber_firma_id": 5|null, "tippgeber_person_id": null}
+
+// EntwurfKorrektur (PATCH) – mindestens ein Feld
+{"text": "…"|absent,       // neu auswerten, ersetzt alle Aktionen
+ "firma_id": 5|absent,     // Firma setzen; Text-Entwürfe werden mit dieser Firma neu zugeordnet
+ "aktionen": [Aktion]|absent}   // Aktionen ersetzen
+
+// EntwurfAusgabe
+{"id": 1, "status": "entwurf"|"ausgefuehrt"|"verworfen"|"abgelaufen"|…, "kanal": "app_sprachnotiz"|"mcp",
+ "werkzeug": "sprachnotiz"|"besuch_erfassen"|…,
+ "eingabe_text": "War gerade bei Firma Testbau Nord, …"|null,    // ohne sensible Angaben
+ "erkannte_firma": {"id": 5, "name": "Testbau Nord GmbH"}|null,
+ "zusammenfassung": "Firma: Testbau Nord GmbH.\nIch speichere nach Ihrer Bestätigung:\n1. Notiz im Verlauf …\n…\nNicht übernommen (Datenschutz): Angabe zur Gesundheit.\nSoll ich das so speichern?",
+ "aktionen": [{…Aktion…, "beschreibung": "Neuer Lead (Kundentipp von Testbau Nord GmbH): Musterhallen GmbH – baut neue Halle"}],
+ "entfernt": [{"kategorie": "gesundheit", "hinweis": "Angabe zur Gesundheit", "anzahl": 1}],
+ "hinweise": ["Es wurde keine Firma erkannt. Bitte die Firma auswählen."],
+ "erstellt_am": "…", "ablauf_am": "…", "bestaetigt_am": null, "ausgefuehrt_am": null,
+ "ergebnis": [{"typ": "notiz", "tabelle": "verlaufseintrag", "id": 12},
+              {"typ": "person_vorschlag", "tabelle": "freigabe", "id": 3},
+              {"typ": "lead", "tabelle": "lead", "id": 4, "bereits_offen": true},
+              {"typ": "naechster_kontakt", "tabelle": "firma", "id": 5, "datum": "2027-03-01"}]|null}
+```
+
+## Freigaben für Ansprechpartner [K-21] [K-04]
+
+`POST /freigaben/{id}/entscheiden` (Recht `person.freigeben`, Rollenvorlagen GF und Innendienst):
+
+- `person_anlage` freigeben → neue `person` + `beschaeftigung` bei `daten.firma_id`; `ergebnis_tabelle =
+  beschaeftigung`. Optional `"person_id": 7` im Body: vorhandene Person verwenden (z. B. Firmenwechsel), keine
+  neue anlegen. Ist dieselbe Person (gleicher Name) bei der Firma schon aktuell → 409
+  `ansprechpartner_vorhanden` (`details.person_id`), Freigabe bleibt offen.
+- `person_aenderung` freigeben → Beschäftigung ändern (`funktion`, `abteilung`, `telefon`, `email`,
+  `ist_hauptkontakt`, `bis` = beendet); `notiz` wird mit Datum an `person.notiz` angehängt. Ist die
+  Beschäftigung inzwischen beendet → 409 `beschaeftigung_beendet`.
+- `FreigabeAusgabe` hat zusätzlich `entwurf_id` (Herkunft). Benachrichtigungen wie bei Firmenvorschlägen.
+
+## Leads [K-12] [K-21]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/leads?status=&quelle=&tippgeber_firma_id=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[LeadAusgabe]`, neueste zuerst |
+| POST | `/leads` | `firma.vorschlagen` | 201 `LeadAusgabe` (`kanal manuell`); 404 (Firma/Person nicht sichtbar); 422 `inhalt_fehlt` / `auswahlwert_unbekannt` / `benutzer_unbekannt` |
+| GET | `/leads/{id}` | angemeldet, R-02 | 200; 404 |
+| PATCH | `/leads/{id}` | `firma.bearbeiten` | 200; 404; 409 `lead_umgewandelt`; 422 (`status: umgewandelt` nicht erlaubt) |
+
+- R-02: Mit `firma.lesen_alle` alle Leads, sonst eigene (`erstellt_von`/`zugewiesen_an`) und Leads, deren
+  Firma oder Tippgeber-Firma sichtbar ist.
+- `POST /leads/{id}/umwandeln` folgt (nicht Teil dieser Scheibe).
+
+```jsonc
+// LeadNeu
+{"quelle": "kundentipp", "firmenname": "…"|null, "kontaktname": null, "email": null, "telefon": null, "nachricht": null,
+ "firma_id": null, "tippgeber_firma_id": 5|null, "tippgeber_person_id": null, "zugewiesen_an": null}
+// LeadAenderung: dieselben Felder optional, dazu "status": "neu"|"in_bearbeitung"|"verworfen"
+
+// LeadAusgabe
+{"id": 4, "eingang_am": "…", "kanal": "sprachnotiz"|"mcp"|"manuell"|"website"|"veranstaltung",
+ "quelle": {"code": "kundentipp", "bezeichnung": "Kundentipp"},
+ "tippgeber_firma": {"id": 5, "name": "Testbau Nord GmbH"}|null, "tippgeber_person": {"id", "name"}|null,
+ "firmenname": "Musterhallen GmbH", "kontaktname": null, "email": null, "telefon": null, "nachricht": "baut neue Halle",
+ "firma": null, "projekt_id": null, "zugewiesen_an": null, "status": "neu",
+ "erstellt_von": {"id", "kuerzel", "name"}, "erstellt_am": "…", "geaendert_am": "…"}
+```
+
+## MCP-Token: Schreiben nur über Entwürfe [T-08]
+
+Mit einem Token der Art `mcp` sind nur erlaubt: lesende Aufrufe (GET/HEAD/OPTIONS), alles unter
+`/entwuerfe` und `/sprachnotizen` (inkl. Bestätigen) sowie `DELETE /auth/token/{id}`. Jeder andere
+schreibende Aufruf (z. B. `POST /verlauf`, `PATCH /firmen/{id}`, `POST /personen`, `POST /leads`,
+`POST /freigaben/{id}/entscheiden`, `POST /auth/token`) → **403 `mcp_nur_ueber_entwurf`**. Token der Art
+`api` und die Browser-Sitzung sind davon nicht betroffen.
+
+## MCP-Server [T-08] [K-21]
+
+Streamable HTTP unter `http://<host>:8001/mcp` (stateless), Gesundheit unter `/gesundheit`. Anmeldung:
+`Authorization: Bearer <persönliches Token der Art mcp>` (anlegen mit `POST /auth/token {"art": "mcp"}`).
+Der Server reicht das Token an die REST-API (`API_BASIS_URL`) weiter und hat keine eigenen Rechte.
+OAuth 2.1 für die Claude-Apps folgt in Phase 6. Fehler der API kommen als Werkzeugfehler (`isError`) mit
+deutscher Meldung und Code zurück.
+
+| Werkzeug | Art (Annotation) | Parameter | REST-Aufruf | Antwort |
+|---|---|---|---|---|
+| `firma_suchen` | lesen (`readOnlyHint`) | `text` | `GET /firmen?suche=`, `GET /firmen/aehnliche?name=` | `{"treffer": [{id, name, plz, ort, status, naechster_kontakt}], "aehnliche": [...]}` |
+| `verlauf_lesen` | lesen | `firma_id`, `anzahl` (10, max. 50) | `GET /firmen/{id}/verlauf` | `{"gesamt", "eintraege": [{zeitpunkt, art, betreff, text, person, erfasst_von}]}` |
+| `faellige_kunden` | lesen | `datum` (optional, JJJJ-MM-TT) | `GET /heute-anrufen[?bis=]` | `{"gesamt", "firmen": [{id, name, status, naechster_kontakt, ueberfaellig_tage, telefon}]}` |
+| `notiz_anlegen` | Entwurf (`destructiveHint`) | `firma_id`, `text`, `art` | `POST /entwuerfe` | Entwurf-Antwort |
+| `ansprechpartner_vorschlagen` | Entwurf → Freigabe | `firma_id`, `nachname`, `vorname`, `anrede`, `titel`, `funktion`, `telefon`, `email`, `notiz`, `person_id` (gesetzt = Änderung) | `POST /entwuerfe` | Entwurf-Antwort |
+| `lead_anlegen` | Entwurf | `beschreibung`, `firmenname`, `tippgeber_firma_id`, `tippgeber_person_id`, `kontaktname`, `quelle` (kundentipp) | `POST /entwuerfe` | Entwurf-Antwort |
+| `naechsten_kontakt_setzen` | Entwurf | `firma_id`, `datum` | `POST /entwuerfe` | Entwurf-Antwort |
+| `besuch_erfassen` | Entwurf (K-21) | `freitext`, `firma_id` (optional) | `POST /sprachnotizen` | Entwurf-Antwort |
+| `entwurf_bestaetigen` | Ausführung | `entwurf_id` | `POST /entwuerfe/{id}/bestaetigen` | Entwurf-Antwort mit `ergebnis` |
+| `entwurf_verwerfen` | Ausführung | `entwurf_id` | `POST /entwuerfe/{id}/verwerfen` | Entwurf-Antwort |
+| `entwurf_korrigieren` | Ausführung | `entwurf_id`, `text`, `firma_id`, `aktionen` | `PATCH /entwuerfe/{id}` | Entwurf-Antwort |
+
+```jsonc
+// Entwurf-Antwort der schreibenden Werkzeuge
+{"entwurf_id": 1, "status": "entwurf", "zusammenfassung": "…zum Vorlesen…", "ablauf_am": "…",
+ "erkannte_firma": {"id", "name"}|null, "aktionen": ["Notiz im Verlauf von …", "…"],
+ "nicht_uebernommen": ["Angabe zur Gesundheit"], "hinweise": [],
+ "anweisung": "Lies dem Nutzer die Zusammenfassung vor. Rufe entwurf_bestaetigen erst auf, wenn der Nutzer ausdrücklich zugestimmt hat. …",
+ "ergebnis": null}
+```
+
+## KI- und Transkriptions-Adapter [K-21] [K-15]
+
+| Variable | Werte | Standard |
+|---|---|---|
+| `KI_ADAPTER` | `test` (regelbasiert, ohne Netz), `ollama`, `anthropic` (Alias `claude`) | `test` |
+| `KI_URL`, `KI_MODELL`, `KI_API_KEY` | für `ollama` / `anthropic` (Phase 6) | leer |
+| `TRANSKRIPTION_ADAPTER` | `test` (UTF-8-Inhalt = Text, sonst fester Beispielsatz), `whisper_lokal` | `test` |
+| `AUDIO_MAX_BYTES` | Größengrenze der Aufnahme | 26214400 (25 MB) |
+
+`ollama`, `anthropic` und `whisper_lokal` sind bis zur Entscheidung über den KI-Dienst nicht angebunden
+und antworten mit 503 `ki_nicht_konfiguriert` bzw. `transkription_nicht_konfiguriert` („… ist nicht
+konfiguriert …“). Der Test-Adapter erkennt: besuchte Firma („War gerade bei Firma X“, „Besuch/Termin bei X“,
+„Telefonat mit X“), Tipps („Tipp: Nachbarfirma Y baut …“, „Tipp von Herrn Z: …“), Personen („Herr Z ist
+neuer Einkaufsleiter“, „neue Einkaufsleiterin ist Frau Z“, Nachfolger, Pension, Elternkarenz, „ist nicht mehr
+bei …“, neue Durchwahl/E-Mail) und Datumsangaben („im März“, „Mitte März“, „15.3.“, „15. März“, „nächste
+Woche“, „in zwei Wochen“, „morgen“, „am Freitag“, „im Frühjahr“).
+
+## Neue Fehlercodes (Scheibe C)
+
+| HTTP | code |
+|---|---|
+| 403 | `mcp_nur_ueber_entwurf` |
+| 409 | `entwurf_abgelaufen`, `entwurf_nicht_offen`, `ansprechpartner_vorhanden`, `beschaeftigung_beendet`, `lead_umgewandelt` |
+| 413 | `audio_zu_gross` |
+| 422 | `eingabe_fehlt`, `aktion_ungueltig`, `firma_fehlt`, `entwurf_leer` |
+| 503 | `ki_nicht_konfiguriert`, `transkription_nicht_konfiguriert` |

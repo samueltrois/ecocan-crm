@@ -131,6 +131,8 @@ export interface FreigabeAusgabe {
   entschieden_von: BenutzerKurz | null;
   entschieden_am: string | null;
   kommentar: string | null;
+  /** Scheibe C: Herkunft aus einem bestätigten Entwurf [K-21] */
+  entwurf_id?: number | null;
 }
 
 export interface HeuteAnrufenEintrag {
@@ -271,4 +273,150 @@ export interface DokumentAusgabe {
   projekt_id: number | null;
   hochgeladen_von: BenutzerKurz | null;
   hochgeladen_am: string;
+}
+
+// ---------------------------------------------------------------------------
+// Block K, Scheibe C: Sprachnotiz, Entwürfe, Leads [K-21] [K-12] [K-04] [T-08]
+
+export interface NotizAktion {
+  typ: 'notiz';
+  firma_id: number | null;
+  person_id: number | null;
+  art: string;
+  betreff: string | null;
+  text: string;
+}
+
+export interface NaechsterKontaktAktion {
+  typ: 'naechster_kontakt';
+  firma_id: number | null;
+  datum: string;
+}
+
+export interface PersonVorschlagAktion {
+  typ: 'person_vorschlag';
+  firma_id: number | null;
+  anrede: string | null;
+  titel: string | null;
+  vorname: string | null;
+  nachname: string;
+  funktion: string | null;
+  abteilung: string | null;
+  telefon: string | null;
+  mobil: string | null;
+  email: string | null;
+  notiz: string | null;
+}
+
+export interface PersonAenderungen {
+  funktion?: string | null;
+  abteilung?: string | null;
+  telefon?: string | null;
+  email?: string | null;
+  ist_hauptkontakt?: boolean | null;
+  bis?: string | null;
+  notiz?: string | null;
+}
+
+export interface PersonAenderungAktion {
+  typ: 'person_aenderung_vorschlag';
+  firma_id: number | null;
+  person_id: number;
+  beschaeftigung_id: number | null;
+  aenderungen: PersonAenderungen;
+}
+
+export interface LeadAktion {
+  typ: 'lead';
+  quelle: string;
+  firmenname: string | null;
+  firma_id: number | null;
+  kontaktname: string | null;
+  telefon: string | null;
+  email: string | null;
+  nachricht: string | null;
+  tippgeber_firma_id: number | null;
+  tippgeber_person_id: number | null;
+}
+
+export type Aktion = NotizAktion | NaechsterKontaktAktion | PersonVorschlagAktion | PersonAenderungAktion | LeadAktion;
+
+/** Aktion in der Antwort: zusätzlich die lesbare Beschreibung des Servers. */
+export type AktionAusgabe = Aktion & { beschreibung?: string };
+
+export interface EntferntHinweis {
+  kategorie: string;
+  hinweis: string;
+  anzahl: number;
+}
+
+export interface EntwurfErgebnis {
+  typ: string;
+  tabelle: string;
+  id: number;
+  bereits_offen?: boolean;
+  datum?: string;
+}
+
+export type EntwurfStatus = 'entwurf' | 'bestaetigt' | 'ausgefuehrt' | 'verworfen' | 'abgelaufen' | 'fehler';
+
+export interface EntwurfAusgabe {
+  id: number;
+  status: EntwurfStatus;
+  kanal: string;
+  werkzeug: string | null;
+  eingabe_text: string | null;
+  erkannte_firma: { id: number; name: string } | null;
+  zusammenfassung: string;
+  aktionen: AktionAusgabe[];
+  entfernt: EntferntHinweis[];
+  hinweise: string[];
+  erstellt_am: string;
+  ablauf_am: string;
+  bestaetigt_am: string | null;
+  ausgefuehrt_am: string | null;
+  ergebnis: EntwurfErgebnis[] | null;
+}
+
+export interface EntwurfKorrektur {
+  text?: string;
+  firma_id?: number;
+  aktionen?: Aktion[];
+}
+
+export type LeadStatus = 'neu' | 'in_bearbeitung' | 'umgewandelt' | 'verworfen';
+
+export interface LeadAusgabe {
+  id: number;
+  eingang_am: string;
+  kanal: string;
+  quelle: Wert;
+  tippgeber_firma: { id: number; name: string } | null;
+  tippgeber_person: { id: number; name: string } | null;
+  firmenname: string | null;
+  kontaktname: string | null;
+  email: string | null;
+  telefon: string | null;
+  nachricht: string | null;
+  /** Form im Vertrag nicht beschrieben (nur null im Beispiel); defensiv als {id, name} gelesen. */
+  firma: { id: number; name: string } | null;
+  projekt_id: number | null;
+  zugewiesen_an: BenutzerKurz | null;
+  status: LeadStatus;
+  erstellt_von: BenutzerKurz | null;
+  erstellt_am: string;
+  geaendert_am: string;
+}
+
+export interface LeadAenderung {
+  status?: 'neu' | 'in_bearbeitung' | 'verworfen';
+}
+
+export interface PersonAenderung {
+  anrede?: string | null;
+  titel?: string | null;
+  vorname?: string | null;
+  nachname?: string;
+  mobil?: string | null;
+  notiz?: string | null;
 }

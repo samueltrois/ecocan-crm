@@ -97,7 +97,20 @@
       "zeitraum_ungueltig": "Das Ende liegt vor dem Beginn.",
       "keine_aktuelle_beschaeftigung": "Die Person hat keine aktuelle Firma.",
       "beschaeftigung_angeben": "Die Person ist bei mehreren Firmen tätig. Bitte angeben, welche Tätigkeit endet.",
-      "gleiche_firma": "Die neue Firma ist dieselbe wie die bisherige."
+      "gleiche_firma": "Die neue Firma ist dieselbe wie die bisherige.",
+      "mcp_nur_ueber_entwurf": "Über diesen Zugang darf nur über einen bestätigten Entwurf gespeichert werden.",
+      "entwurf_abgelaufen": "Der Entwurf ist abgelaufen (nach 30 Minuten). Bitte neu beginnen.",
+      "entwurf_nicht_offen": "Der Entwurf ist schon gespeichert oder verworfen.",
+      "ansprechpartner_vorhanden": "Diese Person ist bei der Firma schon als Ansprechpartner eingetragen.",
+      "beschaeftigung_beendet": "Die Tätigkeit bei dieser Firma ist inzwischen beendet. Die Änderung kann nicht mehr übernommen werden.",
+      "lead_umgewandelt": "Der Lead ist schon umgewandelt und kann nicht mehr geändert werden.",
+      "audio_zu_gross": "Die Aufnahme ist zu lang. Bitte kürzer sprechen oder den Text eintippen.",
+      "eingabe_fehlt": "Bitte etwas sprechen oder Text eingeben.",
+      "aktion_ungueltig": "Eine Angabe im Entwurf ist ungültig. Bitte prüfen.",
+      "firma_fehlt": "Es ist keine Firma gewählt. Bitte zuerst die Firma auswählen.",
+      "entwurf_leer": "Es ist nichts zum Speichern ausgewählt.",
+      "ki_nicht_konfiguriert": "Die Auswertung ist noch nicht eingerichtet. Bitte die Verwaltung informieren.",
+      "transkription_nicht_konfiguriert": "Die Umwandlung von Sprache in Text ist noch nicht eingerichtet. Bitte den Text eintippen."
     }
   },
   "ansichten": {

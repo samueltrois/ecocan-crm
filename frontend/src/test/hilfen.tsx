@@ -92,8 +92,8 @@ export const AUSWAHLLISTEN = [
   ['firmentyp', [['kunde', 'Kunde'], ['interessent', 'Interessent'], ['lieferant', 'Lieferant'], ['partner_planer', 'Partner Planer']]],
   ['kundenstatus', [['angebot', 'Angebot'], ['chance', 'Chance'], ['interesse', 'Interesse'], ['kontakt_halten', 'Kontakt halten'], ['derzeit_kein_bedarf', 'Derzeit kein Bedarf']]],
   ['klassifizierung', [['a', 'A'], ['b', 'B'], ['c', 'C']]],
-  ['lead_quelle', [['messe', 'Messe'], ['website', 'Website'], ['planer', 'Planer'], ['telefonakquise', 'Telefonakquise'], ['partner', 'Partner']]],
-  ['verlaufsart', [['notiz', 'Notiz'], ['telefon', 'Telefonat'], ['besuch', 'Besuch']]],
+  ['lead_quelle', [['messe', 'Messe'], ['website', 'Website'], ['planer', 'Planer'], ['telefonakquise', 'Telefonakquise'], ['partner', 'Partner'], ['kundentipp', 'Kundentipp']]],
+  ['verlaufsart', [['notiz', 'Notiz'], ['telefon', 'Telefonat'], ['besuch', 'Besuch'], ['sprachnotiz', 'Sprachnotiz']]],
   ['dokumentkategorie', [['plan', 'Plan'], ['datenblatt', 'Datenblatt'], ['sonstiges', 'Sonstiges']]],
 ].map(([code, werte], i) => ({
   code,

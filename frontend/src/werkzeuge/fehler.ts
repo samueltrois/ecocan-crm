@@ -37,6 +37,20 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   keine_aktuelle_beschaeftigung: 'fehler.api.keine_aktuelle_beschaeftigung',
   beschaeftigung_angeben: 'fehler.api.beschaeftigung_angeben',
   gleiche_firma: 'fehler.api.gleiche_firma',
+  // Scheibe C [K-21] [K-12] [T-08]
+  mcp_nur_ueber_entwurf: 'fehler.api.mcp_nur_ueber_entwurf',
+  entwurf_abgelaufen: 'fehler.api.entwurf_abgelaufen',
+  entwurf_nicht_offen: 'fehler.api.entwurf_nicht_offen',
+  ansprechpartner_vorhanden: 'fehler.api.ansprechpartner_vorhanden',
+  beschaeftigung_beendet: 'fehler.api.beschaeftigung_beendet',
+  lead_umgewandelt: 'fehler.api.lead_umgewandelt',
+  audio_zu_gross: 'fehler.api.audio_zu_gross',
+  eingabe_fehlt: 'fehler.api.eingabe_fehlt',
+  aktion_ungueltig: 'fehler.api.aktion_ungueltig',
+  firma_fehlt: 'fehler.api.firma_fehlt',
+  entwurf_leer: 'fehler.api.entwurf_leer',
+  ki_nicht_konfiguriert: 'fehler.api.ki_nicht_konfiguriert',
+  transkription_nicht_konfiguriert: 'fehler.api.transkription_nicht_konfiguriert',
 };
 
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */

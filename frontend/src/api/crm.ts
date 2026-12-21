@@ -1,4 +1,4 @@
-// Endpunkte Block K laut backend/API-VERTRAG.md (Scheiben A und B). Nur dokumentierte Pfade.
+// Endpunkte Block K laut backend/API-VERTRAG.md (Scheiben A, B und C). Nur dokumentierte Pfade.
 import { apiAnfrage, mitParametern } from './client';
 import type {
   AehnlicheAntwort,
@@ -6,6 +6,11 @@ import type {
   Auswahlliste,
   BeschaeftigungAusgabe,
   DokumentAusgabe,
+  EntwurfAusgabe,
+  EntwurfKorrektur,
+  LeadAenderung,
+  LeadAusgabe,
+  PersonAenderung,
   FirmaAenderung,
   FirmaAusgabe,
   FirmaNeu,
@@ -59,7 +64,13 @@ export function freigabenLaden(parameter: Parameter, signal?: AbortSignal): Prom
 
 export function freigabeEntscheiden(
   id: number,
-  eingabe: { entscheidung: 'freigeben' | 'ablehnen'; kommentar: string | null; aehnliche_bestaetigt: boolean },
+  eingabe: {
+    entscheidung: 'freigeben' | 'ablehnen';
+    kommentar: string | null;
+    aehnliche_bestaetigt: boolean;
+    /** [K-21] nur bei person_anlage: vorhandene Person verwenden */
+    person_id?: number;
+  },
 ): Promise<FreigabeAusgabe> {
   return apiAnfrage(`/freigaben/${id}/entscheiden`, { methode: 'POST', body: eingabe });
 }
@@ -72,6 +83,18 @@ export function heuteAnrufenLaden(parameter: Parameter, signal?: AbortSignal): P
 // Ansprechpartner und Personen [K-05] [K-07]
 export function ansprechpartnerLaden(firmaId: number, signal?: AbortSignal): Promise<AnsprechpartnerAusgabe[]> {
   return apiAnfrage(`/firmen/${firmaId}/ansprechpartner?ehemalige=true`, { signal });
+}
+
+export function personenSuchen(parameter: Parameter, signal?: AbortSignal): Promise<Seite<PersonAusgabe>> {
+  return apiAnfrage(mitParametern('/personen', parameter), { signal });
+}
+
+export function personLaden(id: number | string, signal?: AbortSignal): Promise<PersonAusgabe> {
+  return apiAnfrage(`/personen/${id}`, { signal });
+}
+
+export function personAendern(id: number, daten: PersonAenderung): Promise<PersonAusgabe> {
+  return apiAnfrage(`/personen/${id}`, { methode: 'PATCH', body: daten });
 }
 
 export function personAnlegen(daten: PersonNeu): Promise<PersonAusgabe> {
@@ -144,4 +167,48 @@ export function dokumentHochladen(eingabe: {
 
 export function dokumentDateiPfad(id: number): string {
   return `/dokumente/${id}/datei`;
+}
+
+// Sprachnotiz und Entwürfe [K-21] [T-08]: gespeichert wird erst nach /bestaetigen.
+export function sprachnotizSenden(eingabe: {
+  text?: string;
+  audio?: { blob: Blob; dateiname: string };
+  firma_id?: number | null;
+}): Promise<EntwurfAusgabe> {
+  const formular = new FormData();
+  if (eingabe.text) {
+    formular.append('text', eingabe.text);
+  }
+  if (eingabe.audio) {
+    formular.append('audio', eingabe.audio.blob, eingabe.audio.dateiname);
+  }
+  if (eingabe.firma_id) {
+    formular.append('firma_id', String(eingabe.firma_id));
+  }
+  return apiAnfrage('/sprachnotizen', { methode: 'POST', body: formular });
+}
+
+export function entwurfKorrigieren(id: number, korrektur: EntwurfKorrektur): Promise<EntwurfAusgabe> {
+  return apiAnfrage(`/entwuerfe/${id}`, { methode: 'PATCH', body: korrektur });
+}
+
+export function entwurfBestaetigen(id: number): Promise<EntwurfAusgabe> {
+  return apiAnfrage(`/entwuerfe/${id}/bestaetigen`, { methode: 'POST' });
+}
+
+export function entwurfVerwerfen(id: number): Promise<EntwurfAusgabe> {
+  return apiAnfrage(`/entwuerfe/${id}/verwerfen`, { methode: 'POST' });
+}
+
+// Leads [K-12] [K-21]
+export function leadsLaden(parameter: Parameter, signal?: AbortSignal): Promise<Seite<LeadAusgabe>> {
+  return apiAnfrage(mitParametern('/leads', parameter), { signal });
+}
+
+export function leadLaden(id: number | string, signal?: AbortSignal): Promise<LeadAusgabe> {
+  return apiAnfrage(`/leads/${id}`, { signal });
+}
+
+export function leadAendern(id: number, daten: LeadAenderung): Promise<LeadAusgabe> {
+  return apiAnfrage(`/leads/${id}`, { methode: 'PATCH', body: daten });
 }

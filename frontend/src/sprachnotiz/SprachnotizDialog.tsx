@@ -14,7 +14,8 @@ import {
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { entwurfBestaetigen, entwurfKorrigieren, entwurfVerwerfen, firmaLaden, sprachnotizSenden } from '../api/crm';
+import { ApiFehler } from '../api/client';
+import { entwurfBestaetigen, entwurfKorrigieren, entwurfLaden, entwurfVerwerfen, firmaLaden, sprachnotizSenden } from '../api/crm';
 import type { Aktion, AktionAusgabe, EntferntHinweis, EntwurfAusgabe, EntwurfErgebnis, EntwurfKorrektur } from '../api/typen';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../werkzeuge/datum';
@@ -143,7 +144,8 @@ export function SprachnotizDialog({ firmaVorgabeId, schliessen }: SprachnotizDia
     setFehler(err);
     const c = fehlerCode(err);
     // Ohne Transkription bzw. bei zu großer Aufnahme: Audio verwerfen, Texteingabe anbieten.
-    if (c === 'transkription_nicht_konfiguriert' || c === 'audio_zu_gross') {
+    // datei_zu_gross: 413 vom Proxy ohne JSON-Antwort
+    if (c === 'transkription_nicht_konfiguriert' || c === 'audio_zu_gross' || c === 'datei_zu_gross') {
       aufnahme.verwerfen();
       textRef.current?.focus();
     }
@@ -224,6 +226,8 @@ export function SprachnotizDialog({ firmaVorgabeId, schliessen }: SprachnotizDia
     setFehler(null);
     try {
       await patchen({ firma_id: f.id });
+      // Der Server ordnet Text-Entwürfe mit der Firma neu zu und liefert alle Aktionen neu.
+      setAbgewaehlt([]);
       setFirmaAendern(false);
     } catch (err) {
       mitFehler(err);
@@ -240,6 +244,24 @@ export function SprachnotizDialog({ firmaVorgabeId, schliessen }: SprachnotizDia
     try {
       setEntwurf(await entwurfBestaetigen(entwurf.id));
     } catch (err) {
+      // Schon ausgeführt (z. B. Antwort bei schlechtem Netz verloren)? Dann Stand vom Server holen,
+      // statt „Neu beginnen“ anzubieten – sonst entstünden doppelte Einträge.
+      if (fehlerCode(err) === 'entwurf_nicht_offen' || !(err instanceof ApiFehler)) {
+        try {
+          const stand = await entwurfLaden(entwurf.id);
+          if (stand.status === 'ausgefuehrt') {
+            setEntwurf(stand);
+            return;
+          }
+          if (stand.status === 'verworfen') {
+            neuBeginnen('');
+            setVerworfen(true);
+            return;
+          }
+        } catch {
+          // Stand nicht ermittelbar: ursprünglichen Fehler zeigen
+        }
+      }
       mitFehler(err);
     } finally {
       setSendet(null);
@@ -402,7 +424,7 @@ export function SprachnotizDialog({ firmaVorgabeId, schliessen }: SprachnotizDia
               </Text>
             )}
             {entwurfVorbei && (
-              <Button size="xs" mt="xs" variant="white" onClick={() => neuBeginnen(entwurf.eingabe_text ?? text)}>
+              <Button size="xs" mt="xs" variant="white" onClick={() => neuBeginnen(code === 'entwurf_abgelaufen' ? (entwurf.eingabe_text ?? text) : '')}>
                 {t('sprachnotiz.neuBeginnen')}
               </Button>
             )}

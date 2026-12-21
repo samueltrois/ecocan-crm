@@ -188,6 +188,10 @@ export function sprachnotizSenden(eingabe: {
   return apiAnfrage('/sprachnotizen', { methode: 'POST', body: formular });
 }
 
+export function entwurfLaden(id: number, signal?: AbortSignal): Promise<EntwurfAusgabe> {
+  return apiAnfrage(`/entwuerfe/${id}`, { signal });
+}
+
 export function entwurfKorrigieren(id: number, korrektur: EntwurfKorrektur): Promise<EntwurfAusgabe> {
   return apiAnfrage(`/entwuerfe/${id}`, { methode: 'PATCH', body: korrektur });
 }

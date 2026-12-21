@@ -81,10 +81,12 @@ function routen(
     patch?: (a: TestAnfrage) => Antwort;
     bestaetigen?: () => Antwort;
     verwerfen?: () => Antwort;
+    laden?: () => Antwort;
   } = {},
 ) {
   return (a: TestAnfrage): Antwort | undefined => {
     protokoll.push(a);
+    if (a.pfad === '/entwuerfe/1' && a.methode === 'GET') return o.laden ? o.laden() : [200, entwurf()];
     if (a.pfad === '/sprachnotizen' && a.methode === 'POST') return o.sprachnotiz ? o.sprachnotiz() : [201, entwurf()];
     if (a.pfad === '/entwuerfe/1' && a.methode === 'PATCH') {
       if (o.patch) return o.patch(a);
@@ -361,6 +363,69 @@ describe('k21: Sprachnotiz – Fehler', () => {
     expect(meldung).toHaveTextContent(de.fehler.api.keine_berechtigung);
     expect(meldung).toHaveTextContent('Fehlendes Recht: firma.bearbeiten');
     expect(dialog.getByRole('button', { name: de.sprachnotiz.bestaetigen })).toBeEnabled();
+  });
+});
+
+describe('k21: Sprachnotiz – keine Doppeleinträge', () => {
+  it('k21: 409 entwurf_nicht_offen nach verlorener Antwort zeigt das Ergebnis statt „Neu beginnen“', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, {
+        bestaetigen: () => [409, { code: 'entwurf_nicht_offen', meldung: 'x', details: null }],
+        laden: () => [200, AUSGEFUEHRT],
+      }),
+    });
+    const { user, dialog } = await textAuswerten();
+    await user.click(dialog.getByRole('button', { name: de.sprachnotiz.bestaetigen }));
+    expect(await dialog.findByTestId('sprachnotiz-ergebnis')).toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: de.sprachnotiz.neuBeginnen })).not.toBeInTheDocument();
+  });
+
+  it('k21: Netzfehler beim Bestätigen -> Stand wird geladen; noch offen = erneut bestätigen möglich', async () => {
+    const protokoll: TestAnfrage[] = [];
+    let versuch = 0;
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, {
+        bestaetigen: () => {
+          versuch += 1;
+          // wie fetch bei abgerissener Verbindung
+          if (versuch === 1) throw new TypeError('Failed to fetch');
+          return [200, AUSGEFUEHRT];
+        },
+      }),
+    });
+    const { user, dialog } = await textAuswerten();
+    await user.click(dialog.getByRole('button', { name: de.sprachnotiz.bestaetigen }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(de.fehler.api.allgemein);
+    expect(protokoll.some((a) => a.pfad === '/entwuerfe/1' && a.methode === 'GET')).toBe(true);
+    await user.click(dialog.getByRole('button', { name: de.sprachnotiz.bestaetigen }));
+    expect(await dialog.findByTestId('sprachnotiz-ergebnis')).toBeInTheDocument();
+  });
+
+  it('k21: nach dem Setzen der Firma gibt es keine veralteten abgewählten Aktionen', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, {
+        patch: (a) => {
+          const body = a.body as { aktionen?: EntwurfAusgabe['aktionen']; firma_id?: number };
+          // Firma gesetzt: Server wertet neu aus und liefert alle Aktionen
+          return [200, body.firma_id ? entwurf({ erkannte_firma: { id: 9, name: 'Gewählt GmbH' } }) : entwurf({ aktionen: body.aktionen ?? [] })];
+        },
+      }),
+    });
+    const { user, dialog } = await textAuswerten();
+    await user.click(dialog.getByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
+    await waitFor(() => expect(dialog.getAllByTestId('sprachnotiz-aktion').at(-1)).toHaveAttribute('data-aktiv', 'false'));
+    await user.click(dialog.getByRole('button', { name: de.sprachnotiz.andereFirma }));
+    await user.type(dialog.getByLabelText(de.sprachnotiz.firmaSuchen), 'Gew');
+    await user.click(await dialog.findByRole('listitem', { name: 'Gewählt GmbH wählen' }));
+    expect(await dialog.findByTestId('sprachnotiz-firma')).toHaveTextContent('Gewählt GmbH');
+    const karten = dialog.getAllByTestId('sprachnotiz-aktion');
+    expect(karten).toHaveLength(4);
+    expect(karten.every((k) => k.getAttribute('data-aktiv') === 'true')).toBe(true);
   });
 });
 

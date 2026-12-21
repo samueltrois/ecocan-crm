@@ -2,12 +2,13 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ANSICHTEN } from '../ansichten';
 import i18n from '../i18n';
+import { SEITEN } from '../seiten/register';
 import { apiAttrappe, appRendern, de, RECHTE_GF, testBenutzer } from './hilfen';
 
 const ALLE_RECHTE = [...RECHTE_GF, 'firma.anlegen', 'import.ausfuehren', 'felder.verwalten'];
 
 describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
-  it('[T-01] alle 21 Ansichten aus Abschnitt 6 sind konfiguriert', () => {
+  it('[T-01] alle 21 Ansichten aus Abschnitt 6 plus Konzernliste (K-06) sind konfiguriert', () => {
     expect(ANSICHTEN.map((a) => a.code).sort()).toEqual(
       [
         'heute',
@@ -31,11 +32,19 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
         'verwaltung',
         'import',
         'hilfe',
+        'konzerne',
       ].sort(),
     );
   });
 
-  it.each(ANSICHTEN.map((a) => [a.kennungen.map((k) => `[${k}]`).join(' '), a.code, a] as const))(
+  // Gebaute Ansichten (seiten/register.ts) haben eigene Tests; hier nur die Platzhalter.
+  const platzhalter = ANSICHTEN.filter((a) => !(a.code in SEITEN));
+
+  it('Block K: gebaute Ansichten sind registriert', () => {
+    expect(Object.keys(SEITEN).every((code) => ANSICHTEN.some((a) => a.code === code))).toBe(true);
+  });
+
+  it.each(platzhalter.map((a) => [a.kennungen.map((k) => `[${k}]`).join(' '), a.code, a] as const))(
     '%s Ansicht %s zeigt Titel, Beschreibung und Phase-4-Hinweis',
     async (_kennungen, _code, a) => {
     apiAttrappe({ angemeldet: testBenutzer(ALLE_RECHTE) });

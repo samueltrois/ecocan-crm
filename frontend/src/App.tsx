@@ -1,5 +1,5 @@
 // Routen. [R-01] Ohne Anmeldung -> Anmeldeseite; ohne Recht -> Hinweis „Keine Berechtigung“.
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ANSICHTEN, type Ansicht } from './ansichten';
 import { useAuth } from './auth/kontext';
@@ -8,6 +8,7 @@ import { Anmeldung } from './seiten/Anmeldung';
 import { Hinweisseite } from './seiten/Hinweisseite';
 import { Laden } from './seiten/Laden';
 import { Platzhalter } from './seiten/Platzhalter';
+import { SEITEN } from './seiten/register';
 
 export const ANMELDE_PFAD = '/anmelden';
 
@@ -28,7 +29,8 @@ function MitRecht({ ansicht }: { ansicht: Ansicht }) {
   if (!hatEinesDerRechte(ansicht.rechte)) {
     return <Hinweisseite art="keineBerechtigung" />;
   }
-  return <Platzhalter ansicht={ansicht} />;
+  const Seite: ComponentType | undefined = SEITEN[ansicht.code];
+  return Seite ? <Seite /> : <Platzhalter ansicht={ansicht} />;
 }
 
 export function App() {

@@ -6,6 +6,7 @@ import { IconDots, IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/kontext';
+import { AuswahlProvider } from '../werkzeuge/AuswahlProvider';
 import { aktiverPfad, HANDY_MEDIA_QUERY, sichtbareAnsichten } from './navigation';
 import { SprachnotizKnopf } from './Sprachnotiz';
 
@@ -95,7 +96,9 @@ export function Hauptlayout() {
       )}
 
       <AppShell.Main pb={istHandy ? FUSS_HOEHE + 80 : undefined}>
-        <Outlet />
+        <AuswahlProvider>
+          <Outlet />
+        </AuswahlProvider>
       </AppShell.Main>
 
       {istHandy && (

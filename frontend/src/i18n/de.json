@@ -13,7 +13,15 @@
     "phase4": "Diese Ansicht wird in Phase 4 gebaut.",
     "schliessen": "Schließen",
     "kennung": "Kennung: {{id}}",
-    "anforderungen": "Anforderungen: {{kennungen}}"
+    "anforderungen": "Anforderungen: {{kennungen}}",
+    "keineAngabe": "– keine Angabe –",
+    "bitteWaehlen": "– bitte wählen –",
+    "alle": "Alle",
+    "speichern": "Speichern",
+    "abbrechen": "Abbrechen",
+    "bearbeiten": "Bearbeiten",
+    "ja": "Ja",
+    "nein": "Nein"
   },
   "anmeldung": {
     "titel": "Anmelden",
@@ -53,7 +61,44 @@
       "titel": "Seite nicht gefunden",
       "text": "Diese Adresse gibt es nicht."
     },
-    "zurStartseite": "Zur Startseite"
+    "zurStartseite": "Zur Startseite",
+    "api": {
+      "allgemein": "Das hat nicht geklappt. Bitte später erneut versuchen.",
+      "keine_berechtigung": "Dafür fehlt Ihnen das nötige Recht.",
+      "nicht_gefunden": "Nicht gefunden oder für Sie nicht sichtbar.",
+      "validierung": "Bitte die markierten Eingaben prüfen.",
+      "konflikt": "Die Änderung steht im Konflikt mit vorhandenen Daten.",
+      "serverfehler": "Fehler auf dem Server. Bitte später erneut versuchen.",
+      "auswahlwert_unbekannt": "Ein gewählter Wert ist unbekannt oder nicht mehr aktiv.",
+      "uid_ungueltig": "Die UID-Nummer hat kein gültiges Format (z. B. ATU12345678).",
+      "firmenbuchnummer_ungueltig": "Die Firmenbuchnummer hat kein gültiges Format (z. B. FN 123456 a).",
+      "konzern_unbekannt": "Der gewählte Konzern ist unbekannt.",
+      "benutzer_unbekannt": "Die gewählte Person ist unbekannt.",
+      "firma_unbekannt": "Die gewählte Firma ist unbekannt.",
+      "person_unbekannt": "Die gewählte Person ist unbekannt.",
+      "vorschlag_ungueltig": "Der Vorschlag ist unvollständig oder ungültig und kann so nicht freigegeben werden.",
+      "freigabetyp_nicht_unterstuetzt": "Diese Art von Freigabe kann noch nicht freigegeben, nur abgelehnt werden.",
+      "dublette_uid": "Gesperrt: Diese UID-Nummer gehört schon zu einer Firma. Eine Firma darf es nur einmal geben.",
+      "dublette_firmenbuchnummer": "Gesperrt: Diese Firmenbuchnummer gehört schon zu einer Firma. Eine Firma darf es nur einmal geben.",
+      "dublette_gemeinde": "Gesperrt: Eine Gemeinde mit diesem Namen und dieser PLZ gibt es schon.",
+      "aehnliche_firmen": "Es gibt ähnliche Firmen. Bitte prüfen und die Neuanlage ausdrücklich bestätigen.",
+      "vorschlag_vorhanden": "Für diese Firma liegt schon ein offener Vorschlag vor.",
+      "freigabe_entschieden": "Diese Freigabe wurde inzwischen schon entschieden.",
+      "datei_fehlt": "Die Datei ist auf dem Server nicht mehr vorhanden.",
+      "beschaeftigung_vorhanden": "Die Person ist bei dieser Firma schon als Ansprechpartner eingetragen.",
+      "person_in_verwendung": "Die Person wird schon verwendet und kann nicht gelöscht werden.",
+      "konzern_vorhanden": "Einen Konzern mit diesem Namen gibt es schon.",
+      "dokument_doppelt": "Diese Datei liegt bei dieser Firma schon ab.",
+      "datei_zu_gross": "Die Datei ist zu groß.",
+      "datei_zu_gross_mit": "Die Datei ist zu groß. Erlaubt sind höchstens {{mb}} MB.",
+      "bezug_fehlt": "Es fehlt die Firma oder das Projekt.",
+      "inhalt_fehlt": "Bitte Betreff oder Text eingeben.",
+      "datei_leer": "Die Datei ist leer.",
+      "zeitraum_ungueltig": "Das Ende liegt vor dem Beginn.",
+      "keine_aktuelle_beschaeftigung": "Die Person hat keine aktuelle Firma.",
+      "beschaeftigung_angeben": "Die Person ist bei mehreren Firmen tätig. Bitte angeben, welche Tätigkeit endet.",
+      "gleiche_firma": "Die neue Firma ist dieselbe wie die bisherige."
+    }
   },
   "ansichten": {
     "heute": {
@@ -80,6 +125,11 @@
       "titel": "Person",
       "kurz": "Person",
       "beschreibung": "Beschäftigungen (aktuell und früher), Firmenwechsel, Werbeeinwilligung, DSGVO-Auskunft und Löschung."
+    },
+    "konzerne": {
+      "titel": "Konzerne",
+      "kurz": "Konzerne",
+      "beschreibung": "Konzerne mit ihren Gesellschaften. Jede Gesellschaft bleibt ein eigener Kunde."
     },
     "konzern": {
       "titel": "Konzern",
@@ -161,5 +211,66 @@
       "kurz": "Hilfe",
       "beschreibung": "Handbuch zum EcoCan CRM."
     }
+  },
+  "liste": {
+    "gesamt_one": "{{anzahl}} Eintrag",
+    "gesamt_other": "{{anzahl}} Einträge",
+    "gesamt": "{{anzahl}} Einträge",
+    "seitenblaettern": "Seiten",
+    "weiter": "Nächste Seite",
+    "zurueck": "Vorige Seite"
+  },
+  "treffer": {
+    "aehnlichkeit": "{{prozent}} % ähnlich",
+    "nichtSichtbar": "(nicht in Ihrer Sicht)"
+  },
+  "heute": {
+    "alle": "Alle",
+    "nurMeine": "Nur meine",
+    "auswahl": "Welche Firmen",
+    "leer": "Heute ist niemand fällig.",
+    "klassifizierung": "Klassifizierung",
+    "ueberfaellig_one": "Fällig seit {{datum}} (1 Tag überfällig)",
+    "ueberfaellig_other": "Fällig seit {{datum}} ({{count}} Tage überfällig)",
+    "faelligHeute": "Heute fällig ({{datum}})",
+    "anrufen": "{{name}} anrufen: {{telefon}}",
+    "keinTelefon": "Keine Telefonnummer",
+    "verschieben": "Nächster Kontakt",
+    "verschiebenFuer": "Nächsten Kontakt für {{name}} verschieben",
+    "verschiebenTitel": "Nächster Kontakt: {{name}}",
+    "morgen": "Morgen",
+    "inEinerWoche": "In einer Woche",
+    "inZweiWochen": "In zwei Wochen",
+    "inEinemMonat": "In einem Monat",
+    "datumWaehlen": "Oder Datum wählen",
+    "datumSetzen": "Datum übernehmen",
+    "verschobenAuf": "{{name}}: nächster Kontakt am {{datum}}.",
+    "ueberfaellig": "Fällig seit {{datum}} ({{count}} Tage überfällig)"
+  },
+  "firmaFormular": {
+    "pflicht": "Pflichtfeld",
+    "name": "Firmenname",
+    "status": "Status",
+    "naechsterKontakt": "Nächster Kontakt",
+    "typen": "Firmentyp",
+    "typenHinweis": "Mehrere möglich",
+    "klassifizierung": "Klassifizierung (A/B/C)",
+    "leadQuelle": "Lead-Quelle",
+    "konzern": "Gehört zu Konzern",
+    "konzernNr": "Konzern {{id}}",
+    "uid": "UID-Nummer",
+    "uidBeispiel": "z. B. ATU12345678",
+    "firmenbuchnummer": "Firmenbuchnummer",
+    "firmenbuchnummerBeispiel": "z. B. FN 123456 a",
+    "istGemeinde": "Gemeinde (ohne UID und Firmenbuchnummer)",
+    "istGemeindeHinweis": "Bei Gemeinden wird auf doppelte Einträge nach Name und PLZ geprüft.",
+    "strasse": "Straße",
+    "plz": "PLZ",
+    "ort": "Ort",
+    "land": "Land",
+    "telefon": "Telefon",
+    "telefonBeispiel": "z. B. +43 1 234567",
+    "email": "E-Mail",
+    "website": "Website"
   }
 }

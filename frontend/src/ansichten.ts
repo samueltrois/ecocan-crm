@@ -113,6 +113,17 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kennungen: ['K-05', 'K-07', 'K-19', 'T-06'],
   },
   {
+    code: 'konzerne',
+    pfad: '/konzerne',
+    titelSchluessel: 'ansichten.konzerne.titel',
+    kurzSchluessel: 'ansichten.konzerne.kurz',
+    beschreibungSchluessel: 'ansichten.konzerne.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconBuildingCommunity,
+    kennungen: ['K-06'],
+  },
+  {
     code: 'konzern',
     pfad: '/konzerne/:id',
     titelSchluessel: 'ansichten.konzern.titel',

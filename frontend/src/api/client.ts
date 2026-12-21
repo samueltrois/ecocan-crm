@@ -47,19 +47,46 @@ async function fehlerLesen(antwort: Response): Promise<Partial<ApiFehlerDaten> |
   return null;
 }
 
+/** Hängt Abfrageparameter an; leere Werte (undefined, null, '') werden weggelassen. */
+export function mitParametern(
+  pfad: string,
+  parameter: Record<string, string | number | boolean | null | undefined>,
+): string {
+  const suche = new URLSearchParams();
+  for (const [name, wert] of Object.entries(parameter)) {
+    if (wert !== undefined && wert !== null && wert !== '') {
+      suche.set(name, String(wert));
+    }
+  }
+  const text = suche.toString();
+  return text ? `${pfad}?${text}` : pfad;
+}
+
+/** Adresse einer Datei zum Herunterladen (gleiche Herkunft, das Sitzungs-Cookie geht mit). */
+export function apiAdresse(pfad: string): string {
+  return `${API_BASIS}${pfad}`;
+}
+
 export async function apiAnfrage<T>(
   pfad: string,
   optionen: { methode?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   const kopf: Record<string, string> = { Accept: 'application/json' };
-  if (optionen.body !== undefined) {
+  // FormData (Datei-Upload, K-13): Content-Type samt Boundary setzt der Browser selbst.
+  const istFormular = typeof FormData !== 'undefined' && optionen.body instanceof FormData;
+  if (optionen.body !== undefined && !istFormular) {
     kopf['Content-Type'] = 'application/json';
   }
   const antwort = await fetch(`${API_BASIS}${pfad}`, {
     method: optionen.methode ?? 'GET',
     credentials: 'include',
     headers: kopf,
-    body: optionen.body === undefined ? undefined : JSON.stringify(optionen.body),
+    body:
+      optionen.body === undefined
+        ? undefined
+        : istFormular
+          ? (optionen.body as FormData)
+          : JSON.stringify(optionen.body),
     signal: optionen.signal,
   });
 

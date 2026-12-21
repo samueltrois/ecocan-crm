@@ -1,0 +1,100 @@
+// API-Fehlercodes -> Text aus der Sprachdatei (T-04). Unbekannte Codes: deutsche Server-Meldung.
+import type { TFunction } from 'i18next';
+import { ApiFehler } from '../api/client';
+
+/** Schlüssel je Fehlercode laut API-Vertrag. Alle Werte stehen in de.json (Test in fehler.test.ts). */
+export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
+  keine_berechtigung: 'fehler.api.keine_berechtigung',
+  nicht_gefunden: 'fehler.api.nicht_gefunden',
+  validierung: 'fehler.api.validierung',
+  konflikt: 'fehler.api.konflikt',
+  serverfehler: 'fehler.api.serverfehler',
+  auswahlwert_unbekannt: 'fehler.api.auswahlwert_unbekannt',
+  uid_ungueltig: 'fehler.api.uid_ungueltig',
+  firmenbuchnummer_ungueltig: 'fehler.api.firmenbuchnummer_ungueltig',
+  konzern_unbekannt: 'fehler.api.konzern_unbekannt',
+  benutzer_unbekannt: 'fehler.api.benutzer_unbekannt',
+  firma_unbekannt: 'fehler.api.firma_unbekannt',
+  person_unbekannt: 'fehler.api.person_unbekannt',
+  vorschlag_ungueltig: 'fehler.api.vorschlag_ungueltig',
+  freigabetyp_nicht_unterstuetzt: 'fehler.api.freigabetyp_nicht_unterstuetzt',
+  dublette_uid: 'fehler.api.dublette_uid',
+  dublette_firmenbuchnummer: 'fehler.api.dublette_firmenbuchnummer',
+  dublette_gemeinde: 'fehler.api.dublette_gemeinde',
+  aehnliche_firmen: 'fehler.api.aehnliche_firmen',
+  vorschlag_vorhanden: 'fehler.api.vorschlag_vorhanden',
+  freigabe_entschieden: 'fehler.api.freigabe_entschieden',
+  datei_fehlt: 'fehler.api.datei_fehlt',
+  beschaeftigung_vorhanden: 'fehler.api.beschaeftigung_vorhanden',
+  person_in_verwendung: 'fehler.api.person_in_verwendung',
+  konzern_vorhanden: 'fehler.api.konzern_vorhanden',
+  dokument_doppelt: 'fehler.api.dokument_doppelt',
+  datei_zu_gross: 'fehler.api.datei_zu_gross',
+  bezug_fehlt: 'fehler.api.bezug_fehlt',
+  inhalt_fehlt: 'fehler.api.inhalt_fehlt',
+  datei_leer: 'fehler.api.datei_leer',
+  zeitraum_ungueltig: 'fehler.api.zeitraum_ungueltig',
+  keine_aktuelle_beschaeftigung: 'fehler.api.keine_aktuelle_beschaeftigung',
+  beschaeftigung_angeben: 'fehler.api.beschaeftigung_angeben',
+  gleiche_firma: 'fehler.api.gleiche_firma',
+};
+
+/** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */
+const STATUS_CODE: Readonly<Record<number, string>> = {
+  403: 'keine_berechtigung',
+  404: 'nicht_gefunden',
+  413: 'datei_zu_gross',
+  500: 'serverfehler',
+};
+
+export function fehlerCode(fehler: unknown): string | null {
+  if (!(fehler instanceof ApiFehler)) {
+    return null;
+  }
+  return fehler.code ?? STATUS_CODE[fehler.status] ?? null;
+}
+
+/** Details eines Fehlers als Objekt (oder leeres Objekt). */
+export function fehlerDetails(fehler: unknown): Record<string, unknown> {
+  if (fehler instanceof ApiFehler && fehler.details && typeof fehler.details === 'object' && !Array.isArray(fehler.details)) {
+    return fehler.details as Record<string, unknown>;
+  }
+  return {};
+}
+
+export function fehlerText(t: TFunction, fehler: unknown): string {
+  if (!fehler) {
+    return '';
+  }
+  const code = fehlerCode(fehler);
+  if (code === 'datei_zu_gross') {
+    const max = fehlerDetails(fehler).max_bytes;
+    return typeof max === 'number'
+      ? t('fehler.api.datei_zu_gross_mit', { mb: Math.round((max / 1024 / 1024) * 10) / 10 })
+      : t('fehler.api.datei_zu_gross');
+  }
+  const schluessel = code ? FEHLER_SCHLUESSEL[code] : undefined;
+  if (schluessel) {
+    return t(schluessel);
+  }
+  if (fehler instanceof ApiFehler && fehler.code && fehler.message) {
+    return fehler.message;
+  }
+  return t('fehler.api.allgemein');
+}
+
+/** 422 validierung: details = [{feld, fehler, hinweis}] -> {feld: hinweis}. */
+export function feldFehler(fehler: unknown): Record<string, string> {
+  if (!(fehler instanceof ApiFehler) || !Array.isArray(fehler.details)) {
+    return {};
+  }
+  const ergebnis: Record<string, string> = {};
+  for (const eintrag of fehler.details as unknown[]) {
+    if (eintrag && typeof eintrag === 'object' && 'feld' in eintrag) {
+      const e = eintrag as { feld: unknown; hinweis?: unknown; fehler?: unknown };
+      const feld = String(e.feld).split('.').pop() ?? String(e.feld);
+      ergebnis[feld] = String(e.hinweis ?? e.fehler ?? '');
+    }
+  }
+  return ergebnis;
+}

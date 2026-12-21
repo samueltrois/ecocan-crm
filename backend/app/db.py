@@ -30,8 +30,19 @@ def engine() -> Engine:
     global _engine, _SessionFabrik
     if _engine is None:
         _engine = create_engine(einstellungen().database_url, pool_pre_ping=True, future=True)
+        event.listen(_engine, "connect", _zeitzone_setzen)
         _SessionFabrik = sessionmaker(bind=_engine, autoflush=True, expire_on_commit=False)
     return _engine
+
+
+def _zeitzone_setzen(dbapi_verbindung, _eintrag) -> None:
+    """Sitzungs-Zeitzone = ZEITZONE (Europe/Vienna), damit current_date (z. B. "Heute anrufen",
+    K-09) dem Kalendertag in Österreich entspricht, auch wenn der Server in UTC läuft."""
+    autocommit = dbapi_verbindung.autocommit
+    dbapi_verbindung.autocommit = True
+    with dbapi_verbindung.cursor() as cur:
+        cur.execute("SELECT set_config('TimeZone', %s, false)", (einstellungen().zeitzone,))
+    dbapi_verbindung.autocommit = autocommit
 
 
 def engine_schliessen() -> None:

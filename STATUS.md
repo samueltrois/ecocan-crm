@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächstes Phase 4, Block K**
+Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Block K gebaut · als Nächstes Block P**
 
 ## Erledigt
 
@@ -25,6 +25,18 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
   - **Nicht geprüft:** `docker compose up` und die Docker-Images (Docker fehlt). PostgreSQL 16 für Entwicklung/Tests per Homebrew installiert (`scripts/dev-db.sh`).
   - Hinweis: Diese Kennungen sind damit nur im Grundgerüst umgesetzt; die Abnahme je Kennung erfolgt in Phase 7.
 
+- **Phase 4, Block K (Kunden und Kontakte)**
+  - Gebaut: K-01 bis K-21 im Backend (REST-API, Vertrag in `backend/API-VERTRAG.md`) und in der Oberfläche. Dazu der MCP-Server mit 11 Werkzeugen [T-08] und die Migration 0002 (Änderungsprotokoll für 7 weitere Tabellen [T-06], doppelt eintreffende Website-Anfragen ergeben nur einen Lead [K-20], Herkunft jedes Anrufs [K-17]).
+  - Tests: Backend 271 grün. Frontend 200 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester mit 89 Prüfpunkten: 87 grün, 2 rot (`docs/abnahme-block-k.md`).
+  - Im Browser in Handy-Größe geprüft:
+    - „Heute anrufen“ zeigt Angebote zuerst.
+    - Die Sprachnotiz mit dem Beispielsatz aus K-21 erzeugt Entwurf → Bestätigung → Notiz, Ansprechpartner-Freigabe, Lead „Kundentipp“ und nächsten Kontakt. Die Gesundheitsangabe wird entfernt.
+    - Karte mit Fähnchen nach dem Geokodieren.
+    - Ähnliche Firmen erscheinen beim Tippen, eine Neuanlage braucht dann die Bestätigung.
+    - Ein Verkäufer sieht „Firma vorschlagen“ statt „Firma anlegen“.
+  - **Noch nicht erfüllt:** K-06 Konzernumsatz (kommt mit W-02) und K-12 Lead-Quelle je Projekt (kommt mit Block P). Beide Abnahmetests sind absichtlich rot.
+  - **Nur im Testmodus nachgewiesen:** K-14 bis K-20 und die echte Spracherkennung und KI für K-15/K-21. Die echten Anbindungen kommen in Phase 6 und brauchen Zugangsdaten.
+
 ## Entscheidungen von Samuel
 
 - 21.12.2026: Phase 1 zuerst nur mit Liste 1, auf Basis von `ergebnis_20261221_191411.jsonl`. Übersichtsliste und Bestellliste kommen dazu, sobald der Prototyp für Liste 1 läuft. Z-01 und Z-02 gelten erst als erfüllt, wenn alle drei Listen importiert sind.
@@ -34,9 +46,11 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
 - Datenanalyse für Liste 2 (Übersichtsliste) und Liste 3 (Bestellliste), sobald die Dateien in `daten/` liegen
 - Phasen 4–8 (siehe `PLAN.md`)
 - Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? Wer sieht KI-Angebots-Freigaben (A-06, angebot.bearbeiten)? Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
-- MCP-Werkzeuge und OAuth 2.1 (T-08, K-21)
+- OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
-- Alle 63 Anforderungen: noch keine umgesetzt (vor Phase 3 wird kein Code gebaut)
+- Blöcke P, A, B, R, W, Z (Phase 4)
+- Oberfläche: Das Testmodus-Band nennt noch nicht alle Adapter, weil der API ein Endpunkt für den Gesamtzustand der Adapter fehlt. Textvorlagen lassen sich weder bearbeiten noch deaktivieren.
+- Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 
 ## Fragen an Samuel
 

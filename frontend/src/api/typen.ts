@@ -563,6 +563,8 @@ export interface AnrufAusgabe {
   dauer_sekunden: number | null;
   angenommen: boolean | null;
   anlage_ref: string | null;
+  /** wie der Anruf entstanden ist: Meldung der Anlage, Wählen im CRM oder Testanruf */
+  herkunft: 'ereignis' | 'waehlen' | 'testanruf';
   erkannt_firma: { id: number; name: string } | null;
   erkannt_person: { id: number; name: string } | null;
   verlauf_ids: number[];

@@ -780,7 +780,13 @@
     "notizErfassen": "Telefonnotiz",
     "testanrufHinweis": "Testmodus: einen eingehenden Anruf an Sie vortäuschen, um Erkennung und Telefonnotiz zu prüfen.",
     "testanrufNummer": "Nummer des Anrufers",
-    "testanruf": "Testanruf"
+    "testanruf": "Testanruf",
+    "herkunftTitel": "Wie der Anruf entstanden ist",
+    "herkunft": {
+      "ereignis": "Telefonanlage",
+      "waehlen": "Aus dem CRM gewählt",
+      "testanruf": "Testanruf"
+    }
   },
   "telefon": {
     "eingehendTitel": "Eingehender Anruf",

@@ -18,6 +18,7 @@ function anruf(id: number, extra: Partial<AnrufAusgabe> = {}): AnrufAusgabe {
     dauer_sekunden: 95,
     angenommen: true,
     anlage_ref: 'test-1',
+    herkunft: 'ereignis',
     erkannt_firma: { id: 5, name: 'Muster Licht GmbH' },
     erkannt_person: { id: 8, name: 'Herr Beispiel' },
     verlauf_ids: [],
@@ -163,7 +164,7 @@ describe('k17: Anrufliste und Anrufer erkennen', () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_VERKAUF),
-      routen: routen(protokoll, { liste: [anruf(50, { angenommen: false }), anruf(51, { richtung: 'ausgehend', verlauf_ids: [12] })] }),
+      routen: routen(protokoll, { liste: [anruf(50, { angenommen: false }), anruf(51, { richtung: 'ausgehend', herkunft: 'waehlen', verlauf_ids: [12] })] }),
     });
     const user = userEvent.setup();
     appRendern('/anrufe');
@@ -172,6 +173,9 @@ describe('k17: Anrufliste und Anrufer erkennen', () => {
     expect(within(karten[0] as HTMLElement).getByText(de.anrufe.verpasst)).toBeInTheDocument();
     expect(within(karten[0] as HTMLElement).getByRole('link', { name: 'Muster Licht GmbH' })).toHaveAttribute('href', '/firmen/5');
     expect(within(karten[1] as HTMLElement).getByText(de.anrufe.notizVorhanden)).toBeInTheDocument();
+    // Herkunft des Anrufs: Meldung der Anlage bzw. im CRM gewählt
+    expect(within(karten[0] as HTMLElement).getByTestId('anruf-herkunft')).toHaveTextContent(de.anrufe.herkunft.ereignis);
+    expect(within(karten[1] as HTMLElement).getByTestId('anruf-herkunft')).toHaveTextContent(de.anrufe.herkunft.waehlen);
 
     await user.click(within(karten[0] as HTMLElement).getByRole('button', { name: de.anrufe.notizErfassen }));
     expect(await screen.findByTestId('anruf-dialog')).toHaveAttribute('data-art', 'notiz');

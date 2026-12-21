@@ -95,10 +95,11 @@ describe('k19: Mailings', () => {
     expect(await screen.findByTestId('mailing-detail')).toBeInTheDocument();
   });
 
-  it('k19: 422 platzhalter_unbekannt nennt die unbekannten Platzhalter', async () => {
+  it('k19: 422 platzhalter_unbekannt nennt die unbekannten Platzhalter; zielgruppe geht immer mit (Pflichtfeld)', async () => {
+    const protokoll: TestAnfrage[] = [];
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_GF),
-      routen: routen([], { post: () => [422, { code: 'platzhalter_unbekannt', meldung: 'x', details: { platzhalter: ['kunde.vorname'], erlaubt: ['briefanrede', 'firma.name'] } }] }),
+      routen: routen(protokoll, { post: () => [422, { code: 'platzhalter_unbekannt', meldung: 'x', details: { platzhalter: ['kunde.vorname'], erlaubt: ['briefanrede', 'firma.name'] } }] }),
     });
     const user = userEvent.setup();
     appRendern('/mailings?neu=1');
@@ -109,6 +110,10 @@ describe('k19: Mailings', () => {
     await user.click(formular.getByRole('button', { name: de.allgemein.speichern }));
     expect(await formular.findByTestId('platzhalter-unbekannt')).toHaveTextContent('{{kunde.vorname}}');
     expect(formular.getByTestId('platzhalter-liste')).toHaveTextContent('{{firma.name}}');
+    // ohne gewählte Filter: zielgruppe trotzdem gesendet (nur Standardschalter = keine Einschränkung)
+    expect(protokoll.find((a) => a.pfad === '/mailings' && a.methode === 'POST')?.body).toMatchObject({
+      zielgruppe: { nur_hauptkontakt: false, nur_aktive_firmen: true },
+    });
   });
 
   it('k19: Empfänger-Vorschau mit Ausschlussgrund und Beispiel-Mail; Senden erst nach Bestätigung', async () => {

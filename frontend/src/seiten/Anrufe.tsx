@@ -17,6 +17,12 @@ import { useAnfrage } from '../werkzeuge/useAnfrage';
 
 const PRO_SEITE = 20;
 
+const HERKUNFT_SCHLUESSEL: Readonly<Record<string, string>> = {
+  ereignis: 'anrufe.herkunft.ereignis',
+  waehlen: 'anrufe.herkunft.waehlen',
+  testanruf: 'anrufe.herkunft.testanruf',
+};
+
 const TREFFER_SCHLUESSEL: Readonly<Record<string, string>> = {
   person: 'anrufe.treffer.person',
   firma: 'anrufe.treffer.firma',
@@ -127,11 +133,22 @@ function AnrufKarte({ a }: { a: AnrufAusgabe }) {
               {a.rufnummer}
             </Anchor>
           </Group>
-          {verpasst && (
-            <Badge color="red" variant="light">
-              {t('anrufe.verpasst')}
+          <Group gap={4} wrap="nowrap">
+            {verpasst && (
+              <Badge color="red" variant="light">
+                {t('anrufe.verpasst')}
+              </Badge>
+            )}
+            <Badge
+              color={a.herkunft === 'testanruf' ? 'yellow' : 'gray'}
+              variant="outline"
+              size="sm"
+              data-testid="anruf-herkunft"
+              title={t('anrufe.herkunftTitel')}
+            >
+              {t(HERKUNFT_SCHLUESSEL[a.herkunft] ?? 'anrufe.herkunft.ereignis')}
             </Badge>
-          )}
+          </Group>
         </Group>
         {(a.erkannt_person || a.erkannt_firma) && (
           <Group gap="xs" wrap="wrap">

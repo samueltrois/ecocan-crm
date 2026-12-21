@@ -254,3 +254,15 @@ def test_abnahme_t08_mcp_fehler_der_api_als_werkzeugfehler(client, testnutzer, m
     assert "keine_berechtigung" in res.content[0].text or "Berechtigung" in res.content[0].text
     als(client, "TID")
     assert client.get(f"{API}/firmen/{f['id']}/verlauf").json()["gesamt"] == 0
+
+
+def test_abnahme_t08_mcp_token_entscheidet_keine_freigaben(client, testnutzer):
+    """Auch wer freigeben darf (Innendienst), kann es mit einem MCP-Token nicht direkt."""
+    from tests.abnahme._basis import firma_daten
+
+    als(client, "TVK")
+    fid = client.post(f"{API}/firmenvorschlaege", json=firma_daten("Abnahme Mcp Vorschlag", aehnliche_bestaetigt=True)).json()["id"]
+    token = _mcp_token(client, "TID")
+    r = client.post(f"{API}/freigaben/{fid}/entscheiden", headers={"Authorization": f"Bearer {token}"},
+                    json={"entscheidung": "freigeben", "aehnliche_bestaetigt": True})
+    assert r.status_code == 403 and fehlercode(r) == "mcp_nur_ueber_entwurf", r.text

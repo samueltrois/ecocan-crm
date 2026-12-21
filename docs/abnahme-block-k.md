@@ -2,15 +2,23 @@
 
 Unabhängige Prüfung durch den **tester** gegen den Wortlaut von `ANFORDERUNGEN.md` (T-08: `PLAN.md`).
 Gelesen wurden nur `CLAUDE.md`, `ANFORDERUNGEN.md`, `PLAN.md` (T-08), `backend/API-VERTRAG.md`,
-`backend/tests/conftest.py`, `backend/tests/hilfen.py`. Ausnahme: In `backend/mcp_server/server.py` wurden nur
-die Schnittstellen `transport_setzen()` und `app_erzeugen()` nachgesehen, um den MCP-Server im Test echt zu starten.
+`backend/tests/conftest.py`, `backend/tests/hilfen.py`. Ausnahme: In `backend/mcp_server/server.py` wurden die
+Funktionssignaturen (per grep) sowie die Zeilen 26–70 (Anweisungstext, Server-Beschreibung, Token-Weitergabe,
+`transport_setzen()`) und `app_erzeugen()` gelesen, um den MCP-Server im Test echt zu starten. Keine Prüfung stützt sich
+auf diesen Text über den API-Vertrag hinaus (z. B. dass `anweisung` „zugestimmt“ enthält, steht im Vertrag).
 Der Code unter `backend/app` und die Tests der Entwickler wurden nicht gelesen.
 
-- Tests: `backend/tests/abnahme/` (88 Tests, Name enthält die Kennung, nur synthetische Daten)
+- Tests: `backend/tests/abnahme/` (89 Tests, Name enthält die Kennung, nur synthetische Daten)
 - Ausführung: `scripts/dev-db.sh start`, dann `cd backend && .venv/bin/pytest tests/abnahme -q`
-- Stand 2026-12-22: **86 grün, 2 rot** (K-06 Konzernumsatz, K-12 Lead-Quelle je Projekt; beide hängen von späteren Blöcken ab)
+- Stand 2026-12-22: **87 grün, 2 rot** (K-06 Konzernumsatz, K-12 Lead-Quelle je Projekt; beide hängen von späteren Blöcken ab)
 - Fremdsysteme laufen mit Adapter `test`. Je Dienst prüft ein Test, dass ein echter, noch nicht angebundener Adapter
   mit 503 `<dienst>_nicht_konfiguriert` antwortet („konfigurierbar“).
+- Die Test-Datenbank `ecocan_test` wird von mehreren Agenten gleichzeitig benutzt; parallele Läufe stören sich
+  (TRUNCATE je Test). Verlässliche Läufe daher mit eigener Datenbank:
+  `TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests/abnahme -q`.
+- Gesamtlauf `backend` (eigene Datenbank): 345 grün, 4 rot = die 2 offenen Abnahmetests (K-06, K-12) und 2 Entwicklertests
+  (`test_system.py::test_T02_migration_0001…`, `test_worker_backup.py::test_T06_T02_backup…`: erwarten Migration `0001`,
+  Stand ist `0002`; schlagen auch ohne die Abnahmetests fehl).
 
 Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `test_abnahme_k05_k13_kontakte.py`,
 `i` = `test_abnahme_k14_k20_integrationen.py`, `s` = `test_abnahme_k21_sprache.py`, `m` = `test_abnahme_t08_mcp.py`.
@@ -21,13 +29,13 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
 |---|---|---|
 | K-01 | grün | – |
 | K-02 | grün | – |
-| K-03 | grün (API) | Anzeige „beim Tippen“ in der Oberfläche: Prüfschritt Frontend |
+| K-03 | API grün, Prüfschritt Frontend offen | Anzeige „beim Tippen“ in der Oberfläche noch nicht geprüft |
 | K-04 | grün | – |
 | K-05 | grün | – |
 | K-06 | **teilweise, rot** | Konzernverknüpfung grün; Konzernumsatz nicht auswertbar (404), folgt mit W-02 |
 | K-07 | grün | – |
 | K-08 | grün | – |
-| K-09 | grün (API) | Ansicht in der Oberfläche: Prüfschritt Frontend |
+| K-09 | API grün, Prüfschritt Frontend offen | Ansicht „Heute anrufen“ in der Oberfläche noch nicht geprüft |
 | K-10 | grün | – |
 | K-11 | grün | – |
 | K-12 | **teilweise, rot** | Lead-Quelle je Firma grün; je Projekt fehlt (Projekt-API 404), folgt mit Block P |
@@ -36,10 +44,10 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
 | K-15 | grün im Testmodus | Qualität der echten KI-Zusammenfassung nur mit KI-Dienst prüfbar |
 | K-16 | grün im Testmodus | echte Web-Recherche und VIES nur mit echter Anbindung |
 | K-17 | grün im Testmodus | echte Telefonanlage (Ereignisse, Wählen) nur mit Anlage prüfbar |
-| K-18 | grün im Testmodus | Karte im Browser: Prüfschritt Frontend; echtes Geocoding/Routing nur mit Dienst |
+| K-18 | API grün im Testmodus, Prüfschritt Frontend offen | Karte im Browser noch nicht geprüft; echtes Geocoding/Routing nur mit Dienst |
 | K-19 | grün im Testmodus | echter Versand (SMTP/Graph) nur mit Zugangsdaten |
 | K-20 | grün im Testmodus | echtes Website-Formular nur mit Website-Anbindung |
-| K-21 | grün im Testmodus | Knopf „Sprachnotiz“ in der mobilen Oberfläche: Prüfschritt Frontend; freie Sprache mit echter KI/Claude-App nur mit echter Anbindung |
+| K-21 | API/MCP grün im Testmodus, Prüfschritt Frontend offen | Knopf „Sprachnotiz“ in der mobilen Oberfläche noch nicht geprüft; freie Sprache mit echter KI/Claude-App nur mit echter Anbindung |
 | T-08 | grün (Protokoll) | OAuth 2.1 für die Claude-Apps (Handy/Desktop) folgt Phase 6, nur mit echter Anbindung |
 
 ## Kriterien und Tests
@@ -131,6 +139,7 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
 | T-08 | Schreiben (Notiz, Ansprechpartner vorschlagen, Lead, nächster Kontakt) erst nach Bestätigung | m `test_abnahme_t08_mcp_schreiben_erst_nach_bestaetigung` | grün | |
 | T-08 | API-Fehler (fehlendes Recht) als Werkzeugfehler, nichts gespeichert | m `test_abnahme_t08_mcp_fehler_der_api_als_werkzeugfehler` | grün | |
 | T-08 | MCP-Token schreibt nur über Entwürfe (direkte Schreibaufrufe 403) | m `test_abnahme_t08_mcp_token_schreibt_nur_ueber_entwurf` | grün | |
+| T-08 | MCP-Token entscheidet keine Freigaben, auch wenn die Person es darf | m `test_abnahme_t08_mcp_token_entscheidet_keine_freigaben` | grün | |
 | T-08 | Mit den Rechten des Nutzers (fehlendes Recht → 403) | m `test_abnahme_t08_mcp_mit_rechten_des_nutzers` | grün | |
 | T-08 | Mit der Sichtbarkeit des Nutzers (R-02 → 404) | m `test_abnahme_t08_mcp_sichtbarkeit_des_nutzers` | grün | |
 | T-08 | Ohne gültiges Token kein Zugriff | m `test_abnahme_t08_ohne_token_kein_zugriff` | grün | Anmeldung der Claude-Apps per OAuth 2.1: Phase 6 |

@@ -685,3 +685,36 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
   Verlaufseintrag automatisch `ki_zusammenfassung` aus dem (bereinigten) Transkript. Ist der KI-Dienst nicht
   konfiguriert, wird die Notiz trotzdem gespeichert (`ki_zusammenfassung: null`, nachholbar per Endpunkt oben).
   Im `ergebnis` des Entwurfs steht bei `notiz` zusätzlich `"ki_zusammenfassung": true|false`.
+
+## Telefonie [K-17]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| POST | `/integrationen/telefon/ereignis` | **ohne Login**, Kopf `X-Telefon-Geheimnis` = `TELEFON_EREIGNIS_GEHEIMNIS` | 201 neu / 200 gleiche `anlage_ref` aktualisiert: `{"anruf_id", "neu", "rufnummer", "benutzer_id", "treffer": [Treffer]}`; 401 `geheimnis_ungueltig`; 422; 503 `telefon_nicht_konfiguriert` (kein Geheimnis gesetzt) |
+| GET | `/telefon/erkennen?nummer=` | angemeldet, R-02 | 200 `{"nummer": "+43…", "erkannt": Treffer\|null, "treffer": [Treffer]}`; 422 `nummer_ungueltig` |
+| POST | `/telefon/waehlen` `{"nummer", "firma_id"?, "person_id"?}` | angemeldet | 200 `{"adapter": "test"\|"tel_link"\|…, "status": "gewaehlt"\|"tel_link", "nummer", "tel_link": "tel:+43…", "anruf_id"}`; 404; 422 `nummer_ungueltig`; 503 `telefon_nicht_konfiguriert` |
+| POST | `/telefon/testanruf` `{"rufnummer"}` | angemeldet, nur `TELEFON_ADAPTER=test` | 201 `AnrufAusgabe` (eingehend an mich); 409 `nur_im_testmodus` |
+| GET | `/anrufe?alle=false&richtung=&seit=&firma_id=&seite=&pro_seite=` | angemeldet | 200 `Seite[AnrufAusgabe]`, neueste zuerst; `alle=false` = nur eigene; zum Abfragen neuer Anrufe `seit=<ISO-Zeitpunkt>` |
+| GET | `/anrufe/{id}` | eigene oder Firma sichtbar | 200 `AnrufAusgabe`; 404 |
+| POST | `/anrufe/{id}/notiz` `{"text", "betreff"?, "firma_id"?, "person_id"?}` | `firma.bearbeiten` | 201 `VerlaufAusgabe` (Art `telefon`, `anruf_id`, Quelle `telefonanlage`); 422 `firma_fehlt` (Anrufer unbekannt → `firma_id` angeben); 403; 404 |
+
+```jsonc
+// Ereignis der Telefonanlage (weitere Felder werden ignoriert)
+{"richtung": "eingehend"|"ausgehend", "rufnummer": "0316 123456-22", "nebenstelle": "22"|null,
+ "zeitpunkt": "2026-12-21T10:15:00+01:00"|null, "anlage_ref": "anl-4711"|null, "dauer_sekunden": 95|null, "angenommen": true|null}
+// Treffer
+{"art": "person"|"firma"|"zentrale", "firma": {"id", "name"}|null, "person": {"id", "name"}|null}
+// AnrufAusgabe
+{"id", "richtung", "rufnummer": "+43…", "benutzer": {"id", "kuerzel", "name"}|null, "beginn", "dauer_sekunden", "angenommen",
+ "anlage_ref", "erkannt_firma": {"id", "name"}|null, "erkannt_person": {"id", "name"}|null, "verlauf_ids": [12]}
+```
+
+- **E.164:** `0664 / 123 45 67` → `+436641234567`, `0043 1 …` / `00…` → `+…`, `+43 (0) 1 …` → `+431…`, `43…` (ohne +, ab 10
+  Ziffern) → `+43…`. Landesvorwahl für führende `0`: `TELEFON_LANDESVORWAHL` (Standard 43).
+- **Erkennung** über `v_telefonverzeichnis` (Firmennummer, Durchwahl der aktuellen Beschäftigung, Mobilnummer der Person).
+  Reihenfolge: Person, Firma, dann **Zentrale** (eine Firmennummer ist der Anfang der gewählten Nummer = unbekannte Durchwahl).
+  Beim Ereignis werden alle Firmen durchsucht (die Anlage hat keine Rechte), bei `GET /telefon/erkennen` und in
+  `AnrufAusgabe` nur sichtbare (R-02).
+- **Nebenstelle** → `benutzer.nebenstelle` (über `PATCH /benutzer/{id}`). Anrufe ohne bekannte Nebenstelle haben `benutzer: null`.
+- **Telefon-Adapter** `TELEFON_ADAPTER`: `test` (merkt sich den Wählauftrag, `anlage_ref` `test-…`), `tel_link` (Oberfläche
+  öffnet `tel:`), jeder andere Name = konkrete Anlage, Phase 6 → 503.

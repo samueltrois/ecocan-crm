@@ -24,6 +24,7 @@ from app.routers import (
     leads,
     personen,
     system,
+    telefon,
     verlauf,
 )
 from app.start_admin import start_admin_anlegen
@@ -69,6 +70,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(erfassung.router)
     api.include_router(leads.router)
     api.include_router(benachrichtigungen.router)
+    api.include_router(telefon.router)
     app.include_router(api)
     return app
 

@@ -1,7 +1,8 @@
 """Tourenplanung: Karte mit Fähnchen je Kunde (aktiv, Besuch fällig, inaktiv) und Routenvorschlag [K-18] [R-02].
 Nur synthetische Firmen; Koordinaten aus dem Test-Geo-Adapter."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -15,7 +16,8 @@ pytestmark = pytest.mark.anforderung("K-18")
 
 def besuch(client, firma_id: int, vor_tagen: int):
     als(client, "TVK")
-    zeit = (datetime.now(UTC) - timedelta(days=vor_tagen)).isoformat()
+    lokal = datetime.now(ZoneInfo("Europe/Vienna")).date() - timedelta(days=vor_tagen)
+    zeit = datetime.combine(lokal, time(12), ZoneInfo("Europe/Vienna")).isoformat()  # Mittag, unabhängig von Mitternacht
     r = client.post(f"{API}/verlauf", json={"firma_id": firma_id, "art": "besuch", "text": "Besuch", "zeitpunkt": zeit})
     assert r.status_code == 201, r.text
 
@@ -37,7 +39,7 @@ def test_k18_faehnchen_aktiv_faellig_inaktiv(client, testnutzer):
     f = {x["id"]: x for x in body["firmen"]}
     assert f[nie["id"]]["fahne"] == "faellig" and f[nie["id"]]["letzter_besuch"] is None
     assert f[lange["id"]]["fahne"] == "faellig"
-    assert f[kurz["id"]]["fahne"] == "aktiv" and f[kurz["id"]]["besuch_faellig_ab"] == (datetime.now(UTC).date() + timedelta(days=25)).isoformat()
+    assert f[kurz["id"]]["fahne"] == "aktiv" and f[kurz["id"]]["besuch_faellig_ab"] == (date.fromisoformat(body["heute"]) + timedelta(days=25)).isoformat()
     assert f[ohne["id"]]["fahne"] == "aktiv" and f[ohne["id"]]["besuch_faellig_ab"] is None
     assert f[inaktiv["id"]]["fahne"] == "inaktiv"
     assert body["zaehler"] == {"aktiv": 2, "faellig": 2, "inaktiv": 1}

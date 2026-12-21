@@ -1,6 +1,6 @@
 // [K-12] [K-21] Leads-Eingang: Liste mit Filter nach Status und Lead-Quelle, Detail mit Verweis auf den
 // Tippgeber (Kundentipp aus der Sprachnotiz), Status ändern mit firma.bearbeiten (PATCH /leads/{id}).
-// Umwandeln folgt (POST /leads/{id}/umwandeln ist noch nicht Teil des Vertrags).
+// [K-20] Website-Anfragen mit Dublettenhinweis (mögliche vorhandene Firmen) und „Umwandeln“.
 import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Loader, NativeSelect, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useWaehlen } from '../telefon/kontext';
 import { Link, useSearchParams } from 'react-router';
 import { leadAendern, leadLaden, leadsLaden } from '../api/crm';
-import type { LeadAusgabe, LeadStatus } from '../api/typen';
+import type { DublettenHinweis, LeadAusgabe, LeadStatus, UmwandlungAntwort } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../komponenten/Seitenblaettern';
@@ -17,6 +17,8 @@ import { HANDY_MEDIA_QUERY } from '../layout/navigation';
 import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
+import type { FirmaKurz } from '../sprachnotiz/FirmaWahl';
+import { LeadUmwandeln, UmwandlungErgebnis } from './LeadUmwandeln';
 
 const PRO_SEITE = 20;
 
@@ -62,6 +64,54 @@ function Zeile({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const GRUND_SCHLUESSEL: Readonly<Record<string, string>> = {
+  email_ansprechpartner: 'leads.dubletten.grund.email_ansprechpartner',
+  email_firma: 'leads.dubletten.grund.email_firma',
+  email_domain: 'leads.dubletten.grund.email_domain',
+  name: 'leads.dubletten.grund.name',
+};
+
+function Dublettenhinweis({ hinweise, waehlen }: { hinweise: DublettenHinweis[]; waehlen?: (f: FirmaKurz) => void }) {
+  const { t } = useTranslation();
+  if (hinweise.length === 0) return null;
+  return (
+    <Alert color="orange" variant="light" data-testid="lead-dubletten" title={t('leads.dubletten.titel')}>
+      <Stack gap={6}>
+        {hinweise.map((h, i) => (
+          <Group key={h.id ?? `n${i}`} gap="xs" wrap="wrap" data-testid="lead-dublette">
+            {h.sichtbar && h.id !== null ? (
+              <Anchor component={Link} to={`/firmen/${h.id}`} fw={600} size="sm">
+                {h.name}
+              </Anchor>
+            ) : (
+              <Text fw={600} size="sm">
+                {h.name}
+              </Text>
+            )}
+            <Text size="sm" c="dimmed">
+              {[h.plz, h.ort].filter(Boolean).join(' ')}
+            </Text>
+            <Badge size="xs" variant="outline" color="gray">
+              {t(GRUND_SCHLUESSEL[h.grund] ?? 'leads.dubletten.grund.name')}
+              {h.aehnlichkeit !== null ? ` ${Math.round(h.aehnlichkeit * 100)} %` : ''}
+            </Badge>
+            {!h.sichtbar && (
+              <Text size="xs" c="dimmed">
+                {t('treffer.nichtSichtbar')}
+              </Text>
+            )}
+            {waehlen && h.sichtbar && h.id !== null && (
+              <Button size="compact-xs" variant="light" onClick={() => waehlen({ id: h.id as number, name: h.name })}>
+                {t('leads.dubletten.verwenden')}
+              </Button>
+            )}
+          </Group>
+        ))}
+      </Stack>
+    </Alert>
+  );
+}
+
 function StatusBadge({ status }: { status: LeadStatus }) {
   const { t } = useTranslation();
   return (
@@ -81,6 +131,8 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
   const [gespeichert, setGespeichert] = useState(false);
+  const [umwandeln, setUmwandeln] = useState<{ firma: FirmaKurz | null } | null>(null);
+  const [umgewandelt, setUmgewandelt] = useState<UmwandlungAntwort | null>(null);
   const l = lead.daten && String(lead.daten.id) === id ? lead.daten : null;
 
   if (!l) {
@@ -93,6 +145,7 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
   }
 
   const gewaehlt = status ?? l.status;
+  const darfUmwandeln = darfAendern && (l.status === 'neu' || l.status === 'in_bearbeitung');
 
   async function speichern(lead: LeadAusgabe) {
     if (!AENDERBAR.includes(gewaehlt as LeadStatus)) return;
@@ -168,6 +221,29 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
         {l.zugewiesen_an && <Zeile label={t('leads.felder.zugewiesen')}>{l.zugewiesen_an.name}</Zeile>}
       </SimpleGrid>
       {l.nachricht && <Zeile label={t('leads.felder.nachricht')}>{l.nachricht}</Zeile>}
+      <Dublettenhinweis
+        hinweise={l.dubletten_hinweis ?? []}
+        waehlen={darfUmwandeln ? (f) => setUmwandeln({ firma: f }) : undefined}
+      />
+      {umgewandelt && <UmwandlungErgebnis antwort={umgewandelt} />}
+      {darfUmwandeln && !umwandeln && (
+        <Group>
+          <Button onClick={() => setUmwandeln({ firma: null })}>{t('leads.umwandeln.knopf')}</Button>
+        </Group>
+      )}
+      {darfUmwandeln && umwandeln && (
+        <LeadUmwandeln
+          key={umwandeln.firma?.id ?? 'neu'}
+          lead={l}
+          vorgewaehlt={umwandeln.firma}
+          fertig={(antwort) => {
+            setUmwandeln(null);
+            setUmgewandelt(antwort);
+            lead.neuLaden();
+            geaendert();
+          }}
+        />
+      )}
 
       {gespeichert && (
         <Alert color="green" variant="light" role="status">

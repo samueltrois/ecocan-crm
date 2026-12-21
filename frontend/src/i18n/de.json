@@ -638,6 +638,30 @@
       "erfasstVon": "Erfasst von",
       "zugewiesen": "Zugewiesen an",
       "nachricht": "Nachricht"
+    },
+    "dubletten": {
+      "titel": "Diese Firma gibt es vielleicht schon",
+      "grund": {
+        "email_ansprechpartner": "E-Mail eines Ansprechpartners",
+        "email_firma": "E-Mail der Firma",
+        "email_domain": "gleiche Domain",
+        "name": "ähnlicher Name"
+      },
+      "verwenden": "Diese Firma verwenden"
+    },
+    "umwandeln": {
+      "knopf": "Umwandeln",
+      "titel": "Lead umwandeln",
+      "art": "Firma für den Lead",
+      "vorhanden": "Vorhandene Firma",
+      "neu": "Neue Firma",
+      "firma": "Firma suchen",
+      "notiz": "Anfrage als Notiz in den Verlauf der Firma übernehmen",
+      "vorschlagHinweis": "Sie dürfen keine Firmen direkt anlegen. Die neue Firma wird als Vorschlag zur Freigabe eingereicht; nach der Freigabe wird der Lead automatisch umgewandelt.",
+      "ausfuehren": "Umwandeln",
+      "vorschlagen": "Vorschlag einreichen",
+      "umgewandelt": "Der Lead ist umgewandelt.",
+      "freigabeBeantragt": "Der Vorschlag für die neue Firma wartet auf die Freigabe."
     }
   },
   "benachrichtigungen": {

@@ -18,7 +18,7 @@ Das vollständige DDL steht in `backend/schema.sql`. Tabellen- und Feldnamen in 
 | 5 | **REST-API unter `/api/v1`**, OpenAPI unter `/api/v1/openapi.json`, Doku unter `/api/v1/docs`. Jede Tabelle ist über die API lesbar und schreibbar, soweit die Rechte das erlauben | Grundlage für Oberfläche, MCP-Server und spätere Anbindungen | T-05 |
 | 6 | **Anmeldung:** eigene Benutzerverwaltung, Passwörter mit Argon2. Im Browser ein Sitzungs-Cookie (httpOnly, SameSite=Lax). Für MCP und API persönliche Token (Tabelle `zugangstoken`, gespeichert nur als Hash). Für die Claude-Apps stellt der MCP-Server OAuth 2.1 (Authorization Code mit PKCE) bereit; nach der Anmeldung am CRM-Login entsteht daraus ein `zugangstoken` der Art `mcp` | Keine externen Identitätsdienste nötig. Claude als Client am Handy verlangt OAuth | R-01, T-08 |
 | 7 | **Rechteprüfung zentral in der API** (Abhängigkeit je Endpunkt plus Zeilenfilter für R-02). Die Datenbank kennt nur einen technischen Nutzer | Einfach für 5–7 Nutzer. Der MCP-Server hat keine eigenen Rechte | R-01–R-03, T-08 |
-| 8 | **Änderungsprotokoll per Datenbank-Trigger** (`protokoll_schreiben`). Die API setzt je Transaktion `SET LOCAL app.benutzer_id` und `app.kanal` (web, mcp, job, import) | Lückenlos, auch für Import und Worker | T-06 |
+| 8 | **Änderungsprotokoll per Datenbank-Trigger** (`protokoll_schreiben`). Die API setzt je Transaktion `SET LOCAL app.benutzer_id` und `app.kanal` (web, api, mcp, job, import, integration, abmeldung; CHECK ab Migration 0002, siehe 10.2) | Lückenlos, auch für Import und Worker | T-06 |
 | 9 | **Frontend: React + TypeScript + Vite als PWA** (installierbar am Handy), UI-Bibliothek Mantine (responsive), `react-i18next` mit `frontend/src/i18n/de.json`. Italienisch = neue Datei `it.json` ohne Codeänderung. Auswahlwerte haben `uebersetzungen` (jsonb) | Mobil gut bedienbar, Texte in Sprachdateien | T-01, T-04 |
 | 10 | **Worker** (Python, APScheduler, gleiche Codebasis): tägliches Backup, Wiedervorlage-Warnungen, Fristerinnerungen, Outlook-Abgleich, Nachfass-Mails, Monatsbericht, Löschfristen, Geocoding | Kein Redis oder Celery nötig. Jobs sind idempotent über `benachrichtigung.schluessel` | T-06, P-08, P-12, W-05 |
 | 11 | **Backup:** `scripts/backup.sh` (`pg_dump -Fc` und Archiv des Volumes `dateien`), täglich vom Worker ausgelöst, Aufbewahrung laut `einstellung.backup_aufbewahrung_tage`, plus `scripts/restore.sh`. Ein Test stellt ein Backup in einer leeren Datenbank wieder her | DSGVO und Umzug | T-02, T-06 |
@@ -44,7 +44,7 @@ Gemeinsames Muster: Python-Protokoll (Interface) in `backend/app/integrationen/<
 
 | Integration | Kennungen | Adapter-Schnittstelle (Methoden) | Umgebungsvariablen | Testmodus |
 |---|---|---|---|---|
-| **Outlook / Microsoft Graph** | K-14, P-15, A-07, A-08 | `mails_abgleichen(benutzer, delta) -> [Mail]`, `mail_senden(nachricht)`, `kalender_abgleichen(benutzer, delta) -> [Termin]`, `termin_schreiben(aufgabe)` | `M365_ADAPTER=test\|graph`, `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, `M365_MAIL_UMFANG=crm\|alle_bekannten` | JSON-Postfach und -Kalender mit Beispiel-Mails (Absender aus Beispielfirmen) |
+| **Outlook / Microsoft Graph** | K-14, P-15, A-07, A-08 | `mails_abgleichen(benutzer, delta) -> [Mail]`, `mail_senden(nachricht)`, `kalender_abgleichen(benutzer, delta) -> [Termin]`, `termin_schreiben(aufgabe)` | `M365_ADAPTER=test\|graph`, `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, `EMAIL_ABLAGE=nur_crm\|alle` (Standard `nur_crm`) | JSON-Postfach und -Kalender mit Beispiel-Mails (Absender aus Beispielfirmen) |
 | **Telefonanlage** | K-17 | eingehend: `POST /api/v1/integrationen/telefon/ereignis` (allgemeines JSON: richtung, rufnummer, nebenstelle, zeitpunkt, anlage_ref); ausgehend: `waehlen(nebenstelle, rufnummer)` | `TELEFON_ADAPTER=test\|tel_link\|<anlagenname>`, `TELEFON_URL`, `TELEFON_TOKEN` | Knopf „Testanruf simulieren“; `tel_link` öffnet `tel:` am Handy/PC |
 | **Website-Formular** | K-20 | `POST /api/v1/integrationen/website/anfrage` mit HMAC-Signatur; Feldzuordnung konfigurierbar (JSON) | `WEBSITE_SECRET`, `WEBSITE_FELDZUORDNUNG` | Beispielanfragen per Skript `integrationen/beispieldaten/website_anfrage.sh` |
 | **Lexware-Export** | A-01 | `exportieren(angebot, profil) -> Datei` (CSV oder XLSX) | keine; Profile liegen in `lexware_exportprofil` | Beispielprofil „Lexware Standard (Annahme)“ und Testangebot |
@@ -59,7 +59,7 @@ Gemeinsames Muster: Python-Protokoll (Interface) in `backend/app/integrationen/<
 |---|---|---|
 | Lexware-Version | A-01 | Das Format steckt in `lexware_exportprofil.spalten` (jsonb: Überschrift, Quelle, Format), dazu Trennzeichen, Zeichensatz und Dezimaltrenner. Jede Version bekommt ein eigenes Profil |
 | Wer neue Felder anlegen darf | R-03 | Das ist nur das Recht `felder.verwalten`. Es steckt in keiner Rollenvorlage und wird je Person über `benutzer_recht` vergeben |
-| E-Mail-Umfang (alle oder nur aus dem System) | K-14 | `email_nachricht.herkunft` (`crm` / `outlook_sync`) und die Variable `M365_MAIL_UMFANG`. Gespeichert wird in beiden Fällen gleich |
+| E-Mail-Umfang (alle oder nur aus dem System) | K-14 | `email_nachricht.herkunft` (`crm` / `outlook_sync`) und die Variable `EMAIL_ABLAGE`: `nur_crm` (Standard) = nur Mails, die zu einer aus dem CRM gesendeten Mail gehören (Antwort über `In-Reply-To`/`References` auf eine Mail mit `herkunft = crm`); `alle` = alle Mails mit bekannten Firmen. Gespeichert wird in beiden Fällen gleich |
 | Telefonanlage | K-17 | Allgemeines Ereignis-Endpunkt-Format plus Tabelle `anruf.anlage_ref`. Für eine konkrete Anlage kommt nur ein Adapter dazu |
 | Website-System | K-20 | Endpunkt mit konfigurierbarer Feldzuordnung, Originaldaten in `lead.rohdaten`. Falls die Website nur Mails schickt, liest ein Mail-Adapter sie in denselben Endpunkt ein |
 | KI-Dienst (Ollama oder Claude API) | A-06, K-15, W-05, P-19, K-21 | Nur der Adapter wechselt. Ergebnisse landen in vorhandenen Feldern (`ki_zusammenfassung`, `ki_wahrscheinlichkeit_pct`, `bericht.ki_hinweise`, `freigabe.daten`) |
@@ -68,7 +68,7 @@ Gemeinsames Muster: Python-Protokoll (Interface) in `backend/app/integrationen/<
 
 ## 3. Datenmodell
 
-Konventionen: Primärschlüssel `id bigint identity`. `erstellt_am`, `geaendert_am` und `geaendert_von` werden per Trigger gesetzt. `zusatzfelder jsonb` enthält benutzerdefinierte Felder (R-03). Alle Fach-Tabellen haben den Protokoll-Trigger (T-06).
+Konventionen: Primärschlüssel `id bigint identity`. `erstellt_am`, `geaendert_am` und `geaendert_von` werden per Trigger gesetzt. `zusatzfelder jsonb` enthält benutzerdefinierte Felder (R-03). Alle Fach-Tabellen haben den Protokoll-Trigger (T-06); ab Migration 0002 gilt das vollständig, die bewusst ausgenommenen Tabellen stehen mit Begründung in 10.1.
 
 ### 3.1 Grundsatz „jede Information nur einmal“
 
@@ -91,7 +91,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 **auswahlwert** – [P-01] [K-01] [K-08] [K-11] [K-12] [P-03] [P-04] [A-02] [P-07] [P-17] [R-03] [T-04]
 - `id` PK · `liste` FK auswahlliste · `code` · UK (`liste`, `code`)
 - `bezeichnung` (de) · `uebersetzungen` jsonb (T-04) · `sortierung` int (K-09: Angebote zuerst) · `aktiv` · `system` (Systemwerte nicht löschbar) · `merkmale` jsonb (z. B. `{"offen": true}` je Projektphase)
-- Listen und Startwerte: `firmentyp` (kunde, interessent, lieferant, partner_planer, partner_architekt, partner_elektriker), `kundenstatus` (angebot, chance, interesse, kontakt_halten, kein_bedarf), `klassifizierung` (a, b, c), `lead_quelle` (messe, website, planer, telefonakquise, partner, **kundentipp** für K-21), `projektrolle` (auftraggeber, architekt, planer, elektriker, lieferant – erweiterbar), `projektphase` (die 8 Phasen aus P-03), `vertriebsweg` (direkt, elektriker), `verlustgrund`, `mitbewerber`, `verlaufsart`, `dokumentkategorie`, `foerderprogramm`, `veranstaltungsart`
+- Listen und Startwerte: `firmentyp` (kunde, interessent, lieferant, partner_planer, partner_architekt, partner_elektriker), `kundenstatus` (angebot, chance, interesse, kontakt_halten, kein_bedarf), `klassifizierung` (a, b, c), `lead_quelle` (messe, website, planer, telefonakquise, partner, **kundentipp** für K-21, ab 0002 **telefon** als Startwert, Frage 16), `projektrolle` (auftraggeber, architekt, planer, elektriker, lieferant – erweiterbar), `projektphase` (die 8 Phasen aus P-03), `vertriebsweg` (direkt, elektriker), `verlustgrund`, `mitbewerber`, `verlaufsart`, `dokumentkategorie`, `foerderprogramm`, `veranstaltungsart`
 - Ein Trigger (`auswahl_pruefen`) stellt sicher, dass jede FK-Spalte auf einen Wert der richtigen Liste zeigt
 
 **feld_definition** – [R-03]
@@ -224,7 +224,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 
 **textvorlage** – [A-07] [A-08] [K-19]: `art` (email, textbaustein, nachfass), `name`, `betreff`, `inhalt` mit Platzhaltern, `sprache`
 **email_nachricht** – [K-14] [A-07] [A-08] [K-19]: `internet_message_id` UK, `richtung`, `herkunft` (crm/outlook_sync), `absender`, `empfaenger`, `betreff`, `inhalt_text`, `gesendet_am`, `angebot_id`, `tracking_token` UK, `erste_oeffnung_am`, `oeffnungen`
-**anruf** – [K-17]: `anlage_ref` UK, `richtung`, `rufnummer`, `benutzer_id`, `beginn`, `dauer_sekunden`, `erkannt_firma_id`, `erkannt_person_id`
+**anruf** – [K-17]: `anlage_ref` UK, `richtung`, `rufnummer`, `benutzer_id`, `beginn`, `dauer_sekunden`, `erkannt_firma_id`, `erkannt_person_id`, `herkunft` (ereignis, waehlen, testanruf; ab 0002, siehe 10.5)
 **Sicht v_telefonverzeichnis** – [K-17]: alle Nummern aus `firma`, `beschaeftigung`, `person`
 **mailing**, **mailing_empfaenger** – [K-19]: gespeicherter Zielgruppenfilter, Empfänger je Person (UK je Mailing). Ohne `werbung_erlaubt` bzw. nach Widerspruch → `ausgeschlossen`
 
@@ -234,7 +234,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 
 **aufgabe** – [P-14] [P-15] [Z-01]: `art` (aufgabe/termin), `titel`, `faellig_am` oder `beginn`/`ende`, `verantwortlich_id`, `firma_id` und/oder `projekt_id`, `person_id`, `erledigt_am`, `outlook_event_id` UK, `outlook_aenderung`, `outlook_sync_am`
 
-**lead** – [K-12] [K-20] [K-21] [W-04] [Z-04] [T-08]: Eingang (`kanal`: website, mcp, sprachnotiz, manuell, veranstaltung), `quelle_id` (`lead_quelle`), `tippgeber_firma_id`, `tippgeber_person_id`, `veranstaltung_id`, Rohangaben (`firmenname`, `kontaktname`, `email`, `telefon`, `nachricht`, `rohdaten`), nach Bearbeitung `firma_id`/`projekt_id`, `status` (neu, in_bearbeitung, umgewandelt, verworfen). Bei der Umwandlung prüft die API K-02/K-03 und verlangt bei neuer Firma die Freigabe nach K-04
+**lead** – [K-12] [K-20] [K-21] [W-04] [Z-04] [T-08]: Eingang (`kanal`: website, mcp, sprachnotiz, manuell, veranstaltung, ab 0002 telefon), `quelle_id` (`lead_quelle`), `tippgeber_firma_id`, `tippgeber_person_id`, `veranstaltung_id`, Rohangaben (`firmenname`, `kontaktname`, `email`, `telefon`, `nachricht`, `rohdaten`), nach Bearbeitung `firma_id`/`projekt_id`, `status` (neu, in_bearbeitung, umgewandelt, verworfen), ab 0002 `extern_ref` (UK je `kanal`, Idempotenz K-20, siehe 10.4) und `anruf_id` (UK, Lead aus Anruf eines unbekannten Anrufers K-17, siehe 10.3). Bei der Umwandlung prüft die API K-02/K-03 und verlangt bei neuer Firma die Freigabe nach K-04
 
 **veranstaltung**, **veranstaltung_teilnehmer** – [Z-04]: Messe/Veranstaltung mit Datum und Ort, Teilnehmer = Person, Firma oder eigener Mitarbeiter
 
@@ -260,7 +260,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 **import_zuordnung** – [Z-01]: welche Datensätze aus welcher Zeile entstanden sind (Herkunftsnachweis)
 **pruefliste_eintrag** – [Z-02] [K-02] [K-03]: `art` (dublette_firma, dublette_person, dublette_projekt, firma_fehlt, wert_unklar, phase_unklar, kuerzel_unbekannt, pflichtfeld_fehlt), Bezug auf Importzeile und/oder Objekt, `kandidat_*`, `aehnlichkeit`, `vorschlag`, `status`. Jeder andere Status als `offen` verlangt `entschieden_von`. Es gibt keine automatische Zusammenlegung
 
-**aenderungsprotokoll** – [T-06]: `zeitpunkt`, `benutzer_id`, `kanal`, `tabelle`, `datensatz_id`, `aktion`, `alt`/`neu` jsonb
+**aenderungsprotokoll** – [T-06]: `zeitpunkt`, `benutzer_id`, `kanal` (web, api, mcp, job, import, integration, abmeldung oder leer; CHECK ab 0002), `tabelle`, `datensatz_id`, `aktion`, `alt`/`neu` jsonb
 **loeschregel** – [T-06]: `objekt` PK, `frist_monate` (NULL = noch nicht festgelegt), `bezugsdatum`, `aktion` (loeschen/anonymisieren), `aktiv`
 **dsgvo_vorgang** – [T-06]: `person_id`, `art` (auskunft, loeschung, berichtigung, widerspruch), `erledigt_am`, `erledigt_von`, `ergebnis`
 
@@ -406,7 +406,8 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | Firma anlegen | Live-Vorschläge ähnlicher Firmen beim Tippen, Bestätigungsdialog, Sperre bei UID/FN-Dublette, „aus dem Internet“ (Name/Website → Vorschlag + VIES), bei fehlendem Recht „Vorschlag einreichen“ | K-02, K-03, K-04, K-16 |
 | Firma-Detail | Stammdaten, Typen, Konzern, Status + nächster Kontakt, Tabs: Ansprechpartner, Verlauf (Notizen, Mails, Anrufe), Projekte mit Rolle, Angebote, Bestellungen, Aufgaben, Dokumente | K-01, K-05–K-14, K-17, P-02, P-14 |
 | Person-Detail | Beschäftigungen (aktuell und früher), Firmenwechsel, Werbeeinwilligung, DSGVO-Auskunft/Löschung | K-05, K-07, K-19, T-06 |
-| Konzern | Gesellschaften, Konzernumsatz | K-06, W-02 |
+| Konzerne (`/konzerne`) | Liste der Konzerne mit Suche und Seitenblättern, „Konzern anlegen“ (Name, Notiz); erreichbar über „Mehr“ | K-06 |
+| Konzern-Detail (`/konzerne/:id`) | Gesellschaften des Konzerns (nur sichtbare, R-02); Konzernumsatz folgt mit den Auswertungen (W-02) | K-06, W-02 |
 | Projektliste / Pipeline | Liste und Kanban nach Phase, Filter Verkäufer | P-03, W-03 |
 | Projekt-Detail | Beteiligte mit Rollen, Phase, Vertriebsweg, Forecast (gewichteter Umsatz und erwartete Marge getrennt, KI-Schätzung daneben), Verlust, Wiedervorlage, Provisionen, Faktoren, Nachkalkulation, Ausschreibung, Förderungen, Energie/CO₂, Dokumente, Aufgaben, Reklamationen | P-01–P-19 |
 | Meine Wiedervorlagen & Aufgaben | tägliche Liste je Verkäufer, Termine | P-08, P-14, P-15 |
@@ -451,7 +452,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **K-03** | firma.name_normalisiert (Trigramm), firma.aehnliche_bestaetigt_* | GET /firmen/aehnliche, POST /firmen | Firma anlegen (Live-Vorschläge) | – |
 | **K-04** | freigabe (firma_anlage), recht firma.anlegen / firma.vorschlagen | POST /firmenvorschlaege, /freigaben | Firma anlegen, Freigaben | Benachrichtigung |
 | **K-05** | person, beschaeftigung | /personen, /firmen/{id}/ansprechpartner | Firma-Detail, Person-Detail | – |
-| **K-06** | konzern, firma.konzern_id | /konzerne, /auswertungen/umsatz-marge?gruppe=konzern | Konzern | – |
+| **K-06** | konzern, firma.konzern_id | /konzerne, /auswertungen/umsatz-marge?gruppe=konzern | Konzerne, Konzern-Detail | – |
 | **K-07** | beschaeftigung (von/bis), verlaufseintrag.firma_id | POST /personen/{id}/firmenwechsel | Person-Detail | – |
 | **K-08** | firma.status_id, firma.naechster_kontakt (NOT NULL) | PATCH /firmen/{id} | Firma-Detail, Heute anrufen | – |
 | **K-09** | v_heute_anrufen, auswahlwert.sortierung | GET /heute-anrufen | Heute anrufen | MCP faellige_kunden |
@@ -462,10 +463,10 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **K-14** | email_nachricht, verlaufseintrag.email_nachricht_id, beschaeftigung.email, benutzer_verbindung | /emails, /integrationen/outlook/verbinden | Firma-Detail Verlauf | Outlook-Abgleich |
 | **K-15** | verlaufseintrag.ki_zusammenfassung, erfassung_entwurf | POST /verlauf/{id}/zusammenfassen, /sprachnotizen | Verlauf, Sprachnotiz | KI-Adapter |
 | **K-16** | freigabe (firma_anlage), uid_pruefung | POST /firmen/recherche, /uid/{uid}/pruefung | Firma anlegen „aus dem Internet“ | VIES- und Recherche-Adapter |
-| **K-17** | anruf, v_telefonverzeichnis, benutzer.nebenstelle, verlaufseintrag.anruf_id | /integrationen/telefon/ereignis, /telefon/erkennen, /telefon/waehlen | Anruf-Hinweis, Telefonnotiz, Klick zum Wählen | Telefon-Adapter |
+| **K-17** | anruf (inkl. herkunft), v_telefonverzeichnis, benutzer.nebenstelle, verlaufseintrag.anruf_id, lead.anruf_id | /integrationen/telefon/ereignis, /telefon/erkennen, /telefon/waehlen | Anruf-Hinweis, Telefonnotiz, Klick zum Wählen | Telefon-Adapter |
 | **K-18** | firma.geo_*, firma.besuchsintervall_tage, firma.aktiv, tour, tour_stopp | /karte/firmen, /touren | Karte & Tour | Geocoding |
 | **K-19** | mailing, mailing_empfaenger, person.werbung_*, textvorlage | /mailings, /abmelden/{token} | Mailings | Mailing-Versand |
-| **K-20** | lead (kanal website, rohdaten) | POST /integrationen/website/anfrage | Leads-Eingang | – |
+| **K-20** | lead (kanal website, rohdaten, extern_ref UK je kanal) | POST /integrationen/website/anfrage | Leads-Eingang | – |
 | **K-21** | erfassung_entwurf, freigabe (person_*), lead (kundentipp, tippgeber_*), verlaufseintrag, firma.naechster_kontakt | /sprachnotizen, /entwuerfe/{id}/bestaetigen, MCP besuch_erfassen | Knopf „Sprachnotiz“ | MCP-Server, KI-Adapter |
 | **P-01** | projekt_beteiligung, auswahlwert (projektrolle, erweiterbar) | PUT /projekte/{id}/beteiligte, /auswahllisten | Projekt-Detail | – |
 | **P-02** | v_firma_projekte | GET /firmen/{id}/projekte | Firma-Detail Projekte | – |
@@ -521,7 +522,7 @@ Kontrollsumme: K 21 + P 19 + A 8 + B 3 + R 3 + W 5 + Z 4 = 63.
 | T-03 | `docker compose up` startet db, api, worker, mcp, web; API spielt beim Start Migrationen und Beispieldaten ein |
 | T-04 | react-i18next, `de.json`; `auswahlwert.uebersetzungen`, `benutzer.sprache` |
 | T-05 | FastAPI/OpenAPI, alle Tabellen über `/api/v1` |
-| T-06 | `scripts/backup.sh` + Worker, `aenderungsprotokoll`, `loeschregel`, `dsgvo_vorgang`, Auskunft/Löschung je Person |
+| T-06 | `scripts/backup.sh` + Worker, `aenderungsprotokoll` (Trigger-Abdeckung und Ausnahmen siehe 10.1), `loeschregel`, `dsgvo_vorgang`, Auskunft/Löschung je Person |
 | T-07 | pytest + Playwright, Marker je Kennung, Nachweisliste für `ABNAHME.md` |
 | T-08 | MCP-Container, OAuth/Token des Nutzers, Entwurf + Bestätigung (`erfassung_entwurf`) |
 
@@ -548,4 +549,230 @@ Neue Fragen aus der Architektur (echte Entscheidungen):
 13. **Pipeline und Forecast bei gewonnenen Projekten (P-09, W-03, P-06):** Die Phasen „Auftrag“ und „Lieferung“ gelten als offen. Dort bleibt die Wiedervorlage Pflicht (P-08). Sollen sie auch in Pipeline-Volumen und gewichtetem Forecast zählen? Das Modell markiert sie mit `pipeline: false` (`auswahlwert.merkmale`), und `v_pipeline_ampel` liefert beide Summen (`volumen` und `volumen_pipeline`). Welche gilt?
 14. **Abhängigkeit des Imports von Liste 1 (Z-01):** Die Pflichtregeln (K-08 Status und nächster Kontakt, P-03 Phase, P-08 Wiedervorlage und Verantwortlicher) lassen sich mit den Daten von Liste 1 allein nicht erfüllen. Die Regeln bleiben bestehen. Der Import braucht deshalb die Antworten auf die Datenanalyse-Fragen 3 (Kürzel → Nutzer mit Name und Rollenvorlage) und 6 (Standarddatum), dazu eine Vorgabe für die Wiedervorlage offener Projekte. Bis dahin bleiben betroffene Zeilen in `import_zeile` bzw. `pruefliste_eintrag` (`pflichtfeld_fehlt`, `phase_unklar`, `kuerzel_unbekannt`) und werden erst nach der Entscheidung übernommen.
 
+Neue Fragen aus Phase 4, Block K (Startwert vorgegeben, Umsetzung mit Migration 0002, gilt bis Samuel entscheidet; Details in Abschnitt 10):
+
+15. **K-17 Telefonnotiz zu einem unbekannten Anrufer:** Startwert: Eine Notiz im Verlauf verlangt weiterhin eine Firma (oder ein Projekt). Ist der Anrufer unbekannt, bietet die Oberfläche „Firma zuordnen“ oder „Als Lead erfassen“ an (Lead mit Kanal `telefon`, Rufnummer und Notiz, Verweis auf den Anruf). Passt das, oder soll eine Notiz ohne Firma möglich sein?
+16. **K-12 Lead-Quelle für telefonische Anfragen:** Startwert: neuer Auswahlwert `telefon` („Telefonische Anfrage“) in der Liste `lead_quelle`. Die Liste ist erweiterbar, der Wert lässt sich umbenennen oder durch einen vorhandenen ersetzen.
+
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
+
+---
+
+## 10. Nachträge Phase 4 (Block K)
+
+Agent: architekt · Stand 22.12.2026 · Anlass: Meldungen des backend-Agenten aus Block K (Prio 2).
+`backend/schema.sql` und Alembic-Revision 0001 bleiben unverändert. Alle Änderungen kommen als **Revision 0002** (`backend/alembic/versions/0002_block_k_nachtraege.py`), geschrieben vom backend-Agenten nach der Vorgabe in 10.8.
+
+### 10.1 Änderungsprotokoll: fehlende Tabellen [T-06]
+
+**Entscheidung:** Jede Tabelle, die Nutzer, Integrationen oder der Worker fachlich beschreiben, bekommt den Protokoll-Trigger. Geheimnisse und laute technische Felder werden **je Tabelle** ausgeblendet. Dafür nimmt `protokoll_schreiben()` ab 0002 Spaltennamen als Trigger-Argumente (`TG_ARGV`) an. Die Prüfung „UPDATE mit alt = neu → kein Eintrag“ läuft nach dem Ausblenden. Ein Update, das nur ausgeblendete Spalten ändert, erzeugt also keinen Eintrag. Bestehende Trigger ohne Argumente verhalten sich genau wie bisher.
+
+| Tabelle | Protokoll | Ausgeblendete Spalten | Begründung |
+|---|---|---|---|
+| `email_nachricht` | ja | `inhalt_text`, `oeffnungen`, `erste_oeffnung_am` | Wer welche Mail abgelegt/gesendet hat, wird protokolliert. Der Mailtext steht schon einmal in der Tabelle. Eine Kopie im Protokoll würde eine DSGVO-Löschung überdauern. Öffnungszähler ändern sich bei jedem Abruf des Tracking-Pixels (A-08) und sind keine Änderung durch eine Person |
+| `anruf` | ja | – | Anrufereignisse und manuelle Zuordnungen (K-17) |
+| `mailing_empfaenger` | ja | – | Nachweis, wer warum angeschrieben oder ausgeschlossen wurde (K-19, Einwilligung) |
+| `uid_pruefung` | ja | `antwort` | Die Tabelle ist schon selbst Nachweis (K-16). Protokolliert wird, wer geprüft hat und ob Einträge gelöscht werden (Löschfristen). Die Rohantwort von VIES steht nicht doppelt im Protokoll |
+| `tour` | ja | `route` | Anlage und Löschung von Touren (K-18). `route` ist das Ergebnis des Routing-Adapters, groß und jederzeit neu berechenbar |
+| `tour_stopp` | ja | – | Reihenfolge der besuchten Firmen (K-18) |
+| `benutzer_verbindung` | ja | `token_verschluesselt`, `delta_mail`, `delta_kalender` | **Keine Geheimnisse ins Protokoll.** Protokolliert werden Verbinden (INSERT), Trennen (DELETE) und ein Kontowechsel (`konto`). Der Delta-Stand ändert sich bei jedem Abgleich alle 10 Minuten und erzeugt dank Ausblenden keinen Eintrag |
+| `benachrichtigung` | **nein** | – | Wird vom System aus Änderungen erzeugt, die schon protokolliert sind (Freigabe, Lead, Fristen). `gelesen_am` wechselt ständig. Keine fachlichen Daten |
+
+**Tabellen ohne Protokoll-Trigger (vollständige Liste, Stand 0002):**
+
+| Tabelle | Begründung |
+|---|---|
+| `aenderungsprotokoll` | Das Protokoll selbst |
+| `benachrichtigung` | siehe oben |
+| `zugangstoken` | Sitzungen und Token; jede Anmeldung wäre ein Eintrag, der Inhalt ist geheim. Anmeldungen sind keine Datenänderung |
+| `nummernkreis` | Technischer Zähler; die vergebene Nummer steht im protokollierten Datensatz (z. B. `bestellung.nummer`) |
+| `lexware_export` | Ist selbst ein Protokoll der Exporte (A-01) |
+| `import_lauf`, `import_zeile`, `import_zuordnung` | Sind selbst der Herkunftsnachweis des Imports (Z-01). Die daraus entstandenen Fachdaten werden mit `kanal = import` protokolliert |
+| `erfassung_entwurf` | Unbestätigte Entwürfe (T-08) mit Transkript; erst die Ausführung schreibt Fachdaten, und die sind protokolliert. Das Transkript soll nicht ins Protokoll kopiert werden (Löschfrist) |
+| `bericht` | Vom Worker erzeugte Auswertung (W-05), keine Eingabe |
+| `alembic_version` | Technische Tabelle der Migrationen |
+
+Hinweise:
+- `tour_stopp` und `benutzer_verbindung` haben keine Spalte `id`. `datensatz_id` bleibt dort leer, wie schon bei `firma_typ`, `benutzer_recht`, `rollenvorlage_recht`, `aufschlagsfaktor` und `projekt_faktor`. Das ist so gewollt: Den Bezug zeigen `alt`/`neu` (`tour_id`, `benutzer_id`).
+- **Pflicht-Test [T-06]:** Ein Test vergleicht die Trigger in `pg_trigger` (Name `*_protokoll_trg`) mit allen Tabellen in `information_schema.tables` (Schema `public`, Typ `BASE TABLE`). Jede Tabelle hat entweder den Trigger oder steht in der Ausnahmeliste oben. Eine neue Tabelle ohne Entscheidung lässt den Test scheitern.
+- Weitere Tests: Ein Update nur von `delta_mail` erzeugt keinen Eintrag; `token_verschluesselt` erscheint nie in `alt`/`neu`; ein Öffnungs-Pixel erzeugt keinen Eintrag; Anlage einer Mail protokolliert ohne `inhalt_text`.
+- **DSGVO-Löschung je Person [T-06]** (Stand 22.12.2026 noch nicht gebaut; `routers/personen.py` zeigt nur `anonymisiert_am` an): Sie muss die personenbezogenen Werte im Protokoll auch für die neuen Tabellen schwärzen: `anruf.rufnummer` (wenn der Anruf der Person zugeordnet ist), `email_nachricht.absender`/`empfaenger`/`betreff` der Mails der Person, `mailing_empfaenger` der Person. Die Löschung schwärzt also nicht nur Einträge mit `tabelle IN ('person', 'beschaeftigung')`.
+
+### 10.2 `aenderungsprotokoll.kanal` [T-06]
+
+**Entscheidung:** Erlaubte Werte sind genau die aus `app/protokoll.py` `KANAELE`:
+
+| Wert | Bedeutung |
+|---|---|
+| `web` | Oberfläche (Sitzungs-Cookie) |
+| `api` | REST mit persönlichem Token |
+| `mcp` | MCP-Server (Token der Art `mcp`) |
+| `job` | Worker, Migrationen, Startskripte |
+| `import` | Import der Excel-Listen (Z-01) |
+| `integration` | Eingehende Fremdsysteme ohne Login: Telefonanlage (K-17), Website (K-20) |
+| `abmeldung` | Die Person selbst über den Abmelde-Link (K-19) |
+| leer (NULL) | Zugriff ohne Kontext (z. B. `psql` bei der Wartung) |
+
+0002 setzt `CHECK (kanal IS NULL OR kanal IN (…))` und einen Spaltenkommentar. **Folge mit Absicht:** Ein unbekannter Kanal lässt den Protokoll-Eintrag und damit die ganze fachliche Änderung scheitern. Ein Tippfehler fällt also im Test auf und landet nicht still im Protokoll. Ein neuer Kanal braucht eine Migration und einen Eintrag in `KANAELE`.
+
+### 10.3 Telefonnotiz zu einem unbekannten Anrufer [K-17] – Frage an Samuel (Nr. 15), Startwert vorgegeben (Umsetzung mit 0002)
+
+**Entscheidung:** Der CHECK an `verlaufseintrag` (Firma oder Projekt ist Pflicht) bleibt. Gründe:
+- Der Verlauf ist der Kontaktverlauf **einer Firma** (K-07, K-10). Ein Eintrag ohne Firma erscheint in keinem Verlauf.
+- Die Sichtbarkeit nach R-02 hängt an der Firma. Ein Eintrag ohne Firma hätte keine Sichtbarkeitsregel.
+- Eine Spalte `anruf.notiz` wäre ein zweiter Ort für Notizen, die später in den Verlauf umziehen müssten (Grundsatz „nur einmal“).
+
+**Startwert:** `POST /anrufe/{id}/notiz` ohne Firma antwortet weiterhin mit 422 `firma_fehlt`. Die Oberfläche bietet in diesem Fall zwei Wege an:
+1. **Firma zuordnen:** wie bisher mit `firma_id` (und ggf. `person_id`).
+2. **Als Lead erfassen:** Es entsteht ein `lead` mit `kanal = 'telefon'`, `telefon` = Rufnummer des Anrufs, `nachricht` = Notiz, `anruf_id` = der Anruf, `quelle_id` = Auswahlwert `lead_quelle.telefon` (Startwert, Frage 16), `erstellt_von` = angemeldete Person. Je Anruf höchstens ein Lead (`lead.anruf_id` UK); ein zweiter Aufruf liefert den vorhandenen Lead.
+   Bei der Umwandlung (`POST /leads/{id}/umwandeln`, `notiz_uebernehmen`) bekommt der Verlaufseintrag `art = telefon`, `quelle = telefonanlage` und `anruf_id` = `lead.anruf_id`. So hängt der Anruf danach am Verlauf der Firma wie bei einem erkannten Anrufer.
+
+Für den API-Vertrag (backend): neuer Endpunkt oder Option, z. B. `POST /anrufe/{id}/lead` `{"text", "kontaktname"?, "firmenname"?}` → 201 `LeadAusgabe`, 200 wenn schon vorhanden. Recht wie beim Lead-Anlegen. Die Form legt der backend-Agent im API-Vertrag fest.
+
+### 10.4 Idempotenz der Website-Anfragen [K-20]
+
+**Entscheidung:** Neue Spalte `lead.extern_ref text` mit **UNIQUE (`kanal`, `extern_ref`)**. NULL-Werte gelten als verschieden, also bleiben Leads ohne Referenz (manuell, mcp, …) unberührt.
+
+Belegung bei `kanal = 'website'`:
+- Hat die Anfrage eine ID (erster nicht leerer Wert aus `anfrage_id`, `id`, `submission_id`, Groß/Klein egal, wie `_wert()` in `website.py`): `extern_ref = 'id:' || <ID>`. Verwendet wird die **ungekürzte** ID (ohne die Kürzung auf `MAX_FELD`, die `_wert()` für Anzeigefelder macht), wie im Backfill. Damit zählt jetzt auch `submission_id`; bisher wurde nur nach `anfrage_id` und `id` gesucht.
+- Ohne ID: `extern_ref = 'sha256:' || encode(sha256(convert_to(CAST(:daten AS jsonb)::text, 'UTF8')), 'hex')`. **Der Hash wird in PostgreSQL berechnet**, nicht in Python. So ist er unabhängig von der Reihenfolge der Schlüssel und gleich wie im Backfill der Migration.
+
+Ablauf im Code: `INSERT … ON CONFLICT ON CONSTRAINT lead_extern_ref_uk DO NOTHING RETURNING id`. Kommt keine Zeile zurück, wird der vorhandene Lead gelesen und mit 200 `neu: false` beantwortet. Nur die Anfrage, die den Lead wirklich anlegt, erzeugt die Benachrichtigungen. Damit sind auch gleichzeitige identische Anfragen sicher; die heutige Suche vor dem Einfügen hat eine Lücke zwischen Lesen und Schreiben.
+
+Bekannte Folge (wie bisher im API-Vertrag): Dieselben Formulardaten ohne ID ergeben immer denselben Lead, auch Wochen später. Das ist gewollt (keine Doppeleinträge). Eine echte neue Anfrage unterscheidet sich fast immer im Text oder hat eine ID.
+
+### 10.5 Kleinere Punkte [K-17] [K-20]
+
+- **`anruf.herkunft` (neu):** Die Herkunft lässt sich nicht sicher aus `anlage_ref` ableiten. Auch `POST /telefon/waehlen` (Adapter `test`) und `POST /telefon/testanruf` setzen eine `anlage_ref` (`test-…`), und ein Ereignis der Anlage kann ohne `anlage_ref` kommen. Daher eine eigene Spalte, wie `email_nachricht.herkunft`: `herkunft text NOT NULL CHECK (herkunft IN ('ereignis', 'waehlen', 'testanruf'))`, ohne Standardwert (der Code setzt sie immer). Sie beschreibt die **Entstehung**: Meldet die Anlage später einen per Klick gewählten Anruf mit derselben `anlage_ref`, bleibt `herkunft = 'waehlen'`. `AnrufAusgabe` bekommt das Feld `herkunft`. Die Ableitung in `telefon.py` (`von_anlage = a.anlage_ref is not None`) nutzt danach die Spalte.
+- **`dubletten_hinweis` am Lead:** bleibt **berechnet** beim Lesen, ohne Spalte. Das ist ein abgeleiteter Wert (3.1) und muss jede neue Firma sofort berücksichtigen. Eine gespeicherte Kopie würde veralten.
+
+### 10.6 Schalter für den E-Mail-Umfang [K-14]
+
+Maßgeblich ist **`EMAIL_ABLAGE=nur_crm|alle`** (Standard `nur_crm`), wie im Code und in `backend/API-VERTRAG.md`. Abschnitt 2 ist angeglichen; `M365_MAIL_UMFANG` entfällt. Die offene Frage K-14 bleibt offen, der Schalter deckt beide Antworten ab. Den Klammerhinweis im API-Vertrag („In docs/architektur.md heißt der Schalter …“) kann der backend-Agent jetzt streichen.
+
+### 10.7 Ansicht Konzerne [K-06]
+
+Abschnitt 6 ist ergänzt: Liste `/konzerne` (Suche, Anlegen, Menü „Mehr“) und Detail `/konzerne/:id` (Gesellschaften; Konzernumsatz folgt mit W-02). Die Abdeckungsmatrix (K-06) ist angepasst.
+
+### 10.8 Vorgabe für Migration 0002 (SQL-Skizze)
+
+Reihenfolge wie unten. Alles in einer Transaktion (Alembic-Standard), Kontext `app.kanal = 'job'` (setzt `alembic/env.py`). Der Backfill in Schritt 4 und 5 erzeugt dadurch Protokolleinträge und ändert `lead.geaendert_am`. Das ist in Ordnung.
+
+```sql
+-- 0002_block_k_nachtraege  [T-06] [K-17] [K-20] [K-12]
+
+-- 1. Protokollfunktion: zusätzliche auszublendende Spalten je Trigger (TG_ARGV) [T-06]
+CREATE OR REPLACE FUNCTION protokoll_schreiben() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_alt  jsonb;
+  v_neu  jsonb;
+  v_ohne text[] := ARRAY['passwort_hash', 'token_hash'];   -- Geheimnisse nie ins Protokoll
+BEGIN
+  IF TG_NARGS > 0 THEN
+    v_ohne := v_ohne || TG_ARGV;                            -- nur mit Argumenten, sonst wie 0001
+  END IF;
+  IF TG_OP IN ('UPDATE', 'DELETE') THEN v_alt := to_jsonb(OLD) - v_ohne; END IF;
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN v_neu := to_jsonb(NEW) - v_ohne; END IF;
+  IF TG_OP = 'UPDATE' AND v_alt = v_neu THEN
+    RETURN NULL;                                            -- auch: nur ausgeblendete Spalten geändert
+  END IF;
+  INSERT INTO aenderungsprotokoll (benutzer_id, kanal, tabelle, datensatz_id, aktion, alt, neu)
+  VALUES (nullif(current_setting('app.benutzer_id', true), '')::bigint,
+          nullif(current_setting('app.kanal', true), ''),
+          TG_TABLE_NAME,
+          coalesce(v_neu ->> 'id', v_alt ->> 'id'),
+          TG_OP, v_alt, v_neu);
+  RETURN NULL;
+END $$;
+
+-- 2. Trigger an die bisher fehlenden Tabellen [T-06]
+CREATE TRIGGER anruf_protokoll_trg              AFTER INSERT OR UPDATE OR DELETE ON anruf
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben();
+CREATE TRIGGER mailing_empfaenger_protokoll_trg AFTER INSERT OR UPDATE OR DELETE ON mailing_empfaenger
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben();
+CREATE TRIGGER tour_stopp_protokoll_trg         AFTER INSERT OR UPDATE OR DELETE ON tour_stopp
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben();
+CREATE TRIGGER email_nachricht_protokoll_trg    AFTER INSERT OR UPDATE OR DELETE ON email_nachricht
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben('inhalt_text', 'oeffnungen', 'erste_oeffnung_am');
+CREATE TRIGGER uid_pruefung_protokoll_trg       AFTER INSERT OR UPDATE OR DELETE ON uid_pruefung
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben('antwort');
+CREATE TRIGGER tour_protokoll_trg               AFTER INSERT OR UPDATE OR DELETE ON tour
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben('route');
+CREATE TRIGGER benutzer_verbindung_protokoll_trg AFTER INSERT OR UPDATE OR DELETE ON benutzer_verbindung
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben('token_verschluesselt', 'delta_mail', 'delta_kalender');
+-- benachrichtigung bewusst ohne Trigger (10.1)
+
+-- 3. Kanal des Protokolls [T-06]
+DO $$
+DECLARE v_falsch text;
+BEGIN
+  SELECT string_agg(DISTINCT kanal, ', ') INTO v_falsch FROM aenderungsprotokoll
+   WHERE kanal IS NOT NULL
+     AND kanal NOT IN ('web', 'api', 'mcp', 'job', 'import', 'integration', 'abmeldung');
+  IF v_falsch IS NOT NULL THEN
+    RAISE EXCEPTION 'Migration 0002: unbekannte Werte in aenderungsprotokoll.kanal: %', v_falsch;
+  END IF;
+END $$;
+ALTER TABLE aenderungsprotokoll ADD CONSTRAINT aenderungsprotokoll_kanal_ck
+  CHECK (kanal IS NULL OR kanal IN ('web', 'api', 'mcp', 'job', 'import', 'integration', 'abmeldung'));
+COMMENT ON COLUMN aenderungsprotokoll.kanal IS
+  'web = Oberfläche, api = REST mit Token, mcp = MCP-Server, job = Worker/Migration, import = Excel-Import, integration = Telefonanlage/Website ohne Login, abmeldung = Person über Abmelde-Link; NULL = ohne Kontext. [T-06]';
+
+-- 4. Website-Anfragen idempotent [K-20]
+ALTER TABLE lead ADD COLUMN extern_ref text;
+UPDATE lead l
+   SET extern_ref = coalesce(
+         (SELECT 'id:' || btrim(e.value #>> '{}')
+            FROM jsonb_each(l.rohdaten) e
+           WHERE lower(e.key) IN ('anfrage_id', 'id', 'submission_id')
+             AND jsonb_typeof(e.value) IN ('string', 'number')
+             AND btrim(e.value #>> '{}') <> ''
+           ORDER BY array_position(ARRAY['anfrage_id', 'id', 'submission_id'], lower(e.key))
+           LIMIT 1),
+         'sha256:' || encode(sha256(convert_to(l.rohdaten::text, 'UTF8')), 'hex'))
+ WHERE l.kanal = 'website' AND l.rohdaten IS NOT NULL AND jsonb_typeof(l.rohdaten) = 'object';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM lead WHERE extern_ref IS NOT NULL
+             GROUP BY kanal, extern_ref HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'Migration 0002: doppelte Website-Leads mit gleicher Anfrage gefunden. '
+                    'Bitte die jüngeren Leads verwerfen oder extern_ref von Hand klären; es wird nichts automatisch zusammengelegt (Z-02).';
+  END IF;
+END $$;
+ALTER TABLE lead ADD CONSTRAINT lead_extern_ref_uk UNIQUE (kanal, extern_ref);
+COMMENT ON COLUMN lead.extern_ref IS
+  'Eindeutige Referenz der Quelle je Kanal: id:<Anfrage-ID> oder sha256:<Hash von rohdaten::jsonb::text, in PostgreSQL berechnet>. [K-20]';
+
+-- 5. Anruf: Herkunft und Lead aus unbekanntem Anrufer [K-17] [K-12]
+ALTER TABLE anruf ADD COLUMN herkunft text;
+UPDATE anruf SET herkunft = CASE
+    WHEN richtung = 'eingehend' AND anlage_ref LIKE 'test-%'                       THEN 'testanruf'
+    WHEN richtung = 'ausgehend' AND (anlage_ref IS NULL OR anlage_ref LIKE 'test-%') THEN 'waehlen'
+    ELSE 'ereignis' END;                       -- Backfill betrifft nur Test- und Beispieldaten
+ALTER TABLE anruf ALTER COLUMN herkunft SET NOT NULL;
+ALTER TABLE anruf ADD CONSTRAINT anruf_herkunft_ck CHECK (herkunft IN ('ereignis', 'waehlen', 'testanruf'));
+COMMENT ON COLUMN anruf.herkunft IS
+  'Entstehung: ereignis = Meldung der Telefonanlage, waehlen = Klick zum Wählen im CRM, testanruf = simuliert im Testmodus. [K-17]';
+
+ALTER TABLE lead DROP CONSTRAINT lead_kanal_check;   -- in 0001 unbenannter Spalten-CHECK, PostgreSQL-Standardname; vorher in pg_constraint prüfen
+ALTER TABLE lead ADD CONSTRAINT lead_kanal_check
+  CHECK (kanal IN ('website', 'mcp', 'sprachnotiz', 'manuell', 'veranstaltung', 'telefon'));
+ALTER TABLE lead ADD COLUMN anruf_id bigint REFERENCES anruf(id);
+ALTER TABLE lead ADD CONSTRAINT lead_anruf_uk UNIQUE (anruf_id);
+COMMENT ON COLUMN lead.anruf_id IS 'Lead aus einem Anruf eines unbekannten Anrufers; bei der Umwandlung bekommt der Verlaufseintrag diese anruf_id. [K-17] [K-12]';
+
+-- Startwert Frage 16: Lead-Quelle für telefonische Anfragen (Daten, keine Schemaänderung)
+-- system = true wie die übrigen Startwerte, weil die API den Code 'telefon' verwendet (nicht löschbar, umbenennbar)
+INSERT INTO auswahlwert (liste, code, bezeichnung, sortierung, system, merkmale)
+VALUES ('lead_quelle', 'telefon', 'Telefonische Anfrage', 70, true, '{}')
+ON CONFLICT (liste, code) DO NOTHING;
+```
+
+**Downgrade** (vollständig umkehrbar): Auswahlwert `lead_quelle.telefon` löschen, sofern unbenutzt (sonst Abbruch mit Meldung; vorher `system = false` setzen, falls ein Trigger Systemwerte schützt); `lead.anruf_id`, `lead_anruf_uk` entfernen; `lead_kanal_check` auf die Werte aus 0001 zurücksetzen (Abbruch, wenn Leads mit `kanal = 'telefon'` existieren); `anruf.herkunft` samt CHECK entfernen; `lead_extern_ref_uk` und `lead.extern_ref` entfernen; `aenderungsprotokoll_kanal_ck` entfernen und `COMMENT ON COLUMN aenderungsprotokoll.kanal IS NULL` (0001 hat keinen Spaltenkommentar); die sieben neuen Trigger entfernen; `protokoll_schreiben()` mit dem **Funktionsrumpf aus 0001** neu anlegen.
+
+**Code-Anpassungen, die zur Migration gehören (backend):**
+- `modelle.py`: `Lead.extern_ref`, `Lead.anruf_id`, `Anruf.herkunft`; `lead.kanal` um `telefon` erweitert (auch in API-Vertrag und `LeadAusgabe`).
+- `routers/website.py`: Dublettensuche über `extern_ref` mit `ON CONFLICT` statt Lesen vor dem Schreiben (10.4).
+- `routers/telefon.py`: `herkunft` bei Ereignis, Wählen und Testanruf setzen; `von_anlage` aus `herkunft` ableiten; Lead aus unbekanntem Anrufer (10.3).
+- Tests mit Kennung: `[T-06]` Trigger-Abdeckung gegen die Ausnahmeliste, ausgeblendete Spalten, unbekannter Kanal scheitert; `[K-20]` zwei gleichzeitige identische Anfragen ergeben einen Lead und eine Benachrichtigung je Empfänger, `submission_id` wird erkannt; `[K-17]` Herkunft je Weg, Lead aus unbekanntem Anrufer, Umwandlung übernimmt `anruf_id`.

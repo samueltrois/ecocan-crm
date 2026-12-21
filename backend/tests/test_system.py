@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db import neue_sitzung
+from tests.hilfen import alembic_head
 
 
 @pytest.mark.anforderung("T-03")
@@ -44,7 +45,7 @@ def test_T05_unbekannter_pfad_im_fehlerformat(client):
 @pytest.mark.anforderung("T-02")
 def test_T02_migration_0001_legt_schema_mit_startwerten_an(client):
     with neue_sitzung() as s:
-        assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == alembic_head()  # [T-02] aktuelle Revision (ab 0002)
         assert s.execute(text("SELECT count(*) FROM recht")).scalar() == 20
         assert s.execute(text("SELECT count(*) FROM rollenvorlage")).scalar() == 4
         assert s.execute(text("SELECT count(*) FROM rollenvorlage_recht")).scalar() == 40

@@ -1,0 +1,199 @@
+"""Änderungsprotokoll ab Migration 0002: Abdeckung aller Tabellen, ausgeblendete Spalten, Kanal-CHECK [T-06].
+
+Vorgabe: docs/architektur.md 10.1 und 10.2. Nur synthetische Daten.
+"""
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from app.db import neue_sitzung
+from app.protokoll import KANAELE
+
+pytestmark = pytest.mark.anforderung("T-06")
+
+# docs/architektur.md 10.1 „Tabellen ohne Protokoll-Trigger (vollständige Liste, Stand 0002)“
+OHNE_PROTOKOLL = {
+    "aenderungsprotokoll",
+    "benachrichtigung",
+    "zugangstoken",
+    "nummernkreis",
+    "lexware_export",
+    "import_lauf",
+    "import_zeile",
+    "import_zuordnung",
+    "erfassung_entwurf",
+    "bericht",
+    "alembic_version",
+}
+
+# docs/architektur.md 10.1: neue Trigger aus 0002 mit ausgeblendeten Spalten
+NEU_MIT_AUSBLENDUNG = {
+    "email_nachricht": ["inhalt_text", "oeffnungen", "erste_oeffnung_am"],
+    "anruf": [],
+    "mailing_empfaenger": [],
+    "uid_pruefung": ["antwort"],
+    "tour": ["route"],
+    "tour_stopp": [],
+    "benutzer_verbindung": ["token_verschluesselt", "delta_mail", "delta_kalender"],
+}
+
+
+def _protokoll_trigger() -> dict[str, list[str]]:
+    """Tabelle -> Argumente des Protokoll-Triggers (aus pg_trigger, nur Schema public)."""
+    with neue_sitzung() as s:
+        zeilen = s.execute(
+            text(
+                "SELECT c.relname, g.tgname, g.tgnargs, g.tgargs FROM pg_trigger g "
+                "JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "JOIN pg_proc p ON p.oid = g.tgfoid "
+                "WHERE n.nspname = 'public' AND NOT g.tgisinternal AND p.proname = 'protokoll_schreiben'"
+            )
+        ).all()
+    ergebnis: dict[str, list[str]] = {}
+    for tabelle, name, nargs, args in zeilen:
+        assert name == f"{tabelle}_protokoll_trg", name
+        assert tabelle not in ergebnis, f"{tabelle}: mehr als ein Protokoll-Trigger"
+        teile = bytes(args).split(b"\x00")[:nargs] if nargs else []
+        ergebnis[tabelle] = [t.decode() for t in teile]
+    return ergebnis
+
+
+def _tabellen() -> set[str]:
+    with neue_sitzung() as s:
+        return set(
+            s.execute(
+                text("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")
+            ).scalars()
+        )
+
+
+def test_t06_jede_tabelle_hat_protokoll_trigger_oder_steht_in_ausnahmeliste():
+    trigger = _protokoll_trigger()
+    tabellen = _tabellen()
+    ohne_entscheidung = tabellen - set(trigger) - OHNE_PROTOKOLL
+    assert not ohne_entscheidung, f"Tabellen ohne Protokoll-Trigger und ohne Eintrag in der Ausnahmeliste (10.1): {sorted(ohne_entscheidung)}"
+    assert not (set(trigger) & OHNE_PROTOKOLL), "Tabelle aus der Ausnahmeliste hat doch einen Protokoll-Trigger"
+    assert OHNE_PROTOKOLL <= tabellen, f"Ausnahmeliste nennt unbekannte Tabellen: {sorted(OHNE_PROTOKOLL - tabellen)}"
+
+
+def test_t06_neue_trigger_blenden_die_spalten_aus_10_1_aus():
+    trigger = _protokoll_trigger()
+    for tabelle, ohne in NEU_MIT_AUSBLENDUNG.items():
+        assert trigger.get(tabelle) == ohne, tabelle
+    assert "benachrichtigung" not in trigger
+    # bestehende Trigger aus 0001 bleiben ohne Argumente (Verhalten unverändert)
+    assert all(args == [] for t, args in trigger.items() if t not in NEU_MIT_AUSBLENDUNG)
+
+
+def _benutzer() -> int:
+    with neue_sitzung(kanal="job") as s:
+        bid = s.execute(
+            text("INSERT INTO benutzer (kuerzel, vorname, nachname, email, passwort_hash, rollenvorlage_id) VALUES ('TSECHS', 'T', 'Sechs', "
+                 "'t06@test.example', 'geheimer-hash', (SELECT id FROM rollenvorlage ORDER BY id LIMIT 1)) RETURNING id")
+        ).scalar_one()
+        s.commit()
+        return bid
+
+
+def _eintraege(tabelle: str) -> list[dict]:
+    with neue_sitzung() as s:
+        return [
+            dict(z._mapping)
+            for z in s.execute(
+                text("SELECT aktion, kanal, datensatz_id, alt, neu FROM aenderungsprotokoll WHERE tabelle = :t ORDER BY id"),
+                {"t": tabelle},
+            )
+        ]
+
+
+def test_t06_token_von_benutzer_verbindung_nie_im_protokoll():
+    bid = _benutzer()
+    geheim = b"GEHEIMES-TOKEN-t06"
+    with neue_sitzung(kanal="job") as s:
+        s.execute(
+            text("INSERT INTO benutzer_verbindung (benutzer_id, dienst, konto, token_verschluesselt, delta_mail) "
+                 "VALUES (:b, 'microsoft365', 'konto@test.example', :t, 'delta-1')"),
+            {"b": bid, "t": geheim},
+        )
+        s.commit()
+        # nur ausgeblendete Spalten ändern -> kein Eintrag
+        s.execute(text("UPDATE benutzer_verbindung SET delta_mail = 'delta-2', delta_kalender = 'k-1' WHERE benutzer_id = :b"), {"b": bid})
+        s.execute(text("UPDATE benutzer_verbindung SET token_verschluesselt = :t WHERE benutzer_id = :b"), {"b": bid, "t": geheim + b"-neu"})
+        s.commit()
+        # Kontowechsel -> Eintrag
+        s.execute(text("UPDATE benutzer_verbindung SET konto = 'neu@test.example' WHERE benutzer_id = :b"), {"b": bid})
+        s.execute(text("DELETE FROM benutzer_verbindung WHERE benutzer_id = :b"), {"b": bid})
+        s.commit()
+    e = _eintraege("benutzer_verbindung")
+    assert [x["aktion"] for x in e] == ["INSERT", "UPDATE", "DELETE"]
+    assert e[1]["alt"]["konto"] == "konto@test.example" and e[1]["neu"]["konto"] == "neu@test.example"
+    assert e[0]["datensatz_id"] is None and e[0]["neu"]["benutzer_id"] == bid  # keine Spalte id (10.1)
+    for x in e:
+        for teil in (x["alt"], x["neu"]):
+            if teil is not None:
+                assert not {"token_verschluesselt", "delta_mail", "delta_kalender"} & set(teil)
+        assert "GEHEIM" not in str(x) and geheim.hex() not in str(x)
+
+
+def test_t06_email_ohne_inhalt_text_und_oeffnung_ohne_eintrag():
+    with neue_sitzung(kanal="job") as s:
+        eid = s.execute(
+            text("INSERT INTO email_nachricht (internet_message_id, richtung, herkunft, absender, betreff, inhalt_text, gesendet_am, "
+                 "tracking_token) VALUES ('<t06@test.example>', 'ausgehend', 'crm', 'a@test.example', 'Betreff T06', "
+                 "'Vertraulicher Mailtext', now(), gen_random_uuid()) RETURNING id")
+        ).scalar_one()
+        s.commit()
+        s.execute(text("UPDATE email_nachricht SET oeffnungen = oeffnungen + 1, erste_oeffnung_am = now() WHERE id = :i"), {"i": eid})
+        s.execute(text("UPDATE email_nachricht SET inhalt_text = 'anderer Text' WHERE id = :i"), {"i": eid})
+        s.commit()
+    e = _eintraege("email_nachricht")
+    assert [x["aktion"] for x in e] == ["INSERT"]
+    assert e[0]["datensatz_id"] == str(eid) and e[0]["kanal"] == "job"
+    assert e[0]["neu"]["betreff"] == "Betreff T06"
+    assert not {"inhalt_text", "oeffnungen", "erste_oeffnung_am"} & set(e[0]["neu"])
+
+
+def test_t06_uid_antwort_und_tour_route_ausgeblendet_tour_stopp_protokolliert():
+    bid = _benutzer()
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("INSERT INTO uid_pruefung (uid, gueltig, antwort) VALUES ('ATU12345678', true, '{\"roh\": \"VIES\"}')"))
+        tid = s.execute(
+            text("INSERT INTO tour (benutzer_id, datum, route) VALUES (:b, current_date, '{\"km\": 12}') RETURNING id"), {"b": bid}
+        ).scalar_one()
+        s.execute(text("UPDATE tour SET route = '{\"km\": 13}' WHERE id = :t"), {"t": tid})
+        fid = s.execute(text("INSERT INTO firma (name, status_id, naechster_kontakt) VALUES ('T06 Stopp GmbH', "
+                 "(SELECT id FROM auswahlwert WHERE liste = 'kundenstatus' ORDER BY sortierung LIMIT 1), current_date) RETURNING id")).scalar_one()
+        s.execute(text("INSERT INTO tour_stopp (tour_id, reihenfolge, firma_id) VALUES (:t, 1, :f)"), {"t": tid, "f": fid})
+        s.commit()
+    uid = _eintraege("uid_pruefung")
+    assert len(uid) == 1 and "antwort" not in uid[0]["neu"] and uid[0]["neu"]["uid"] == "ATU12345678"
+    tour = _eintraege("tour")
+    assert [x["aktion"] for x in tour] == ["INSERT"] and "route" not in tour[0]["neu"]
+    stopp = _eintraege("tour_stopp")
+    assert len(stopp) == 1 and stopp[0]["neu"] == {"tour_id": tid, "reihenfolge": 1, "firma_id": fid}
+
+
+def test_t06_bestehende_trigger_unveraendert():
+    """Tabellen aus 0001 protokollieren wie bisher; nur passwort_hash/token_hash fehlen."""
+    bid = _benutzer()
+    e = _eintraege("benutzer")
+    assert len(e) == 1 and e[0]["neu"]["id"] == bid and "passwort_hash" not in e[0]["neu"]
+    assert e[0]["neu"]["kuerzel"] == "TSECHS" and "geaendert_am" in e[0]["neu"]
+    assert "geheimer-hash" not in str(e[0])
+
+
+def test_t06_kanal_check_unbekannter_kanal_scheitert():
+    assert KANAELE == ("web", "api", "mcp", "job", "import", "integration", "abmeldung")
+    with neue_sitzung(kanal="tippfehler") as s:
+        with pytest.raises(IntegrityError, match="aenderungsprotokoll_kanal_ck"):
+            s.execute(text("INSERT INTO konzern (name) VALUES ('T06 Konzern')"))
+            s.flush()
+        s.rollback()
+    for kanal in (*KANAELE, None):
+        with neue_sitzung(kanal=kanal) as s:
+            s.execute(text("INSERT INTO konzern (name) VALUES (:n)"), {"n": f"T06 Konzern {kanal}"})
+            s.commit()
+    with neue_sitzung() as s:
+        kommentar = s.execute(text("SELECT col_description('aenderungsprotokoll'::regclass, 4)")).scalar_one()
+    assert kommentar and "integration" in kommentar

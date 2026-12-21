@@ -68,3 +68,13 @@ def projekt_mit_beteiligung(firma_id: int, verantwortlich_kuerzel: str, nummer: 
         )
         s.commit()
         return pid
+
+
+def alembic_head() -> str:
+    """Aktuelle Kopf-Revision der Migrationen [T-02]."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from app.config import BACKEND_DIR
+
+    return ScriptDirectory.from_config(Config(str(BACKEND_DIR / "alembic.ini"))).get_current_head()

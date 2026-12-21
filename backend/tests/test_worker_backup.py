@@ -13,6 +13,7 @@ from app.config import PROJEKT_DIR, einstellungen
 from app.db import neue_sitzung
 from app.worker.jobs import JOBS, backup_ausfuehren, jobs_registrieren
 from tests.conftest import TEST_DB
+from tests.hilfen import alembic_head
 
 pytestmark = pytest.mark.anforderung("T-06")
 
@@ -64,7 +65,7 @@ def test_T06_T02_backup_und_wiederherstellung_in_leere_datenbank(client, tmp_pat
         with eng.connect() as v:
             assert v.execute(text("SELECT count(*) FROM recht")).scalar() == 20
             assert v.execute(text("SELECT kuerzel FROM benutzer")).scalars().all() == ["ADM"]
-            assert v.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+            assert v.execute(text("SELECT version_num FROM alembic_version")).scalar() == alembic_head()  # [T-02] aktuelle Revision (ab 0002)
         eng.dispose()
     finally:
         with basis.connect() as v:

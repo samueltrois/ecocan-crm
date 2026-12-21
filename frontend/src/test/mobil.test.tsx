@@ -31,7 +31,7 @@ describe('Handy-Ansicht [T-01] [K-21]', () => {
     expect(dialog.queryByRole('link', { name: de.ansichten.verwaltung.titel })).not.toBeInTheDocument();
   });
 
-  it('[K-21] [T-01] Handy zeigt immer den Knopf „Sprachnotiz“, er öffnet den Platzhalter-Dialog', async () => {
+  it('[K-21] [T-01] Handy zeigt immer den Knopf „Sprachnotiz“, er öffnet die Sprachnotiz im Vollbild', async () => {
     bildschirmSetzen('handy');
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF) });
     const user = userEvent.setup();
@@ -44,7 +44,8 @@ describe('Handy-Ansicht [T-01] [K-21]', () => {
     expect(screen.getByTestId('untere-navigation')).toBeInTheDocument();
     await user.click(knopf);
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getByText(de.sprachnotiz.phase4)).toBeInTheDocument();
+    expect(dialog.getByTestId('sprachnotiz-eingabe')).toBeInTheDocument();
+    expect(dialog.getByLabelText(de.sprachnotiz.textEingeben)).toBeInTheDocument();
   });
 
   it('[K-21] Sprachnotiz-Knopf ist auf jeder Handy-Ansicht da (auch Detailseiten)', async () => {

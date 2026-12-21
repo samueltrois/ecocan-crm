@@ -55,99 +55,31 @@ export function Hauptlayout() {
   const mehrpunkte = ansichten.filter((a) => a.nav === 'mehr');
   const mehrAktiv = mehrpunkte.some((a) => a.pfad === aktiv);
 
+  // Auswahllisten auch für die Sprachnotiz (Kopfzeile bzw. schwebender Knopf) [K-21] [R-03]
   return (
-    <AppShell
-      header={{ height: 56 }}
-      navbar={istHandy ? undefined : { width: 260, breakpoint: 0 }}
-      footer={istHandy ? { height: FUSS_HOEHE } : undefined}
-      padding="md"
-    >
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
-          <Text component={Link} to="/" fw={700} size="lg" c="ecocan.7" style={{ textDecoration: 'none' }}>
-            {t('app.name')}
-          </Text>
-          <Group gap="sm" wrap="nowrap">
-            {!istHandy && <SprachnotizKnopf schwebend={false} />}
-            <Benutzermenue />
-          </Group>
-        </Group>
-      </AppShell.Header>
-
-      {!istHandy && (
-        <AppShell.Navbar p="xs" aria-label={t('navigation.haupt')} component="nav" data-testid="seitenleiste">
-          <AppShell.Section grow component={ScrollArea}>
-            {ansichten.map((a) => {
-              const Symbol = a.icon;
-              return (
-                <NavLink
-                  key={a.code}
-                  component={Link}
-                  to={a.pfad}
-                  label={t(navigationsSchluessel(a, auth.hatEinesDerRechte).titel)}
-                  leftSection={<Symbol size={20} stroke={1.6} />}
-                  active={a.pfad === aktiv}
-                  data-ansicht={a.code}
-                />
-              );
-            })}
-          </AppShell.Section>
-        </AppShell.Navbar>
-      )}
-
-      <AppShell.Main pb={istHandy ? FUSS_HOEHE + 80 : undefined}>
-        <AuswahlProvider>
-          <Outlet />
-        </AuswahlProvider>
-      </AppShell.Main>
-
-      {istHandy && (
-        <>
-          <AppShell.Footer
-            component="nav"
-            aria-label={t('navigation.haupt')}
-            data-testid="untere-navigation"
-            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-          >
-            <Group h={FUSS_HOEHE} grow gap={0} wrap="nowrap">
-              {hauptpunkte.map((a) => {
-                const Symbol = a.icon;
-                const istAktiv = a.pfad === aktiv;
-                return (
-                  <UnstyledButton
-                    key={a.code}
-                    component={Link}
-                    to={a.pfad}
-                    data-ansicht={a.code}
-                    aria-current={istAktiv ? 'page' : undefined}
-                    h="100%"
-                    c={istAktiv ? 'ecocan.7' : 'dimmed'}
-                  >
-                    <Stack gap={2} align="center" justify="center" h="100%">
-                      <Symbol size={24} stroke={1.6} />
-                      <Text size="xs" fw={istAktiv ? 700 : 500} lh={1}>
-                        {t(navigationsSchluessel(a, auth.hatEinesDerRechte).kurz)}
-                      </Text>
-                    </Stack>
-                  </UnstyledButton>
-                );
-              })}
-              <UnstyledButton onClick={mehr.open} h="100%" c={mehrAktiv ? 'ecocan.7' : 'dimmed'} data-ansicht="mehr">
-                <Stack gap={2} align="center" justify="center" h="100%">
-                  <IconDots size={24} stroke={1.6} />
-                  <Text size="xs" fw={mehrAktiv ? 700 : 500} lh={1}>
-                    {t('navigation.mehr')}
-                  </Text>
-                </Stack>
-              </UnstyledButton>
+    <AuswahlProvider>
+      <AppShell
+        header={{ height: 56 }}
+        navbar={istHandy ? undefined : { width: 260, breakpoint: 0 }}
+        footer={istHandy ? { height: FUSS_HOEHE } : undefined}
+        padding="md"
+      >
+        <AppShell.Header>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Text component={Link} to="/" fw={700} size="lg" c="ecocan.7" style={{ textDecoration: 'none' }}>
+              {t('app.name')}
+            </Text>
+            <Group gap="sm" wrap="nowrap">
+              {!istHandy && <SprachnotizKnopf schwebend={false} />}
+              <Benutzermenue />
             </Group>
-          </AppShell.Footer>
+          </Group>
+        </AppShell.Header>
 
-          <SprachnotizKnopf schwebend />
-
-          <Drawer opened={mehrOffen} onClose={mehr.close} position="bottom" size="auto" title={t('navigation.mehr')}>
-            <Stack gap={0} pb="md">
-              {mehrpunkte.map((a) => {
+        {!istHandy && (
+          <AppShell.Navbar p="xs" aria-label={t('navigation.haupt')} component="nav" data-testid="seitenleiste">
+            <AppShell.Section grow component={ScrollArea}>
+              {ansichten.map((a) => {
                 const Symbol = a.icon;
                 return (
                   <NavLink
@@ -155,18 +87,87 @@ export function Hauptlayout() {
                     component={Link}
                     to={a.pfad}
                     label={t(navigationsSchluessel(a, auth.hatEinesDerRechte).titel)}
-                    leftSection={<Symbol size={22} stroke={1.6} />}
+                    leftSection={<Symbol size={20} stroke={1.6} />}
                     active={a.pfad === aktiv}
-                    onClick={mehr.close}
                     data-ansicht={a.code}
-                    py="sm"
                   />
                 );
               })}
-            </Stack>
-          </Drawer>
-        </>
-      )}
-    </AppShell>
+            </AppShell.Section>
+          </AppShell.Navbar>
+        )}
+
+        <AppShell.Main pb={istHandy ? FUSS_HOEHE + 80 : undefined}>
+          <Outlet />
+        </AppShell.Main>
+
+        {istHandy && (
+          <>
+            <AppShell.Footer
+              component="nav"
+              aria-label={t('navigation.haupt')}
+              data-testid="untere-navigation"
+              style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            >
+              <Group h={FUSS_HOEHE} grow gap={0} wrap="nowrap">
+                {hauptpunkte.map((a) => {
+                  const Symbol = a.icon;
+                  const istAktiv = a.pfad === aktiv;
+                  return (
+                    <UnstyledButton
+                      key={a.code}
+                      component={Link}
+                      to={a.pfad}
+                      data-ansicht={a.code}
+                      aria-current={istAktiv ? 'page' : undefined}
+                      h="100%"
+                      c={istAktiv ? 'ecocan.7' : 'dimmed'}
+                    >
+                      <Stack gap={2} align="center" justify="center" h="100%">
+                        <Symbol size={24} stroke={1.6} />
+                        <Text size="xs" fw={istAktiv ? 700 : 500} lh={1}>
+                          {t(navigationsSchluessel(a, auth.hatEinesDerRechte).kurz)}
+                        </Text>
+                      </Stack>
+                    </UnstyledButton>
+                  );
+                })}
+                <UnstyledButton onClick={mehr.open} h="100%" c={mehrAktiv ? 'ecocan.7' : 'dimmed'} data-ansicht="mehr">
+                  <Stack gap={2} align="center" justify="center" h="100%">
+                    <IconDots size={24} stroke={1.6} />
+                    <Text size="xs" fw={mehrAktiv ? 700 : 500} lh={1}>
+                      {t('navigation.mehr')}
+                    </Text>
+                  </Stack>
+                </UnstyledButton>
+              </Group>
+            </AppShell.Footer>
+
+            <SprachnotizKnopf schwebend />
+
+            <Drawer opened={mehrOffen} onClose={mehr.close} position="bottom" size="auto" title={t('navigation.mehr')}>
+              <Stack gap={0} pb="md">
+                {mehrpunkte.map((a) => {
+                  const Symbol = a.icon;
+                  return (
+                    <NavLink
+                      key={a.code}
+                      component={Link}
+                      to={a.pfad}
+                      label={t(navigationsSchluessel(a, auth.hatEinesDerRechte).titel)}
+                      leftSection={<Symbol size={22} stroke={1.6} />}
+                      active={a.pfad === aktiv}
+                      onClick={mehr.close}
+                      data-ansicht={a.code}
+                      py="sm"
+                    />
+                  );
+                })}
+              </Stack>
+            </Drawer>
+          </>
+        )}
+      </AppShell>
+    </AuswahlProvider>
   );
 }

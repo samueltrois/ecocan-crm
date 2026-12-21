@@ -178,3 +178,25 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
   als optional. Kein Befund gegen die Anforderung, aber im Vertrag präzisieren.
 - Das Format von `M365_TEST_DATEI` steht nicht im Vertrag; der Test nutzt die Felder von `EmailAusgabe` (Mailtext-Feld
   unbekannt, daher ohne Text).
+
+## Prüfung der Oberfläche im Browser (orchestrator, 22.12.2026)
+
+Echtes Backend (Migration 0002) und Vite-Dev-Server, Daten nur synthetisch. Geprüft im In-App-Browser, Handy-Größe 375×812 und PC-Größe.
+
+| Kennung | Schritt | Ergebnis |
+|---|---|---|
+| K-09 | TVK, Startseite „Heute anrufen“ (Handy) mit 4 fälligen Firmen | Reihenfolge Angebot, Chance, Interesse, Kontakt halten; Telefon als Knopf |
+| K-21 | TVK, Knopf „Sprachnotiz“ (Handy), Beispielsatz aus K-21 mit Gesundheitsangabe eingetippt, „Auswerten“ | Zusammenfassung mit 4 Aktionen, „Angabe zur Gesundheit“ als nicht übernommen gemeldet, Hinweis „ohne Bestätigung wird nichts gespeichert“ |
+| K-21 | „Bestätigen und speichern“ | Notiz im Verlauf, Ansprechpartner zur Freigabe, Lead angelegt, nächster Kontakt 01.03.2027. Verlauf über die API enthält „Knie“ nicht |
+| K-04, K-21 | TID, Freigaben → Neue Ansprechpartner → „Freigeben“ | Herr Beispielmann (Einkaufsleiter) erscheint unter Testbau Nord → Ansprechpartner |
+| K-10, K-15 | Firmendetail → Verlauf | Besuchsnotiz mit KI-Zusammenfassung (Testadapter), Knopf „Neu zusammenfassen“ |
+| K-12, K-21 | Leads → Hallenbau Süd | Quelle Kundentipp, Tippgeber Testbau Nord GmbH als Link, Dialog „Umwandeln“ (vorhandene oder neue Firma) öffnet sich |
+| K-18 | Karte (Handy) → „Koordinaten ergänzen“ | 4 Fähnchen auf der Karte, Legende aktiv/fällig/inaktiv, Tourplanung sichtbar |
+| K-03, K-04 | TVK, „Firma vorschlagen“ (Menü heißt ohne Recht so), Name „Testbau Nord“ getippt | Hinweis „Eine ähnliche Firma gefunden“ und Pflicht-Checkbox zur Bestätigung |
+| K-14 | Firmendetail → E-Mails | Postfach-Status, Ablage-Modus `nur_crm` angezeigt, Testmodus gekennzeichnet |
+| K-17 | Anrufe → Testanruf mit 0732 1004020 | Anruf als Testanruf erkannt: Testbau Nord GmbH, Knopf Telefonnotiz |
+| K-19 | Mailings | Ansicht mit Mailings und Textvorlagen lädt ohne Fehler |
+
+Keine Fehler in der Browser-Konsole während der Prüfung. Die 401/404 stammen von einem früheren Seitenaufruf vor der Anmeldung.
+
+Noch offen für die Abnahme der Oberfläche: Playwright-Tests in Handy-Größe (T-07, Architektur Zeile 15) als wiederholbarer Nachweis statt Handprüfung. Lead-Umwandlung, Dokument-Upload und Mailing-Versand sind in der Oberfläche nur geöffnet, nicht bis zum Speichern durchgeführt. Über die API sind sie geprüft.

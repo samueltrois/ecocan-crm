@@ -68,16 +68,17 @@ describe('k05: Personenseite', () => {
     expect(await screen.findByRole('heading', { name: 'Dr. Anna Beispiel' })).toBeInTheDocument();
     expect(screen.getByText('Nachfolgerin von Herrn Muster')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /\+436641234567/ })).toHaveAttribute('href', 'tel:+436641234567');
-    const karten = screen.getAllByTestId('beschaeftigung');
-    expect(karten).toHaveLength(2);
-    expect(karten[0]).toHaveAttribute('data-aktuell', 'true');
-    expect(within(karten[0]!).getByRole('link', { name: 'Neue Testbau GmbH' })).toHaveAttribute(
+    const [aktuell, frueher, ...rest] = screen.getAllByTestId('beschaeftigung');
+    if (!aktuell || !frueher) throw new Error('Beschäftigungen fehlen');
+    expect(rest).toHaveLength(0);
+    expect(aktuell).toHaveAttribute('data-aktuell', 'true');
+    expect(within(aktuell).getByRole('link', { name: 'Neue Testbau GmbH' })).toHaveAttribute(
       'href',
       '/firmen/5?abschnitt=ansprechpartner',
     );
-    expect(within(karten[0]!).getByText(de.ansprechpartner.hauptkontakt)).toBeInTheDocument();
-    expect(karten[1]).toHaveAttribute('data-aktuell', 'false');
-    expect(within(karten[1]!).getByText(/31\.01\.2026/)).toBeInTheDocument();
+    expect(within(aktuell).getByText(de.ansprechpartner.hauptkontakt)).toBeInTheDocument();
+    expect(frueher).toHaveAttribute('data-aktuell', 'false');
+    expect(within(frueher).getByText(/31\.01\.2026/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Früher bei 1 Firma' })).toBeInTheDocument();
   });
 

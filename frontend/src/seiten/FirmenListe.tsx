@@ -1,0 +1,262 @@
+// Firmenliste mit Suche und Filtern: [K-01] Typ, [K-08] Status, [K-11] A/B/C, [K-12] Lead-Quelle,
+// [K-06] Konzern; Betreuer nur als „nur meine“ (R-02). Filter stehen in der Adresse (Zurück am Handy).
+import {
+  Anchor,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Group,
+  Loader,
+  NativeSelect,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
+import { IconBuildingPlus, IconPhone, IconSearch } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router';
+import { firmenLaden, konzerneLaden } from '../api/crm';
+import type { FirmaAusgabe } from '../api/typen';
+import { useAuth } from '../auth/kontext';
+import { HANDY_MEDIA_QUERY } from '../layout/navigation';
+import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
+import { Seitenblaettern } from '../komponenten/Seitenblaettern';
+import { Seitenkopf } from '../komponenten/Seitenkopf';
+import { StatusBadge } from '../komponenten/StatusBadge';
+import { useAuswahl } from '../werkzeuge/auswahlKontext';
+import { datumAnzeigen } from '../werkzeuge/datum';
+import { useAnfrage } from '../werkzeuge/useAnfrage';
+
+const PRO_SEITE = 50;
+const FILTER = ['typ', 'status', 'klassifizierung', 'lead_quelle', 'konzern_id', 'sortierung'] as const;
+
+function Typen({ f }: { f: FirmaAusgabe }) {
+  return (
+    <Group gap={4}>
+      {f.typen.map((typ) => (
+        <Badge key={typ.code} size="sm" variant="outline" color="gray">
+          {typ.bezeichnung}
+        </Badge>
+      ))}
+    </Group>
+  );
+}
+
+function FirmaKarte({ f }: { f: FirmaAusgabe }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <Card withBorder padding="sm" radius="md" data-testid="firma-zeile">
+      <Stack gap={4}>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Anchor component={Link} to={`/firmen/${f.id}`} fw={600} style={{ wordBreak: 'break-word' }}>
+            {f.name}
+          </Anchor>
+          <Group gap={4} wrap="nowrap">
+            {f.klassifizierung && (
+              <Badge variant="outline" color="gray">
+                {f.klassifizierung.bezeichnung}
+              </Badge>
+            )}
+            <StatusBadge status={f.status} />
+          </Group>
+        </Group>
+        <Typen f={f} />
+        <Text size="sm" c="dimmed">
+          {[f.plz, f.ort].filter(Boolean).join(' ')}
+          {f.konzern ? ` · ${t('firmen.konzernVon', { name: f.konzern.name })}` : ''}
+        </Text>
+        <Group justify="space-between">
+          <Text size="sm">{t('firmen.naechsterKontaktAm', { datum: datumAnzeigen(f.naechster_kontakt, i18n.language) })}</Text>
+          {f.telefon && (
+            <Anchor href={`tel:${f.telefon}`} size="sm">
+              <Group gap={4} wrap="nowrap">
+                <IconPhone size={16} />
+                {f.telefon}
+              </Group>
+            </Anchor>
+          )}
+        </Group>
+      </Stack>
+    </Card>
+  );
+}
+
+function FirmenTabelle({ firmen }: { firmen: FirmaAusgabe[] }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <Table.ScrollContainer minWidth={760}>
+      <Table striped highlightOnHover verticalSpacing="xs">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>{t('firmen.spalten.name')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.typen')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.status')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.klassifizierung')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.naechsterKontakt')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.ort')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.konzern')}</Table.Th>
+            <Table.Th>{t('firmen.spalten.telefon')}</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {firmen.map((f) => (
+            <Table.Tr key={f.id} data-testid="firma-zeile">
+              <Table.Td>
+                <Anchor component={Link} to={`/firmen/${f.id}`} fw={600}>
+                  {f.name}
+                </Anchor>
+              </Table.Td>
+              <Table.Td>
+                <Typen f={f} />
+              </Table.Td>
+              <Table.Td>
+                <StatusBadge status={f.status} />
+              </Table.Td>
+              <Table.Td>{f.klassifizierung?.bezeichnung ?? ''}</Table.Td>
+              <Table.Td>{datumAnzeigen(f.naechster_kontakt, i18n.language)}</Table.Td>
+              <Table.Td>{[f.plz, f.ort].filter(Boolean).join(' ')}</Table.Td>
+              <Table.Td>
+                {f.konzern && (
+                  <Anchor component={Link} to={`/konzerne/${f.konzern.id}`}>
+                    {f.konzern.name}
+                  </Anchor>
+                )}
+              </Table.Td>
+              <Table.Td>{f.telefon && <Anchor href={`tel:${f.telefon}`}>{f.telefon}</Anchor>}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
+
+export function FirmenListe() {
+  const { t } = useTranslation();
+  const { benutzer, hatEinesDerRechte } = useAuth();
+  const auswahl = useAuswahl();
+  const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
+  const [suchParameter, setSuchParameter] = useSearchParams();
+  const [suche, setSuche] = useState(suchParameter.get('suche') ?? '');
+  const [sucheEntprellt] = useDebouncedValue(suche.trim(), 350);
+  const seite = Math.max(1, Number(suchParameter.get('seite') ?? '1') || 1);
+  const nurMeine = suchParameter.get('meine') === '1';
+
+  const konzerne = useAnfrage('konzerne-auswahl', (signal) => konzerneLaden({ pro_seite: 200 }, signal));
+
+  const parameter: Record<string, string | number | undefined> = {
+    suche: sucheEntprellt || undefined,
+    seite,
+    pro_seite: PRO_SEITE,
+    betreuer_id: nurMeine && benutzer ? benutzer.id : undefined,
+  };
+  for (const f of FILTER) {
+    parameter[f] = suchParameter.get(f) ?? undefined;
+  }
+  const schluessel = JSON.stringify(parameter);
+  const liste = useAnfrage(`firmen|${schluessel}`, (signal) => firmenLaden(parameter, signal));
+
+  function filterSetzen(name: string, wert: string) {
+    const neu = new URLSearchParams(suchParameter);
+    if (wert) neu.set(name, wert);
+    else neu.delete(name);
+    neu.delete('seite');
+    setSuchParameter(neu, { replace: true });
+  }
+
+  function sucheAendern(wert: string) {
+    setSuche(wert);
+    const neu = new URLSearchParams(suchParameter);
+    if (wert.trim()) neu.set('suche', wert);
+    else neu.delete('suche');
+    neu.delete('seite');
+    setSuchParameter(neu, { replace: true });
+  }
+
+  const alle = [{ value: '', label: t('allgemein.alle') }];
+  const filterfeld = (name: (typeof FILTER)[number], schluesselLabel: string, daten: { value: string; label: string }[]) => (
+    <NativeSelect
+      label={t(schluesselLabel)}
+      data={daten}
+      value={suchParameter.get(name) ?? ''}
+      onChange={(e) => filterSetzen(name, e.currentTarget.value)}
+    />
+  );
+  const darfAnlegen = hatEinesDerRechte(['firma.anlegen']);
+  const darfVorschlagen = hatEinesDerRechte(['firma.vorschlagen']);
+  const firmen = liste.daten?.eintraege ?? [];
+
+  return (
+    <Stack gap="md" data-ansicht="firmen">
+      <Seitenkopf
+        titel={t('ansichten.firmen.titel')}
+        aktionen={
+          (darfAnlegen || darfVorschlagen) && (
+            <Button component={Link} to="/firmen/neu" leftSection={<IconBuildingPlus size={18} />}>
+              {darfAnlegen ? t('firmaAnlegen.aktionAnlegen') : t('firmaAnlegen.aktionVorschlagen')}
+            </Button>
+          )
+        }
+      />
+      <TextInput
+        type="search"
+        label={t('firmen.suche')}
+        description={t('firmen.sucheHinweis')}
+        leftSection={<IconSearch size={16} />}
+        value={suche}
+        onChange={(e) => sucheAendern(e.currentTarget.value)}
+      />
+      <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="xs">
+        {filterfeld('typ', 'firmen.filter.typ', [...alle, ...auswahl.optionen('firmentyp')])}
+        {filterfeld('status', 'firmen.filter.status', [...alle, ...auswahl.optionen('kundenstatus')])}
+        {filterfeld('klassifizierung', 'firmen.filter.klassifizierung', [...alle, ...auswahl.optionen('klassifizierung')])}
+        {filterfeld('lead_quelle', 'firmen.filter.leadQuelle', [...alle, ...auswahl.optionen('lead_quelle')])}
+        {filterfeld('konzern_id', 'firmen.filter.konzern', [
+          ...alle,
+          ...(konzerne.daten?.eintraege ?? []).map((k) => ({ value: String(k.id), label: k.name })),
+        ])}
+        {filterfeld('sortierung', 'firmen.filter.sortierung', [
+          { value: '', label: t('firmen.sortierung.name') },
+          { value: 'naechster_kontakt', label: t('firmen.sortierung.naechsterKontakt') },
+          { value: '-geaendert_am', label: t('firmen.sortierung.geaendert') },
+          { value: '-erstellt_am', label: t('firmen.sortierung.erstellt') },
+        ])}
+      </SimpleGrid>
+      <Checkbox
+        label={t('firmen.nurMeine')}
+        checked={nurMeine}
+        onChange={(e) => filterSetzen('meine', e.currentTarget.checked ? '1' : '')}
+      />
+      <Fehlerhinweis fehler={liste.fehler} />
+      {liste.laden && !liste.daten && <Loader aria-label={t('allgemein.laden')} />}
+      {liste.daten && firmen.length === 0 && <Text c="dimmed">{t('firmen.leer')}</Text>}
+      {firmen.length > 0 &&
+        (istHandy ? (
+          <Stack gap="xs">
+            {firmen.map((f) => (
+              <FirmaKarte key={f.id} f={f} />
+            ))}
+          </Stack>
+        ) : (
+          <FirmenTabelle firmen={firmen} />
+        ))}
+      {liste.daten && (
+        <Seitenblaettern
+          gesamt={liste.daten.gesamt}
+          seite={seite}
+          proSeite={PRO_SEITE}
+          aendern={(s) => {
+            const neu = new URLSearchParams(suchParameter);
+            neu.set('seite', String(s));
+            setSuchParameter(neu);
+          }}
+        />
+      )}
+    </Stack>
+  );
+}

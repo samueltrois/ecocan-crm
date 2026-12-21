@@ -272,5 +272,41 @@
     "telefonBeispiel": "z. B. +43 1 234567",
     "email": "E-Mail",
     "website": "Website"
+  },
+  "firmen": {
+    "suche": "Suche",
+    "sucheHinweis": "Name (auch ohne GmbH, AG …), UID oder Firmenbuchnummer",
+    "nurMeine": "Nur Firmen, die ich betreue",
+    "leer": "Keine Firmen gefunden.",
+    "konzernVon": "Konzern {{name}}",
+    "naechsterKontaktAm": "Nächster Kontakt: {{datum}}",
+    "filter": {
+      "typ": "Typ",
+      "status": "Status",
+      "klassifizierung": "A/B/C",
+      "leadQuelle": "Lead-Quelle",
+      "konzern": "Konzern",
+      "sortierung": "Sortierung"
+    },
+    "sortierung": {
+      "name": "Name",
+      "naechsterKontakt": "Nächster Kontakt",
+      "geaendert": "Zuletzt geändert",
+      "erstellt": "Zuletzt angelegt"
+    },
+    "spalten": {
+      "name": "Name",
+      "typen": "Typ",
+      "status": "Status",
+      "klassifizierung": "A/B/C",
+      "naechsterKontakt": "Nächster Kontakt",
+      "ort": "Ort",
+      "konzern": "Konzern",
+      "telefon": "Telefon"
+    }
+  },
+  "firmaAnlegen": {
+    "aktionAnlegen": "Firma anlegen",
+    "aktionVorschlagen": "Firma vorschlagen"
   }
 }

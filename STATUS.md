@@ -71,3 +71,7 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
   - K-17: Welche Telefonanlage ist im Einsatz? K-20: Welches Website-System, und wie heißen die Felder im Anfrageformular?
   - K-19: Importierte Kontakte haben keine Werbeeinwilligung, bis eine erfasst ist, und bekommen bis dahin keine Mailings. (So eingestellt.) Ein Abmelde-Link meldet schon beim Öffnen ab. Link-Prüfer in Mailprogrammen könnten dadurch ungewollt abmelden. Soll davor eine Bestätigungsseite kommen? (vorerst nein)
   - Testmodus: Bleiben in einer echten Installation die Test-Adapter eingestellt, erscheinen Mailings als versendet, obwohl nichts verschickt wurde, und die Firmenrecherche schlägt erfundene Firmen vor. Deshalb soll die Oberfläche den Testmodus deutlich anzeigen.
+  - Zwei neue Architekturfragen, Nr. 15 und 16 in `docs/architektur.md`, Abschnitt 9:
+    - Telefonnotiz bei unbekanntem Anrufer: Soll daraus ein Lead entstehen, oder soll eine Notiz auch ohne Firma möglich sein?
+    - Soll es die Lead-Quelle „Telefonische Anfrage“ geben?
+    Beides wird erst nach deiner Antwort gebaut. Bis dahin muss die Firma zugeordnet werden.

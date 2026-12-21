@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 21.12.2026 · Aktuelle Phase: **1 (Datenanalyse) – wartet auf Daten und Freigabe**
+Stand: 21.12.2026 · Aktuelle Phase: **1 (Datenanalyse) – Liste 1 wartet auf Freigabe**
 
 ## Erledigt
 
@@ -10,18 +10,24 @@ Stand: 21.12.2026 · Aktuelle Phase: **1 (Datenanalyse) – wartet auf Daten und
   - `CLAUDE.md` (Rolle und Regeln des orchestrators)
   - `ANFORDERUNGEN.md` (wörtliche Kopie von Abschnitt 5, 63 Kennungen geprüft)
   - `PLAN.md`, `STATUS.md`
-- **Phase 1 – Datenanalyse (Vorentwurf)**
-  - `docs/datenanalyse.md` als Vorentwurf auf Basis von `ergebnis_20261221_191411.jsonl` (51 Zeilen, Ollama-Ausgabe). Die eigentliche Spaltenzuordnung ist offen, weil die Excel-Dateien fehlen.
+- **Phase 1 – Datenanalyse, Liste 1**
+  - `docs/datenanalyse.md` für Liste 1 (Kunden- und Projektliste) auf Basis der harmonisierten jsonl (51 Zeilen): Feldzuordnung, fehlende Felder, nicht zuordenbare Inhalte, Statuswerte, Auffälligkeiten, 8 Fragen.
+
+## Entscheidungen von Samuel
+
+- 21.12.2026: Phase 1 zuerst nur mit Liste 1, auf Basis von `ergebnis_20261221_191411.jsonl`. Übersichtsliste und Bestellliste kommen dazu, sobald der Prototyp für Liste 1 läuft. Z-01 und Z-02 gelten erst als erfüllt, wenn alle drei Listen importiert sind.
 
 ## Offen
 
-- Phase 1 abschließen, sobald die drei Excel-Ausschnitte in `daten/` liegen
+- Freigabe Phase 1 (Liste 1) durch Samuel
+- Datenanalyse für Liste 2 (Übersichtsliste) und Liste 3 (Bestellliste), sobald die Dateien in `daten/` liegen
 - Phasen 2–8 (siehe `PLAN.md`)
 - Alle 63 Anforderungen: noch keine umgesetzt (vor Phase 3 wird kein Code gebaut)
 
 ## Fragen an Samuel
 
-1. **Excel-Ausschnitte fehlen.** In `daten/` liegt nichts, und auf dem Rechner wurden keine EcoCan-Excel-Dateien gefunden. Bitte die drei anonymisierten Ausschnitte (Übersichtsliste, Kunden- und Projektliste, Bestellliste, je 20–30 Zeilen) in `crm-harmonize/daten/` legen, im Original-Excel-Format.
+1. **Fragen zu Liste 1** (Projektnummern, Kürzel WT/TW/ULC, Angebotsnummern, Pflichtdatum beim Import u. a.): siehe `docs/datenanalyse.md`, Abschnitt 6.
+   Liste 2 und 3 folgen nach dem Prototyp für Liste 1 (Entscheidung oben).
 2. **Anonymisierung von `ergebnis_*.jsonl`.** Die Datei enthält offenbar echte, nicht anonymisierte Firmennamen. Ist das so gewollt, oder soll sie vor der weiteren Verarbeitung anonymisiert werden? Bis zur Klärung wird sie weder committet noch an externe Dienste geschickt.
 3. **Lexware-Version** (betrifft A-01)
 4. **Wer neue Felder anlegen darf** (betrifft R-03)

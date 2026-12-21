@@ -66,3 +66,8 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächs
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.
 - Personenseite: Werbeeinwilligung (K-19) und DSGVO-Löschung (T-06) sind dort noch nicht eingebaut.
+- Fragen aus Block K, Prio 2 (Startwert in Klammern):
+  - K-14: Welche E-Mails sollen abgelegt werden? (`EMAIL_ABLAGE=nur_crm`: nur Antworten auf Mails, die aus dem CRM verschickt wurden; `alle`: jede Mail zu einer bekannten Firma)
+  - K-17: Welche Telefonanlage ist im Einsatz? K-20: Welches Website-System, und wie heißen die Felder im Anfrageformular?
+  - K-19: Importierte Kontakte haben keine Werbeeinwilligung, bis eine erfasst ist, und bekommen bis dahin keine Mailings. (So eingestellt.) Ein Abmelde-Link meldet schon beim Öffnen ab. Link-Prüfer in Mailprogrammen könnten dadurch ungewollt abmelden. Soll davor eine Bestätigungsseite kommen? (vorerst nein)
+  - Testmodus: Bleiben in einer echten Installation die Test-Adapter eingestellt, erscheinen Mailings als versendet, obwohl nichts verschickt wurde, und die Firmenrecherche schlägt erfundene Firmen vor. Deshalb soll die Oberfläche den Testmodus deutlich anzeigen.

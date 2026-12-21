@@ -877,3 +877,36 @@ entsprechend `{"id", "name"}` bzw. `{"id", "kuerzel", "name"}` oder `null`.
 
 **5. `GET /freigaben?typ=`** ist wiederholbar: `?typ=person_anlage&typ=person_aenderung` (ein einzelner `typ` wie bisher).
 Unbekannter Typ → 422.
+
+## E-Mail aus Outlook [K-14]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/emails?firma_id=&richtung=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[EmailAusgabe]`, neueste zuerst; 404 (Firma nicht sichtbar) |
+| GET | `/emails/{id}` | Mail einer sichtbaren Firma | 200 `EmailAusgabe`; 404 |
+| GET | `/integrationen/outlook` | angemeldet | 200 `{"adapter": "test"\|"graph", "verbunden", "konto", "verbunden_am", "delta", "ablage": "nur_crm"\|"alle"}` |
+| POST | `/integrationen/outlook/verbinden` | angemeldet | 201 Status; 422 `email_fehlt`; 503 `m365_nicht_konfiguriert` |
+| DELETE | `/integrationen/outlook/verbinden` | angemeldet | 204 (abgelegte Mails bleiben) |
+| POST | `/integrationen/outlook/abgleichen` | angemeldet | 200 `{"neu", "doppelt", "nicht_zugeordnet", "nicht_aus_crm", "verlaufseintraege"}`; 409 `nicht_verbunden`; 503 |
+
+```jsonc
+// EmailAusgabe
+{"id", "internet_message_id", "richtung": "eingehend"|"ausgehend", "herkunft": "crm"|"outlook_sync", "absender": "a@b.example",
+ "empfaenger": ["…"], "betreff", "inhalt_text", "gesendet_am", "postfach_benutzer_id",
+ "firmen": [{"id", "name"}],      // nur sichtbare
+ "verlauf_ids": [12, 13]}
+```
+
+- **Abgleich:** Worker alle 10 Minuten für alle verbundenen Postfächer (Delta-Stand je Postfach), sofort per `abgleichen`.
+- **Zuordnung** über die Gegenseite (empfangen: Absender; gesendet: alle Empfänger): 1. Adresse eines Ansprechpartners
+  (`beschaeftigung.email`, aktuelle Beschäftigung → Firma **und Person**), 2. `firma.email`, 3. Domain, wenn genau eine Firma
+  passt (`firma.email`, `firma.website`, Adressen der Ansprechpartner); nie bei Freemail-Domains und eigenen Domains
+  (`EIGENE_DOMAINS`, Domain von `SMTP_ABSENDER`). Mails ohne Firma werden **nicht gespeichert**.
+- **Keine Doppelten:** jede Mail einmal (`internet_message_id`), auch wenn sie in mehreren Postfächern liegt; je betroffener Firma
+  ein Verlaufseintrag (Art `email`, Quelle `outlook`, Betreff, Person, `email_nachricht_id`). Im Verlauf erscheint die Mail mit
+  `email_nachricht_id`; den Text liefert `GET /emails/{id}`. K-15: `POST /verlauf/{id}/zusammenfassen` fasst den Mailtext zusammen.
+- **Schalter `EMAIL_ABLAGE`** (offene Frage K-14): `nur_crm` (Standard) = nur Mails, die zu einer aus dem CRM gesendeten Mail gehören
+  (Antwort mit `In-Reply-To`/`References` auf eine Mail mit `herkunft: crm`); `alle` = alle Mails mit bekannten Firmen.
+  (In docs/architektur.md heißt der Schalter `M365_MAIL_UMFANG=crm|alle_bekannten`; maßgeblich ist `EMAIL_ABLAGE`.)
+- `M365_ADAPTER=test|graph`; `test` liefert ein Beispiel-Postfach (oder `M365_TEST_DATEI`, JSON-Liste wie
+  `app/integrationen/m365.py` `BEISPIEL_MAILS`). `graph` (OAuth-Anmeldung je Nutzer, Microsoft Graph) folgt in Phase 6 → 503.

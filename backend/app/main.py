@@ -16,6 +16,7 @@ from app.routers import (
     benachrichtigungen,
     benutzer,
     dokumente,
+    emails,
     erfassung,
     firmen,
     freigaben,
@@ -77,6 +78,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(telefon.router)
     api.include_router(website.router)
     api.include_router(mailings.router)
+    api.include_router(emails.router)
     app.include_router(api)
     return app
 

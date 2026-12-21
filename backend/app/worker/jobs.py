@@ -69,6 +69,17 @@ def mailings_versenden() -> int:
     return n
 
 
+# --------------------------------------------------------------------------- Outlook [K-14]
+
+
+def outlook_abgleichen() -> list[dict]:
+    """[K-14] Alle verbundenen Postfächer abgleichen (Mails zuordnen, Verlauf). Kalender (P-15) kommt mit Block P."""
+    from app.email_dienst import alle_abgleichen
+
+    with neue_sitzung(kanal="job") as s:
+        return alle_abgleichen(s)
+
+
 # --------------------------------------------------------------------------- Platzhalter
 
 
@@ -99,8 +110,8 @@ JOBS: list[JobDefinition] = [
                   "cron", {"hour": 6, "minute": 0}, "P-08", "Wiedervorlagen je Verkäufer, Überfälligkeitswarnung", True),
     JobDefinition("fristen", _platzhalter("P-12, P-17, P-18", "Fristen Ausschreibungen, Förderungen, Garantie"),
                   "cron", {"hour": 6, "minute": 5}, "P-12, P-17, P-18", "Fristerinnerungen", True),
-    JobDefinition("outlook_abgleich", _platzhalter("K-14, P-15", "Outlook-Abgleich Mail und Kalender"),
-                  "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail + Kalender", True),
+    JobDefinition("outlook_abgleich", outlook_abgleichen,
+                  "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail (Kalender P-15 folgt)", False),
     JobDefinition("nachfass", _platzhalter("A-08", "Nachfass-Mails zu Angeboten"),
                   "cron", {"hour": 7, "minute": 0}, "A-08", "Nachfass-Mails", True),
     JobDefinition("mailing_versand", mailings_versenden,

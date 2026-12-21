@@ -197,3 +197,32 @@ class TestAdapter:
         if not a.firmenname:
             a.hinweise.append("Im Text wurde keine Firma genannt.")
         return a
+
+    def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
+        """[K-15] Deterministische Kurzfassung: erster Satz (gekürzt) plus erkannte Fakten
+        (Ansprechpartner, Tipps, nächster Kontakt) aus denselben Regeln wie die Sprachnotiz."""
+        text = (text or "").strip()
+        if not text:
+            return ""
+        a = self.sprachnotiz_auswerten(text, kontext)
+        saetze = [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ])", text) if s.strip()]
+        kern = saetze[0] if saetze else text
+        if len(kern) > MAX_KERN:
+            kern = kern[: MAX_KERN - 1].rsplit(" ", 1)[0] + "…"
+        punkte = [kern]
+        if a.firmenname and a.besuch:
+            punkte.append(f"Besuch bei {a.firmenname}")
+        for p in a.personen:
+            name = " ".join(x for x in (p.anrede, p.titel, p.vorname, p.nachname) if x)
+            details = ", ".join(x for x in (p.funktion, p.hinweis, "nicht mehr dort" if p.ausgeschieden else None) if x)
+            punkte.append(f"Ansprechpartner {name}" + (f": {details}" if details else ""))
+        for t in a.tipps:
+            punkte.append(f"Tipp: {t.firmenname or 'Firma'} – {t.beschreibung}")
+        if a.naechster_kontakt:
+            punkte.append(f"Nächster Kontakt: {a.naechster_kontakt:%d.%m.%Y}")
+        if len(saetze) > 1 and len(punkte) == 1:
+            punkte.append(f"(weitere {len(saetze) - 1} Sätze im Text)")
+        return "\n".join(f"• {p}" for p in punkte)
+
+
+MAX_KERN = 200

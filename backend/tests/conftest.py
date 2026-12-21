@@ -55,7 +55,8 @@ def sauber(datenbank):
         s.execute(
             text(
                 "TRUNCATE zugangstoken, benutzer_recht, benutzer, aenderungsprotokoll, benachrichtigung, freigabe, "
-                "erfassung_entwurf, lead, "
+                "erfassung_entwurf, lead, mailing_empfaenger, mailing, email_nachricht, anruf, uid_pruefung, "
+                "tour_stopp, tour, benutzer_verbindung, textvorlage, "
                 "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "
                 "projekt_provision, projekt_beteiligung, projekt RESTART IDENTITY CASCADE"
             )

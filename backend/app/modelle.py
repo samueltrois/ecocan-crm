@@ -8,7 +8,7 @@ geaendert_*), tragen FetchedValue; nach dem Schreiben sitzung.refresh() aufrufen
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, FetchedValue, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, FetchedValue, ForeignKey, Integer, LargeBinary, Numeric, Text
 from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -330,3 +330,121 @@ class ErfassungEntwurf(Basis):
     bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ausgefuehrt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ergebnis: Mapped[dict | list | None] = mapped_column(JSONB)
+
+
+# ------------------------------------------------------------ Prio 2: E-Mail, Telefonie, Mailings, Recherche, Touren
+# [K-14] [K-16] [K-17] [K-18] [K-19]
+
+
+class BenutzerVerbindung(Basis):
+    __tablename__ = "benutzer_verbindung"
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"), primary_key=True)
+    dienst: Mapped[str] = mapped_column(Text, primary_key=True)
+    konto: Mapped[str] = mapped_column(Text)
+    token_verschluesselt: Mapped[bytes | None] = mapped_column(LargeBinary)
+    delta_mail: Mapped[str | None] = mapped_column(Text)
+    delta_kalender: Mapped[str | None] = mapped_column(Text)
+    verbunden_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+
+
+class Textvorlage(Basis):
+    __tablename__ = "textvorlage"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    art: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    betreff: Mapped[str | None] = mapped_column(Text)
+    inhalt: Mapped[str] = mapped_column(Text)
+    sprache: Mapped[str] = mapped_column(Text, default="de")
+    aktiv: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class EmailNachricht(Basis):
+    __tablename__ = "email_nachricht"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    internet_message_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    graph_id: Mapped[str | None] = mapped_column(Text)
+    postfach_benutzer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    richtung: Mapped[str] = mapped_column(Text)
+    herkunft: Mapped[str] = mapped_column(Text)
+    absender: Mapped[str] = mapped_column(Text)
+    empfaenger: Mapped[list] = mapped_column(JSONB, default=list)
+    betreff: Mapped[str | None] = mapped_column(Text)
+    inhalt_text: Mapped[str | None] = mapped_column(Text)
+    gesendet_am: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    angebot_id: Mapped[int | None] = mapped_column(BigInteger)
+    textvorlage_id: Mapped[int | None] = mapped_column(ForeignKey("textvorlage.id"))
+    tracking_token: Mapped[str | None] = mapped_column(UUID(as_uuid=False))
+    erste_oeffnung_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    oeffnungen: Mapped[int] = mapped_column(Integer, default=0)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+
+
+class Anruf(Basis):
+    __tablename__ = "anruf"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    anlage_ref: Mapped[str | None] = mapped_column(Text, unique=True)
+    richtung: Mapped[str] = mapped_column(Text)
+    rufnummer: Mapped[str] = mapped_column(Text)
+    benutzer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    beginn: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    dauer_sekunden: Mapped[int | None] = mapped_column(Integer)
+    angenommen: Mapped[bool | None] = mapped_column(Boolean)
+    erkannt_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    erkannt_person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+
+
+class Mailing(Basis):
+    __tablename__ = "mailing"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    textvorlage_id: Mapped[int | None] = mapped_column(ForeignKey("textvorlage.id"))
+    betreff: Mapped[str] = mapped_column(Text)
+    inhalt: Mapped[str] = mapped_column(Text)
+    zielgruppe: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(Text, default="entwurf")
+    geplant_fuer: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versendet_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    erstellt_von: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class MailingEmpfaenger(Basis):
+    __tablename__ = "mailing_empfaenger"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    mailing_id: Mapped[int] = mapped_column(ForeignKey("mailing.id"))
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    beschaeftigung_id: Mapped[int | None] = mapped_column(ForeignKey("beschaeftigung.id"))
+    status: Mapped[str] = mapped_column(Text, default="offen")
+    email_nachricht_id: Mapped[int | None] = mapped_column(ForeignKey("email_nachricht.id"))
+
+
+class UidPruefung(Basis):
+    __tablename__ = "uid_pruefung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    uid: Mapped[str] = mapped_column(Text)
+    geprueft_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    gueltig: Mapped[bool | None] = mapped_column(Boolean)
+    name: Mapped[str | None] = mapped_column(Text)
+    adresse: Mapped[str | None] = mapped_column(Text)
+    antwort: Mapped[dict | None] = mapped_column(JSONB)
+    geprueft_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+
+
+class Tour(Basis):
+    __tablename__ = "tour"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    datum: Mapped[date] = mapped_column(Date)
+    start_adresse: Mapped[str | None] = mapped_column(Text)
+    route: Mapped[dict | None] = mapped_column(JSONB)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+
+
+class TourStopp(Basis):
+    __tablename__ = "tour_stopp"
+    tour_id: Mapped[int] = mapped_column(ForeignKey("tour.id"), primary_key=True)
+    reihenfolge: Mapped[int] = mapped_column(Integer, primary_key=True)
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))

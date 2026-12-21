@@ -84,6 +84,13 @@ def registrieren(app: FastAPI) -> None:
     async def _api_fehler(_: Request, exc: ApiFehler):
         return fehler_antwort(exc.status, exc.code, exc.meldung, exc.details)
 
+    from app.integrationen import AdapterNichtKonfiguriert
+
+    @app.exception_handler(AdapterNichtKonfiguriert)
+    async def _adapter_fehlt(_: Request, exc: AdapterNichtKonfiguriert):
+        # [K-14] bis [K-21]: echte Anbindungen folgen in Phase 6, bis dahin 503 mit klarer Meldung
+        return fehler_antwort(503, f"{exc.dienst}_nicht_konfiguriert", exc.meldung, {"adapter": exc.adapter})
+
     @app.exception_handler(StarletteHTTPException)
     async def _http_fehler(_: Request, exc: StarletteHTTPException):
         code, meldung = STANDARD_MELDUNGEN.get(exc.status_code, ("fehler", "Fehler."))

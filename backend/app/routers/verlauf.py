@@ -16,11 +16,18 @@ from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import auswahlwerte_je_id
-from app.modelle import Firma, Person, Verlaufseintrag
+from app.modelle import EmailNachricht, Firma, Person, Verlaufseintrag
 from app.rechte import Angemeldet, recht_erforderlich
 from app.schemas import Fehler
 from app.schemas_firmen import Seite, WertKurz
-from app.schemas_personen import FirmaKurz, PersonKurz, VerlaufAenderung, VerlaufAusgabe, VerlaufNeu
+from app.schemas_personen import (
+    FirmaKurz,
+    PersonKurz,
+    VerlaufAenderung,
+    VerlaufAusgabe,
+    VerlaufNeu,
+    VerlaufZusammenfassung,
+)
 from app.sichtbarkeit import firma_holen, firma_sichtbar, person_holen, projekt_pruefen, projekt_sichtbar
 
 router = APIRouter(tags=["Verlauf"])
@@ -201,3 +208,38 @@ def patch_verlauf(
     sitzung.commit()
     sitzung.refresh(e)
     return verlauf_ausgeben(sitzung, [e])[0]
+
+
+@router.post(
+    "/verlauf/{verlauf_id}/zusammenfassen",
+    response_model=VerlaufZusammenfassung,
+    summary="KI-Zusammenfassung erzeugen",
+    responses={
+        **FEHLER_SCHREIBEN,
+        422: {"model": Fehler, "description": "kein_text (nichts zum Zusammenfassen)"},
+        503: {"model": Fehler, "description": "ki_nicht_konfiguriert"},
+    },
+)
+def post_zusammenfassen(
+    verlauf_id: int, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)
+):
+    """[K-15] Erzeugt mit dem KI-Adapter eine Kurzfassung des Eintrags (Text, bei E-Mails der Mailtext)
+    und speichert sie in `ki_zusammenfassung` (überschreibt eine vorhandene). Vor und nach dem
+    KI-Adapter läuft der Datenschutz-Filter (K-21, Art. 9 DSGVO); `entfernt` nennt nur Kategorien."""
+    from app.erfassung import heute
+    from app.zusammenfassung import zusammenfassen
+
+    e = _holen(sitzung, angemeldet, verlauf_id)
+    quelle = e.text
+    if not quelle and e.email_nachricht_id:
+        mail = sitzung.get(EmailNachricht, e.email_nachricht_id)
+        quelle = "\n".join(x for x in (mail.betreff, mail.inhalt_text) if x) if mail else None
+    if not quelle:
+        quelle = e.betreff
+    k = zusammenfassen(quelle, heute(sitzung))
+    if not k.text:
+        raise ApiFehler(422, "kein_text", "Dieser Eintrag enthält keinen Text zum Zusammenfassen.", {"verlauf_id": verlauf_id})
+    e.ki_zusammenfassung = k.text
+    sitzung.commit()
+    sitzung.refresh(e)
+    return VerlaufZusammenfassung(**verlauf_ausgeben(sitzung, [e])[0].model_dump(), entfernt=k.entfernt)

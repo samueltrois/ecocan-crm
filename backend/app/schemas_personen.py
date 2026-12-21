@@ -168,6 +168,13 @@ class VerlaufAusgabe(BaseModel):
 # ---------------------------------------------------------------- Heute anrufen [K-09]
 
 
+
+class VerlaufZusammenfassung(VerlaufAusgabe):
+    """[K-15] Eintrag mit neuer ki_zusammenfassung; `entfernt` = Kategorien, die der Datenschutz-Filter
+    entfernt hat (ohne Text)."""
+
+    entfernt: list[dict] = Field(default_factory=list)
+
 class HeuteAnrufenEintrag(BaseModel):
     firma_id: int
     name: str

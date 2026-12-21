@@ -67,12 +67,22 @@ class KiAdapter(Protocol):
 
     def sprachnotiz_auswerten(self, text: str, kontext: KiKontext) -> Auswertung: ...
 
+    def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
+        """[K-15] Kurzfassung eines Gesprächs bzw. einer Notiz (Text ohne sensible Angaben)."""
+        ...
+
 
 class _NichtKonfiguriert:
     name = "?"
     bezeichnung = "?"
 
     def sprachnotiz_auswerten(self, text: str, kontext: KiKontext) -> Auswertung:
+        self._fehlt()
+
+    def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
+        self._fehlt()
+
+    def _fehlt(self):
         raise AdapterNichtKonfiguriert(
             "ki",
             self.name,

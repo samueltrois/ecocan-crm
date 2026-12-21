@@ -50,6 +50,50 @@ class Einstellungen(BaseSettings):
     transkription_adapter: str = "test"     # test | whisper_lokal
     audio_max_bytes: int = 25 * 1024 * 1024  # Sprachnotiz: Audio wird nie gespeichert
 
+    # Öffentliche Adresse der Weboberfläche (Abmelde-Links in Mailings, K-19)
+    oeffentliche_url: str = "http://localhost:8080"
+
+    # E-Mail aus Outlook / Microsoft 365 [K-14] (docs/architektur.md, Abschnitt 2)
+    m365_adapter: str = "test"              # test | graph (Phase 6)
+    m365_tenant_id: str | None = None
+    m365_client_id: str | None = None
+    m365_client_secret: str | None = None
+    m365_test_datei: str | None = None      # optional: JSON-Postfach für den Test-Adapter
+    email_ablage: str = "nur_crm"           # nur_crm | alle (offene Frage K-14)
+    eigene_domains: str = ""                # Komma-getrennt; eigene Domains werden nie einer Firma zugeordnet
+
+    # E-Mail-Versand [K-19] (Mailings)
+    mail_adapter: str = "test"              # test | smtp (z. B. Mailpit) | graph (Phase 6)
+    smtp_host: str | None = None
+    smtp_port: int = 1025
+    smtp_user: str | None = None
+    smtp_passwort: str | None = None
+    smtp_starttls: bool = False
+    smtp_absender: str = "crm@ecocan.example"
+
+    # Telefonie [K-17]
+    telefon_adapter: str = "test"           # test | tel_link | <Anlage> (Phase 6)
+    telefon_url: str | None = None
+    telefon_token: str | None = None        # Zugang der API zur Telefonanlage (ausgehend, Phase 6)
+    telefon_ereignis_geheimnis: str | None = None  # gemeinsames Geheimnis für POST /integrationen/telefon/ereignis
+    telefon_landesvorwahl: str = "43"
+
+    # Website-Anfragen [K-20]
+    website_secret: str | None = None       # HMAC-SHA256-Schlüssel der Website
+    website_feldzuordnung: str | None = None  # JSON {"firmenname": "firma", ...}
+
+    # UID-Prüfung und Firmenrecherche [K-16]
+    vies_adapter: str = "test"              # test | vies (Phase 6)
+    vies_url: str | None = None
+    recherche_adapter: str = "test"         # test | web (Phase 6)
+
+    # Karte, Geocoding, Routing [K-18]
+    geo_adapter: str = "test"               # test | nominatim (Phase 6)
+    geo_url: str | None = None
+    routing_adapter: str = "test"           # test (Luftlinie) | osrm (Phase 6)
+    routing_url: str | None = None
+    karte_kachel_url: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+
     # MCP-Server [T-08]
     api_basis_url: str = "http://localhost:8000/api/v1"
     mcp_port: int = 8001

@@ -552,12 +552,27 @@ def _verlauf(sitzung: Session, angemeldet: Angemeldet, e: ErfassungEntwurf, a: d
         zeitpunkt=datetime.now(UTC),
         betreff=a.get("betreff"),
         text=a["text"],
+        ki_zusammenfassung=_kurzfassung(sitzung, e.eingabe_text or (a["text"] if e.kanal == "app_sprachnotiz" else None)),
         quelle="mcp" if e.kanal == "mcp" else "sprachnotiz",
         erfasst_von=angemeldet.benutzer.id,
     )
     sitzung.add(v)
     sitzung.flush()
-    return {"typ": "notiz", "tabelle": "verlaufseintrag", "id": v.id}
+    return {"typ": "notiz", "tabelle": "verlaufseintrag", "id": v.id, "ki_zusammenfassung": v.ki_zusammenfassung is not None}
+
+
+def _kurzfassung(sitzung: Session, text: str | None) -> str | None:
+    """[K-15] Gespräch/Sprachnotiz -> KI-Zusammenfassung im Verlauf. Ist der KI-Dienst (noch) nicht
+    konfiguriert, wird die Notiz trotzdem gespeichert (die Kurzfassung lässt sich später mit
+    POST /verlauf/{id}/zusammenfassen nachholen)."""
+    if not text:
+        return None
+    from app.zusammenfassung import zusammenfassen
+
+    try:
+        return zusammenfassen(text, heute(sitzung)).text
+    except AdapterNichtKonfiguriert:
+        return None
 
 
 def _naechster_kontakt(sitzung: Session, angemeldet: Angemeldet, a: dict) -> dict:

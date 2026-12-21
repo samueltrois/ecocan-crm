@@ -639,7 +639,7 @@ Auswahllisten (`GET /auswahllisten`, die API nimmt immer den `code`):
 |---|---|
 | `kundenstatus` (K-08, Sortierung = Reihenfolge „Heute anrufen“) | `angebot` (Angebot), `chance` (Chance), `interesse` (Interesse), `kontakt_halten` (Kontakt halten), `kein_bedarf` (derzeit kein Bedarf) |
 | `klassifizierung` (K-11) | `a` (A), `b` (B), `c` (C) |
-| `firmentyp` (K-01, erweiterbar) | `kunde`, `interessent`, `lieferant`, `partner_planer`, `partner_architekt`, `partner_elektriker` u. a. laut `GET /auswahllisten` |
+| `firmentyp` (K-01, erweiterbar) | `kunde` (Kunde), `interessent` (Interessent), `lieferant` (Lieferant), `partner_planer`, `partner_architekt`, `partner_elektriker` (Merkmal `partner`) |
 | `lead_quelle` (K-12, erweiterbar) | `messe`, `website`, `planer`, `telefonakquise`, `partner`, `kundentipp` (Merkmal `tippgeber`) |
 | `verlaufsart` (K-10, erweiterbar) | `notiz` (Notiz), `telefon` (Telefonat), `email` (E-Mail), `besuch` (Besuch), `sprachnotiz` (Sprachnotiz), `import` (Import) |
 | `projektrolle` (P-01) | `auftraggeber`, `architekt`, `planer`, `elektriker`, `lieferant` |
@@ -662,3 +662,26 @@ Feste Status (keine Auswahllisten, CHECK in der Datenbank):
 | `mailing.status` | `entwurf`, `geplant`, `versendet`, `abgebrochen` |
 | `mailing_empfaenger.status` | `offen`, `gesendet`, `fehler`, `ausgeschlossen` |
 | Kartenfähnchen (`fahne`, K-18) | `aktiv`, `faellig`, `inaktiv` |
+
+## Allgemein: Adapter und 503
+
+Ist für einen Dienst ein Adapter gewählt, der noch nicht angebunden ist (z. B. `M365_ADAPTER=graph`,
+`VIES_ADAPTER=vies`, `KI_ADAPTER=ollama`), antwortet jeder betroffene Endpunkt mit
+**503 `{"code": "<dienst>_nicht_konfiguriert", "meldung": "… ist nicht konfiguriert …", "details": {"adapter": "graph"}}`**.
+Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `routing`, `website`.
+
+## KI-Zusammenfassung im Verlauf [K-15]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| POST | `/verlauf/{id}/zusammenfassen` | `firma.bearbeiten`, Eintrag sichtbar (R-02) | 200 `VerlaufAusgabe` + `"entfernt": [{"kategorie", "hinweis", "anzahl"}]`; 403; 404; 422 `kein_text`; 503 `ki_nicht_konfiguriert` |
+
+- Quelle: `text` des Eintrags, bei E-Mail-Einträgen ohne Text der Mailtext (`betreff` + `inhalt_text`), sonst `betreff`.
+- Datenschutz-Filter (K-21) vor und nach dem KI-Adapter; gespeichert wird nur die bereinigte Kurzfassung in
+  `ki_zusammenfassung` (überschreibt eine vorhandene; Änderungsprotokoll T-06).
+- Test-Adapter (deterministisch): Aufzählung mit `• ` je Zeile: erster Satz (max. 200 Zeichen), „Besuch bei X“,
+  „Ansprechpartner Herr Z: Einkaufsleiter“, „Tipp: Firma – …“, „Nächster Kontakt: TT.MM.JJJJ“.
+- **Sprachnotiz (K-21):** Beim Bestätigen eines Text-Entwurfs (Sprachnotiz, `besuch_erfassen`) bekommt der
+  Verlaufseintrag automatisch `ki_zusammenfassung` aus dem (bereinigten) Transkript. Ist der KI-Dienst nicht
+  konfiguriert, wird die Notiz trotzdem gespeichert (`ki_zusammenfassung: null`, nachholbar per Endpunkt oben).
+  Im `ergebnis` des Entwurfs steht bei `notiz` zusätzlich `"ki_zusammenfassung": true|false`.

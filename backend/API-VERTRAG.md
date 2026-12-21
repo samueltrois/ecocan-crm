@@ -764,7 +764,7 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
   `nachricht` ← nachricht/anfrage/message/text. Abweichend per `WEBSITE_FELDZUORDNUNG='{"firmenname": "org", "nachricht": ["msg", "kommentar"]}'`.
   **Keine Doppelten:** gleiche `anfrage_id` (bzw. `id`) oder ohne ID gleiche Daten → derselbe Lead (200).
   Alle aktiven Personen mit `firma.anlegen` bekommen eine Benachrichtigung `website_anfrage` (`bezug_tabelle: lead`).
-  Die Website erhält keine internen Daten zurück. Beispielaufruf siehe `integrationen/beispieldaten/` (Phase 6) bzw. Tests.
+  Die Website erhält keine internen Daten zurück. Beispielaufruf siehe `backend/tests/test_k20_website_leads.py` (Signatur berechnen).
 - **`LeadAusgabe.dubletten_hinweis`** (neu, für alle Leads ohne Firma, nicht bei umgewandelt/verworfen):
   `[{"id"|null, "name", "plz", "ort", "grund": "email_ansprechpartner"|"email_firma"|"email_domain"|"name", "aehnlichkeit": 0.71|null, "sichtbar"}]`.
   Domain nur bei genau einer passenden Firma, nie bei Freemail (gmail.com, gmx.at, aon.at …) oder eigenen Domains.

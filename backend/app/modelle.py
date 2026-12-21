@@ -283,3 +283,50 @@ class Benachrichtigung(Basis):
     schluessel: Mapped[str] = mapped_column(Text, unique=True)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
     gelesen_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ------------------------------------------------------------ Leads, Entwürfe [K-12] [K-21] [T-08]
+
+
+class Lead(Basis):
+    __tablename__ = "lead"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    eingang_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    kanal: Mapped[str] = mapped_column(Text)
+    quelle_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    tippgeber_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    tippgeber_person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    veranstaltung_id: Mapped[int | None] = mapped_column(BigInteger)
+    firmenname: Mapped[str | None] = mapped_column(Text)
+    kontaktname: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    telefon: Mapped[str | None] = mapped_column(Text)
+    nachricht: Mapped[str | None] = mapped_column(Text)
+    rohdaten: Mapped[dict | None] = mapped_column(JSONB)
+    firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(BigInteger)
+    zugewiesen_an: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    status: Mapped[str] = mapped_column(Text, default="neu")
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class ErfassungEntwurf(Basis):
+    __tablename__ = "erfassung_entwurf"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    kanal: Mapped[str] = mapped_column(Text)
+    werkzeug: Mapped[str | None] = mapped_column(Text)
+    eingabe_text: Mapped[str | None] = mapped_column(Text)
+    erkannt_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    zusammenfassung: Mapped[str] = mapped_column(Text)
+    aktionen: Mapped[list] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(Text, default="entwurf")
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    ablauf_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now() + interval '30 minutes'"))
+    bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ausgefuehrt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ergebnis: Mapped[dict | list | None] = mapped_column(JSONB)

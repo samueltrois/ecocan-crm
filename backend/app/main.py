@@ -10,7 +10,21 @@ from fastapi import APIRouter, FastAPI
 
 from app import fehler
 from app.db import engine_schliessen
-from app.routers import auswahl, auth, benutzer, dokumente, firmen, freigaben, heute, konzerne, personen, system, verlauf
+from app.routers import (
+    auswahl,
+    auth,
+    benutzer,
+    dokumente,
+    erfassung,
+    firmen,
+    freigaben,
+    heute,
+    konzerne,
+    leads,
+    personen,
+    system,
+    verlauf,
+)
 from app.start_admin import start_admin_anlegen
 
 API_PREFIX = "/api/v1"
@@ -51,6 +65,8 @@ def app_erzeugen() -> FastAPI:
     api.include_router(verlauf.router)
     api.include_router(heute.router)
     api.include_router(dokumente.router)
+    api.include_router(erfassung.router)
+    api.include_router(leads.router)
     app.include_router(api)
     return app
 

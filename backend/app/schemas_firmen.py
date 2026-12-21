@@ -177,6 +177,7 @@ class FreigabeAusgabe(BaseModel):
     entschieden_von: BenutzerKurz | None
     entschieden_am: datetime | None
     kommentar: str | None
+    entwurf_id: int | None = Field(default=None, description="[K-21] Herkunft: bestätigter Entwurf (Sprachnotiz/MCP)")
 
 
 class FreigabeEntscheidung(BaseModel):
@@ -184,6 +185,11 @@ class FreigabeEntscheidung(BaseModel):
     kommentar: str | None = None
     aehnliche_bestaetigt: bool = Field(
         default=False, description="[K-03] bei Freigabe: Anlage trotz ähnlicher Firmen ausdrücklich bestätigt"
+    )
+    person_id: int | None = Field(
+        default=None,
+        description="[K-21] nur bei person_anlage: vorhandene Person verwenden (z. B. Firmenwechsel), statt eine neue "
+        "anzulegen – vermeidet Doppeleinträge",
     )
 
 

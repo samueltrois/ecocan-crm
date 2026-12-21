@@ -1,4 +1,4 @@
-"""Firmenvorschläge und Freigaben [K-04] [K-02] [K-03].
+"""Firmenvorschläge und Freigaben [K-04] [K-02] [K-03] [K-21].
 
 Wer das Recht firma.anlegen nicht hat (z. B. Verkauf), reicht mit firma.vorschlagen einen
 Vorschlag ein. Er liegt als freigabe (typ firma_anlage) vor, nicht als Firma. Die Freigabe
@@ -18,6 +18,7 @@ from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import firma_anlegen, name_normalisieren, pruefen_fuer_anlage
+from app.personen_dienst import person_aenderung_ausfuehren, person_anlage_ausfuehren
 from app.modelle import Benachrichtigung, Benutzer, Freigabe
 from app.rechte import Angemeldet, recht_erforderlich
 from app.schemas import Fehler
@@ -52,6 +53,7 @@ def freigabe_ausgeben(sitzung: Session, f: Freigabe) -> FreigabeAusgabe:
         entschieden_von=_benutzer_kurz(sitzung, f.entschieden_von),
         entschieden_am=f.entschieden_am,
         kommentar=f.kommentar,
+        entwurf_id=f.entwurf_id,
     )
 
 
@@ -67,6 +69,19 @@ def _benachrichtigen(sitzung: Session, benutzer_id: int, art: str, titel: str, t
             schluessel=schluessel,
         )
     )
+
+
+def entscheider_benachrichtigen(sitzung: Session, f: Freigabe, titel: str, text_: str) -> None:
+    """Alle aktiven Personen mit dem Recht aus erforderliches_recht benachrichtigen [K-04] [K-21]."""
+    entscheider = sitzung.execute(
+        text(
+            "SELECT b.id FROM v_benutzer_recht r JOIN benutzer b ON b.id = r.benutzer_id "
+            "WHERE r.recht_code = :r AND b.aktiv"
+        ),
+        {"r": f.erforderliches_recht},
+    ).scalars()
+    for bid in entscheider:
+        _benachrichtigen(sitzung, bid, "freigabe_offen", titel, text_, f.id, f"freigabe:{f.id}:offen:{bid}")
 
 
 def _sichtbar(angemeldet: Angemeldet):
@@ -125,23 +140,9 @@ def post_firmenvorschlag(
     )
     sitzung.add(f)
     sitzung.flush()
-    entscheider = sitzung.execute(
-        text(
-            "SELECT b.id FROM v_benutzer_recht r JOIN benutzer b ON b.id = r.benutzer_id "
-            "WHERE r.recht_code = :r AND b.aktiv"
-        ),
-        {"r": RECHT_ANLEGEN},
-    ).scalars()
-    for bid in entscheider:
-        _benachrichtigen(
-            sitzung,
-            bid,
-            "freigabe_offen",
-            "Neuer Firmenvorschlag",
-            f"{angemeldet.benutzer.name} schlägt die Firma „{daten['name']}“ vor.",
-            f.id,
-            f"freigabe:{f.id}:offen:{bid}",
-        )
+    entscheider_benachrichtigen(
+        sitzung, f, "Neuer Firmenvorschlag", f"{angemeldet.benutzer.name} schlägt die Firma „{daten['name']}“ vor."
+    )
     sitzung.commit()
     sitzung.refresh(f)
     return freigabe_ausgeben(sitzung, f)
@@ -214,35 +215,45 @@ def post_entscheiden(
     sitzung: Session = Depends(db_sitzung),
 ):
     """[K-04] Beim Freigeben eines Firmenvorschlags wird die Firma angelegt, mit denselben
-    Prüfungen wie POST /firmen. Schlägt eine Prüfung fehl, bleibt die Freigabe offen.
-    Die beantragende Person bekommt eine Benachrichtigung."""
+    Prüfungen wie POST /firmen. [K-21] Beim Freigeben eines Ansprechpartner-Vorschlags
+    (person_anlage) entstehen Person und Beschäftigung (mit `person_id` wird eine vorhandene Person
+    verwendet), bei person_aenderung wird die Beschäftigung geändert. Schlägt eine Prüfung fehl,
+    bleibt die Freigabe offen. Die beantragende Person bekommt eine Benachrichtigung."""
     f = _freigabe_holen(sitzung, angemeldet, freigabe_id, sperren=True)
     if not angemeldet.hat(f.erforderliches_recht):
         raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": f.erforderliches_recht})
     if f.status != "offen":
         raise ApiFehler(409, "freigabe_entschieden", "Diese Freigabe ist nicht mehr offen.", {"status": f.status})
     if eingabe.entscheidung == "freigeben":
-        if f.typ != "firma_anlage":
+        if f.typ == "firma_anlage":
+            try:
+                vorschlag = FirmaNeu.model_validate(f.daten)
+            except ValidationError as e:
+                raise ApiFehler(
+                    422, "vorschlag_ungueltig", "Der Vorschlag ist unvollständig oder ungültig.", {"fehler": e.errors(include_url=False, include_context=False)}
+                ) from e
+            firma = firma_anlegen(sitzung, angemeldet, vorschlag.model_dump(), eingabe.aehnliche_bestaetigt)
+            f.ergebnis_tabelle = "firma"
+            f.ergebnis_id = firma.id
+            titel = "Firmenvorschlag freigegeben"
+        elif f.typ == "person_anlage":
+            f.ergebnis_tabelle, f.ergebnis_id = "beschaeftigung", person_anlage_ausfuehren(sitzung, angemeldet, f, eingabe.person_id)
+            titel = "Ansprechpartner-Vorschlag freigegeben"
+        elif f.typ == "person_aenderung":
+            f.ergebnis_tabelle, f.ergebnis_id = "beschaeftigung", person_aenderung_ausfuehren(sitzung, angemeldet, f)
+            titel = "Änderung des Ansprechpartners freigegeben"
+        else:
             raise ApiFehler(
                 422,
                 "freigabetyp_nicht_unterstuetzt",
                 "Diese Art von Freigabe kann hier noch nicht entschieden werden.",
                 {"typ": f.typ},
             )
-        try:
-            vorschlag = FirmaNeu.model_validate(f.daten)
-        except ValidationError as e:
-            raise ApiFehler(
-                422, "vorschlag_ungueltig", "Der Vorschlag ist unvollständig oder ungültig.", {"fehler": e.errors(include_url=False, include_context=False)}
-            ) from e
-        firma = firma_anlegen(sitzung, angemeldet, vorschlag.model_dump(), eingabe.aehnliche_bestaetigt)
-        f.ergebnis_tabelle = "firma"
-        f.ergebnis_id = firma.id
         f.status = "freigegeben"
-        titel = "Firmenvorschlag freigegeben"
     else:
         f.status = "abgelehnt"
-        titel = "Firmenvorschlag abgelehnt" if f.typ == "firma_anlage" else "Freigabe abgelehnt"
+        titel = {"firma_anlage": "Firmenvorschlag abgelehnt", "person_anlage": "Ansprechpartner-Vorschlag abgelehnt",
+                 "person_aenderung": "Änderung des Ansprechpartners abgelehnt"}.get(f.typ, "Freigabe abgelehnt")
     f.entschieden_von = angemeldet.benutzer.id
     f.entschieden_am = datetime.now(UTC)
     f.kommentar = eingabe.kommentar

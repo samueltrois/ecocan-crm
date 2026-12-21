@@ -706,7 +706,8 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
 {"art": "person"|"firma"|"zentrale", "firma": {"id", "name"}|null, "person": {"id", "name"}|null}
 // AnrufAusgabe
 {"id", "richtung", "rufnummer": "+43…", "benutzer": {"id", "kuerzel", "name"}|null, "beginn", "dauer_sekunden", "angenommen",
- "anlage_ref", "erkannt_firma": {"id", "name"}|null, "erkannt_person": {"id", "name"}|null, "verlauf_ids": [12]}
+ "anlage_ref", "herkunft": "ereignis"|"waehlen"|"testanruf", "erkannt_firma": {"id", "name"}|null, "erkannt_person": {"id", "name"}|null,
+ "verlauf_ids": [12]}
 ```
 
 - **E.164:** `0664 / 123 45 67` → `+436641234567`, `0043 1 …` / `00…` → `+…`, `+43 (0) 1 …` → `+431…`, `43…` (ohne +, ab 10
@@ -715,6 +716,11 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
   Reihenfolge: Person, Firma, dann **Zentrale** (eine Firmennummer ist der Anfang der gewählten Nummer = unbekannte Durchwahl).
   Beim Ereignis werden alle Firmen durchsucht (die Anlage hat keine Rechte), bei `GET /telefon/erkennen` und in
   `AnrufAusgabe` nur sichtbare (R-02).
+- **`herkunft`** (neu mit Migration 0002, Spalte `anruf.herkunft`, immer gesetzt): wie der Anruf entstanden ist –
+  `ereignis` (Meldung der Telefonanlage, auch ohne `anlage_ref`), `waehlen` (`POST /telefon/waehlen`), `testanruf`
+  (`POST /telefon/testanruf`). Meldet die Anlage einen gewählten Anruf später mit derselben `anlage_ref`, bleibt `waehlen`.
+  Quelle der Telefonnotiz: `telefonanlage` bei `ereignis`/`testanruf` und bei `waehlen` mit `anlage_ref` (über die Anlage
+  gewählt), sonst `manuell` (reiner `tel:`-Link).
 - **Nebenstelle** → `benutzer.nebenstelle` (über `PATCH /benutzer/{id}`). Anrufe ohne bekannte Nebenstelle haben `benutzer: null`.
 - **Telefon-Adapter** `TELEFON_ADAPTER`: `test` (merkt sich den Wählauftrag, `anlage_ref` `test-…`), `tel_link` (Oberfläche
   öffnet `tel:`), jeder andere Name = konkrete Anlage, Phase 6 → 503.
@@ -762,7 +768,11 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
   Feldzuordnung Standard (Groß/Klein egal): `firmenname` ← firmenname/firma/unternehmen/company, `kontaktname` ←
   kontaktname/name/ansprechpartner (sonst vorname + nachname), `email` ← email/e-mail/mail, `telefon` ← telefon/tel/phone,
   `nachricht` ← nachricht/anfrage/message/text. Abweichend per `WEBSITE_FELDZUORDNUNG='{"firmenname": "org", "nachricht": ["msg", "kommentar"]}'`.
-  **Keine Doppelten:** gleiche `anfrage_id` (bzw. `id`) oder ohne ID gleiche Daten → derselbe Lead (200).
+  **Keine Doppelten:** gleiche ID (erster nicht leerer Wert aus `anfrage_id`, `id`, `submission_id`, Groß/Klein egal) oder ohne
+  ID gleiche Daten (Reihenfolge der Schlüssel egal) → derselbe Lead (200, `neu: false`), auch bei gleichzeitigen Anfragen.
+  Technisch (Migration 0002): `lead.extern_ref` = `id:<ID>` (ungekürzt) bzw. `sha256:<Hash der Daten als jsonb>`, eindeutig
+  je `kanal`; Anlage per `INSERT … ON CONFLICT DO NOTHING`. Nur die Anfrage, die den Lead wirklich anlegt, erzeugt
+  Benachrichtigungen. `extern_ref` ist intern und nicht Teil von `LeadAusgabe`.
   Alle aktiven Personen mit `firma.anlegen` bekommen eine Benachrichtigung `website_anfrage` (`bezug_tabelle: lead`).
   Die Website erhält keine internen Daten zurück. Beispielaufruf siehe `backend/tests/test_k20_website_leads.py` (Signatur berechnen).
 - **`LeadAusgabe.dubletten_hinweis`** (neu, für alle Leads ohne Firma, nicht bei umgewandelt/verworfen):
@@ -789,7 +799,7 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
 | Methode | Pfad | Recht | Antwort / Fehler |
 |---|---|---|---|
 | GET | `/mailings?status=&seite=&pro_seite=` | `mailing.versenden` | 200 `Seite[MailingAusgabe]` |
-| POST | `/mailings` | `mailing.versenden` | 201 `MailingAusgabe`; 422 `platzhalter_unbekannt` (`details.platzhalter`, `details.erlaubt`), `auswahlwert_unbekannt`, `vorlage_unbekannt`, `inhalt_fehlt` |
+| POST | `/mailings` | `mailing.versenden` | 201 `MailingAusgabe`; 422 `platzhalter_unbekannt` (`details.platzhalter`, `details.erlaubt`), `auswahlwert_unbekannt`, `vorlage_unbekannt`, `inhalt_fehlt`, Validierungsfehler (z. B. `zielgruppe` fehlt) |
 | GET | `/mailings/{id}` | `mailing.versenden` | 200; 404 |
 | PATCH | `/mailings/{id}` | `mailing.versenden` | 200; 409 `mailing_nicht_offen`; 422 |
 | POST | `/mailings/{id}/abbrechen` | `mailing.versenden` | 200 (`status: abgebrochen`); 409 |
@@ -800,12 +810,13 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
 | GET / POST | `/abmelden/{token}` | **ohne Login** | 200 HTML „Abmeldung bestätigt“ (mehrfach aufrufbar); 404 HTML „Link ungültig“ |
 
 ```jsonc
-// MailingNeu (MailingAenderung: dieselben Felder optional, ohne textvorlage_id)
+// MailingNeu: Pflicht sind `name` und `zielgruppe` (ohne `zielgruppe` → 422; `{}` = keine Einschränkung);
+// MailingAenderung: dieselben Felder optional, ohne textvorlage_id
 {"name": "Frühjahr 2027", "textvorlage_id": null, "betreff": "Neuheiten für {{firma.name}}",
  "inhalt": "{{briefanrede}},\n…", "geplant_fuer": null|"2027-03-01T08:00:00+01:00",
  "zielgruppe": {"firmentypen": ["kunde"], "status": ["angebot"], "klassifizierung": ["a", "b"], "plz_beginnt_mit": ["1", "80"],
                 "laender": ["AT"], "betreuer_ids": [3], "firma_ids": [], "funktion_enthaelt": "Einkauf",
-                "nur_hauptkontakt": false, "nur_aktive_firmen": true}}      // alles optional, leer = keine Einschränkung
+                "nur_hauptkontakt": false, "nur_aktive_firmen": true}}      // Feld Pflicht; Inhalt alles optional, leer = keine Einschränkung
 // MailingAusgabe
 {"id", "name", "textvorlage_id", "betreff", "inhalt", "zielgruppe", "status": "entwurf"|"geplant"|"versendet"|"abgebrochen",
  "geplant_fuer", "versendet_am", "erstellt_von": {"id", "kuerzel", "name"}, "erstellt_am", "geaendert_am",
@@ -907,9 +918,22 @@ Unbekannter Typ → 422.
   `email_nachricht_id`; den Text liefert `GET /emails/{id}`. K-15: `POST /verlauf/{id}/zusammenfassen` fasst den Mailtext zusammen.
 - **Schalter `EMAIL_ABLAGE`** (offene Frage K-14): `nur_crm` (Standard) = nur Mails, die zu einer aus dem CRM gesendeten Mail gehören
   (Antwort mit `In-Reply-To`/`References` auf eine Mail mit `herkunft: crm`); `alle` = alle Mails mit bekannten Firmen.
-  (In docs/architektur.md heißt der Schalter `M365_MAIL_UMFANG=crm|alle_bekannten`; maßgeblich ist `EMAIL_ABLAGE`.)
 - `M365_ADAPTER=test|graph`; `test` liefert ein Beispiel-Postfach (oder `M365_TEST_DATEI`, JSON-Liste wie
   `app/integrationen/m365.py` `BEISPIEL_MAILS`). `graph` (OAuth-Anmeldung je Nutzer, Microsoft Graph) folgt in Phase 6 → 503.
+- **Format `M365_TEST_DATEI`** (UTF-8, JSON-Liste, eine Mail je Objekt; Pflicht: `internet_message_id`, `richtung`, `absender`,
+  `gesendet_am`; der Mailtext steht in **`text`**, gespeichert als `email_nachricht.inhalt_text`):
+
+```jsonc
+[{"internet_message_id": "<id-1@beispiel.example>",     // Pflicht, eindeutig (keine Doppelten)
+  "richtung": "eingehend"|"ausgehend",                  // Pflicht, aus Sicht des Postfachs
+  "absender": "Anna Einkauf <einkauf@beispiel.example>",// Pflicht
+  "empfaenger": ["verkauf@ecocan.example"],             // optional, Standard []
+  "betreff": "Anfrage"|null,                            // optional
+  "text": "Mailtext als Klartext"|null,                 // optional: Mailtext
+  "gesendet_am": "2026-12-01T09:15:00+01:00",           // Pflicht, ISO 8601
+  "graph_id": null, "in_reply_to": "<id-0@ecocan.example>"|null, "references": [],  // optional
+  "konto": "verkauf@ecocan.example"|null}]              // optional: nur für dieses Postfach, null = jedes
+```
 
 ## Karte und Touren [K-18]
 

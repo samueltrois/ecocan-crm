@@ -1,0 +1,62 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { ANSICHTEN } from '../ansichten';
+import i18n from '../i18n';
+import { apiAttrappe, appRendern, de, RECHTE_GF, testBenutzer } from './hilfen';
+
+const ALLE_RECHTE = [...RECHTE_GF, 'firma.anlegen', 'import.ausfuehren', 'felder.verwalten'];
+
+describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
+  it('[T-01] alle 21 Ansichten aus Abschnitt 6 sind konfiguriert', () => {
+    expect(ANSICHTEN.map((a) => a.code).sort()).toEqual(
+      [
+        'heute',
+        'firmen',
+        'firmaAnlegen',
+        'firmaDetail',
+        'personDetail',
+        'konzern',
+        'projekte',
+        'projektDetail',
+        'wiedervorlagen',
+        'angebotEditor',
+        'bestellungen',
+        'karte',
+        'leads',
+        'freigaben',
+        'mailings',
+        'auswertungen',
+        'berichte',
+        'veranstaltungen',
+        'verwaltung',
+        'import',
+        'hilfe',
+      ].sort(),
+    );
+  });
+
+  it.each(ANSICHTEN.map((a) => [a.kennungen.map((k) => `[${k}]`).join(' '), a.code, a] as const))(
+    '%s Ansicht %s zeigt Titel, Beschreibung und Phase-4-Hinweis',
+    async (_kennungen, _code, a) => {
+    apiAttrappe({ angemeldet: testBenutzer(ALLE_RECHTE) });
+    const pfad = a.pfad.replace(':id', '7');
+    appRendern(pfad);
+    expect(await screen.findByRole('heading', { level: 1, name: i18n.t(a.titelSchluessel) })).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(a.beschreibungSchluessel))).toBeInTheDocument();
+    expect(screen.getByText(de.allgemein.phase4)).toBeInTheDocument();
+    if (a.pfad.includes(':id')) {
+      expect(screen.getByText(i18n.t('allgemein.kennung', { id: '7' }))).toBeInTheDocument();
+    }
+    },
+  );
+
+  it('Startseite ist „Heute anrufen“ [K-09]', () => {
+    expect(ANSICHTEN.find((a) => a.pfad === '/')?.code).toBe('heute');
+  });
+
+  it('[T-01] unbekannte Adresse zeigt „Seite nicht gefunden“', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(ALLE_RECHTE) });
+    appRendern('/gibt-es-nicht');
+    expect(await screen.findByRole('heading', { name: de.fehler.nichtGefunden.titel })).toBeInTheDocument();
+  });
+});

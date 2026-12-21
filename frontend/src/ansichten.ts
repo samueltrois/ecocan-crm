@@ -1,0 +1,291 @@
+// Zentrale Konfiguration aller Ansichten (architektur.md, Abschnitt 6).
+// Router, Seitenleiste (PC), untere Navigation (Handy) und Rechteprüfung lesen
+// nur diese Liste. [R-01] Die Zuordnung Ansicht -> benötigtes Recht steht
+// ausschließlich hier im Feld `rechte`.
+import {
+  IconBuilding,
+  IconBuildingCommunity,
+  IconBuildingPlus,
+  IconCalendarEvent,
+  IconChartBar,
+  IconChecklist,
+  IconFileInvoice,
+  IconFileReport,
+  IconFileUpload,
+  IconHelp,
+  IconInbox,
+  IconMail,
+  IconMap2,
+  IconPhoneCall,
+  IconSettings,
+  IconShieldCheck,
+  IconShoppingCart,
+  IconTimeline,
+  IconUser,
+  type Icon,
+} from '@tabler/icons-react';
+
+/**
+ * Wo die Ansicht in der Navigation erscheint.
+ * - `haupt`: am Handy in der unteren Leiste, am PC in der Seitenleiste
+ * - `mehr`: am Handy unter „Mehr“, am PC in der Seitenleiste
+ * - `keine`: nur über einen Link erreichbar (Detailseiten mit :id)
+ */
+export type NavPlatz = 'haupt' | 'mehr' | 'keine';
+
+export interface Ansicht {
+  /** eindeutiger Name, zugleich Teil der Testkennung */
+  code: string;
+  /** Route; Detailseiten mit :id */
+  pfad: string;
+  /** i18n-Schlüssel (T-04), immer vollständig ausgeschrieben */
+  titelSchluessel: string;
+  kurzSchluessel: string;
+  beschreibungSchluessel: string;
+  /** [R-01] mindestens eines dieser Rechte nötig; leer = jede angemeldete Person */
+  rechte: readonly string[];
+  nav: NavPlatz;
+  icon: Icon;
+  /** Anforderungen, die diese Ansicht abdeckt (architektur.md, Abschnitt 6) */
+  kennungen: readonly string[];
+}
+
+/** z. B. bereich('A', 1, 3) -> ['A-01', 'A-02', 'A-03'] */
+function bereich(block: string, von: number, bis: number): string[] {
+  return Array.from({ length: bis - von + 1 }, (_, i) => `${block}-${String(von + i).padStart(2, '0')}`);
+}
+
+export const ANSICHTEN: readonly Ansicht[] = [
+  {
+    code: 'heute',
+    pfad: '/',
+    titelSchluessel: 'ansichten.heute.titel',
+    kurzSchluessel: 'ansichten.heute.kurz',
+    beschreibungSchluessel: 'ansichten.heute.beschreibung',
+    rechte: [],
+    nav: 'haupt',
+    icon: IconPhoneCall,
+    kennungen: ['K-09', 'K-08', 'K-17'],
+  },
+  {
+    code: 'firmen',
+    pfad: '/firmen',
+    titelSchluessel: 'ansichten.firmen.titel',
+    kurzSchluessel: 'ansichten.firmen.kurz',
+    beschreibungSchluessel: 'ansichten.firmen.beschreibung',
+    rechte: [],
+    nav: 'haupt',
+    icon: IconBuilding,
+    kennungen: ['K-01', 'K-08', 'K-11', 'K-12', 'R-02'],
+  },
+  {
+    code: 'firmaAnlegen',
+    pfad: '/firmen/neu',
+    titelSchluessel: 'ansichten.firmaAnlegen.titel',
+    kurzSchluessel: 'ansichten.firmaAnlegen.kurz',
+    beschreibungSchluessel: 'ansichten.firmaAnlegen.beschreibung',
+    // Ohne firma.anlegen wird dort ein Vorschlag eingereicht (K-04), daher offen für alle.
+    rechte: [],
+    nav: 'mehr',
+    icon: IconBuildingPlus,
+    kennungen: ['K-02', 'K-03', 'K-04', 'K-16'],
+  },
+  {
+    code: 'firmaDetail',
+    pfad: '/firmen/:id',
+    titelSchluessel: 'ansichten.firmaDetail.titel',
+    kurzSchluessel: 'ansichten.firmaDetail.kurz',
+    beschreibungSchluessel: 'ansichten.firmaDetail.beschreibung',
+    rechte: [],
+    nav: 'keine',
+    icon: IconBuilding,
+    kennungen: ['K-01', 'K-05', 'K-06', 'K-07', 'K-08', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-17', 'P-02', 'P-14'],
+  },
+  {
+    code: 'personDetail',
+    pfad: '/personen/:id',
+    titelSchluessel: 'ansichten.personDetail.titel',
+    kurzSchluessel: 'ansichten.personDetail.kurz',
+    beschreibungSchluessel: 'ansichten.personDetail.beschreibung',
+    rechte: [],
+    nav: 'keine',
+    icon: IconUser,
+    kennungen: ['K-05', 'K-07', 'K-19', 'T-06'],
+  },
+  {
+    code: 'konzern',
+    pfad: '/konzerne/:id',
+    titelSchluessel: 'ansichten.konzern.titel',
+    kurzSchluessel: 'ansichten.konzern.kurz',
+    beschreibungSchluessel: 'ansichten.konzern.beschreibung',
+    rechte: [],
+    nav: 'keine',
+    icon: IconBuildingCommunity,
+    kennungen: ['K-06', 'W-02'],
+  },
+  {
+    code: 'projekte',
+    pfad: '/projekte',
+    titelSchluessel: 'ansichten.projekte.titel',
+    kurzSchluessel: 'ansichten.projekte.kurz',
+    beschreibungSchluessel: 'ansichten.projekte.beschreibung',
+    rechte: [],
+    nav: 'haupt',
+    icon: IconTimeline,
+    kennungen: ['P-03', 'W-03'],
+  },
+  {
+    code: 'projektDetail',
+    pfad: '/projekte/:id',
+    titelSchluessel: 'ansichten.projektDetail.titel',
+    kurzSchluessel: 'ansichten.projektDetail.kurz',
+    beschreibungSchluessel: 'ansichten.projektDetail.beschreibung',
+    rechte: [],
+    nav: 'keine',
+    icon: IconTimeline,
+    kennungen: bereich('P', 1, 19),
+  },
+  {
+    code: 'wiedervorlagen',
+    pfad: '/wiedervorlagen',
+    titelSchluessel: 'ansichten.wiedervorlagen.titel',
+    kurzSchluessel: 'ansichten.wiedervorlagen.kurz',
+    beschreibungSchluessel: 'ansichten.wiedervorlagen.beschreibung',
+    rechte: [],
+    nav: 'haupt',
+    icon: IconChecklist,
+    kennungen: ['P-08', 'P-14', 'P-15'],
+  },
+  {
+    code: 'angebotEditor',
+    pfad: '/angebote/:id',
+    titelSchluessel: 'ansichten.angebotEditor.titel',
+    kurzSchluessel: 'ansichten.angebotEditor.kurz',
+    beschreibungSchluessel: 'ansichten.angebotEditor.beschreibung',
+    rechte: [],
+    nav: 'keine',
+    icon: IconFileInvoice,
+    kennungen: bereich('A', 1, 8),
+  },
+  {
+    code: 'bestellungen',
+    pfad: '/bestellungen',
+    titelSchluessel: 'ansichten.bestellungen.titel',
+    kurzSchluessel: 'ansichten.bestellungen.kurz',
+    beschreibungSchluessel: 'ansichten.bestellungen.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconShoppingCart,
+    kennungen: ['B-01', 'B-02', 'B-03'],
+  },
+  {
+    code: 'karte',
+    pfad: '/karte',
+    titelSchluessel: 'ansichten.karte.titel',
+    kurzSchluessel: 'ansichten.karte.kurz',
+    beschreibungSchluessel: 'ansichten.karte.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconMap2,
+    kennungen: ['K-18'],
+  },
+  {
+    code: 'leads',
+    pfad: '/leads',
+    titelSchluessel: 'ansichten.leads.titel',
+    kurzSchluessel: 'ansichten.leads.kurz',
+    beschreibungSchluessel: 'ansichten.leads.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconInbox,
+    kennungen: ['K-20', 'K-21', 'K-12'],
+  },
+  {
+    code: 'freigaben',
+    pfad: '/freigaben',
+    titelSchluessel: 'ansichten.freigaben.titel',
+    kurzSchluessel: 'ansichten.freigaben.kurz',
+    beschreibungSchluessel: 'ansichten.freigaben.beschreibung',
+    rechte: ['firma.anlegen', 'angebot.marge_freigeben', 'person.freigeben'],
+    nav: 'mehr',
+    icon: IconShieldCheck,
+    kennungen: ['K-04', 'K-21', 'A-03', 'A-06'],
+  },
+  {
+    code: 'mailings',
+    pfad: '/mailings',
+    titelSchluessel: 'ansichten.mailings.titel',
+    kurzSchluessel: 'ansichten.mailings.kurz',
+    beschreibungSchluessel: 'ansichten.mailings.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconMail,
+    kennungen: ['K-19'],
+  },
+  {
+    code: 'auswertungen',
+    pfad: '/auswertungen',
+    titelSchluessel: 'ansichten.auswertungen.titel',
+    kurzSchluessel: 'ansichten.auswertungen.kurz',
+    beschreibungSchluessel: 'ansichten.auswertungen.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconChartBar,
+    kennungen: ['W-01', 'W-02', 'W-03', 'W-04', 'P-09', 'P-16'],
+  },
+  {
+    code: 'berichte',
+    pfad: '/berichte',
+    titelSchluessel: 'ansichten.berichte.titel',
+    kurzSchluessel: 'ansichten.berichte.kurz',
+    beschreibungSchluessel: 'ansichten.berichte.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconFileReport,
+    kennungen: ['W-05'],
+  },
+  {
+    code: 'veranstaltungen',
+    pfad: '/veranstaltungen',
+    titelSchluessel: 'ansichten.veranstaltungen.titel',
+    kurzSchluessel: 'ansichten.veranstaltungen.kurz',
+    beschreibungSchluessel: 'ansichten.veranstaltungen.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconCalendarEvent,
+    kennungen: ['Z-04'],
+  },
+  {
+    code: 'verwaltung',
+    pfad: '/verwaltung',
+    titelSchluessel: 'ansichten.verwaltung.titel',
+    kurzSchluessel: 'ansichten.verwaltung.kurz',
+    beschreibungSchluessel: 'ansichten.verwaltung.beschreibung',
+    rechte: ['benutzer.verwalten'],
+    nav: 'mehr',
+    icon: IconSettings,
+    kennungen: ['R-01', 'R-02', 'R-03', 'A-01', 'A-02', 'A-07', 'T-06'],
+  },
+  {
+    code: 'import',
+    pfad: '/import',
+    titelSchluessel: 'ansichten.import.titel',
+    kurzSchluessel: 'ansichten.import.kurz',
+    beschreibungSchluessel: 'ansichten.import.beschreibung',
+    rechte: ['import.ausfuehren'],
+    nav: 'mehr',
+    icon: IconFileUpload,
+    kennungen: ['Z-01', 'Z-02'],
+  },
+  {
+    code: 'hilfe',
+    pfad: '/hilfe',
+    titelSchluessel: 'ansichten.hilfe.titel',
+    kurzSchluessel: 'ansichten.hilfe.kurz',
+    beschreibungSchluessel: 'ansichten.hilfe.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconHelp,
+    kennungen: ['Z-03'],
+  },
+];

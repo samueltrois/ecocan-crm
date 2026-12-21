@@ -1,0 +1,164 @@
+{
+  "sprache": {
+    "name": "Deutsch",
+    "auswahl": "Sprache"
+  },
+  "app": {
+    "name": "EcoCan CRM",
+    "kurzname": "EcoCan CRM",
+    "beschreibung": "Kunden, Projekte, Angebote und Bestellungen von EcoCan an einem Ort."
+  },
+  "allgemein": {
+    "laden": "Wird geladen …",
+    "phase4": "Diese Ansicht wird in Phase 4 gebaut.",
+    "schliessen": "Schließen",
+    "kennung": "Kennung: {{id}}",
+    "anforderungen": "Anforderungen: {{kennungen}}"
+  },
+  "anmeldung": {
+    "titel": "Anmelden",
+    "untertitel": "Bitte mit Ihrem Benutzernamen und Passwort anmelden.",
+    "login": "Benutzername oder E-Mail",
+    "passwort": "Passwort",
+    "absenden": "Anmelden",
+    "fehler": {
+      "ungueltig": "Benutzername oder Passwort ist falsch.",
+      "pflicht": "Bitte Benutzername und Passwort eingeben.",
+      "allgemein": "Die Anmeldung ist gerade nicht möglich. Bitte später erneut versuchen."
+    }
+  },
+  "benutzer": {
+    "menue": "Benutzermenü",
+    "abmelden": "Abmelden",
+    "rolle": "Rolle: {{rolle}}"
+  },
+  "navigation": {
+    "haupt": "Hauptnavigation",
+    "mehr": "Mehr",
+    "menueOeffnen": "Menü öffnen"
+  },
+  "sprachnotiz": {
+    "knopf": "Sprachnotiz",
+    "titel": "Sprachnotiz",
+    "text": "Hier sprechen oder diktieren Sie nach einem Besuch. Das CRM erkennt die Firma, fasst zusammen und speichert erst nach Ihrer Bestätigung.",
+    "phase4": "Die Sprachnotiz kommt in Phase 4."
+  },
+  "fehler": {
+    "keineBerechtigung": {
+      "titel": "Keine Berechtigung",
+      "text": "Für diese Ansicht fehlt Ihnen das nötige Recht. Bitte wenden Sie sich an die Geschäftsführung."
+    },
+    "nichtGefunden": {
+      "titel": "Seite nicht gefunden",
+      "text": "Diese Adresse gibt es nicht."
+    },
+    "zurStartseite": "Zur Startseite"
+  },
+  "ansichten": {
+    "heute": {
+      "titel": "Heute anrufen",
+      "kurz": "Heute",
+      "beschreibung": "Fällige Firmen, sortiert nach Status (Angebote zuerst), dann nach Datum. Mit Klick zum Wählen und „nächster Kontakt“ direkt setzen."
+    },
+    "firmen": {
+      "titel": "Firmen",
+      "kurz": "Firmen",
+      "beschreibung": "Firmenliste mit Suche und Filtern nach Typ, Status, A/B/C, Lead-Quelle, Konzern und Betreuer."
+    },
+    "firmaAnlegen": {
+      "titel": "Firma anlegen",
+      "kurz": "Firma anlegen",
+      "beschreibung": "Neue Firma mit Vorschlägen ähnlicher Firmen beim Tippen, Dublettenprüfung und Übernahme aus dem Internet. Ohne Recht wird ein Vorschlag eingereicht."
+    },
+    "firmaDetail": {
+      "titel": "Firma",
+      "kurz": "Firma",
+      "beschreibung": "Stammdaten, Status und nächster Kontakt, Ansprechpartner, Verlauf, Projekte mit Rolle, Angebote, Bestellungen, Aufgaben und Dokumente."
+    },
+    "personDetail": {
+      "titel": "Person",
+      "kurz": "Person",
+      "beschreibung": "Beschäftigungen (aktuell und früher), Firmenwechsel, Werbeeinwilligung, DSGVO-Auskunft und Löschung."
+    },
+    "konzern": {
+      "titel": "Konzern",
+      "kurz": "Konzern",
+      "beschreibung": "Gesellschaften des Konzerns und Konzernumsatz."
+    },
+    "projekte": {
+      "titel": "Projekte und Pipeline",
+      "kurz": "Projekte",
+      "beschreibung": "Projektliste und Pipeline nach Phase, mit Filter nach Verkäufer."
+    },
+    "projektDetail": {
+      "titel": "Projekt",
+      "kurz": "Projekt",
+      "beschreibung": "Beteiligte mit Rollen, Phase, Vertriebsweg, Forecast, Wiedervorlage, Provisionen, Nachkalkulation, Ausschreibung, Förderungen, Dokumente, Aufgaben und Reklamationen."
+    },
+    "wiedervorlagen": {
+      "titel": "Meine Wiedervorlagen und Aufgaben",
+      "kurz": "Aufgaben",
+      "beschreibung": "Tägliche Liste der Wiedervorlagen, Aufgaben und Termine."
+    },
+    "angebotEditor": {
+      "titel": "Angebot",
+      "kurz": "Angebot",
+      "beschreibung": "Positionen, Aufschlagsfaktor, ähnliche frühere Positionen mit Preis, Marge und Mindestmarge, Duplizieren, Export für Lexware und Versand."
+    },
+    "bestellungen": {
+      "titel": "Bestellliste",
+      "kurz": "Bestellungen",
+      "beschreibung": "Bestellungen mit Nummer, Kunde, Lieferant, Konditionen, Datum, EK, VK und Verkäufer. Filter nach Geschäftsjahr mit Vorjahresvergleich."
+    },
+    "karte": {
+      "titel": "Karte und Tour",
+      "kurz": "Karte",
+      "beschreibung": "Karte mit Fähnchen je Kunde (aktiv, Besuch fällig, inaktiv), Tour zusammenstellen und Routenvorschlag."
+    },
+    "leads": {
+      "titel": "Leads-Eingang",
+      "kurz": "Leads",
+      "beschreibung": "Website-Anfragen, Kundentipps und Messe-Kontakte zuordnen oder umwandeln."
+    },
+    "freigaben": {
+      "titel": "Freigaben",
+      "kurz": "Freigaben",
+      "beschreibung": "Offene Freigaben für Firmen, Ansprechpartner, Margen und KI-Angebote."
+    },
+    "mailings": {
+      "titel": "Mailings",
+      "kurz": "Mailings",
+      "beschreibung": "Zielgruppe filtern, Vorschau ansehen und Serien-E-Mails senden."
+    },
+    "auswertungen": {
+      "titel": "Auswertungen",
+      "kurz": "Auswertungen",
+      "beschreibung": "Ist-Soll, Umsatz und Marge, Forecast, Pipeline-Ampel, Lead-Quellen, Verlustgründe und Referenzliste."
+    },
+    "berichte": {
+      "titel": "Berichte",
+      "kurz": "Berichte",
+      "beschreibung": "Monatsberichte für Geschäftsführung und Verkaufsleitung."
+    },
+    "veranstaltungen": {
+      "titel": "Veranstaltungen",
+      "kurz": "Veranstaltungen",
+      "beschreibung": "Messen und Veranstaltungen mit Teilnehmern."
+    },
+    "verwaltung": {
+      "titel": "Verwaltung",
+      "kurz": "Verwaltung",
+      "beschreibung": "Benutzer und Rechte, Auswahllisten, eigene Felder, Einstellungen, Faktoren, Soll-Werte, Exportprofile, Textvorlagen, Löschfristen und Protokoll."
+    },
+    "import": {
+      "titel": "Import und Prüfliste",
+      "kurz": "Import",
+      "beschreibung": "Excel-Listen importieren und unsichere Dubletten auf der Prüfliste entscheiden. Zusammengelegt wird nur per Klick."
+    },
+    "hilfe": {
+      "titel": "Hilfe",
+      "kurz": "Hilfe",
+      "beschreibung": "Handbuch zum EcoCan CRM."
+    }
+  }
+}

@@ -750,3 +750,36 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
   (musterhallen.example, ATU99000002), „Probe Elektrotechnik e.U.“ (ATU99000004), „Testwerk Licht AG“ (DE999000003).
   Suche nach Wort im Namen oder nach Domain. VIES-Test: diese UIDs gültig, jede andere UID `gueltig: false`.
 - Variablen: `RECHERCHE_ADAPTER=test|web`, `VIES_ADAPTER=test|vies`, `VIES_URL` (Phase 6).
+
+## Website-Anfragen und Lead-Umwandlung [K-20] [K-12]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| POST | `/integrationen/website/anfrage` (JSON-Objekt) | **ohne Login**, Kopf `X-Signatur: sha256=<hex>` = HMAC-SHA256(`WEBSITE_SECRET`, unveränderter Körper) | 201 `{"lead_id", "neu": true, "status": "angenommen"}`; 200 gleiche Anfrage schon da (`neu: false`); 401 `signatur_ungueltig`; 422 `anfrage_ungueltig` / `inhalt_fehlt`; 503 `website_nicht_konfiguriert` |
+| POST | `/leads/{id}/umwandeln` | `firma.bearbeiten` (+ für neue Firma `firma.anlegen` oder `firma.vorschlagen`) | 200 `UmwandlungAntwort`; 403; 404; 409 `lead_umgewandelt`, `lead_verworfen`, `freigabe_offen`, `dublette_*` (K-02), `aehnliche_firmen` (K-03); 422 `umwandlung_ungueltig` |
+
+- **Website:** Lead mit `kanal: website`, `quelle: website`, `status: neu`, `erstellt_von: null`, Original in `rohdaten`.
+  Feldzuordnung Standard (Groß/Klein egal): `firmenname` ← firmenname/firma/unternehmen/company, `kontaktname` ←
+  kontaktname/name/ansprechpartner (sonst vorname + nachname), `email` ← email/e-mail/mail, `telefon` ← telefon/tel/phone,
+  `nachricht` ← nachricht/anfrage/message/text. Abweichend per `WEBSITE_FELDZUORDNUNG='{"firmenname": "org", "nachricht": ["msg", "kommentar"]}'`.
+  **Keine Doppelten:** gleiche `anfrage_id` (bzw. `id`) oder ohne ID gleiche Daten → derselbe Lead (200).
+  Alle aktiven Personen mit `firma.anlegen` bekommen eine Benachrichtigung `website_anfrage` (`bezug_tabelle: lead`).
+  Die Website erhält keine internen Daten zurück. Beispielaufruf siehe `integrationen/beispieldaten/` (Phase 6) bzw. Tests.
+- **`LeadAusgabe.dubletten_hinweis`** (neu, für alle Leads ohne Firma, nicht bei umgewandelt/verworfen):
+  `[{"id"|null, "name", "plz", "ort", "grund": "email_ansprechpartner"|"email_firma"|"email_domain"|"name", "aehnlichkeit": 0.71|null, "sichtbar"}]`.
+  Domain nur bei genau einer passenden Firma, nie bei Freemail (gmail.com, gmx.at, aon.at …) oder eigenen Domains.
+  Nicht sichtbare Firmen (R-02) mit `id: null`.
+
+```jsonc
+// LeadUmwandlung – genau eines von firma_id / firma
+{"firma_id": 5|null, "firma": FirmaNeu|null, "notiz_uebernehmen": true}
+// UmwandlungAntwort
+{"lead": LeadAusgabe, "ergebnis": "umgewandelt"|"freigabe_beantragt", "firma": {"id", "name"}|null, "freigabe_id": 9|null, "verlauf_id": 12|null}
+```
+
+- Bestehende Firma: Lead `umgewandelt`, `firma` gesetzt; mit `notiz_uebernehmen` Verlaufseintrag Art `notiz` bei der Firma
+  (Betreff „Website-Anfrage“ bzw. „Lead (Quelle)“, Text = Nachricht + Kontakt, `quelle` website/mcp/sprachnotiz/manuell, Zeitpunkt = Eingang).
+- Neue Firma mit `firma.anlegen`: sofort angelegt (K-02/K-03 wie `POST /firmen`, Lead-Quelle und Tippgeber werden übernommen).
+- Neue Firma ohne `firma.anlegen`: **Freigabe `firma_anlage`** mit `bezug_tabelle: "lead"`, `bezug_id` (K-04); Lead → `in_bearbeitung`.
+  Freigeben legt die Firma an und wandelt den Lead automatisch um (inkl. Verlaufseintrag); Ablehnen setzt den Lead wieder auf `neu`.
+- `projekt_id` bleibt leer, bis es Projekte gibt (Block P).

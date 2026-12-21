@@ -8,6 +8,7 @@ Leads, deren Firma oder Tippgeber-Firma die Person sehen darf.
 """
 
 from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
@@ -16,13 +17,15 @@ from app.auswahl import wert_id
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
 from app.fehler import ApiFehler
-from app.modelle import Benutzer, Firma, Lead, Person
+from app.modelle import Auswahlwert, Benutzer, Firma, Freigabe, Lead, Person, Verlaufseintrag
 from app.rechte import Angemeldet, recht_erforderlich
 from app.schemas import Fehler
 from app.schemas_erfassung import LeadAenderung, LeadAusgabe, LeadNeu
-from app.schemas_firmen import Seite, WertKurz
+from app.schemas_firmen import FirmaNeu, Seite, WertKurz
 from app.schemas_personen import FirmaKurz, PersonKurz
-from app.sichtbarkeit import firma_holen, firma_sichtbar, person_holen, sieht_alle
+from app.email_zuordnung import zuordnen
+from app.firmen_dienst import aehnliche_firmen
+from app.sichtbarkeit import firma_holen, firma_ist_sichtbar, firma_sichtbar, person_holen, sieht_alle
 
 router = APIRouter(tags=["Leads"])
 FEHLER = {401: {"model": Fehler, "description": "nicht angemeldet"}}
@@ -42,9 +45,32 @@ def lead_sichtbar(angemeldet: Angemeldet):
     )
 
 
-def lead_ausgeben(sitzung: Session, lead: Lead) -> LeadAusgabe:
-    from app.modelle import Auswahlwert
+def dubletten_hinweis(sitzung: Session, angemeldet: Angemeldet | None, lead: Lead) -> list[dict]:
+    """[K-20] [K-03] Gibt es die Firma schon? Über E-Mail (Ansprechpartner, Firma, Domain) und den
+    Firmennamen (Ähnlichkeit wie K-03). Nicht sichtbare Firmen (R-02) nur mit Name, PLZ, Ort."""
+    if lead.firma_id is not None or lead.status in ("umgewandelt", "verworfen"):
+        return []
+    hinweise: dict[int | str, dict] = {}
+    for z in zuordnen(sitzung, lead.email):
+        f = sitzung.get(Firma, z.firma_id)
+        sichtbar = angemeldet is None or firma_ist_sichtbar(sitzung, angemeldet, f.id)
+        hinweise[f.id] = {
+            "id": f.id if sichtbar else None, "name": f.name, "plz": f.plz, "ort": f.ort,
+            "grund": f"email_{z.grund}",
+            "aehnlichkeit": None, "sichtbar": sichtbar,
+        }
+    if lead.firmenname and angemeldet is not None:
+        _, treffer = aehnliche_firmen(sitzung, angemeldet, lead.firmenname)
+        for t in treffer:
+            schluessel = t["id"] if t["id"] is not None else f"{t['name']}|{t['plz']}"
+            if t["id"] is not None and t["id"] in hinweise:
+                hinweise[t["id"]]["aehnlichkeit"] = t["aehnlichkeit"]
+                continue
+            hinweise.setdefault(schluessel, {**{k: t[k] for k in ("id", "name", "plz", "ort", "aehnlichkeit", "sichtbar")}, "grund": "name"})
+    return list(hinweise.values())
 
+
+def lead_ausgeben(sitzung: Session, lead: Lead, angemeldet: Angemeldet | None = None) -> LeadAusgabe:
     quelle = sitzung.get(Auswahlwert, lead.quelle_id)
 
     def firma(fid):
@@ -71,6 +97,7 @@ def lead_ausgeben(sitzung: Session, lead: Lead) -> LeadAusgabe:
         erstellt_von=benutzer_kurz(sitzung, lead.erstellt_von),
         erstellt_am=lead.erstellt_am,
         geaendert_am=lead.geaendert_am,
+        dubletten_hinweis=dubletten_hinweis(sitzung, angemeldet, lead) if angemeldet is not None else [],
     )
 
 
@@ -118,7 +145,7 @@ def get_leads(
         q = q.where(Lead.tippgeber_firma_id == tippgeber_firma_id)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     leads = sitzung.scalars(q.order_by(Lead.eingang_am.desc(), Lead.id.desc()).offset((seite - 1) * pro_seite).limit(pro_seite)).all()
-    return Seite[LeadAusgabe](eintraege=[lead_ausgeben(sitzung, x) for x in leads], gesamt=gesamt, seite=seite, pro_seite=pro_seite)
+    return Seite[LeadAusgabe](eintraege=[lead_ausgeben(sitzung, x, angemeldet) for x in leads], gesamt=gesamt, seite=seite, pro_seite=pro_seite)
 
 
 @router.post(
@@ -147,13 +174,13 @@ def post_lead(eingabe: LeadNeu, angemeldet: Angemeldet = Depends(anlegen), sitzu
     sitzung.add(lead)
     sitzung.commit()
     sitzung.refresh(lead)
-    return lead_ausgeben(sitzung, lead)
+    return lead_ausgeben(sitzung, lead, angemeldet)
 
 
 @router.get("/leads/{lead_id}", response_model=LeadAusgabe, summary="Ein Lead", responses={**FEHLER, 404: {"model": Fehler}})
 def get_lead(lead_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
     """[K-12] [K-21]"""
-    return lead_ausgeben(sitzung, _holen(sitzung, angemeldet, lead_id))
+    return lead_ausgeben(sitzung, _holen(sitzung, angemeldet, lead_id), angemeldet)
 
 
 @router.patch(
@@ -165,7 +192,7 @@ def get_lead(lead_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutze
 def patch_lead(
     lead_id: int, eingabe: LeadAenderung, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)
 ):
-    """[K-12] [K-21] Teiländerung. `umgewandelt` setzt nur die Umwandlung (folgt mit Block K/P)."""
+    """[K-12] [K-21] Teiländerung. `umgewandelt` setzt nur POST /leads/{id}/umwandeln."""
     lead = _holen(sitzung, angemeldet, lead_id)
     if lead.status == "umgewandelt":
         raise ApiFehler(409, "lead_umgewandelt", "Ein umgewandelter Lead kann nicht mehr geändert werden.")
@@ -187,4 +214,128 @@ def patch_lead(
         raise ApiFehler(422, "inhalt_fehlt", "Bitte mindestens Firmenname, Kontakt oder Nachricht angeben.", {"feld": "firmenname"})
     sitzung.commit()
     sitzung.refresh(lead)
-    return lead_ausgeben(sitzung, lead)
+    return lead_ausgeben(sitzung, lead, angemeldet)
+
+
+# ---------------------------------------------------------------- Umwandlung [K-20] [K-02] [K-03] [K-04]
+
+QUELLE_JE_KANAL = {"website": "website", "mcp": "mcp", "sprachnotiz": "sprachnotiz", "manuell": "manuell", "veranstaltung": "manuell"}
+
+
+class LeadUmwandlung(BaseModel):
+    """Genau eines von `firma_id` (bestehende Firma) oder `firma` (neue Firma)."""
+
+    model_config = ConfigDict(extra="forbid")
+    firma_id: int | None = Field(default=None, description="bestehende Firma zuordnen (z. B. aus dubletten_hinweis)")
+    firma: FirmaNeu | None = Field(default=None, description="neue Firma: mit firma.anlegen sofort, sonst als Vorschlag (K-04)")
+    notiz_uebernehmen: bool = Field(default=True, description="Anfrage als Verlaufseintrag bei der Firma ablegen")
+
+
+class UmwandlungAntwort(BaseModel):
+    lead: LeadAusgabe
+    ergebnis: str = Field(description="umgewandelt | freigabe_beantragt")
+    firma: FirmaKurz | None
+    freigabe_id: int | None
+    verlauf_id: int | None
+
+
+def lead_abschliessen(sitzung: Session, lead: Lead, firma: Firma, erfasst_von: int | None, notiz: bool = True) -> int | None:
+    """[K-20] Lead der Firma zuordnen, Status umgewandelt, Anfrage als Verlaufseintrag (Art notiz) ablegen."""
+    lead.firma_id = firma.id
+    lead.status = "umgewandelt"
+    teile = [lead.nachricht]
+    kontakt = ", ".join(x for x in (lead.kontaktname, lead.email, lead.telefon) if x)
+    if kontakt:
+        teile.append(f"Kontakt: {kontakt}")
+    text_ = "\n".join(t for t in teile if t)
+    verlauf_id = None
+    if notiz and text_:
+        quelle = sitzung.get(Auswahlwert, lead.quelle_id)
+        v = Verlaufseintrag(
+            firma_id=firma.id,
+            art_id=wert_id(sitzung, "verlaufsart", "notiz", "art"),
+            zeitpunkt=lead.eingang_am,
+            betreff=f"Lead ({quelle.bezeichnung})" if lead.kanal != "website" else "Website-Anfrage",
+            text=text_,
+            quelle=QUELLE_JE_KANAL.get(lead.kanal, "manuell"),
+            erfasst_von=erfasst_von,
+        )
+        sitzung.add(v)
+        sitzung.flush()
+        verlauf_id = v.id
+    sitzung.flush()
+    return verlauf_id
+
+
+@router.post(
+    "/leads/{lead_id}/umwandeln",
+    response_model=UmwandlungAntwort,
+    summary="Lead umwandeln (Firma zuordnen oder neu anlegen bzw. vorschlagen)",
+    responses={
+        **FEHLER,
+        403: {"model": Fehler, "description": "firma.bearbeiten fehlt; für neue Firma firma.anlegen oder firma.vorschlagen"},
+        404: {"model": Fehler},
+        409: {"model": Fehler, "description": "lead_umgewandelt, lead_verworfen, freigabe_offen, dublette_* (K-02), aehnliche_firmen (K-03), vorschlag_vorhanden"},
+        422: {"model": Fehler, "description": "umwandlung_ungueltig"},
+    },
+)
+def post_umwandeln(
+    lead_id: int, eingabe: LeadUmwandlung, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)
+):
+    """[K-20] [K-12] Bestehende Firma (`firma_id`): Lead wird zugeordnet und umgewandelt. Neue Firma (`firma`):
+    K-02 (harte Sperre) und K-03 (Bestätigung bei ähnlichen Firmen) wie bei POST /firmen. Mit Recht
+    firma.anlegen wird sie sofort angelegt; sonst entsteht ein Firmenvorschlag (Freigabe K-04, Bezug = Lead),
+    der Lead steht auf `in_bearbeitung` und wird bei der Freigabe automatisch umgewandelt (bei Ablehnung
+    wieder `neu`). Lead-Quelle und Tippgeber gehen auf die neue Firma über."""
+    from app.firmen_dienst import firma_anlegen, pruefen_fuer_anlage
+    from app.routers.freigaben import entscheider_benachrichtigen
+
+    lead = _holen(sitzung, angemeldet, lead_id)
+    if lead.status == "umgewandelt":
+        raise ApiFehler(409, "lead_umgewandelt", "Dieser Lead ist bereits umgewandelt.", {"firma_id": lead.firma_id})
+    if lead.status == "verworfen":
+        raise ApiFehler(409, "lead_verworfen", "Ein verworfener Lead kann nicht umgewandelt werden.")
+    if (eingabe.firma_id is None) == (eingabe.firma is None):
+        raise ApiFehler(422, "umwandlung_ungueltig", "Bitte entweder eine bestehende Firma oder die Daten einer neuen Firma angeben.", {"feld": "firma_id"})
+    offen = sitzung.scalars(
+        select(Freigabe).where(Freigabe.bezug_tabelle == "lead", Freigabe.bezug_id == lead.id, Freigabe.status == "offen")
+    ).first()
+    if offen is not None:
+        raise ApiFehler(409, "freigabe_offen", "Für diesen Lead liegt bereits ein offener Firmenvorschlag vor.", {"freigabe_id": offen.id})
+    if eingabe.firma_id is not None:
+        firma = firma_holen(sitzung, angemeldet, eingabe.firma_id)
+        verlauf_id = lead_abschliessen(sitzung, lead, firma, angemeldet.benutzer.id, eingabe.notiz_uebernehmen)
+        sitzung.commit()
+        sitzung.refresh(lead)
+        return UmwandlungAntwort(lead=lead_ausgeben(sitzung, lead, angemeldet), ergebnis="umgewandelt",
+                                 firma=FirmaKurz(id=firma.id, name=firma.name), freigabe_id=None, verlauf_id=verlauf_id)
+    daten = eingabe.firma.model_dump(mode="json")
+    quelle = sitzung.get(Auswahlwert, lead.quelle_id)
+    daten["lead_quelle"] = daten.get("lead_quelle") or quelle.code
+    daten["tippgeber_firma_id"] = daten.get("tippgeber_firma_id") or lead.tippgeber_firma_id
+    daten["tippgeber_person_id"] = daten.get("tippgeber_person_id") or lead.tippgeber_person_id
+    if angemeldet.hat("firma.anlegen"):
+        firma = firma_anlegen(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt)
+        verlauf_id = lead_abschliessen(sitzung, lead, firma, angemeldet.benutzer.id, eingabe.notiz_uebernehmen)
+        sitzung.commit()
+        sitzung.refresh(lead)
+        return UmwandlungAntwort(lead=lead_ausgeben(sitzung, lead, angemeldet), ergebnis="umgewandelt",
+                                 firma=FirmaKurz(id=firma.id, name=firma.name), freigabe_id=None, verlauf_id=verlauf_id)
+    if not angemeldet.hat("firma.vorschlagen"):
+        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "firma.vorschlagen"})
+    werte, _, _ = pruefen_fuer_anlage(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt)
+    daten["uid"], daten["firmenbuchnummer"] = werte["uid"], werte["firmenbuchnummer"]
+    daten["notiz_uebernehmen"] = eingabe.notiz_uebernehmen
+    f = Freigabe(
+        typ="firma_anlage", status="offen", erforderliches_recht="firma.anlegen", daten=daten,
+        bezug_tabelle="lead", bezug_id=lead.id, beantragt_von=angemeldet.benutzer.id,
+    )
+    sitzung.add(f)
+    sitzung.flush()
+    lead.status = "in_bearbeitung"
+    entscheider_benachrichtigen(
+        sitzung, f, "Neuer Firmenvorschlag aus Lead", f"{angemeldet.benutzer.name} schlägt die Firma „{daten['name']}“ aus einem Lead vor."
+    )
+    sitzung.commit()
+    sitzung.refresh(lead)
+    return UmwandlungAntwort(lead=lead_ausgeben(sitzung, lead, angemeldet), ergebnis="freigabe_beantragt", firma=None, freigabe_id=f.id, verlauf_id=None)

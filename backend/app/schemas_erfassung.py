@@ -191,3 +191,8 @@ class LeadAusgabe(BaseModel):
     erstellt_von: BenutzerKurz | None
     erstellt_am: datetime
     geaendert_am: datetime
+    dubletten_hinweis: list[dict] = Field(
+        default_factory=list,
+        description="[K-20] [K-03] mögliche bestehende Firmen (nur solange keine Firma zugeordnet ist): "
+        "{id|null, name, plz, ort, grund: email_ansprechpartner|email_firma|email_domain|name, aehnlichkeit, sichtbar}",
+    )

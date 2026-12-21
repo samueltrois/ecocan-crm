@@ -19,7 +19,7 @@ from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import firma_anlegen, name_normalisieren, pruefen_fuer_anlage, uid_pruefung_holen
 from app.personen_dienst import person_aenderung_ausfuehren, person_anlage_ausfuehren
-from app.modelle import Benachrichtigung, Benutzer, Freigabe
+from app.modelle import Benachrichtigung, Benutzer, Freigabe, Lead
 from app.rechte import Angemeldet, recht_erforderlich
 from app.schemas import Fehler
 from app.schemas_firmen import BenutzerKurz, FirmaNeu, FreigabeAusgabe, FreigabeEntscheidung, Seite
@@ -242,6 +242,12 @@ def post_entscheiden(
             firma = firma_anlegen(sitzung, angemeldet, vorschlag.model_dump(), eingabe.aehnliche_bestaetigt)
             f.ergebnis_tabelle = "firma"
             f.ergebnis_id = firma.id
+            if f.bezug_tabelle == "lead" and f.bezug_id:  # [K-20] Lead-Umwandlung abschließen
+                from app.routers.leads import lead_abschliessen
+
+                lead = sitzung.get(Lead, f.bezug_id)
+                if lead is not None and lead.status != "umgewandelt":
+                    lead_abschliessen(sitzung, lead, firma, f.beantragt_von, bool(f.daten.get("notiz_uebernehmen", True)))
             titel = "Firmenvorschlag freigegeben"
         elif f.typ == "person_anlage":
             f.ergebnis_tabelle, f.ergebnis_id = "beschaeftigung", person_anlage_ausfuehren(sitzung, angemeldet, f, eingabe.person_id)
@@ -259,6 +265,11 @@ def post_entscheiden(
         f.status = "freigegeben"
     else:
         f.status = "abgelehnt"
+        if f.bezug_tabelle == "lead" and f.bezug_id:  # [K-20] Lead wieder bearbeitbar
+            with sitzung.no_autoflush:  # Freigabe ist erst nach entschieden_von vollständig
+                lead = sitzung.get(Lead, f.bezug_id)
+            if lead is not None and lead.status == "in_bearbeitung":
+                lead.status = "neu"
         titel = {"firma_anlage": "Firmenvorschlag abgelehnt", "person_anlage": "Ansprechpartner-Vorschlag abgelehnt",
                  "person_aenderung": "Änderung des Ansprechpartners abgelehnt"}.get(f.typ, "Freigabe abgelehnt")
     f.entschieden_von = angemeldet.benutzer.id

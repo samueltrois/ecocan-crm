@@ -10,6 +10,7 @@ Eingehende Ereignisse kommen unabhängig vom Adapter über POST /integrationen/t
 """
 
 import logging
+from collections import deque
 import uuid
 from dataclasses import dataclass
 
@@ -27,7 +28,7 @@ class WahlErgebnis:
 
 class TestAdapter:
     name = "test"
-    PROTOKOLL: list[dict] = []  # nur Test/Vorführung: was gewählt worden wäre
+    PROTOKOLL: deque[dict] = deque(maxlen=1000)  # nur Test/Vorführung: was gewählt worden wäre (begrenzt)
 
     def waehlen(self, nebenstelle: str | None, rufnummer: str) -> WahlErgebnis:
         ref = f"test-{uuid.uuid4()}"

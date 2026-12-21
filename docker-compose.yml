@@ -85,6 +85,15 @@ services:
       - "${WEB_PORT:-8080}:80"
     restart: unless-stopped
 
+  # [K-19] Test-Postfach für MAIL_ADAPTER=smtp (SMTP_HOST=mailpit, SMTP_PORT=1025); nur mit
+  # `docker compose --profile mailpit up`. Weboberfläche: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["mailpit"]
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
 volumes:
   pgdata:
   dateien:

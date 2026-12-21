@@ -230,8 +230,17 @@ def versenden(sitzung: Session, m: Mailing, angemeldet: Angemeldet) -> dict[str,
     art_email = wert_id(sitzung, "verlaufsart", "email", "art")
     domain = absender().rsplit("@", 1)[-1] or "ecocan.example"
     for k in liste:
-        e = vorhanden[k.person.id]
+        # Gleichzeitiger Versand (Doppelklick, Worker): Die Sperre auf dem Mailing endet mit dem commit oben.
+        # Deshalb wird jeder Empfänger bis zum commit nach dem Senden gesperrt und frisch gelesen; ein zweiter
+        # Lauf wartet hier und sieht danach "gesendet" -> niemand bekommt die Mail doppelt.
+        e = sitzung.scalars(
+            select(MailingEmpfaenger)
+            .where(MailingEmpfaenger.id == vorhanden[k.person.id].id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).one()
         if e.status != "offen":
+            sitzung.commit()
             continue
         betreff, text = nachricht_bauen(m, k)
         n = Nachricht(
@@ -260,8 +269,10 @@ def versenden(sitzung: Session, m: Mailing, angemeldet: Angemeldet) -> dict[str,
             )
         )
         sitzung.commit()
-    m.status = "versendet"
-    m.versendet_am = datetime.now(UTC)
+    sitzung.refresh(m)
+    if m.status in ("entwurf", "geplant"):
+        m.status = "versendet"
+        m.versendet_am = datetime.now(UTC)
     sitzung.commit()
     return zaehler(sitzung, m.id)
 

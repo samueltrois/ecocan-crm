@@ -184,3 +184,21 @@ def test_k19_einwilligung_und_widerspruch_ueber_person(client, daten):
     assert p["werbung_erlaubt"] is False and p["werbung_widerspruch_am"] is not None
     p = client.patch(f"{API}/personen/{daten['a']['id']}", json={"werbung_erlaubt": True}).json()
     assert p["werbung_erlaubt"] is True and p["werbung_widerspruch_am"] is None and p["werbung_einwilligung_am"]
+
+
+def test_k19_zweiter_lauf_beschickt_niemanden_doppelt(client, daten):
+    """Auch wenn ein zweiter Versand denselben Stand sieht (gleichzeitiger Klick/Worker), wird je Empfänger
+    vor dem Senden gesperrt und neu gelesen: bereits gesendete werden übersprungen."""
+    from app.mailing_dienst import angemeldet_fuer, versenden
+    from app.modelle import Mailing
+
+    m = mailing_anlegen(client, {})
+    assert client.post(f"{API}/mailings/{m['id']}/senden").status_code == 200
+    with neue_sitzung(kanal="job") as s:
+        mailing = s.get(Mailing, m["id"])
+        mailing.status = "entwurf"  # Zustand, den ein paralleler Lauf vor dem Statuswechsel gesehen hätte
+        s.commit()
+        versenden(s, mailing, angemeldet_fuer(s, mailing.erstellt_von))
+    assert len(TestVersand.GESENDET) == 2
+    with neue_sitzung() as s:
+        assert s.scalar(select(func.count()).select_from(table("email_nachricht"))) == 2

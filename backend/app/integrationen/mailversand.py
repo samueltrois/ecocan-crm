@@ -8,6 +8,7 @@ Auswahl per MAIL_ADAPTER:
 """
 
 import logging
+from collections import deque
 import smtplib
 from dataclasses import dataclass, field
 from email.message import EmailMessage
@@ -49,7 +50,7 @@ def als_email(n: Nachricht) -> EmailMessage:
 
 class TestVersand:
     name = "test"
-    GESENDET: list[Nachricht] = []
+    GESENDET: deque[Nachricht] = deque(maxlen=1000)  # begrenzt, läuft im API-Prozess dauerhaft
 
     def senden(self, n: Nachricht) -> str:
         als_email(n)  # Aufbau prüfen wie beim echten Versand

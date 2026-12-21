@@ -1,12 +1,16 @@
-"""ORM-Abbildung der in Phase 3 genutzten Tabellen aus backend/schema.sql [R-01] [T-05] [T-08].
+"""ORM-Abbildung der genutzten Tabellen aus backend/schema.sql [R-01] [T-05] [T-08] [K-01] bis [K-13].
 
 Das Schema selbst kommt aus Alembic-Revision 0001 (schema.sql). Diese Klassen bilden
-nur ab, sie erzeugen keine Tabellen. Fachtabellen folgen in Phase 4.
+nur ab, sie erzeugen keine Tabellen. Spalten, die ein Trigger setzt (name_normalisiert,
+geaendert_*), tragen FetchedValue; nach dem Schreiben sitzung.refresh() aufrufen.
 """
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Text, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, FetchedValue, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import text as sa_text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Basis
@@ -52,8 +56,8 @@ class Benutzer(Basis):
     nebenstelle: Mapped[str | None] = mapped_column(Text)
     sprache: Mapped[str] = mapped_column(Text, default="de")
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True)
-    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
-    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
     geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
 
     rollenvorlage: Mapped[Rollenvorlage] = relationship(lazy="joined")
@@ -77,7 +81,205 @@ class Zugangstoken(Basis):
     art: Mapped[str] = mapped_column(Text)
     name: Mapped[str | None] = mapped_column(Text)
     token_hash: Mapped[str] = mapped_column(Text, unique=True)
-    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
     gueltig_bis: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     zuletzt_genutzt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     widerrufen_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ------------------------------------------------------------ Auswahllisten [R-03] [K-01] [K-08] [K-11] [K-12]
+
+
+class Auswahlliste(Basis):
+    __tablename__ = "auswahlliste"
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    bezeichnung: Mapped[str] = mapped_column(Text)
+    erweiterbar: Mapped[bool] = mapped_column(Boolean)
+    system: Mapped[bool] = mapped_column(Boolean)
+
+
+class Auswahlwert(Basis):
+    __tablename__ = "auswahlwert"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    liste: Mapped[str] = mapped_column(ForeignKey("auswahlliste.code"))
+    code: Mapped[str] = mapped_column(Text)
+    bezeichnung: Mapped[str] = mapped_column(Text)
+    uebersetzungen: Mapped[dict] = mapped_column(JSONB, server_default=sa_text("'{}'"))
+    sortierung: Mapped[int] = mapped_column(Integer, server_default=sa_text("100"))
+    aktiv: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("true"))
+    system: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
+    merkmale: Mapped[dict] = mapped_column(JSONB, server_default=sa_text("'{}'"))
+
+
+# ------------------------------------------------------------ Firmen, Konzerne, Personen [K-01] bis [K-08]
+
+
+class Konzern(Basis):
+    __tablename__ = "konzern"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    name_normalisiert: Mapped[str] = mapped_column(Text, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    notiz: Mapped[str | None] = mapped_column(Text)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class Firma(Basis):
+    __tablename__ = "firma"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    name_normalisiert: Mapped[str] = mapped_column(Text, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    ist_gemeinde: Mapped[bool] = mapped_column(Boolean, default=False)
+    uid: Mapped[str | None] = mapped_column(Text)
+    firmenbuchnummer: Mapped[str | None] = mapped_column(Text)
+    konzern_id: Mapped[int | None] = mapped_column(ForeignKey("konzern.id"))
+    strasse: Mapped[str | None] = mapped_column(Text)
+    plz: Mapped[str | None] = mapped_column(Text)
+    ort: Mapped[str | None] = mapped_column(Text)
+    land: Mapped[str] = mapped_column(Text, default="AT")
+    telefon: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    website: Mapped[str | None] = mapped_column(Text)
+    geo_breite: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    geo_laenge: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    status_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    naechster_kontakt: Mapped[date] = mapped_column(Date)
+    klassifizierung_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    lead_quelle_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    tippgeber_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    tippgeber_person_id: Mapped[int | None] = mapped_column(BigInteger)
+    betreuer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    besuchsintervall_tage: Mapped[int | None] = mapped_column(Integer)
+    aktiv: Mapped[bool] = mapped_column(Boolean, default=True)
+    aehnliche_bestaetigt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    aehnliche_bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class FirmaTyp(Basis):
+    __tablename__ = "firma_typ"
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"), primary_key=True)
+    typ_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"), primary_key=True)
+
+
+class Person(Basis):
+    __tablename__ = "person"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    anrede: Mapped[str | None] = mapped_column(Text)
+    titel: Mapped[str | None] = mapped_column(Text)
+    vorname: Mapped[str | None] = mapped_column(Text)
+    nachname: Mapped[str] = mapped_column(Text)
+    name_normalisiert: Mapped[str] = mapped_column(Text, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    mobil: Mapped[str | None] = mapped_column(Text)
+    notiz: Mapped[str | None] = mapped_column(Text)
+    werbung_erlaubt: Mapped[bool] = mapped_column(Boolean, default=False)
+    werbung_einwilligung_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    werbung_widerspruch_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    abmelde_token: Mapped[str] = mapped_column(UUID(as_uuid=False), server_default=FetchedValue())
+    anonymisiert_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class Beschaeftigung(Basis):
+    __tablename__ = "beschaeftigung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    funktion: Mapped[str | None] = mapped_column(Text)
+    abteilung: Mapped[str | None] = mapped_column(Text)
+    telefon: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    ist_hauptkontakt: Mapped[bool] = mapped_column(Boolean, default=False)
+    von: Mapped[date | None] = mapped_column(Date)
+    bis: Mapped[date | None] = mapped_column(Date)
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+# ------------------------------------------------------------ Verlauf, Dokumente [K-10] [K-13]
+
+
+class Verlaufseintrag(Basis):
+    __tablename__ = "verlaufseintrag"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(BigInteger)
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    art_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    zeitpunkt: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    betreff: Mapped[str | None] = mapped_column(Text)
+    text: Mapped[str | None] = mapped_column(Text)
+    ki_zusammenfassung: Mapped[str | None] = mapped_column(Text)
+    quelle: Mapped[str] = mapped_column(Text, default="manuell")
+    email_nachricht_id: Mapped[int | None] = mapped_column(BigInteger)
+    anruf_id: Mapped[int | None] = mapped_column(BigInteger)
+    erfasst_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class Dokument(Basis):
+    __tablename__ = "dokument"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    dateiname: Mapped[str] = mapped_column(Text)
+    mime_typ: Mapped[str] = mapped_column(Text)
+    groesse_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(Text)
+    speicherpfad: Mapped[str] = mapped_column(Text, unique=True)
+    kategorie_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    beschreibung: Mapped[str | None] = mapped_column(Text)
+    firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(BigInteger)
+    angebot_id: Mapped[int | None] = mapped_column(BigInteger)
+    bestellung_id: Mapped[int | None] = mapped_column(BigInteger)
+    reklamation_id: Mapped[int | None] = mapped_column(BigInteger)
+    hochgeladen_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    hochgeladen_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+
+
+# ------------------------------------------------------------ Freigaben, Benachrichtigungen [K-04]
+
+
+class Freigabe(Basis):
+    __tablename__ = "freigabe"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    typ: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="offen")
+    erforderliches_recht: Mapped[str] = mapped_column(ForeignKey("recht.code"))
+    daten: Mapped[dict] = mapped_column(JSONB)
+    bezug_tabelle: Mapped[str | None] = mapped_column(Text)
+    bezug_id: Mapped[int | None] = mapped_column(BigInteger)
+    ergebnis_tabelle: Mapped[str | None] = mapped_column(Text)
+    ergebnis_id: Mapped[int | None] = mapped_column(BigInteger)
+    entwurf_id: Mapped[int | None] = mapped_column(BigInteger)
+    beantragt_von: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    beantragt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    entschieden_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    entschieden_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    kommentar: Mapped[str | None] = mapped_column(Text)
+
+
+class Benachrichtigung(Basis):
+    __tablename__ = "benachrichtigung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    art: Mapped[str] = mapped_column(Text)
+    titel: Mapped[str] = mapped_column(Text)
+    text: Mapped[str | None] = mapped_column(Text)
+    bezug_tabelle: Mapped[str | None] = mapped_column(Text)
+    bezug_id: Mapped[int | None] = mapped_column(BigInteger)
+    schluessel: Mapped[str] = mapped_column(Text, unique=True)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    gelesen_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

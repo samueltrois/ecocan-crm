@@ -35,6 +35,13 @@ class Einstellungen(BaseSettings):
     backup_verzeichnis: str = str(PROJEKT_DIR / "backups")
     zeitzone: str = "Europe/Vienna"
 
+    # Firmen [K-03]: Mindest-Ähnlichkeit (0–1, pg_trgm) für "ähnliche Firmen"
+    aehnlichkeit_schwelle: float = 0.4
+
+    # Dokumente [K-13]: Ablage unter <dateien_verzeichnis>/dokumente (Docker: Volume dateien = /daten)
+    dateien_verzeichnis: str = str(PROJEKT_DIR / "uploads")
+    dokument_max_bytes: int = 25 * 1024 * 1024
+
     # MCP-Server [T-08]
     api_basis_url: str = "http://localhost:8000/api/v1"
     mcp_port: int = 8001

@@ -50,9 +50,15 @@ def datenbank():
 
 @pytest.fixture(autouse=True)
 def sauber(datenbank):
-    """Jeder Test beginnt ohne Benutzer, Token und Protokoll (Startwerte aus schema.sql bleiben)."""
+    """Jeder Test beginnt ohne Benutzer, Token, Protokoll und Fachdaten (Startwerte aus schema.sql bleiben)."""
     with neue_sitzung(kanal="job") as s:
-        s.execute(text("TRUNCATE zugangstoken, benutzer_recht, benutzer, aenderungsprotokoll RESTART IDENTITY CASCADE"))
+        s.execute(
+            text(
+                "TRUNCATE zugangstoken, benutzer_recht, benutzer, aenderungsprotokoll, benachrichtigung, freigabe, "
+                "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "
+                "projekt_provision, projekt_beteiligung, projekt RESTART IDENTITY CASCADE"
+            )
+        )
         s.commit()
     yield
 

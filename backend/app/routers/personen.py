@@ -6,7 +6,7 @@ Beim Firmenwechsel (K-07) endet die alte Beschäftigung (bis), eine neue entsteh
 haben eine eigene firma_id und bleiben deshalb bei der alten Firma.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy import func, or_, select
@@ -90,6 +90,8 @@ def person_ausgeben(sitzung: Session, angemeldet: Angemeldet, p: Person) -> Pers
         mobil=p.mobil,
         notiz=p.notiz,
         werbung_erlaubt=p.werbung_erlaubt,
+        werbung_einwilligung_am=p.werbung_einwilligung_am,
+        werbung_widerspruch_am=p.werbung_widerspruch_am,
         anonymisiert_am=p.anonymisiert_am,
         beschaeftigungen=[_beschaeftigung_ausgabe(b, f) for b, f in zeilen],
         erstellt_am=p.erstellt_am,
@@ -264,6 +266,14 @@ def patch_person(
     daten = eingabe.model_dump(exclude_unset=True)
     if "nachname" in daten and not (daten["nachname"] or "").strip():
         raise ApiFehler(422, "validierung", "Der Nachname darf nicht leer sein.", {"feld": "nachname"})
+    if "werbung_erlaubt" in daten:  # [K-19] Einwilligung bzw. Widerspruch mit Zeitpunkt
+        erlaubt = daten.pop("werbung_erlaubt")
+        if erlaubt is None:
+            raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "werbung_erlaubt"})
+        if erlaubt and not p.werbung_erlaubt:
+            p.werbung_erlaubt, p.werbung_einwilligung_am, p.werbung_widerspruch_am = True, datetime.now(UTC), None
+        elif not erlaubt and (p.werbung_erlaubt or p.werbung_widerspruch_am is None):
+            p.werbung_erlaubt, p.werbung_widerspruch_am = False, datetime.now(UTC)
     for feld, wert in daten.items():
         setattr(p, feld, wert if feld == "mobil" else _text(wert))
     sitzung.commit()

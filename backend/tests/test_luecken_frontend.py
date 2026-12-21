@@ -84,3 +84,15 @@ def test_benachrichtigung_modell_hat_benutzer(client, testnutzer):
         s.commit()
     als(client, "TGF")
     assert client.get(f"{API}/benachrichtigungen/anzahl").json()["ungelesen"] == 1
+
+
+@pytest.mark.anforderung("K-04")
+def test_k04_freigaben_mehrere_typen_in_einer_abfrage(client, testnutzer):
+    als(client, "TVK")
+    f = client.post(f"{API}/firmenvorschlaege", json=firma_daten("Typfilter GmbH")).json()
+    als(client, "TID")
+    assert [x["id"] for x in client.get(f"{API}/freigaben", params={"typ": "firma_anlage"}).json()["eintraege"]] == [f["id"]]
+    assert client.get(f"{API}/freigaben", params=[("typ", "person_anlage"), ("typ", "person_aenderung")]).json()["eintraege"] == []
+    r = client.get(f"{API}/freigaben", params=[("typ", "person_anlage"), ("typ", "firma_anlage")])
+    assert [x["id"] for x in r.json()["eintraege"]] == [f["id"]]
+    assert client.get(f"{API}/freigaben", params={"typ": "falsch"}).status_code == 422

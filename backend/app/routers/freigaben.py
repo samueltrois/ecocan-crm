@@ -154,7 +154,9 @@ def post_firmenvorschlag(
 @router.get("/freigaben", response_model=Seite[FreigabeAusgabe], summary="Freigaben", responses=FEHLER)
 def get_freigaben(
     status_: Literal["offen", "freigegeben", "abgelehnt", "zurueckgezogen"] | None = Query(default=None, alias="status"),
-    typ: Literal["firma_anlage", "person_anlage", "person_aenderung", "mindestmarge", "ki_angebot"] | None = None,
+    typ: list[Literal["firma_anlage", "person_anlage", "person_aenderung", "mindestmarge", "ki_angebot"]] | None = Query(
+        default=None, description="wiederholbar: ?typ=person_anlage&typ=person_aenderung"
+    ),
     meine: bool = Query(default=False, description="true = nur selbst beantragte (z. B. Verkäufer: eigene Firmenvorschläge)"),
     seite: int = Query(default=1, ge=1),
     pro_seite: int = Query(default=50, ge=1, le=200),
@@ -170,7 +172,7 @@ def get_freigaben(
     if status_:
         q = q.where(Freigabe.status == status_)
     if typ:
-        q = q.where(Freigabe.typ == typ)
+        q = q.where(Freigabe.typ.in_(typ))
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     eintraege = sitzung.scalars(q.order_by(Freigabe.beantragt_am, Freigabe.id).offset((seite - 1) * pro_seite).limit(pro_seite))
     return Seite[FreigabeAusgabe](

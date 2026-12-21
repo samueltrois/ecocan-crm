@@ -376,3 +376,22 @@ def test_k21_einrichtungen_des_gesundheitswesens_sind_kunden_und_bleiben(client,
     assert (lead["firmenname"], lead["nachricht"]) == ("Klinikum Süd", "plant neue OP-Beleuchtung")
     assert bestaetigen(client, e["id"]).status_code == 200
     assert client.get(f"{API}/leads").json()["eintraege"][0]["firmenname"] == "Klinikum Süd"
+
+
+def test_k21_audio_nur_erlaubte_formate_und_grenze_in_details(client, testnutzer, monkeypatch):
+    als(client, "TVK")
+    r = client.post(f"{API}/sprachnotizen", files={"audio": ("a.txt", b"Hallo", "text/plain")})
+    assert r.status_code == 415 and r.json()["code"] == "audio_format_unbekannt"
+    assert {"audio/webm", "audio/mp4", "audio/m4a", "audio/ogg", "audio/wav"} <= set(r.json()["details"]["erlaubt"])
+    r = client.post(f"{API}/sprachnotizen", files={"audio": ("a.webm", "War bei Firma X.".encode(), "audio/webm;codecs=opus")})
+    assert r.status_code == 201, r.text
+    from app.config import einstellungen
+
+    monkeypatch.setenv("AUDIO_MAX_BYTES", "10")
+    einstellungen.cache_clear()
+    try:
+        r = client.post(f"{API}/sprachnotizen", files={"audio": ("a.m4a", b"x" * 11, "audio/m4a")})
+    finally:
+        monkeypatch.delenv("AUDIO_MAX_BYTES")
+        einstellungen.cache_clear()
+    assert r.status_code == 413 and r.json()["code"] == "audio_zu_gross" and r.json()["details"]["max_bytes"] == 10

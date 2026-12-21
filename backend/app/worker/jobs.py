@@ -55,6 +55,20 @@ def backup_ausfuehren() -> subprocess.CompletedProcess:
     return ergebnis
 
 
+# --------------------------------------------------------------------------- Mailings [K-19]
+
+
+def mailings_versenden() -> int:
+    """[K-19] Geplante Mailings, deren Zeitpunkt erreicht ist, mit den Rechten der anlegenden Person versenden."""
+    from app.mailing_dienst import faellige_versenden
+
+    with neue_sitzung(kanal="job") as s:
+        n = faellige_versenden(s)
+    if n:
+        log.info("Mailings versendet: %s", n)
+    return n
+
+
 # --------------------------------------------------------------------------- Platzhalter
 
 
@@ -89,8 +103,8 @@ JOBS: list[JobDefinition] = [
                   "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail + Kalender", True),
     JobDefinition("nachfass", _platzhalter("A-08", "Nachfass-Mails zu Angeboten"),
                   "cron", {"hour": 7, "minute": 0}, "A-08", "Nachfass-Mails", True),
-    JobDefinition("mailing_versand", _platzhalter("K-19", "Geplante Mailings versenden"),
-                  "interval", {"minutes": 5}, "K-19", "Mailing-Versand", True),
+    JobDefinition("mailing_versand", mailings_versenden,
+                  "interval", {"minutes": 5}, "K-19", "Mailing-Versand (geplante Mailings)", False),
     JobDefinition("ki_abschlusschance", _platzhalter("P-19", "KI-Abschlusschance offener Projekte"),
                   "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung nachts", True),
     JobDefinition("monatsbericht", _platzhalter("W-05", "Monatsbericht mit KI-Hinweisen"),

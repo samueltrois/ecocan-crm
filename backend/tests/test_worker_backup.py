@@ -28,10 +28,14 @@ def test_T06_worker_registriert_alle_jobs_aus_architektur():
     assert {j.id for j in planer.get_jobs()} == ERWARTETE_JOBS
     backup = next(j for j in JOBS if j.id == "backup")
     assert backup.platzhalter is False and backup.parameter == {"hour": 2, "minute": 0}
-    # alle anderen sind als Platzhalter mit Kennung gekennzeichnet
+    # umgesetzte Jobs (Prio 2: K-14, K-18, K-19) haben keine Platzhalter-Markierung, alle anderen schon
+    umgesetzt = {"backup", "mailing_versand"}
     for j in JOBS:
-        if j.id != "backup":
-            assert j.platzhalter and j.kennungen and "TODO" in (j.funktion.__doc__ or "")
+        assert j.kennungen
+        if j.id in umgesetzt:
+            assert "TODO" not in (j.funktion.__doc__ or "")
+        else:
+            assert j.platzhalter and "TODO" in (j.funktion.__doc__ or "")
 
 
 @pytest.mark.skipif(shutil.which("pg_dump") is None or shutil.which("pg_restore") is None, reason="pg_dump fehlt")

@@ -22,6 +22,7 @@ from app.routers import (
     heute,
     konzerne,
     leads,
+    mailings,
     personen,
     recherche,
     system,
@@ -75,6 +76,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(benachrichtigungen.router)
     api.include_router(telefon.router)
     api.include_router(website.router)
+    api.include_router(mailings.router)
     app.include_router(api)
     return app
 

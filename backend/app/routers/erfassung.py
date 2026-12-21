@@ -28,6 +28,13 @@ router = APIRouter(tags=["Sprachnotiz und Entwürfe"])
 # Audio nie auf die Platte: Uploads bis zur Audio-Grenze hält der Multipart-Parser im Speicher
 # (Standard wäre eine temporäre Datei ab 1 MB).
 MultiPartParser.spool_max_size = max(MultiPartParser.spool_max_size, einstellungen().audio_max_bytes + 1)
+
+# [K-21] Erlaubte Audioformate (MIME-Typ ohne Parameter wie ;codecs=opus): Aufnahmen aus Browsern
+# (MediaRecorder: Chrome/Firefox webm/ogg, Safari mp4) und gängige Dateien
+AUDIO_MIME_TYPEN = {
+    "audio/webm", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/ogg", "audio/wav", "audio/x-wav", "audio/wave",
+    "audio/mpeg", "audio/aac", "video/webm",
+}
 FEHLER = {401: {"model": Fehler, "description": "nicht angemeldet"}}
 FEHLER_ENTWURF = {
     **FEHLER,
@@ -44,7 +51,8 @@ FEHLER_ENTWURF = {
     responses={
         **FEHLER,
         404: {"model": Fehler, "description": "firma_id nicht sichtbar (R-02)"},
-        413: {"model": Fehler, "description": "audio_zu_gross"},
+        413: {"model": Fehler, "description": "audio_zu_gross (details.max_bytes)"},
+        415: {"model": Fehler, "description": "audio_format_unbekannt (details.erlaubt)"},
         422: {"model": Fehler, "description": "eingabe_fehlt"},
         503: {"model": Fehler, "description": "ki_nicht_konfiguriert / transkription_nicht_konfiguriert"},
     },
@@ -63,6 +71,12 @@ def post_sprachnotiz(
     mit Zusammenfassung zum Vorlesen; gespeichert wird erst mit `POST /entwuerfe/{id}/bestaetigen`."""
     teile = []
     if audio is not None:
+        mime = (audio.content_type or "").split(";")[0].strip().lower()
+        if mime not in AUDIO_MIME_TYPEN:
+            raise ApiFehler(
+                415, "audio_format_unbekannt", "Dieses Audioformat wird nicht unterstützt.",
+                {"mime_typ": audio.content_type, "erlaubt": sorted(AUDIO_MIME_TYPEN)},
+            )
         grenze = einstellungen().audio_max_bytes
         daten = audio.file.read(grenze + 1)
         audio.file.close()

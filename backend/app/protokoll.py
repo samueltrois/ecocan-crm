@@ -5,7 +5,8 @@ Geschrieben wird ausschließlich per Datenbank-Trigger protokoll_schreiben()
 app.benutzer_id und app.kanal gesetzt sind (siehe app.db.kontext_setzen).
 
 Kanäle: web (Browser-Sitzung), api (persönliches API-Token), mcp (MCP-Token),
-job (Worker, Start-Admin), import (Excel-Import).
+job (Worker, Start-Admin), import (Excel-Import), integration (Telefonanlage, Website-Formular,
+ohne Benutzer), abmeldung (Person meldet sich über den Link im Mailing ab, ohne Benutzer).
 """
 
 from typing import Any
@@ -13,7 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-KANAELE = ("web", "api", "mcp", "job", "import")
+KANAELE = ("web", "api", "mcp", "job", "import", "integration", "abmeldung")
 
 
 def eintraege(sitzung: Session, tabelle: str, datensatz_id: int | str | None = None) -> list[dict[str, Any]]:

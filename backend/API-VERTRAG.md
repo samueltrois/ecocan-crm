@@ -783,3 +783,97 @@ Dienste: `ki`, `m365`, `mailversand`, `telefon`, `vies`, `recherche`, `geo`, `ro
 - Neue Firma ohne `firma.anlegen`: **Freigabe `firma_anlage`** mit `bezug_tabelle: "lead"`, `bezug_id` (K-04); Lead → `in_bearbeitung`.
   Freigeben legt die Firma an und wandelt den Lead automatisch um (inkl. Verlaufseintrag); Ablehnen setzt den Lead wieder auf `neu`.
 - `projekt_id` bleibt leer, bis es Projekte gibt (Block P).
+
+## Mailings und Serien-E-Mails [K-19]
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/mailings?status=&seite=&pro_seite=` | `mailing.versenden` | 200 `Seite[MailingAusgabe]` |
+| POST | `/mailings` | `mailing.versenden` | 201 `MailingAusgabe`; 422 `platzhalter_unbekannt` (`details.platzhalter`, `details.erlaubt`), `auswahlwert_unbekannt`, `vorlage_unbekannt`, `inhalt_fehlt` |
+| GET | `/mailings/{id}` | `mailing.versenden` | 200; 404 |
+| PATCH | `/mailings/{id}` | `mailing.versenden` | 200; 409 `mailing_nicht_offen`; 422 |
+| POST | `/mailings/{id}/abbrechen` | `mailing.versenden` | 200 (`status: abgebrochen`); 409 |
+| GET | `/mailings/{id}/empfaenger-vorschau` | `mailing.versenden` | 200 `Vorschau` |
+| POST | `/mailings/{id}/senden` | `mailing.versenden` | 200 `MailingAusgabe` (`status: versendet`, `zaehler`); 409 `mailing_nicht_offen`; 503 `mailversand_nicht_konfiguriert` |
+| GET | `/mailings/platzhalter` | `mailing.versenden` | 200 `{"briefanrede": "…", "person.anrede": …}` |
+| GET / POST | `/textvorlagen?art=` | `mailing.versenden` | Vorlagen `{"id", "art": "email"\|"textbaustein"\|"nachfass", "name", "betreff", "inhalt", "sprache", "aktiv"}`; 422 `platzhalter_unbekannt` |
+| GET / POST | `/abmelden/{token}` | **ohne Login** | 200 HTML „Abmeldung bestätigt“ (mehrfach aufrufbar); 404 HTML „Link ungültig“ |
+
+```jsonc
+// MailingNeu (MailingAenderung: dieselben Felder optional, ohne textvorlage_id)
+{"name": "Frühjahr 2027", "textvorlage_id": null, "betreff": "Neuheiten für {{firma.name}}",
+ "inhalt": "{{briefanrede}},\n…", "geplant_fuer": null|"2027-03-01T08:00:00+01:00",
+ "zielgruppe": {"firmentypen": ["kunde"], "status": ["angebot"], "klassifizierung": ["a", "b"], "plz_beginnt_mit": ["1", "80"],
+                "laender": ["AT"], "betreuer_ids": [3], "firma_ids": [], "funktion_enthaelt": "Einkauf",
+                "nur_hauptkontakt": false, "nur_aktive_firmen": true}}      // alles optional, leer = keine Einschränkung
+// MailingAusgabe
+{"id", "name", "textvorlage_id", "betreff", "inhalt", "zielgruppe", "status": "entwurf"|"geplant"|"versendet"|"abgebrochen",
+ "geplant_fuer", "versendet_am", "erstellt_von": {"id", "kuerzel", "name"}, "erstellt_am", "geaendert_am",
+ "zaehler": {"offen": 0, "gesendet": 12, "fehler": 0, "ausgeschlossen": 3}}
+// Vorschau
+{"gesamt": 15, "anzahl_empfaenger": 12, "anzahl_ausgeschlossen": 3,
+ "empfaenger": [{"person": {"id", "name"}, "firma": {"id", "name"}, "email", "status": "offen"|"gesendet"|"fehler"|"ausgeschlossen",
+                 "grund": "kein_einverstaendnis"|"widerspruch"|null}],
+ "beispiel": {"an", "betreff", "text"}|null}     // fertige Mail an den ersten Empfänger (nur vor dem Versand)
+```
+
+- **Empfänger:** aktuelle Beschäftigungen mit E-Mail bei Firmen, die die Zielgruppe trifft und die die Person sehen darf
+  (R-02); anonymisierte Personen nie. **Je Person genau einmal** (Hauptkontakt-Beschäftigung zuerst).
+  **Ausgeschlossen:** ohne `werbung_erlaubt` (`kein_einverstaendnis`) oder nach Widerspruch (`widerspruch`).
+- **Platzhalter** `{{…}}`: `briefanrede` („Sehr geehrte Frau Dr. Muster“ / „Sehr geehrter Herr …“ / „Sehr geehrte Damen und Herren“),
+  `person.anrede`, `person.titel`, `person.vorname`, `person.nachname`, `person.name`, `person.funktion`, `firma.name`, `firma.ort`,
+  `abmelde_link`. Unbekannte → 422. **Abmelde-Link** steht in jeder Mail (ohne Platzhalter automatisch als Fußzeile),
+  dazu Kopfzeilen `List-Unsubscribe` und `List-Unsubscribe-Post`. Link: `OEFFENTLICHE_URL` + `/api/v1/abmelden/{person.abmelde_token}`.
+- **Versand:** je Empfänger eine `email_nachricht` (`herkunft: crm`, `richtung: ausgehend`, eindeutige `internet_message_id`),
+  `mailing_empfaenger.status: gesendet` und ein Verlaufseintrag Art `email` bei der Firma (Betreff „Mailing: <Name>“,
+  `email_nachricht_id`). Fehler je Empfänger → `fehler`, der Rest läuft weiter. Nie ein zweites Mal an dieselbe Person.
+  Mit `geplant_fuer` versendet der Worker (alle 5 Minuten) mit den Rechten der anlegenden Person.
+- **Abmeldung:** setzt `person.werbung_widerspruch_am` und `werbung_erlaubt = false` (Änderungsprotokoll mit Kanal `abmeldung`).
+- **Einwilligung pflegen:** `PATCH /personen/{id}` hat jetzt `"werbung_erlaubt": true|false` (true setzt
+  `werbung_einwilligung_am` und hebt einen Widerspruch auf; false setzt `werbung_widerspruch_am`). `PersonAusgabe` hat
+  zusätzlich `werbung_einwilligung_am`, `werbung_widerspruch_am`.
+- `MAIL_ADAPTER=test|smtp|graph`: `test` versendet nicht (merkt sich die Mails), `smtp` an `SMTP_HOST:SMTP_PORT` (z. B. Mailpit,
+  `SMTP_USER`, `SMTP_PASSWORT`, `SMTP_STARTTLS`), Absender `SMTP_ABSENDER`; `graph` Phase 6 → 503. `smtp` ohne `SMTP_HOST` → 503.
+
+## Ergänzungen zu Scheibe C (Vertragslücken aus dem Frontend)
+
+**1. `freigabe.daten` bei Ansprechpartner-Vorschlägen [K-21] [K-04]**
+
+```jsonc
+// typ person_anlage (bezug_tabelle "firma", bezug_id = firma_id, erforderliches_recht person.freigeben)
+{"firma_id": 5, "firma_name": "Testbau Nord GmbH",
+ "name": "Herr Dr. Max Beispielmann",            // Anzeige: Anrede, Titel, Vorname, Nachname
+ "anrede": "Herr"|null, "titel": "Dr."|null, "vorname": "Max"|null, "nachname": "Beispielmann",
+ "funktion": "Einkaufsleiter"|null, "abteilung": null, "telefon": "+43…"|null, "mobil": "+43…"|null, "email": null,
+ "notiz": "geht im Juni in Pension"|null}
+// typ person_aenderung
+{"firma_id": 5, "firma_name": "Testbau Nord GmbH", "person_id": 7, "beschaeftigung_id": 9, "name": "Max Beispielmann",
+ "aenderungen": {"funktion"?, "abteilung"?, "telefon"?, "email"?, "ist_hauptkontakt"?, "bis"?: "2027-01-31", "notiz"?},   // nur geänderte Felder
+ "vorher": {…dieselben Schlüssel wie aenderungen, Werte vor der Änderung (Datum als JJJJ-MM-TT, notiz = bisherige person.notiz)…}}
+// typ firma_anlage: Felder von FirmaNeu (name, status, naechster_kontakt, typen, uid, …, aehnliche_bestaetigt, uid_pruefung_id)
+//   + optional "vies": {"gueltig", "name", "adresse", "geprueft_am"} (K-16), bei Lead-Umwandlung bezug_tabelle "lead" und "notiz_uebernehmen" (K-20)
+```
+
+**2. Codes für `entfernt[].kategorie`** (Datenschutz-Filter, `app/datenschutz.py`):
+
+| kategorie | hinweis |
+|---|---|
+| `gesundheit` | Angabe zur Gesundheit |
+| `religion` | Angabe zu Religion oder Weltanschauung |
+| `politik` | Angabe zur politischen Meinung |
+| `gewerkschaft` | Angabe zur Gewerkschaftszugehörigkeit |
+| `sexualleben` | Angabe zu Sexualleben oder sexueller Orientierung |
+| `herkunft` | Angabe zur ethnischen Herkunft |
+| `genetik` | Genetische Angabe |
+| `strafrecht` | Angabe zu Straftaten |
+
+**3. Audio bei `POST /sprachnotizen`:** erlaubte MIME-Typen (ohne Parameter wie `;codecs=opus`): `audio/webm`, `audio/mp4`,
+`audio/m4a`, `audio/x-m4a`, `audio/ogg`, `audio/wav`, `audio/x-wav`, `audio/wave`, `audio/mpeg`, `audio/aac`, `video/webm`.
+Anderes → **415 `audio_format_unbekannt`** (`details: {"mime_typ", "erlaubt": [...]}`). Zu groß → 413 `audio_zu_gross` mit
+`details: {"max_bytes": 26214400}` (`AUDIO_MAX_BYTES`).
+
+**4. `LeadAusgabe.firma`** ist `{"id": 5, "name": "…"}` oder `null` (wie `tippgeber_firma`); `tippgeber_person` und `zugewiesen_an`
+entsprechend `{"id", "name"}` bzw. `{"id", "kuerzel", "name"}` oder `null`.
+
+**5. `GET /freigaben?typ=`** ist wiederholbar: `?typ=person_anlage&typ=person_aenderung` (ein einzelner `typ` wie bisher).
+Unbekannter Typ → 422.

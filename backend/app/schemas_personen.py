@@ -85,6 +85,11 @@ class PersonAenderung(BaseModel):
     nachname: str | None = Field(default=None, min_length=1)
     mobil: str | None = Field(default=None, pattern=E164)
     notiz: str | None = None
+    werbung_erlaubt: bool | None = Field(
+        default=None,
+        description="[K-19] true = Einwilligung erteilt (setzt werbung_einwilligung_am, hebt einen Widerspruch auf); "
+        "false = Widerspruch (setzt werbung_widerspruch_am)",
+    )
 
 
 class PersonAusgabe(BaseModel):
@@ -97,6 +102,8 @@ class PersonAusgabe(BaseModel):
     mobil: str | None
     notiz: str | None
     werbung_erlaubt: bool
+    werbung_einwilligung_am: datetime | None = None
+    werbung_widerspruch_am: datetime | None = None
     anonymisiert_am: datetime | None
     beschaeftigungen: list[BeschaeftigungAusgabe] = Field(description="aktuelle zuerst; nur bei sichtbaren Firmen (R-02)")
     erstellt_am: datetime

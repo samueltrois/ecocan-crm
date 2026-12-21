@@ -6,7 +6,7 @@
 // [K-08] Status und nächster Kontakt sind Pflicht. [K-01] Typen mehrfach.
 import { Alert, Button, Checkbox, Group, Loader, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconAlertTriangle, IconCheck, IconInfoCircle, IconLock } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconInfoCircle } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -43,7 +43,6 @@ export function FirmaAnlegen() {
   const navigate = useNavigate();
   const { hatEinesDerRechte } = useAuth();
   const darfAnlegen = hatEinesDerRechte(['firma.anlegen']);
-  const darfVorschlagen = hatEinesDerRechte(['firma.vorschlagen']);
 
   const [werte, setWerte] = useState<FirmaWerte>(LEERE_FIRMA);
   const [pflichtFehler, setPflichtFehler] = useState<Record<string, string>>({});
@@ -83,17 +82,6 @@ export function FirmaAnlegen() {
   const feldfehler: Record<string, string> = { ...feldFehlerServer };
   for (const [feld, schluessel] of Object.entries(pflichtFehler)) {
     feldfehler[feld] = t(schluessel);
-  }
-
-  if (!darfAnlegen && !darfVorschlagen) {
-    return (
-      <Stack gap="md">
-        <Seitenkopf titel={t('ansichten.firmaAnlegen.titel')} />
-        <Alert color="gray" icon={<IconLock size={18} />} role="note">
-          {t('firmaAnlegen.keinRecht')}
-        </Alert>
-      </Stack>
-    );
   }
 
   function setzen(aenderung: Partial<FirmaWerte>) {

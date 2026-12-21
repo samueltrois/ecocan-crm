@@ -19,3 +19,14 @@ export function aktiverPfad(adresse: string, ansichten: readonly Ansicht[]): str
   }
   return treffer;
 }
+
+/** Name der Ansicht in der Navigation, abhängig von den Rechten (z. B. [K-04] „Firma vorschlagen“). */
+export function navigationsSchluessel(
+  a: Ansicht,
+  hatEinesDerRechte: (rechte: readonly string[]) => boolean,
+): { titel: string; kurz: string } {
+  if (a.ohneRecht && !hatEinesDerRechte([a.ohneRecht.fehlt])) {
+    return { titel: a.ohneRecht.titelSchluessel, kurz: a.ohneRecht.kurzSchluessel };
+  }
+  return { titel: a.titelSchluessel, kurz: a.kurzSchluessel };
+}

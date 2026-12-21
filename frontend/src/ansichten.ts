@@ -48,6 +48,11 @@ export interface Ansicht {
   icon: Icon;
   /** Anforderungen, die diese Ansicht abdeckt (architektur.md, Abschnitt 6) */
   kennungen: readonly string[];
+  /**
+   * Anderer Name in der Navigation, wenn das Recht `fehlt` nicht vorhanden ist
+   * (z. B. [K-04] „Firma vorschlagen“ statt „Firma anlegen“).
+   */
+  ohneRecht?: { fehlt: string; titelSchluessel: string; kurzSchluessel: string };
 }
 
 /** z. B. bereich('A', 1, 3) -> ['A-01', 'A-02', 'A-03'] */
@@ -84,11 +89,16 @@ export const ANSICHTEN: readonly Ansicht[] = [
     titelSchluessel: 'ansichten.firmaAnlegen.titel',
     kurzSchluessel: 'ansichten.firmaAnlegen.kurz',
     beschreibungSchluessel: 'ansichten.firmaAnlegen.beschreibung',
-    // Ohne firma.anlegen wird dort ein Vorschlag eingereicht (K-04), daher offen für alle.
-    rechte: [],
+    // [K-04] Ohne firma.anlegen wird dort ein Vorschlag eingereicht („Firma vorschlagen“).
+    rechte: ['firma.anlegen', 'firma.vorschlagen'],
     nav: 'mehr',
     icon: IconBuildingPlus,
     kennungen: ['K-02', 'K-03', 'K-04', 'K-16'],
+    ohneRecht: {
+      fehlt: 'firma.anlegen',
+      titelSchluessel: 'firmaAnlegen.aktionVorschlagen',
+      kurzSchluessel: 'firmaAnlegen.aktionVorschlagen',
+    },
   },
   {
     code: 'firmaDetail',

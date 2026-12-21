@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/kontext';
 import { AuswahlProvider } from '../werkzeuge/AuswahlProvider';
-import { aktiverPfad, HANDY_MEDIA_QUERY, sichtbareAnsichten } from './navigation';
+import { aktiverPfad, HANDY_MEDIA_QUERY, navigationsSchluessel, sichtbareAnsichten } from './navigation';
 import { SprachnotizKnopf } from './Sprachnotiz';
 
 const FUSS_HOEHE = 64;
@@ -84,7 +84,7 @@ export function Hauptlayout() {
                   key={a.code}
                   component={Link}
                   to={a.pfad}
-                  label={t(a.titelSchluessel)}
+                  label={t(navigationsSchluessel(a, auth.hatEinesDerRechte).titel)}
                   leftSection={<Symbol size={20} stroke={1.6} />}
                   active={a.pfad === aktiv}
                   data-ansicht={a.code}
@@ -126,7 +126,7 @@ export function Hauptlayout() {
                     <Stack gap={2} align="center" justify="center" h="100%">
                       <Symbol size={24} stroke={1.6} />
                       <Text size="xs" fw={istAktiv ? 700 : 500} lh={1}>
-                        {t(a.kurzSchluessel)}
+                        {t(navigationsSchluessel(a, auth.hatEinesDerRechte).kurz)}
                       </Text>
                     </Stack>
                   </UnstyledButton>
@@ -154,7 +154,7 @@ export function Hauptlayout() {
                     key={a.code}
                     component={Link}
                     to={a.pfad}
-                    label={t(a.titelSchluessel)}
+                    label={t(navigationsSchluessel(a, auth.hatEinesDerRechte).titel)}
                     leftSection={<Symbol size={22} stroke={1.6} />}
                     active={a.pfad === aktiv}
                     onClick={mehr.close}

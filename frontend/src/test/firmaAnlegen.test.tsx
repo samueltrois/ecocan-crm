@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { AehnlicheFirma } from '../api/typen';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 
 const RECHTE_INNENDIENST = ['firma.lesen_alle', 'firma.anlegen', 'firma.bearbeiten', 'firma.vorschlagen'];
@@ -224,10 +224,38 @@ describe('k04: Verkäufer schlagen vor, Innendienst legt an', () => {
     expect(screen.queryByTestId('vorschlag-hinweis')).not.toBeInTheDocument();
   });
 
-  it('k04: ohne firma.anlegen und ohne firma.vorschlagen kein Formular', async () => {
+  it('k04: ohne firma.anlegen und ohne firma.vorschlagen kein Formular und kein Menüpunkt', async () => {
     apiAttrappe({ angemeldet: testBenutzer(['auswertung.eigene']), routen: routen([]) });
     appRendern('/firmen/neu');
-    expect(await screen.findByText(de.firmaAnlegen.keinRecht)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: de.fehler.keineBerechtigung.titel })).toBeInTheDocument();
     expect(screen.queryByLabelText(de.firmaFormular.name, { exact: false })).not.toBeInTheDocument();
+    const leiste = within(screen.getByTestId('seitenleiste'));
+    expect(leiste.queryByRole('link', { name: de.firmaAnlegen.aktionAnlegen })).not.toBeInTheDocument();
+    expect(leiste.queryByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).not.toBeInTheDocument();
+  });
+
+  it('k04: Menüpunkt heißt für Verkauf „Firma vorschlagen“, für den Innendienst „Firma anlegen“', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
+    const { unmount } = appRendern('/firmen');
+    let leiste = within(await screen.findByTestId('seitenleiste'));
+    expect(leiste.getByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).toHaveAttribute('href', '/firmen/neu');
+    expect(leiste.queryByRole('link', { name: de.firmaAnlegen.aktionAnlegen })).not.toBeInTheDocument();
+    unmount();
+
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_INNENDIENST), routen: routen([]) });
+    appRendern('/firmen');
+    leiste = within(await screen.findByTestId('seitenleiste'));
+    expect(leiste.getByRole('link', { name: de.firmaAnlegen.aktionAnlegen })).toHaveAttribute('href', '/firmen/neu');
+    expect(leiste.queryByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).not.toBeInTheDocument();
+  });
+
+  it('k04 t01: am Handy steht „Firma vorschlagen“ unter „Mehr“', async () => {
+    bildschirmSetzen('handy');
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
+    const user = userEvent.setup();
+    appRendern('/firmen');
+    await user.click(await screen.findByRole('button', { name: de.navigation.mehr }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).toBeInTheDocument();
   });
 });

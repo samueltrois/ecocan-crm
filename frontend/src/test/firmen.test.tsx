@@ -101,7 +101,8 @@ describe('k01 k08 k11 k12: Firmenliste mit Suche und Filtern', () => {
   it('k04: Verkauf ohne firma.anlegen sieht „Firma vorschlagen“', async () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
     appRendern('/firmen');
-    expect(await screen.findByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).toHaveAttribute('href', '/firmen/neu');
+    const hauptbereich = within(await screen.findByRole('main'));
+    expect(await hauptbereich.findByRole('link', { name: de.firmaAnlegen.aktionVorschlagen })).toHaveAttribute('href', '/firmen/neu');
   });
 
   it('k01 t01: am Handy erscheinen Karten statt Tabelle', async () => {

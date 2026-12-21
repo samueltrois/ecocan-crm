@@ -308,7 +308,6 @@
   "firmaAnlegen": {
     "aktionAnlegen": "Firma anlegen",
     "aktionVorschlagen": "Firma vorschlagen",
-    "keinRecht": "Sie dürfen keine Firmen anlegen oder vorschlagen. Bitte wenden Sie sich an den Innendienst.",
     "vorschlagHinweis": "Sie reichen einen Vorschlag ein. Die Firma wird vom Innendienst freigegeben und erst dann angelegt.",
     "vorschlagEingereicht": "Vorschlag „{{name}}“ ist eingereicht und wird vom Innendienst freigegeben.",
     "aehnlicheHinweis": "Beim Tippen des Namens werden ähnliche Firmen gesucht.",

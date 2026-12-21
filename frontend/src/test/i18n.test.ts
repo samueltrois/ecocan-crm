@@ -50,7 +50,12 @@ describe('Sprachdateien [T-04]', () => {
   });
 
   it('[T-04] alle Schlüssel aus der Ansichten-Konfiguration existieren in de.json', () => {
-    const fehlend = ANSICHTEN.flatMap((a) => [a.titelSchluessel, a.kurzSchluessel, a.beschreibungSchluessel]).filter(
+    const fehlend = ANSICHTEN.flatMap((a) => [
+      a.titelSchluessel,
+      a.kurzSchluessel,
+      a.beschreibungSchluessel,
+      ...(a.ohneRecht ? [a.ohneRecht.titelSchluessel, a.ohneRecht.kurzSchluessel] : []),
+    ]).filter(
       (s) => !i18n.exists(s, { lng: 'de' }),
     );
     expect(fehlend).toEqual([]);

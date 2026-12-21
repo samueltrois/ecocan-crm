@@ -9,3 +9,5 @@ node_modules/
 backups/
 uploads/
 .devdb/
+.venv/
+.pytest_cache/

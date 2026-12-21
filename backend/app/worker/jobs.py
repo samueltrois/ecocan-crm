@@ -1,0 +1,110 @@
+"""Job-Definitionen des Workers [T-06] [P-08] [P-12] [P-17] [P-18] [K-14] [P-15] [A-08] [K-19] [P-19] [W-05] [T-08] [K-18]."""
+
+import logging
+import os
+import subprocess
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from sqlalchemy import text
+
+from app.config import einstellungen
+from app.db import neue_sitzung
+
+log = logging.getLogger("ecocan.worker")
+
+
+# --------------------------------------------------------------------------- Backup [T-06]
+
+
+def backup_aufbewahrung_tage() -> int | None:
+    """einstellung.backup_aufbewahrung_tage (NULL = nicht festgelegt -> nichts löschen)."""
+    try:
+        with neue_sitzung(kanal="job") as s:
+            wert = s.execute(
+                text("SELECT wert FROM einstellung WHERE schluessel = 'backup_aufbewahrung_tage'")
+            ).scalar()
+    except Exception:  # Datenbank nicht erreichbar: Backup schlägt ohnehin fehl, Aufbewahrung egal
+        log.exception("Aufbewahrung konnte nicht gelesen werden")
+        return None
+    if wert is None:
+        return None
+    try:
+        tage = int(wert)
+    except (TypeError, ValueError):
+        log.warning("backup_aufbewahrung_tage ungültig: %r", wert)
+        return None
+    return tage if tage > 0 else None
+
+
+def backup_ausfuehren() -> subprocess.CompletedProcess:
+    """[T-06] Ruft scripts/backup.sh auf (pg_dump + Archiv des Volumes dateien)."""
+    e = einstellungen()
+    umgebung = dict(os.environ)
+    umgebung["DATABASE_URL"] = e.database_url
+    umgebung["BACKUP_VERZEICHNIS"] = e.backup_verzeichnis
+    tage = backup_aufbewahrung_tage()
+    umgebung["BACKUP_AUFBEWAHRUNG_TAGE"] = "" if tage is None else str(tage)
+    ergebnis = subprocess.run(
+        ["bash", e.backup_skript], env=umgebung, capture_output=True, text=True, timeout=3600
+    )
+    if ergebnis.returncode != 0:
+        log.error("Backup fehlgeschlagen (%s): %s", ergebnis.returncode, ergebnis.stderr.strip())
+        raise RuntimeError(f"Backup fehlgeschlagen: {ergebnis.stderr.strip()}")
+    log.info("Backup erfolgreich: %s", ergebnis.stdout.strip())
+    return ergebnis
+
+
+# --------------------------------------------------------------------------- Platzhalter
+
+
+def _platzhalter(kennungen: str, beschreibung: str) -> Callable[[], None]:
+    def _job() -> None:
+        # TODO [Platzhalter] Umsetzung in Phase 4/6, Kennungen siehe JOBS
+        log.info("Platzhalter-Job ausgeführt (noch ohne Funktion) [%s]: %s", kennungen, beschreibung)
+
+    _job.__doc__ = f"TODO [{kennungen}] {beschreibung}"
+    return _job
+
+
+@dataclass(frozen=True)
+class JobDefinition:
+    id: str
+    funktion: Callable[[], Any]
+    ausloeser: str            # "cron" oder "interval"
+    parameter: dict
+    kennungen: str
+    beschreibung: str
+    platzhalter: bool
+
+
+JOBS: list[JobDefinition] = [
+    JobDefinition("backup", backup_ausfuehren, "cron", {"hour": 2, "minute": 0}, "T-06",
+                  "Backup (pg_dump + Volume dateien), alte Backups aufräumen", False),
+    JobDefinition("wiedervorlagen", _platzhalter("P-08", "Wiedervorlage-Benachrichtigungen und Warnung an GF"),
+                  "cron", {"hour": 6, "minute": 0}, "P-08", "Wiedervorlagen je Verkäufer, Überfälligkeitswarnung", True),
+    JobDefinition("fristen", _platzhalter("P-12, P-17, P-18", "Fristen Ausschreibungen, Förderungen, Garantie"),
+                  "cron", {"hour": 6, "minute": 5}, "P-12, P-17, P-18", "Fristerinnerungen", True),
+    JobDefinition("outlook_abgleich", _platzhalter("K-14, P-15", "Outlook-Abgleich Mail und Kalender"),
+                  "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail + Kalender", True),
+    JobDefinition("nachfass", _platzhalter("A-08", "Nachfass-Mails zu Angeboten"),
+                  "cron", {"hour": 7, "minute": 0}, "A-08", "Nachfass-Mails", True),
+    JobDefinition("mailing_versand", _platzhalter("K-19", "Geplante Mailings versenden"),
+                  "interval", {"minutes": 5}, "K-19", "Mailing-Versand", True),
+    JobDefinition("ki_abschlusschance", _platzhalter("P-19", "KI-Abschlusschance offener Projekte"),
+                  "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung nachts", True),
+    JobDefinition("monatsbericht", _platzhalter("W-05", "Monatsbericht mit KI-Hinweisen"),
+                  "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht am 1. des Monats", True),
+    JobDefinition("loeschfristen_entwuerfe", _platzhalter("T-06, T-08", "Löschfristen anwenden, abgelaufene Entwürfe schließen"),
+                  "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen und Entwürfe", True),
+    JobDefinition("geocoding", _platzhalter("K-18", "Geocoding neuer Adressen"),
+                  "interval", {"hours": 1}, "K-18", "Geocoding stündlich", True),
+]
+
+
+def jobs_registrieren(planer) -> None:
+    for j in JOBS:
+        planer.add_job(
+            j.funktion, j.ausloeser, id=j.id, name=f"[{j.kennungen}] {j.beschreibung}",
+            replace_existing=True, coalesce=True, max_instances=1, misfire_grace_time=3600, **j.parameter,
+        )

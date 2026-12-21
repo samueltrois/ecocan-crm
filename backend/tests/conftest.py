@@ -1,0 +1,87 @@
+"""Testumgebung gegen echte PostgreSQL 16 [T-07].
+
+Lokal: scripts/dev-db.sh start (Port 54329, DB ecocan_test, Nutzer ecocan).
+Andere DB per TEST_DATABASE_URL. Das Schema wird je Testlauf neu aufgesetzt
+(DROP SCHEMA public CASCADE, dann alembic upgrade head) und je Test auf den
+Ausgangsstand zurückgesetzt (Benutzer, Token, Protokoll).
+"""
+
+import os
+
+TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://ecocan@localhost:54329/ecocan_test")
+os.environ["DATABASE_URL"] = TEST_DB
+os.environ["ADMIN_LOGIN"] = "admin@ecocan.example"
+os.environ["ADMIN_PASSWORT"] = "Admin-Test-2026!"
+os.environ["ADMIN_NAME"] = "Ada Administra"
+os.environ["ADMIN_KUERZEL"] = "ADM"
+
+import pytest  # noqa: E402
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+
+from app.config import BACKEND_DIR, einstellungen  # noqa: E402
+from app.db import engine_schliessen, neue_sitzung  # noqa: E402
+
+ADMIN = {"login": "admin@ecocan.example", "passwort": "Admin-Test-2026!"}
+TEST_PASSWORT = "Test-Passwort-2026!"
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "anforderung(kennung): Kennung aus ANFORDERUNGEN.md / PLAN.md")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def datenbank():
+    einstellungen.cache_clear()
+    engine_schliessen()
+    eng = create_engine(TEST_DB, isolation_level="AUTOCOMMIT")
+    with eng.connect() as v:
+        v.execute(text("DROP SCHEMA public CASCADE"))
+        v.execute(text("CREATE SCHEMA public"))
+    eng.dispose()
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.attributes["logging"] = False
+    command.upgrade(cfg, "head")
+    yield
+    engine_schliessen()
+
+
+@pytest.fixture(autouse=True)
+def sauber(datenbank):
+    """Jeder Test beginnt ohne Benutzer, Token und Protokoll (Startwerte aus schema.sql bleiben)."""
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("TRUNCATE zugangstoken, benutzer_recht, benutzer, aenderungsprotokoll RESTART IDENTITY CASCADE"))
+        s.commit()
+    yield
+
+
+@pytest.fixture
+def client():
+    from app.main import app
+
+    with TestClient(app) as c:  # lifespan legt den Start-Admin an
+        yield c
+
+
+@pytest.fixture
+def admin_client(client):
+    r = client.post("/api/v1/auth/anmelden", json=ADMIN)
+    assert r.status_code == 200, r.text
+    return client
+
+
+@pytest.fixture
+def testnutzer(client):
+    from app.seed_test import testnutzer_anlegen
+
+    testnutzer_anlegen(TEST_PASSWORT)
+    return {"geschaeftsfuehrung": "TGF", "verkauf": "TVK", "innendienst": "TID", "externe_akquise": "TEA"}
+
+
+def anmelden(client, login, passwort=TEST_PASSWORT):
+    client.cookies.clear()
+    r = client.post("/api/v1/auth/anmelden", json={"login": login, "passwort": passwort})
+    assert r.status_code == 200, r.text
+    return r.json()["benutzer"]

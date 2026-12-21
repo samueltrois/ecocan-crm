@@ -1,0 +1,104 @@
+"""Einheitliches Fehlerformat {code, meldung, details} mit deutschen Meldungen [T-05] [T-04]."""
+
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+class ApiFehler(Exception):
+    """Fachlicher Fehler mit HTTP-Status, Code und deutscher Meldung."""
+
+    def __init__(self, status: int, code: str, meldung: str, details: Any = None):
+        super().__init__(meldung)
+        self.status = status
+        self.code = code
+        self.meldung = meldung
+        self.details = details
+
+
+STANDARD_MELDUNGEN = {
+    400: ("ungueltige_anfrage", "Die Anfrage ist ungültig."),
+    401: ("nicht_angemeldet", "Bitte melden Sie sich an."),
+    403: ("keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung."),
+    404: ("nicht_gefunden", "Der Eintrag wurde nicht gefunden."),
+    405: ("methode_nicht_erlaubt", "Diese Methode ist hier nicht erlaubt."),
+    409: ("konflikt", "Der Eintrag steht im Konflikt mit vorhandenen Daten."),
+    422: ("validierung", "Die Eingaben sind unvollständig oder ungültig."),
+    500: ("serverfehler", "Ein unerwarteter Fehler ist aufgetreten."),
+}
+
+
+def fehler_antwort(status: int, code: str, meldung: str, details: Any = None, headers=None) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        content={"code": code, "meldung": meldung, "details": details},
+        headers=headers,
+    )
+
+
+HINWEISE = {
+    "missing": "Pflichtfeld fehlt.",
+    "string_too_short": "Der Text ist zu kurz.",
+    "string_too_long": "Der Text ist zu lang.",
+    "string_pattern_mismatch": "Das Format ist ungültig.",
+    "string_type": "Hier wird ein Text erwartet.",
+    "literal_error": "Dieser Wert ist nicht erlaubt.",
+    "int_parsing": "Hier wird eine ganze Zahl erwartet.",
+    "int_type": "Hier wird eine ganze Zahl erwartet.",
+    "bool_parsing": "Hier wird ja/nein erwartet.",
+    "bool_type": "Hier wird ja/nein erwartet.",
+    "greater_than_equal": "Der Wert ist zu klein.",
+    "less_than_equal": "Der Wert ist zu groß.",
+    "json_invalid": "Die Anfrage ist kein gültiges JSON.",
+    "model_attributes_type": "Hier wird ein Objekt erwartet.",
+    "list_type": "Hier wird eine Liste erwartet.",
+    "value_error": "Der Wert ist ungültig.",
+}
+
+
+def _validierungsdetails(exc: RequestValidationError) -> list[dict]:
+    details = []
+    for f in exc.errors():
+        typ = f.get("type")
+        details.append(
+            {
+                "feld": ".".join(str(t) for t in f.get("loc", ()) if t != "body"),
+                "fehler": typ,
+                "hinweis": HINWEISE.get(typ, "Der Wert ist ungültig."),
+            }
+        )
+    return details
+
+
+def registrieren(app: FastAPI) -> None:
+    @app.exception_handler(ApiFehler)
+    async def _api_fehler(_: Request, exc: ApiFehler):
+        return fehler_antwort(exc.status, exc.code, exc.meldung, exc.details)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_fehler(_: Request, exc: StarletteHTTPException):
+        code, meldung = STANDARD_MELDUNGEN.get(exc.status_code, ("fehler", "Fehler."))
+        details = exc.detail if isinstance(exc.detail, (dict, list)) else None
+        return fehler_antwort(exc.status_code, code, meldung, details, getattr(exc, "headers", None))
+
+    @app.exception_handler(RequestValidationError)
+    async def _validierung(_: Request, exc: RequestValidationError):
+        code, meldung = STANDARD_MELDUNGEN[422]
+        return fehler_antwort(422, code, meldung, _validierungsdetails(exc))
+
+    @app.exception_handler(IntegrityError)
+    async def _integritaet(_: Request, exc: IntegrityError):
+        diag = getattr(getattr(exc, "orig", None), "diag", None)
+        details = {"constraint": getattr(diag, "constraint_name", None)} if diag else None
+        return fehler_antwort(
+            409, "konflikt", "Der Eintrag verletzt eine Regel der Datenbank (z. B. doppelter Wert).", details
+        )
+
+    @app.exception_handler(Exception)
+    async def _unerwartet(_: Request, exc: Exception):
+        code, meldung = STANDARD_MELDUNGEN[500]
+        return fehler_antwort(500, code, meldung, None)

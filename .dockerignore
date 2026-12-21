@@ -1,0 +1,10 @@
+# Nie ins Docker-Image: Daten, lokale DB, Umgebungen
+daten/
+ergebnis_*.jsonl
+.devdb/
+.env
+**/.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+.git/

@@ -20,6 +20,7 @@
     "untertitel": "Bitte mit Ihrem Benutzernamen und Passwort anmelden.",
     "login": "Benutzername oder E-Mail",
     "passwort": "Passwort",
+    "passwortZeigen": "Eingabe anzeigen oder verbergen",
     "absenden": "Anmelden",
     "fehler": {
       "ungueltig": "Benutzername oder Passwort ist falsch.",

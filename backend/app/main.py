@@ -1,0 +1,50 @@
+"""FastAPI-Anwendung EcoCan CRM [T-05].
+
+REST-API unter /api/v1, OpenAPI unter /api/v1/openapi.json, Doku unter /api/v1/docs.
+"""
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+
+from app import fehler
+from app.db import engine_schliessen
+from app.routers import auth, benutzer, system
+from app.start_admin import start_admin_anlegen
+
+API_PREFIX = "/api/v1"
+
+
+@asynccontextmanager
+async def lebenszyklus(_: FastAPI):
+    logging.basicConfig(level=logging.INFO)
+    start_admin_anlegen()  # [R-01]
+    yield
+    engine_schliessen()
+
+
+def app_erzeugen() -> FastAPI:
+    app = FastAPI(
+        title="EcoCan CRM API",
+        version="0.1.0",
+        description=(
+            "REST-API des EcoCan CRM [T-05]. Anmeldung per Sitzungs-Cookie `ecocan_sitzung` "
+            "oder `Authorization: Bearer <persönliches Token>`. Fehler kommen immer als "
+            "`{code, meldung, details}`."
+        ),
+        openapi_url=f"{API_PREFIX}/openapi.json",
+        docs_url=f"{API_PREFIX}/docs",
+        redoc_url=None,
+        lifespan=lebenszyklus,
+    )
+    fehler.registrieren(app)
+    api = APIRouter(prefix=API_PREFIX)
+    api.include_router(system.router)
+    api.include_router(auth.router)
+    api.include_router(benutzer.router)
+    app.include_router(api)
+    return app
+
+
+app = app_erzeugen()

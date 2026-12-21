@@ -1,0 +1,10 @@
+# Build-Kontext für backend/Dockerfile (Kontext = Projektwurzel).
+# Erlaubnisliste: nur backend/ und scripts/ – daten/ und ergebnis_*.jsonl gelangen nie in den Kontext.
+*
+!backend/
+!scripts/backup.sh
+!scripts/restore.sh
+backend/.venv
+backend/**/__pycache__
+backend/**/*.pyc
+backend/.pytest_cache

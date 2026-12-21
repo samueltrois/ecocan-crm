@@ -10,7 +10,7 @@ export interface BenutzerIch {
   id: number | string;
   name: string;
   kuerzel: string;
-  email: string;
+  email: string | null;
   rollenvorlage: Rollenvorlage;
   /** wirksame Rechte (Rollenvorlage plus/minus Abweichungen je Person) */
   rechte: string[];

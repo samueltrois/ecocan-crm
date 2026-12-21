@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – in Arbeit**
+Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – fertig · als Nächstes Phase 4, Block K**
 
 ## Erledigt
 
@@ -17,6 +17,13 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – in Arbeit**
   - `docs/architektur.md`: Technikentscheidungen, Integrations-Adapter, Datenmodell, Rechtemodell, API-Übersicht, Ansichten, Hintergrundjobs, Abdeckungsmatrix (alle 63 Kennungen geprüft), 14 offene Punkte
   - `backend/schema.sql`: PostgreSQL-16-DDL. Syntax mit dem PostgreSQL-Parser geprüft (243 Anweisungen). Ausführung gegen eine echte Datenbank steht noch aus (erst in Phase 3 möglich, Docker fehlt).
   - **Freigegeben von Samuel am 21.12.2026.**
+- **Phase 3 – Grundgerüst**
+  - Backend (`backend/`): FastAPI, Alembic-Migration 0001 aus `schema.sql`, Anmeldung (Argon2, Sitzungs-Cookie, persönliche Token als Hash), Rechte aus Rollenvorlage + Abweichung je Person, Benutzerverwaltung, Änderungsprotokoll per Trigger, Worker mit Backup-Job (+ 9 Platzhalter-Jobs), MCP-Gerüst. **42 Tests grün** [R-01] [R-02] [R-03] [T-02] [T-03] [T-05] [T-06] [T-08].
+  - Frontend (`frontend/`): React/Vite-PWA, Deutsch in `de.json`, Anmeldung, Navigation nach Rechten (Handy unten, PC Seitenleiste), Knopf „Sprachnotiz“, 21 leere Ansichten. **51 Tests grün** [R-01] [T-01] [T-04] [K-21].
+  - `docker-compose.yml` (db, api, worker, mcp, web), `.env.example`, `scripts/backup.sh`, `scripts/restore.sh`, `scripts/dev-db.sh`.
+  - Zusammenspiel im Browser geprüft (Handy-Größe): Anmeldung als Test-Verkäufer, Startseite „Heute anrufen“, Verwaltung gesperrt.
+  - **Nicht geprüft:** `docker compose up` und die Docker-Images (Docker fehlt). PostgreSQL 16 für Entwicklung/Tests per Homebrew installiert (`scripts/dev-db.sh`).
+  - Hinweis: Diese Kennungen sind damit nur im Grundgerüst umgesetzt; die Abnahme je Kennung erfolgt in Phase 7.
 
 ## Entscheidungen von Samuel
 
@@ -25,7 +32,10 @@ Stand: 21.12.2026 · Aktuelle Phase: **3 (Grundgerüst) – in Arbeit**
 ## Offen
 
 - Datenanalyse für Liste 2 (Übersichtsliste) und Liste 3 (Bestellliste), sobald die Dateien in `daten/` liegen
-- Phasen 2–8 (siehe `PLAN.md`)
+- Phasen 4–8 (siehe `PLAN.md`)
+- Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? Wer sieht KI-Angebots-Freigaben (A-06, angebot.bearbeiten)? Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
+- MCP-Werkzeuge und OAuth 2.1 (T-08, K-21)
+- Playwright-Tests in Handy-Größe (T-07)
 - Alle 63 Anforderungen: noch keine umgesetzt (vor Phase 3 wird kein Code gebaut)
 
 ## Fragen an Samuel

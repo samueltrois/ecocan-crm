@@ -88,6 +88,7 @@ export function Anmeldung() {
             <PasswordInput
               label={t('anmeldung.passwort')}
               autoComplete="current-password"
+              visibilityToggleButtonProps={{ 'aria-label': t('anmeldung.passwortZeigen') }}
               value={passwort}
               onChange={(e) => setPasswort(e.currentTarget.value)}
               required

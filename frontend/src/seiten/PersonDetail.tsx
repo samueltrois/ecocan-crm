@@ -5,6 +5,7 @@ import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, S
 import { IconDeviceMobile, IconEdit, IconMail, IconPhone } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../telefon/kontext';
 import { Link, useParams } from 'react-router';
 import { personAendern, personLaden } from '../api/crm';
 import type { BeschaeftigungAusgabe, PersonAusgabe } from '../api/typen';
@@ -19,6 +20,7 @@ const leer = (s: string): string | null => (s.trim() === '' ? null : s.trim());
 
 function BeschaeftigungKarte({ b }: { b: BeschaeftigungAusgabe }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   const funktion = [b.funktion, b.abteilung].filter(Boolean).join(', ');
   return (
     <Card withBorder padding="sm" radius="md" data-testid="beschaeftigung" data-aktuell={b.aktuell}>
@@ -46,7 +48,7 @@ function BeschaeftigungKarte({ b }: { b: BeschaeftigungAusgabe }) {
         </Text>
         <Group gap="xs" wrap="wrap">
           {b.telefon && (
-            <Anchor href={`tel:${b.telefon}`} size="sm">
+            <Anchor href={`tel:${b.telefon}`} size="sm" onClick={(ev) => waehlen(ev, b.telefon ?? '', { person_id: b.person_id, firma_id: b.firma.id, name: b.firma.name })}>
               <Group gap={4} wrap="nowrap">
                 <IconPhone size={16} />
                 {b.telefon}
@@ -172,6 +174,7 @@ function BearbeitenDialog({
 
 export function PersonDetail() {
   const { t } = useTranslation();
+  const waehlen = useWaehlen();
   const { id = '' } = useParams();
   const { hatEinesDerRechte } = useAuth();
   const darfBearbeiten = hatEinesDerRechte(['firma.bearbeiten']);
@@ -206,7 +209,7 @@ export function PersonDetail() {
         <Stack gap="xs">
           <Group gap="xs" wrap="wrap">
             {p.mobil && (
-              <Button component="a" href={`tel:${p.mobil}`} leftSection={<IconDeviceMobile size={18} />} variant="light">
+              <Button component="a" href={`tel:${p.mobil}`} onClick={(ev) => waehlen(ev, p.mobil ?? '', { person_id: p.id, name: p.name })} leftSection={<IconDeviceMobile size={18} />} variant="light">
                 {p.mobil}
               </Button>
             )}

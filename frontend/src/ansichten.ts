@@ -16,6 +16,7 @@ import {
   IconInbox,
   IconMail,
   IconMap2,
+  IconPhone,
   IconPhoneCall,
   IconSettings,
   IconShieldCheck,
@@ -72,6 +73,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'haupt',
     icon: IconPhoneCall,
     kennungen: ['K-09', 'K-08', 'K-17'],
+  },
+  {
+    // [K-17] Anrufliste, Anrufer erkennen, Telefonnotiz
+    code: 'anrufe',
+    pfad: '/anrufe',
+    titelSchluessel: 'ansichten.anrufe.titel',
+    kurzSchluessel: 'ansichten.anrufe.kurz',
+    beschreibungSchluessel: 'ansichten.anrufe.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconPhone,
+    kennungen: ['K-17'],
   },
   {
     code: 'firmen',

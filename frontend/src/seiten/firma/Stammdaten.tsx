@@ -4,6 +4,7 @@ import { Alert, Anchor, Button, Group, SimpleGrid, Stack, Text } from '@mantine/
 import { IconCheck, IconPencil } from '@tabler/icons-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../../telefon/kontext';
 import { Link } from 'react-router';
 import { firmaAendern } from '../../api/crm';
 import type { FirmaAusgabe } from '../../api/typen';
@@ -35,6 +36,7 @@ function Feld({ label, children }: { label: string; children: ReactNode }) {
 
 export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespeichert: () => void }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   const { hatEinesDerRechte } = useAuth();
   const darfBearbeiten = hatEinesDerRechte(['firma.bearbeiten']);
   const [werte, setWerte] = useState<FirmaWerte | null>(null);
@@ -137,7 +139,7 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
         <Feld label={t('firmaFormular.firmenbuchnummer')}>{firma.firmenbuchnummer}</Feld>
         <Feld label={t('firmaDetail.gemeinde')}>{firma.ist_gemeinde ? t('allgemein.ja') : t('allgemein.nein')}</Feld>
         <Feld label={t('firmaDetail.adresse')}>{adresse}</Feld>
-        <Feld label={t('firmaFormular.telefon')}>{firma.telefon && <Anchor href={`tel:${firma.telefon}`}>{firma.telefon}</Anchor>}</Feld>
+        <Feld label={t('firmaFormular.telefon')}>{firma.telefon && <Anchor href={`tel:${firma.telefon}`} onClick={(ev) => waehlen(ev, firma.telefon ?? '', { firma_id: firma.id, name: firma.name })}>{firma.telefon}</Anchor>}</Feld>
         <Feld label={t('firmaFormular.email')}>{firma.email && <Anchor href={`mailto:${firma.email}`}>{firma.email}</Anchor>}</Feld>
         <Feld label={t('firmaFormular.website')}>
           {firma.website && (

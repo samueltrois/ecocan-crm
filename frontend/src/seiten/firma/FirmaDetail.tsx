@@ -3,6 +3,7 @@
 import { Alert, Anchor, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { IconMail, IconPhone } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../../telefon/kontext';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { firmaLaden } from '../../api/crm';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
@@ -22,6 +23,7 @@ type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function FirmaDetail() {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   const { id = '' } = useParams();
   const [suchParameter, setSuchParameter] = useSearchParams();
   const firma = useAnfrage(`firma|${id}`, (signal) => firmaLaden(id, signal));
@@ -86,7 +88,11 @@ export function FirmaDetail() {
       </Group>
       <Group gap="xs" wrap="wrap">
         {f.telefon && (
-          <Button component="a" href={`tel:${f.telefon}`} leftSection={<IconPhone size={18} />} variant="light">
+          <Button
+            component="a"
+            href={`tel:${f.telefon}`}
+            onClick={(ev) => waehlen(ev, f.telefon ?? '', { firma_id: f.id, name: f.name })}
+            leftSection={<IconPhone size={18} />} variant="light">
             {f.telefon}
           </Button>
         )}

@@ -19,6 +19,7 @@ import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { IconBuildingPlus, IconPhone, IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../telefon/kontext';
 import { Link, useSearchParams } from 'react-router';
 import { firmenLaden, konzerneLaden } from '../api/crm';
 import { benutzerAuswahlLaden } from '../api/prio2';
@@ -50,6 +51,7 @@ function Typen({ f }: { f: FirmaAusgabe }) {
 
 function FirmaKarte({ f }: { f: FirmaAusgabe }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   return (
     <Card withBorder padding="sm" radius="md" data-testid="firma-zeile">
       <Stack gap={4}>
@@ -74,7 +76,7 @@ function FirmaKarte({ f }: { f: FirmaAusgabe }) {
         <Group justify="space-between">
           <Text size="sm">{t('firmen.naechsterKontaktAm', { datum: datumAnzeigen(f.naechster_kontakt, i18n.language) })}</Text>
           {f.telefon && (
-            <Anchor href={`tel:${f.telefon}`} size="sm">
+            <Anchor href={`tel:${f.telefon}`} size="sm" onClick={(ev) => waehlen(ev, f.telefon ?? '', { firma_id: f.id, name: f.name })}>
               <Group gap={4} wrap="nowrap">
                 <IconPhone size={16} />
                 {f.telefon}
@@ -89,6 +91,7 @@ function FirmaKarte({ f }: { f: FirmaAusgabe }) {
 
 function FirmenTabelle({ firmen }: { firmen: FirmaAusgabe[] }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   return (
     <Table.ScrollContainer minWidth={760}>
       <Table striped highlightOnHover verticalSpacing="xs">
@@ -128,7 +131,11 @@ function FirmenTabelle({ firmen }: { firmen: FirmaAusgabe[] }) {
                   </Anchor>
                 )}
               </Table.Td>
-              <Table.Td>{f.telefon && <Anchor href={`tel:${f.telefon}`}>{f.telefon}</Anchor>}</Table.Td>
+              <Table.Td>{f.telefon && (
+                  <Anchor href={`tel:${f.telefon}`} onClick={(ev) => waehlen(ev, f.telefon ?? '', { firma_id: f.id, name: f.name })}>
+                    {f.telefon}
+                  </Anchor>
+                )}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

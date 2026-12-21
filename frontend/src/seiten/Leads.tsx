@@ -5,6 +5,7 @@ import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Loader, NativeSelect
 import { useMediaQuery } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../telefon/kontext';
 import { Link, useSearchParams } from 'react-router';
 import { leadAendern, leadLaden, leadsLaden } from '../api/crm';
 import type { LeadAusgabe, LeadStatus } from '../api/typen';
@@ -72,6 +73,7 @@ function StatusBadge({ status }: { status: LeadStatus }) {
 
 function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   const { hatEinesDerRechte } = useAuth();
   const darfAendern = hatEinesDerRechte(['firma.bearbeiten']);
   const lead = useAnfrage(`lead|${id}`, (signal) => leadLaden(id, signal));
@@ -135,7 +137,9 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
         {l.kontaktname && <Zeile label={t('leads.felder.kontakt')}>{l.kontaktname}</Zeile>}
         {l.telefon && (
           <Zeile label={t('leads.felder.telefon')}>
-            <Anchor href={`tel:${l.telefon}`}>{l.telefon}</Anchor>
+            <Anchor href={`tel:${l.telefon}`} onClick={(ev) => waehlen(ev, l.telefon ?? '', { firma_id: l.firma?.id, name: l.firma?.name ?? l.firmenname ?? undefined })}>
+              {l.telefon}
+            </Anchor>
           </Zeile>
         )}
         {l.email && (

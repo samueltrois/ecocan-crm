@@ -1,5 +1,5 @@
 // [K-09] „Heute anrufen“: fällige Firmen in der Reihenfolge des Servers (Status, Angebote zuerst,
-// dann Datum). [K-08] „nächster Kontakt“ direkt verschieben. Telefon als tel:-Link (Handy).
+// dann Datum). [K-08] „nächster Kontakt“ direkt verschieben. [K-17] Klick zum Wählen (tel:-Link bzw. Anlage).
 import {
   Alert,
   Anchor,
@@ -18,6 +18,7 @@ import {
 import { IconCalendarDue, IconCheck, IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../telefon/kontext';
 import { Link } from 'react-router';
 import { firmaAendern, heuteAnrufenLaden } from '../api/crm';
 import type { HeuteAnrufenEintrag } from '../api/typen';
@@ -41,6 +42,7 @@ function Eintrag({
   verschieben: (e: HeuteAnrufenEintrag) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   return (
     <Card withBorder padding="sm" radius="md" data-testid="heute-eintrag" data-firma-id={e.firma_id}>
       <Stack gap={6}>
@@ -67,6 +69,7 @@ function Eintrag({
             <Button
               component="a"
               href={`tel:${e.telefon}`}
+              onClick={(ev) => waehlen(ev, e.telefon ?? '', { firma_id: e.firma_id, name: e.name })}
               leftSection={<IconPhone size={18} />}
               variant="light"
               aria-label={t('heute.anrufen', { name: e.name, telefon: e.telefon })}

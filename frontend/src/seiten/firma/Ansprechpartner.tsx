@@ -21,6 +21,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { IconArrowsExchange, IconCheck, IconDeviceMobile, IconMail, IconPhone, IconUserPlus } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWaehlen } from '../../telefon/kontext';
 import { Link } from 'react-router';
 import { ansprechpartnerLaden, firmenLaden, firmenwechsel, personAnlegen } from '../../api/crm';
 import type { AnsprechpartnerAusgabe, FirmaAusgabe } from '../../api/typen';
@@ -42,6 +43,7 @@ function Karte({
   wechseln: (a: AnsprechpartnerAusgabe) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const waehlen = useWaehlen();
   const funktion = [a.funktion, a.abteilung].filter(Boolean).join(', ');
   return (
     <Card withBorder padding="sm" radius="md" data-testid="ansprechpartner" data-aktuell={a.aktuell}>
@@ -67,7 +69,7 @@ function Karte({
         )}
         <Group gap="xs" wrap="wrap">
           {a.telefon && (
-            <Anchor href={`tel:${a.telefon}`} size="sm" aria-label={t('ansprechpartner.telefonVon', { name: a.person.name })}>
+            <Anchor href={`tel:${a.telefon}`} size="sm" onClick={(ev) => waehlen(ev, a.telefon ?? '', { person_id: a.person.id, name: a.person.name })} aria-label={t('ansprechpartner.telefonVon', { name: a.person.name })}>
               <Group gap={4} wrap="nowrap">
                 <IconPhone size={16} />
                 {a.telefon}
@@ -75,7 +77,7 @@ function Karte({
             </Anchor>
           )}
           {a.mobil && (
-            <Anchor href={`tel:${a.mobil}`} size="sm" aria-label={t('ansprechpartner.mobilVon', { name: a.person.name })}>
+            <Anchor href={`tel:${a.mobil}`} size="sm" onClick={(ev) => waehlen(ev, a.mobil ?? '', { person_id: a.person.id, name: a.person.name })} aria-label={t('ansprechpartner.mobilVon', { name: a.person.name })}>
               <Group gap={4} wrap="nowrap">
                 <IconDeviceMobile size={16} />
                 {a.mobil}

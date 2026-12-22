@@ -2,14 +2,15 @@
 // Erinnerungen n Tage vorher (mehrere), „als abgegeben markieren“. Frist bald (innerhalb der größten Erinnerung)
 // orange, abgelaufen rot. Erinnert wird der Verantwortliche des Projekts (Worker-Job „fristen“).
 import { Anchor, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
-import { IconCheck, IconPencil, IconPlus, IconRotate } from '@tabler/icons-react';
+import { IconCheck, IconPencil, IconPlus, IconRotate, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { ausschreibungAendern, ausschreibungAnlegen, ausschreibungenLaden } from '../../api/projektarbeit';
+import { ausschreibungAendern, ausschreibungAnlegen, ausschreibungenLaden, ausschreibungLoeschen } from '../../api/projektarbeit';
 import type { Ausschreibung, ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { Rueckfrage } from '../../komponenten/Rueckfrage';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { lokalAusZeitpunkt, lokalesDatum, zeitpunktAnzeigen, zeitpunktAusLokal } from '../../werkzeuge/datum';
 import { feldFehler } from '../../werkzeuge/fehler';
@@ -159,6 +160,24 @@ export function Ausschreibungen({ p }: { p: ProjektAusgabe }) {
   const [aktionFehler, setAktionFehler] = useState<unknown>(null);
   const [laeuft, setLaeuft] = useState<number | null>(null);
   const eintraege = liste.daten?.eintraege ?? [];
+  const [zuLoeschen, setZuLoeschen] = useState<Ausschreibung | null>(null);
+  const [loescht, setLoescht] = useState(false);
+  const [loeschFehler, setLoeschFehler] = useState<unknown>(null);
+
+  async function loeschenBestaetigt() {
+    if (!zuLoeschen) return;
+    setLoescht(true);
+    setLoeschFehler(null);
+    try {
+      await ausschreibungLoeschen(zuLoeschen.id);
+      setZuLoeschen(null);
+      liste.neuLaden();
+    } catch (err) {
+      setLoeschFehler(err);
+    } finally {
+      setLoescht(false);
+    }
+  }
 
   async function abgabe(a: Ausschreibung) {
     setLaeuft(a.id);
@@ -239,12 +258,36 @@ export function Ausschreibungen({ p }: { p: ProjektAusgabe }) {
                   <Button size="sm" variant="default" leftSection={<IconPencil size={16} />} onClick={() => setDialog({ a })} aria-label={t('ausschreibungen.bearbeitenFuer', { bezeichnung: a.bezeichnung })}>
                     {t('ausschreibungen.bearbeiten')}
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    color="red"
+                    leftSection={<IconTrash size={16} />}
+                    onClick={() => {
+                      setLoeschFehler(null);
+                      setZuLoeschen(a);
+                    }}
+                    aria-label={t('ausschreibungen.loeschenFuer', { bezeichnung: a.bezeichnung })}
+                  >
+                    {t('ausschreibungen.loeschen')}
+                  </Button>
                 </Group>
               )}
             </Stack>
           </Card>
         );
       })}
+      <Rueckfrage
+        offen={zuLoeschen !== null}
+        titel={t('ausschreibungen.loeschenTitel')}
+        frage={t('ausschreibungen.loeschenFrage', { bezeichnung: zuLoeschen?.bezeichnung ?? '' })}
+        hinweis={t('ausschreibungen.loeschenHinweis')}
+        knopf={t('ausschreibungen.loeschen')}
+        laeuft={loescht}
+        fehler={loeschFehler}
+        abbrechen={() => setZuLoeschen(null)}
+        bestaetigen={() => void loeschenBestaetigt()}
+      />
       <Modal opened={dialog !== null} onClose={() => setDialog(null)} title={t(dialog?.a ? 'ausschreibungen.bearbeitenTitel' : 'ausschreibungen.anlegen')} centered size="lg">
         {dialog && (
           <Formular

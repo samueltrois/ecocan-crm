@@ -1,5 +1,5 @@
 // Endpunkte Block P, Scheibe B laut backend/API-VERTRAG.md. Nur dokumentierte Pfade.
-// [P-08] [P-09] [P-10] [P-11] [P-12] [P-13] [P-14] [R-02]
+// [P-08] [P-09] [P-10] [P-11] [P-12] [P-13] [P-14] [R-02]; Scheibe C: [P-15] Löschen und Kalenderabgleich
 import { apiAnfrage, mitParametern } from './client';
 import type {
   Aufgabe,
@@ -10,6 +10,7 @@ import type {
   AusschreibungNeu,
   DokumentAusgabe,
   Einstellung,
+  KalenderAbgleich,
   Nachkalkulation,
   PipelineAmpel,
   Rechnung,
@@ -75,6 +76,11 @@ export function ausschreibungAendern(id: number, daten: AusschreibungAenderung):
   return apiAnfrage(`/ausschreibungen/${id}`, { methode: 'PATCH', body: daten });
 }
 
+/** [P-12] für Fehleingaben (Scheibe C); das Protokoll behält die Ausschreibung */
+export function ausschreibungLoeschen(id: number): Promise<void> {
+  return apiAnfrage(`/ausschreibungen/${id}`, { methode: 'DELETE' });
+}
+
 // Aufgaben und Termine [P-14]
 export function aufgabenLaden(parameter: Parameter, signal?: AbortSignal): Promise<Seite<Aufgabe>> {
   return apiAnfrage(mitParametern('/aufgaben', parameter), { signal });
@@ -90,6 +96,16 @@ export function aufgabeAendern(id: number, daten: AufgabeAenderung): Promise<Auf
 
 export function aufgabeErledigen(id: number): Promise<Aufgabe> {
   return apiAnfrage(`/aufgaben/${id}/erledigt`, { methode: 'POST' });
+}
+
+/** [P-15] löscht die Aufgabe und danach den Outlook-Eintrag (Scheibe C) */
+export function aufgabeLoeschen(id: number): Promise<void> {
+  return apiAnfrage(`/aufgaben/${id}`, { methode: 'DELETE' });
+}
+
+/** [P-15] Kalenderabgleich sofort für das eigene Konto */
+export function kalenderAbgleichen(): Promise<KalenderAbgleich> {
+  return apiAnfrage('/integrationen/outlook/kalender/abgleichen', { methode: 'POST' });
 }
 
 // Projektdokumente [P-13]

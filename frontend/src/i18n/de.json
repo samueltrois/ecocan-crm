@@ -1231,7 +1231,24 @@
     "wiederOeffnen": "Wieder öffnen",
     "wiederOeffnenFuer": "„{{titel}}“ wieder öffnen",
     "bearbeiten": "Bearbeiten",
-    "bearbeitenFuer": "„{{titel}}“ bearbeiten"
+    "bearbeitenFuer": "„{{titel}}“ bearbeiten",
+    "loeschen": "Löschen",
+    "loeschenFuer": "„{{titel}}“ löschen",
+    "loeschenTitel": "Aufgabe oder Termin löschen",
+    "loeschenFrage": "„{{titel}}“ wirklich löschen?",
+    "loeschenOutlook": "Der Eintrag wird auch im Outlook-Kalender gelöscht.",
+    "outlook": {
+      "verknuepft": "In Outlook",
+      "abgeglichenAm": "zuletzt abgeglichen {{zeitpunkt}}",
+      "nichtVerknuepft": "Noch nicht im Outlook-Kalender",
+      "ohneDatum": "Ohne Datum, wird nicht mit Outlook abgeglichen",
+      "abgleichen": "Jetzt mit Outlook abgleichen",
+      "ergebnis": "Outlook-Kalender abgeglichen: {{angelegt}} neu eingetragen, {{aktualisiert}} aktualisiert, {{uebernommen}} aus Outlook übernommen, {{geloescht}} Löschungen.",
+      "konflikte": "{{count}} Konflikte: Beide Seiten wurden geändert, die jüngere Änderung gilt. Details stehen in den Benachrichtigungen.",
+      "nichtVerbunden": "Ihr Outlook ist noch nicht verbunden. Bitte zuerst verbinden, dann abgleichen.",
+      "konflikte_one": "Ein Konflikt: Beide Seiten wurden geändert, die jüngere Änderung gilt. Details stehen in den Benachrichtigungen.",
+      "konflikte_other": "{{count}} Konflikte: Beide Seiten wurden geändert, die jüngere Änderung gilt. Details stehen in den Benachrichtigungen."
+    }
   },
   "wiedervorlagen": {
     "titel": "Wiedervorlagen",
@@ -1339,7 +1356,12 @@
     "abgabeZuruecknehmen": "Abgabe zurücknehmen",
     "abgabeZuruecknehmenFuer": "Abgabe von {{bezeichnung}} zurücknehmen",
     "bearbeiten": "Bearbeiten",
-    "bearbeitenFuer": "{{bezeichnung}} bearbeiten"
+    "bearbeitenFuer": "{{bezeichnung}} bearbeiten",
+    "loeschen": "Löschen",
+    "loeschenFuer": "„{{bezeichnung}}“ löschen",
+    "loeschenTitel": "Ausschreibung löschen",
+    "loeschenFrage": "„{{bezeichnung}}“ wirklich löschen?",
+    "loeschenHinweis": "Nur für Fehleingaben. Es kommen keine Fristerinnerungen mehr; das Änderungsprotokoll behält die Ausschreibung."
   },
   "ampel": {
     "titel": "Pipeline-Ampel je Verkäufer",

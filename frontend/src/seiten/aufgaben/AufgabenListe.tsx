@@ -1,18 +1,24 @@
 // [P-14] Aufgaben und Termine: Liste mit Filter offen / fällig / erledigt / alle, anlegen, bearbeiten,
 // erledigt markieren (POST /aufgaben/{id}/erledigt) und wieder öffnen (PATCH erledigt=false).
+// [P-15] Outlook-Status je Aufgabe (verknüpft, zuletzt abgeglichen), „Jetzt mit Outlook abgleichen“ für das eigene
+// Konto, Löschen mit Rückfrage (DELETE /aufgaben/{id}, der Outlook-Eintrag wird mitgelöscht). Konflikte meldet der
+// Server als Benachrichtigung (kalender_konflikt, kalender_geloescht).
 // Verwendet im Projekt-Detail, im Firma-Detail und in „Meine Wiedervorlagen und Aufgaben“.
-import { Anchor, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Text } from '@mantine/core';
-import { IconCheck, IconPencil, IconPlus, IconRotate } from '@tabler/icons-react';
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Text } from '@mantine/core';
+import { IconCalendarCheck, IconCalendarOff, IconCheck, IconPencil, IconPlus, IconRefresh, IconRotate, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { aufgabeAendern, aufgabeErledigen, aufgabenLaden } from '../../api/projektarbeit';
-import type { Aufgabe } from '../../api/typen';
+import { aufgabeAendern, aufgabeErledigen, aufgabeLoeschen, aufgabenLaden, kalenderAbgleichen } from '../../api/projektarbeit';
+import type { Aufgabe, KalenderAbgleich } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { Rueckfrage } from '../../komponenten/Rueckfrage';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
-import { datumAnzeigen, lokalesDatum, uhrzeitAnzeigen } from '../../werkzeuge/datum';
+import { datumAnzeigen, lokalesDatum, uhrzeitAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
+import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { OutlookPostfach } from '../firma/Emails';
 import { AufgabeDialog, type AufgabeBezug } from './AufgabeFormular';
 
 const PRO_SEITE = 50;
@@ -67,6 +73,96 @@ function Zeitangabe({ a }: { a: Aufgabe }) {
   );
 }
 
+/** [P-15] Outlook-Status: Aufgaben ohne Datum werden nicht abgeglichen. */
+function OutlookStatus({ a }: { a: Aufgabe }) {
+  const { t, i18n } = useTranslation();
+  const mitDatum = a.art === 'termin' ? Boolean(a.beginn) : Boolean(a.faellig_am);
+  if (a.outlook_event_id) {
+    return (
+      <Group gap={4} wrap="wrap" data-testid="outlook-status" data-verknuepft="true">
+        <Badge size="sm" variant="light" color="teal" leftSection={<IconCalendarCheck size={12} />} style={{ textTransform: 'none' }}>
+          {t('aufgaben.outlook.verknuepft')}
+        </Badge>
+        {a.outlook_sync_am && (
+          <Text size="xs" c="dimmed">
+            {t('aufgaben.outlook.abgeglichenAm', { zeitpunkt: zeitpunktAnzeigen(a.outlook_sync_am, i18n.language) })}
+          </Text>
+        )}
+      </Group>
+    );
+  }
+  return (
+    <Group gap={4} wrap="nowrap" data-testid="outlook-status" data-verknuepft="false">
+      <IconCalendarOff size={14} color="var(--mantine-color-dimmed)" aria-hidden />
+      <Text size="xs" c="dimmed">
+        {t(mitDatum ? 'aufgaben.outlook.nichtVerknuepft' : 'aufgaben.outlook.ohneDatum')}
+      </Text>
+    </Group>
+  );
+}
+
+/** [P-15] Abgleich des eigenen Kalenders; 409 nicht_verbunden bietet das Verbinden an. */
+function KalenderAbgleichKnopf({ fertig }: { fertig: () => void }) {
+  const { t } = useTranslation();
+  const [laeuft, setLaeuft] = useState(false);
+  const [ergebnis, setErgebnis] = useState<KalenderAbgleich | null>(null);
+  const [fehler, setFehler] = useState<unknown>(null);
+  const nichtVerbunden = fehlerCode(fehler) === 'nicht_verbunden';
+
+  async function abgleichen() {
+    setLaeuft(true);
+    setFehler(null);
+    setErgebnis(null);
+    try {
+      setErgebnis(await kalenderAbgleichen());
+      fertig();
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="default" leftSection={<IconRefresh size={16} />} loading={laeuft} onClick={() => void abgleichen()}>
+        {t('aufgaben.outlook.abgleichen')}
+      </Button>
+      {(ergebnis || fehler !== null) && (
+        <Stack gap="xs" w="100%">
+          {ergebnis && (
+            <Alert color="green" variant="light" role="status" data-testid="kalender-ergebnis" withCloseButton onClose={() => setErgebnis(null)}>
+              <Text size="sm">
+                {t('aufgaben.outlook.ergebnis', {
+                  angelegt: ergebnis.angelegt,
+                  aktualisiert: ergebnis.aktualisiert,
+                  uebernommen: ergebnis.uebernommen,
+                  geloescht: ergebnis.in_outlook_geloescht + ergebnis.geloescht_nachgeholt,
+                })}
+              </Text>
+              {ergebnis.konflikte > 0 && (
+                <Text size="sm" fw={600}>
+                  {t('aufgaben.outlook.konflikte', { count: ergebnis.konflikte })}
+                </Text>
+              )}
+            </Alert>
+          )}
+          {nichtVerbunden ? (
+            <>
+              <Alert color="orange" variant="light" role="alert">
+                {t('aufgaben.outlook.nichtVerbunden')}
+              </Alert>
+              <OutlookPostfach />
+            </>
+          ) : (
+            <Fehlerhinweis fehler={fehler} />
+          )}
+        </Stack>
+      )}
+    </>
+  );
+}
+
 export function AufgabenListe({
   bezug,
   parameter = {},
@@ -88,6 +184,9 @@ export function AufgabenListe({
   const [dialog, setDialog] = useState<{ aufgabe: Aufgabe | null } | null>(null);
   const [aktionFehler, setAktionFehler] = useState<unknown>(null);
   const [laeuft, setLaeuft] = useState<number | null>(null);
+  const [zuLoeschen, setZuLoeschen] = useState<Aufgabe | null>(null);
+  const [loescht, setLoescht] = useState(false);
+  const [loeschFehler, setLoeschFehler] = useState<unknown>(null);
 
   const alle = { ...parameter, ...filterParameter(filter), ...(bezug?.projekt_id ? { projekt_id: bezug.projekt_id } : {}), ...(bezug?.firma_id ? { firma_id: bezug.firma_id } : {}) };
   const liste = useAnfrage(`aufgaben|${schluessel}|${filter}|${seite}`, (signal) =>
@@ -110,6 +209,21 @@ export function AufgabenListe({
     }
   }
 
+  async function loeschenBestaetigt() {
+    if (!zuLoeschen) return;
+    setLoescht(true);
+    setLoeschFehler(null);
+    try {
+      await aufgabeLoeschen(zuLoeschen.id);
+      setZuLoeschen(null);
+      liste.neuLaden();
+    } catch (err) {
+      setLoeschFehler(err);
+    } finally {
+      setLoescht(false);
+    }
+  }
+
   return (
     <Stack gap="sm" data-testid="aufgaben">
       <Group justify="space-between" wrap="wrap" gap="xs">
@@ -127,11 +241,16 @@ export function AufgabenListe({
           ]}
           aria-label={t('aufgaben.filter.titel')}
         />
-        {darfAnlegen && (
-          <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setDialog({ aufgabe: null })}>
-            {t('aufgaben.anlegen')}
-          </Button>
-        )}
+        <Group gap="xs" wrap="wrap">
+          {darfAnlegen && (
+            <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setDialog({ aufgabe: null })}>
+              {t('aufgaben.anlegen')}
+            </Button>
+          )}
+        </Group>
+      </Group>
+      <Group gap="xs" wrap="wrap">
+        <KalenderAbgleichKnopf fertig={liste.neuLaden} />
       </Group>
       <Fehlerhinweis fehler={liste.fehler} />
       <Fehlerhinweis fehler={aktionFehler} />
@@ -182,6 +301,7 @@ export function AufgabenListe({
                 </Group>
               ) : null}
               {a.beschreibung && <Text size="sm">{a.beschreibung}</Text>}
+              <OutlookStatus a={a} />
               {darf && (
                 <Group gap="xs" wrap="wrap">
                   <Button
@@ -204,6 +324,19 @@ export function AufgabenListe({
                   >
                     {t('aufgaben.bearbeiten')}
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    color="red"
+                    leftSection={<IconTrash size={16} />}
+                    onClick={() => {
+                      setLoeschFehler(null);
+                      setZuLoeschen(a);
+                    }}
+                    aria-label={t('aufgaben.loeschenFuer', { titel: a.titel })}
+                  >
+                    {t('aufgaben.loeschen')}
+                  </Button>
                 </Group>
               )}
             </Stack>
@@ -213,6 +346,17 @@ export function AufgabenListe({
       {liste.daten && liste.daten.gesamt > PRO_SEITE && (
         <Seitenblaettern gesamt={liste.daten.gesamt} seite={seite} proSeite={PRO_SEITE} aendern={setSeite} />
       )}
+      <Rueckfrage
+        offen={zuLoeschen !== null}
+        titel={t('aufgaben.loeschenTitel')}
+        frage={t('aufgaben.loeschenFrage', { titel: zuLoeschen?.titel ?? '' })}
+        hinweis={zuLoeschen?.outlook_event_id ? t('aufgaben.loeschenOutlook') : undefined}
+        knopf={t('aufgaben.loeschen')}
+        laeuft={loescht}
+        fehler={loeschFehler}
+        abbrechen={() => setZuLoeschen(null)}
+        bestaetigen={() => void loeschenBestaetigt()}
+      />
       <AufgabeDialog
         offen={dialog !== null}
         aufgabe={dialog?.aufgabe ?? null}

@@ -63,7 +63,7 @@ def test_T06_T02_backup_und_wiederherstellung_in_leere_datenbank(client, tmp_pat
         assert r.returncode == 0, r.stderr
         eng = create_engine(ziel_url)
         with eng.connect() as v:
-            assert v.execute(text("SELECT count(*) FROM recht")).scalar() == 20
+            assert v.execute(text("SELECT count(*) FROM recht")).scalar() == 22  # ab 0003: rechnung.bearbeiten, provision.bearbeiten
             assert v.execute(text("SELECT kuerzel FROM benutzer")).scalars().all() == ["ADM"]
             assert v.execute(text("SELECT version_num FROM alembic_version")).scalar() == alembic_head()  # [T-02] aktuelle Revision (ab 0002)
         eng.dispose()

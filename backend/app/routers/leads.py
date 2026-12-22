@@ -195,9 +195,6 @@ def patch_lead(
 ):
     """[K-12] [K-21] Teiländerung. `umgewandelt` setzt nur POST /leads/{id}/umwandeln."""
     lead = _holen(sitzung, angemeldet, lead_id)
-    if eingabe.projekt is not None and not angemeldet.hat("projekt.bearbeiten"):
-        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "projekt.bearbeiten"})
-    projekt_daten = eingabe.projekt.model_dump() if eingabe.projekt is not None else None
     if lead.status == "umgewandelt":
         raise ApiFehler(409, "lead_umgewandelt", "Ein umgewandelter Lead kann nicht mehr geändert werden.")
     daten = eingabe.model_dump(exclude_unset=True)

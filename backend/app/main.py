@@ -31,6 +31,7 @@ from app.routers import (
     leads,
     lexware,
     mailings,
+    oeffentlich,
     produktgruppen,
     personen,
     projekte,
@@ -49,6 +50,24 @@ from app.routers import einstellungen as einstellungen_router
 from app.start_admin import start_admin_anlegen
 
 API_PREFIX = "/api/v1"
+OHNE_ZUGRIFFSLOG = (f"{API_PREFIX}/t/", f"{API_PREFIX}/annahme/")
+
+
+class OeffentlichOhneIp(logging.Filter):
+    """[A-08] Datenschutz (12.12): Das Zugriffslog schreibt Aufrufe des Öffnungspixels und der Annahmeseite
+    nicht mit IP-Adresse. Der Eintrag bleibt, die Client-Adresse wird durch "-" ersetzt."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and args[2].startswith(OHNE_ZUGRIFFSLOG):
+            record.args = ("-", *args[1:])
+        return True
+
+
+def zugriffslog_filter_setzen() -> None:
+    zugriff = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, OeffentlichOhneIp) for f in zugriff.filters):
+        zugriff.addFilter(OeffentlichOhneIp())
 
 
 @asynccontextmanager
@@ -74,6 +93,7 @@ def app_erzeugen() -> FastAPI:
         lifespan=lebenszyklus,
     )
     fehler.registrieren(app)
+    zugriffslog_filter_setzen()  # [A-08]
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(system.router)
     api.include_router(auth.router)
@@ -109,6 +129,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(textvorlagen.router)  # [A-07] [K-19]
     api.include_router(lexware.router)  # [A-01]
     api.include_router(artikel.router)  # [A-04] [A-06]
+    api.include_router(oeffentlich.router)  # [A-08] ohne Login: /t/{token}.gif, /annahme/{token}
     app.include_router(api)
     return app
 

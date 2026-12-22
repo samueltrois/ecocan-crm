@@ -1544,12 +1544,17 @@ entstehen, kommen nicht ins CRM. Erledigte Aufgaben bleiben in Outlook stehen (w
   Gewinnt Outlook, steht der überschriebene CRM-Stand im Änderungsprotokoll (`alt`). Gewinnt das CRM, steht der
   überschriebene Outlook-Stand im Text der Benachrichtigung. Der Verantwortliche bekommt in beiden Fällen
   `art: kalender_konflikt`, `bezug_tabelle: aufgabe`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`.
-- **In Outlook gelöscht:** Die Aufgabe bleibt, `outlook_event_id` wird geleert, Hinweis `art: kalender_geloescht`,
-  Schlüssel `kal_geloescht:{aufgabe_id}:{event_id}`. Sie wird erst wieder in Outlook eingetragen, wenn sie im CRM
-  geändert wird (sonst käme der gelöschte Eintrag nach 10 Minuten zurück).
+- **In Outlook gelöscht:** Die Aufgabe bleibt, `outlook_event_id` und `outlook_aenderung` werden geleert (kein Merker,
+  §11.11), `outlook_sync_am` = Zeitpunkt der Lösung. Hinweis `art: kalender_geloescht`, Schlüssel
+  `kal_geloescht:{aufgabe_id}:{event_id}`. Neu in Outlook eingetragen wird eine offene Aufgabe mit Datum ohne Verknüpfung
+  nur, wenn `outlook_sync_am` leer ist oder `geaendert_am > outlook_sync_am`, also erst nach einer Änderung im CRM
+  (sonst käme der gelöschte Eintrag nach 10 Minuten zurück).
 - **`DELETE /aufgaben/{id}`** löscht die Aufgabe (Protokoll T-06 behält sie) und danach den Outlook-Eintrag. Ist Outlook
-  nicht erreichbar oder nicht eingerichtet, antwortet die API trotzdem 204; der Job holt das Löschen nach (liest das
-  Änderungsprotokoll der letzten 2 Tage; ein nicht mehr vorhandener Eintrag gilt als gelöscht).
+  nicht erreichbar oder nicht eingerichtet, antwortet die API trotzdem 204; der Job holt das Löschen nach: Er liest das
+  Änderungsprotokoll seit dem letzten erfolgreichen Lauf (`benutzer_verbindung.kalender_nachgeholt_bis`, sonst
+  `verbunden_am`, minus 15 Minuten Überlappung). Der Stand wird nur weitergesetzt (auf die Startzeit des Laufs), wenn alle
+  Löschungen gelungen sind; ein nicht mehr vorhandener Eintrag gilt als gelöscht. Auch ein Ausfall über Tage wird so
+  nachgeholt (§11.11). `kalender_nachgeholt_bis` erzeugt keinen Protokolleintrag (T-06).
 - **Wechsel des Verantwortlichen** (`PATCH /aufgaben/{id}` mit neuem `verantwortlich_id`): Der Eintrag wird im alten
   Kalender gelöscht (wie oben, mit Nachholen) und beim nächsten Abgleich im neuen angelegt. `outlook_event_id` ist danach `null`.
 - **Protokoll ohne Rauschen (T-06):** Ein Abgleich ohne fachliche Änderung erzeugt keinen Eintrag. Einmalig protokolliert
@@ -1620,9 +1625,11 @@ Download (`Content-Disposition: attachment`) mit denselben Spalten und der Summe
   `bewilligt`. Bei `abgelehnt`/`ausbezahlt` keine Frist. `naechste_frist` = aktive Frist (auch wenn abgelaufen, dann `tage` negativ).
 - Filter: `projekt_id`, `status`, `frist_bis` (aktive Frist ≤ Datum). Sortierung: aktive Frist aufsteigend (ohne zuletzt).
 - 422: `projekt_unbekannt`, `auswahlwert_unbekannt` (programm), `validierung`.
-- **Worker-Job `fristen` (täglich 06:05)** erinnert zusätzlich den **Verantwortlichen des Projekts** an die aktive
-  Frist, sobald `Frist − Stichtag <= n` für `n` aus **[7, 2]** (Startwert wie Ausschreibungen; bei mehreren erreichten
-  Stufen nur die kleinste), nicht nach der Frist: `art: foerderung_frist`, `bezug_tabelle: foerderung`, Schlüssel
+- **Worker-Job `fristen` (täglich 06:05)** erinnert zusätzlich an die aktive Frist, sobald `Frist − Stichtag <= n` für
+  `n` aus der Einstellung **`foerderung_erinnerung_tage`** (Liste ganzer Zahlen ≥ 0, Startwert `[7, 2]`; fehlt sie oder ist
+  sie ungültig, gilt `[7, 2]` mit Warnung im Log; bei mehreren erreichten Stufen nur die kleinste), nicht nach der Frist.
+  Empfänger (nur aktive Nutzer, §11.11): der Verantwortliche des Projekts, sonst alle mit `bericht.empfangen` (je
+  Empfänger genau einmal; ist niemand da, Warnung im Log): `art: foerderung_frist`, `bezug_tabelle: foerderung`, Schlüssel
   `foerderung:{id}:{antrag|nachweis}:{frist}:{n}:{empfaenger_id}` (idempotent).
 
 ## Reklamationen und Garantiefälle [P-18] (§11.5, teilweise bis Block B)
@@ -1654,8 +1661,10 @@ Download (`Content-Disposition: attachment`) mit denselben Spalten und der Summe
   `projekt.bearbeiten`. `GET /dokumente?reklamation_id=` listet sie. Ein Dokument ist auch sichtbar, wenn seine Reklamation sichtbar ist.
   `DokumentAusgabe` enthält zusätzlich `"reklamation_id": 1|null`. Gleiche Datei an derselben Reklamation → 409 `dokument_doppelt`.
 - **Garantieablauf (vorbereitet, wirksam erst mit Block B):** Der Job `fristen` erinnert vor Ablauf der Garantie einer
-  Lieferung (Ende = `garantie_bis`, sonst `lieferdatum + garantie_monate`), sobald das Ende in **30 Tagen** (Startwert)
-  oder weniger erreicht ist: an den Verantwortlichen des Projekts der Lieferung, sonst an den Verkäufer der Bestellung.
+  Lieferung (Ende = `garantie_bis`, sonst `lieferdatum + garantie_monate`), sobald das Ende in **`garantie_erinnerung_tage`** Tagen
+  (Einstellung, ganze Zahl ≥ 0, Startwert 30; ungültig → 30 mit Warnung im Log) oder weniger erreicht ist. Empfänger (nur
+  aktive Nutzer, §11.11): der Verantwortliche des Projekts der Lieferung, sonst der Verkäufer der Bestellung, sonst alle
+  mit `bericht.empfangen` (je Empfänger genau einmal; ist niemand da, Warnung im Log).
   `art: garantie_ablauf`, `bezug_tabelle: lieferung`, Schlüssel `garantie:{lieferung_id}:{ende}:{empfaenger_id}`.
   Lieferungen anlegen und auswählen kommt mit Block B.
 
@@ -1705,9 +1714,11 @@ des Verkäufers) wird nie geändert**; beide Werte stehen nebeneinander, die Obe
   (`projekt` → selbst; `ausschreibung`, `foerderung`, `reklamation`, `aufgabe` → deren Projekt; `lieferung` → Projekt der
   Lieferung bzw. der Bestellung). Damit kann die Oberfläche bei `ausschreibung_frist`, `foerderung_frist`,
   `garantie_ablauf`, `kalender_konflikt` und `kalender_geloescht` auf das Projekt verlinken.
-- **Einstellungen mit Typ** [P-08] [P-09]: `Einstellung` enthält zusätzlich `"typ": "ganzzahl"|"dezimal"|"bool"|"text"`,
+- **Einstellungen mit Typ** [P-08] [P-09]: `Einstellung` enthält zusätzlich `"typ": "ganzzahl"|"dezimal"|"bool"|"liste_ganzzahl"|"text"`,
   `"min": 0|null`, `"max": 100|null` (Grenzen einschließlich, wie in der Tabelle in Scheibe B; z. B.
-  `garantie_monate_standard` ganzzahl, min 0; `mindestmarge_pct` dezimal −100 … 100; `ki_bewertung_nachts` bool).
+  `garantie_monate_standard` ganzzahl, min 0; `mindestmarge_pct` dezimal −100 … 100; `ki_bewertung_nachts` bool). Ab Migration 0004 (§11.11):
+  `foerderung_erinnerung_tage` liste_ganzzahl, je Eintrag 0 … 365, nicht leer, ohne doppelte Werte (wird absteigend
+  gespeichert, z. B. `[3, 14]` → `[14, 3]`); `garantie_erinnerung_tage` ganzzahl, min 0. Falsches Format → 422 `validierung`.
 - **Wer `benutzer=`/`alle=` bei `GET /wiedervorlagen` nutzen darf** [P-08] [R-02] (Ist-Verhalten): jede angemeldete
   Person, ohne eigenes Recht. Die Liste enthält aber immer nur Projekte, die die Person sehen darf (mit
   `firma.lesen_alle` alle, sonst eigene, Provision oder beteiligte sichtbare Firma). Ohne `firma.lesen_alle` ergibt

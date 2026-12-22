@@ -1,16 +1,20 @@
 // [P-18] Reklamationen und Garantiefälle im Projekt-Detail und im Firma-Detail: Liste (offene zuerst), anlegen und
 // bearbeiten (Art, Kunde, Projekt, Lieferant, gemeldet am, Beschreibung, Status, Verantwortlicher), Dokumente zur
 // Reklamation über die bestehende Ablage (reklamation_id). Schreiben mit projekt.bearbeiten (§11.9), auch in der Firma.
-// Lieferung und Garantieablauf je Lieferung kommen erst mit Block B (Bestellungen) – hier bewusst ohne Feld.
-import { Anchor, Badge, Button, Card, Group, Loader, Modal, NativeSelect, SegmentedControl, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+// Block B [P-18]: Auswahl der Lieferung (GET /lieferungen?firma_id=&projekt_id=) mit Lieferdatum, Lieferschein, Bestellnummer
+// und Garantieende. Mit Lieferung sind Projekt und Lieferant gesperrt und kommen aus der Lieferung (§13.9); sie werden
+// dann nicht gesendet. Bei einem Garantiefall außerhalb der Garantie ein Hinweis (abgelehnt wird nicht).
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, NativeSelect, SegmentedControl, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconFiles, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { lieferungenLaden } from '../../api/bestellungen';
 import { benutzerAuswahlLaden } from '../../api/prio2';
 import { reklamationAendern, reklamationAnlegen, reklamationenLaden } from '../../api/projektarbeit';
 import { firmaProjekteLaden } from '../../api/projekte';
 import type { Reklamation, ReklamationAenderung, ReklamationArt, ReklamationNeu, ReklamationStatus } from '../../api/typen';
+import type { Lieferung } from '../../api/typenBestellung';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
@@ -49,10 +53,41 @@ interface Werte {
   firma: FirmaKurz | null;
   projekt_id: string;
   lieferant: FirmaKurz | null;
+  lieferung_id: string;
   gemeldet_am: string;
   beschreibung: string;
   status: ReklamationStatus;
   verantwortlich_id: string;
+}
+
+/** Angaben einer Lieferung für Auswahl und Anzeige (aus GET /lieferungen oder aus der Reklamation). */
+interface LieferungInfo {
+  id: number;
+  lieferdatum: string;
+  lieferschein_nr: string | null;
+  bestellnummer: string;
+  garantie_bis: string;
+  garantie_monate: number | null;
+  projekt: { id: number; nummer: string; name: string } | null;
+  lieferant: FirmaKurz | null;
+}
+
+function infoAus(l: Lieferung): LieferungInfo {
+  return {
+    id: l.id,
+    lieferdatum: l.lieferdatum,
+    lieferschein_nr: l.lieferschein_nr,
+    bestellnummer: l.bestellung.nummer,
+    garantie_bis: l.garantie_bis,
+    garantie_monate: l.garantie_monate,
+    projekt: l.projekt,
+    lieferant: l.bestellung.lieferant,
+  };
+}
+
+/** [P-18] außerhalb der Garantie: 0 Monate oder gemeldet nach dem Garantieende. */
+function ausserhalbGarantie(l: LieferungInfo, gemeldet: string): boolean {
+  return l.garantie_monate === 0 || (gemeldet !== '' && gemeldet > l.garantie_bis);
 }
 
 function werteAus(r: Reklamation | null, bezug: ReklamationBezug, eigeneId: string | null): Werte {
@@ -62,6 +97,7 @@ function werteAus(r: Reklamation | null, bezug: ReklamationBezug, eigeneId: stri
       firma: r.firma,
       projekt_id: r.projekt ? String(r.projekt.id) : '',
       lieferant: r.lieferant,
+      lieferung_id: r.lieferung_id ? String(r.lieferung_id) : '',
       gemeldet_am: r.gemeldet_am,
       beschreibung: r.beschreibung,
       status: r.status,
@@ -73,6 +109,7 @@ function werteAus(r: Reklamation | null, bezug: ReklamationBezug, eigeneId: stri
     firma: 'firma' in bezug ? bezug.firma : bezug.kunde,
     projekt_id: 'projekt' in bezug ? String(bezug.projekt.id) : '',
     lieferant: null,
+    lieferung_id: '',
     gemeldet_am: lokalesDatum(),
     beschreibung: '',
     status: 'offen',
@@ -81,11 +118,14 @@ function werteAus(r: Reklamation | null, bezug: ReklamationBezug, eigeneId: stri
 }
 
 function datenAus(w: Werte): Omit<ReklamationNeu, 'firma_id'> & { firma_id: number | null } {
+  // [P-18] Mit Lieferung: Projekt und Lieferant nicht senden (kommen aus der Lieferung, §13.9)
+  const bezug = w.lieferung_id
+    ? { lieferung_id: Number(w.lieferung_id) }
+    : { projekt_id: w.projekt_id ? Number(w.projekt_id) : null, lieferant_firma_id: w.lieferant?.id ?? null };
   return {
     art: w.art,
     firma_id: w.firma?.id ?? null,
-    projekt_id: w.projekt_id ? Number(w.projekt_id) : null,
-    lieferant_firma_id: w.lieferant?.id ?? null,
+    ...bezug,
     gemeldet_am: w.gemeldet_am || null,
     beschreibung: w.beschreibung.trim(),
     status: w.status,
@@ -104,7 +144,7 @@ function Formular({
   fertig: () => void;
   abbrechen: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { benutzer } = useAuth();
   const [start] = useState<Werte>(() => werteAus(r, bezug, benutzer ? String(benutzer.id) : null));
   const [werte, setWerte] = useState<Werte>(start);
@@ -116,12 +156,40 @@ function Formular({
   // Projekt wählbar, wenn die Liste zur Firma gehört (im Projekt steht es fest)
   const projektWahl = 'firma' in bezug;
   const projekte = useAnfrage(projektWahl && firmaId ? `firma-projekte|${firmaId}` : null, (signal) => firmaProjekteLaden(firmaId ?? 0, signal));
+  const projektFilter = 'projekt' in bezug ? bezug.projekt.id : undefined;
+  const lieferungen = useAnfrage(firmaId ? `rekl-lieferungen|${firmaId}|${projektFilter ?? ''}` : null, (signal) =>
+    lieferungenLaden({ firma_id: firmaId, projekt_id: projektFilter, pro_seite: 100 }, signal),
+  );
   const server = feldFehler(fehler);
   const feld = (name: string) => (pruef[name] ? t(pruef[name] ?? '') : server[name]);
   const setzen = (a: Partial<Werte>) => {
     setWerte((alt) => ({ ...alt, ...a }));
     setPruef((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !(k in a))));
   };
+
+  const lieferungInfos = new Map<string, LieferungInfo>();
+  for (const l of lieferungen.daten?.eintraege ?? []) lieferungInfos.set(String(l.id), infoAus(l));
+  if (r?.lieferung && !lieferungInfos.has(String(r.lieferung.id))) {
+    lieferungInfos.set(String(r.lieferung.id), {
+      id: r.lieferung.id,
+      lieferdatum: r.lieferung.lieferdatum,
+      lieferschein_nr: r.lieferung.lieferschein_nr,
+      bestellnummer: r.lieferung.bestellung.nummer,
+      garantie_bis: r.lieferung.garantie_bis,
+      garantie_monate: null,
+      projekt: r.projekt,
+      lieferant: r.lieferant,
+    });
+  }
+  const gewaehlteLieferung = werte.lieferung_id ? (lieferungInfos.get(werte.lieferung_id) ?? null) : null;
+  const lieferungText = (l: LieferungInfo) =>
+    t('reklamationen.lieferungOption', {
+      datum: datumAnzeigen(l.lieferdatum, i18n.language),
+      lieferschein: l.lieferschein_nr ?? '–',
+      bestellung: l.bestellnummer,
+      garantie: datumAnzeigen(l.garantie_bis, i18n.language),
+    });
+  const garantieHinweis = werte.art === 'garantiefall' && gewaehlteLieferung !== null && ausserhalbGarantie(gewaehlteLieferung, werte.gemeldet_am);
 
   const personOptionen = new Map<string, string>();
   if (benutzer) personOptionen.set(String(benutzer.id), `${benutzer.name} (${benutzer.kuerzel})`);
@@ -148,6 +216,8 @@ function Formular({
         const aenderung = Object.fromEntries(
           Object.entries(daten).filter(([k, v]) => alt[k as keyof typeof alt] !== v),
         ) as ReklamationAenderung;
+        // [P-18] Lieferung entfernt: ausdrücklich null senden (Projekt und Lieferant übernimmt die API)
+        if (!werte.lieferung_id && start.lieferung_id) aenderung.lieferung_id = null;
         if (Object.keys(aenderung).length > 0) await reklamationAendern(r.id, aenderung);
       } else {
         await reklamationAnlegen({ ...daten, firma_id: daten.firma_id ?? 0 });
@@ -171,7 +241,7 @@ function Formular({
         />
         <FirmaWahl
           wert={werte.firma}
-          aendern={(firma) => setzen({ firma, ...(projektWahl ? { projekt_id: '' } : {}) })}
+          aendern={(firma) => setzen({ firma, lieferung_id: '', ...(projektWahl ? { projekt_id: '' } : {}) })}
           label={t('reklamationen.felder.firma')}
           gesperrt={'firma' in bezug && !r}
         />
@@ -180,7 +250,38 @@ function Formular({
             {feld('firma_id')}
           </Text>
         )}
-        {projektWahl && firmaId !== null && (
+        {firmaId !== null && (
+          <NativeSelect
+            label={t('reklamationen.felder.lieferung')}
+            description={t('reklamationen.lieferungHinweis')}
+            data={[
+              { value: '', label: t('reklamationen.ohneLieferung') },
+              ...[...lieferungInfos.values()].map((l) => ({ value: String(l.id), label: lieferungText(l) })),
+            ]}
+            value={werte.lieferung_id}
+            onChange={(e) => setzen({ lieferung_id: e.currentTarget.value })}
+            error={feld('lieferung_id')}
+          />
+        )}
+        {gewaehlteLieferung && (
+          <Alert color="gray" variant="light" data-testid="aus-lieferung">
+            <Text size="sm">
+              {t('reklamationen.ausLieferung', {
+                projekt: gewaehlteLieferung.projekt ? `${gewaehlteLieferung.projekt.nummer} ${gewaehlteLieferung.projekt.name}` : t('reklamationen.ohneProjekt'),
+                lieferant: gewaehlteLieferung.lieferant?.name ?? '–',
+              })}
+            </Text>
+            <Text size="sm" data-testid="rekl-garantie-bis">
+              {t('reklamationen.garantieBis', { datum: datumAnzeigen(gewaehlteLieferung.garantie_bis, i18n.language) })}
+            </Text>
+          </Alert>
+        )}
+        {garantieHinweis && (
+          <Alert color="orange" variant="light" role="status" data-testid="ausserhalb-garantie">
+            {t('reklamationen.ausserhalbGarantie')}
+          </Alert>
+        )}
+        {projektWahl && firmaId !== null && !gewaehlteLieferung && (
           <NativeSelect
             label={t('reklamationen.felder.projekt')}
             data={[{ value: '', label: t('reklamationen.ohneProjekt') }, ...[...projektOptionen].map(([value, label]) => ({ value, label }))]}
@@ -198,7 +299,9 @@ function Formular({
           error={feld('beschreibung')}
           withAsterisk
         />
-        <FirmaWahl wert={werte.lieferant} aendern={(lieferant) => setzen({ lieferant })} label={t('reklamationen.felder.lieferant')} />
+        {!gewaehlteLieferung && (
+          <FirmaWahl wert={werte.lieferant} aendern={(lieferant) => setzen({ lieferant })} label={t('reklamationen.felder.lieferant')} />
+        )}
         {feld('lieferant_firma_id') && (
           <Text size="sm" c="red" role="alert">
             {feld('lieferant_firma_id')}
@@ -270,6 +373,11 @@ function Karte({
               {r.beschreibung}
             </Text>
           </Group>
+          {r.art === 'garantiefall' && r.in_garantie === false && (
+            <Badge color="orange" variant="light" data-testid="badge-ausserhalb-garantie">
+              {t('reklamationen.ausserhalbGarantieKurz')}
+            </Badge>
+          )}
           <Badge color={STATUS_FARBE[r.status]} variant="light">
             {t(STATUS_SCHLUESSEL[r.status])}
           </Badge>
@@ -298,6 +406,20 @@ function Karte({
             <Anchor component={Link} to={`/projekte/${r.projekt.id}`} size="sm">
               {r.projekt.nummer} {r.projekt.name}
             </Anchor>
+          )}
+          {r.lieferung && (
+            <Text size="sm" data-testid="reklamation-lieferung">
+              <Text span c="dimmed">
+                {t('reklamationen.felder.lieferung')}:
+              </Text>{' '}
+              <Anchor component={Link} to={`/bestellungen/${r.lieferung.bestellung.id}?lieferung=${r.lieferung.id}`}>
+                {t('reklamationen.lieferungKurz', {
+                  datum: datumAnzeigen(r.lieferung.lieferdatum, i18n.language),
+                  bestellung: r.lieferung.bestellung.nummer,
+                })}
+              </Anchor>{' '}
+              {t('reklamationen.garantieBis', { datum: datumAnzeigen(r.lieferung.garantie_bis, i18n.language) })}
+            </Text>
           )}
           {r.lieferant && (
             <Text size="sm">

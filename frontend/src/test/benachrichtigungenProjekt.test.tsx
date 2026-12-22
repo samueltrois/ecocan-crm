@@ -26,9 +26,9 @@ describe('p12 p15 p17 p18: Benachrichtigung führt zum Projekt', () => {
     expect(benachrichtigungZiel(b('kalender_konflikt', 'aufgabe', 12, null), false)).toBe('/wiedervorlagen');
   });
 
-  it('p18: Garantieablauf -> Projekt der Lieferung; ohne Projekt kein Link', () => {
-    expect(benachrichtigungZiel(b('garantie_ablauf', 'lieferung', 30, 7), false)).toBe('/projekte/7');
-    expect(benachrichtigungZiel(b('garantie_ablauf', 'lieferung', 30, null), false)).toBeNull();
+  it('p18: Garantieablauf -> Lieferung in ihrer Bestellung (Block B); Projekt als Ersatzziel, ohne Projekt nur die Lieferung', () => {
+    expect(benachrichtigungZiel(b('garantie_ablauf', 'lieferung', 30, 7), false)).toBe('/lieferungen/30?projekt=7');
+    expect(benachrichtigungZiel(b('garantie_ablauf', 'lieferung', 30, null), false)).toBe('/lieferungen/30');
     expect(benachrichtigungZiel(b('sonstiges', 'reklamation', 2, 7), false)).toBe('/projekte/7?abschnitt=reklamationen');
   });
 

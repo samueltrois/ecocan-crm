@@ -7,6 +7,7 @@ import { Anrufe } from './Anrufe';
 import { Auswertungen } from './Auswertungen';
 import { BestellungDetail } from './bestellung/BestellungDetail';
 import { Bestellungen } from './bestellung/Bestellungen';
+import { LieferungWeiterleitung } from './bestellung/LieferungWeiterleitung';
 import { Einstellungen } from './Einstellungen';
 import { Exportprofile } from './Exportprofile';
 import { FirmaAnlegen } from './FirmaAnlegen';
@@ -55,6 +56,7 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   angebotEditor: AngebotEditor,
   bestellungen: Bestellungen,
   bestellungDetail: BestellungDetail,
+  lieferungDetail: LieferungWeiterleitung,
   produktgruppen: Produktgruppen,
   exportprofile: Exportprofile,
   textvorlagen: Textvorlagen,

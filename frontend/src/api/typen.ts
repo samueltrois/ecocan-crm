@@ -1183,6 +1183,11 @@ export interface Reklamation {
   projekt: { id: number; nummer: string; name: string } | null;
   lieferung_id: number | null;
   lieferant: { id: number; name: string } | null;
+  /** [P-18] Block B: Projekt und Lieferant kommen aus der Lieferung */
+  aus_lieferung?: boolean;
+  lieferung?: { id: number; lieferdatum: string; lieferschein_nr: string | null; bestellung: { id: number; nummer: string }; garantie_bis: string } | null;
+  /** garantie_monate > 0 und gemeldet_am <= garantie_bis; null ohne Lieferung */
+  in_garantie?: boolean | null;
   gemeldet_am: string;
   beschreibung: string;
   status: ReklamationStatus;
@@ -1194,12 +1199,13 @@ export interface Reklamation {
   geaendert_am: string;
 }
 
-/** POST /reklamationen (lieferung_id erst mit Block B) */
+/** POST /reklamationen; mit lieferung_id kommen Projekt und Lieferant aus der Lieferung (Block B, §13.9) */
 export interface ReklamationNeu {
   art: ReklamationArt;
   firma_id: number;
-  projekt_id: number | null;
-  lieferant_firma_id: number | null;
+  projekt_id?: number | null;
+  lieferant_firma_id?: number | null;
+  lieferung_id?: number | null;
   gemeldet_am: string | null;
   beschreibung: string;
   status: ReklamationStatus;

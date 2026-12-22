@@ -81,6 +81,11 @@ export function benachrichtigungZiel(b: Benachrichtigung, darfFreigeben: boolean
   if (b.bezug_tabelle === 'projekt' && b.bezug_id !== null) {
     return `/projekte/${b.bezug_id}`;
   }
+  // [P-18] Block B: Garantieablauf einer Lieferung -> Bestellung mit der Lieferung (über /lieferungen/{id});
+  // ist die Lieferung nicht sichtbar, leitet die Seite zum Projekt aus projekt_id weiter.
+  if (b.bezug_tabelle === 'lieferung' && b.bezug_id !== null) {
+    return typeof b.projekt_id === 'number' ? `/lieferungen/${b.bezug_id}?projekt=${b.projekt_id}` : `/lieferungen/${b.bezug_id}`;
+  }
   // [P-12] [P-15] [P-17] [P-18] Ausschreibung, Förderung, Reklamation, Aufgabe, Lieferung -> deren Projekt
   if (b.projekt_id !== null && b.projekt_id !== undefined) {
     const abschnitt = b.bezug_tabelle ? PROJEKT_ABSCHNITT[b.bezug_tabelle] : undefined;

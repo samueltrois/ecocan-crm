@@ -467,6 +467,11 @@
       "titel": "Bestellung",
       "kurz": "Bestellung",
       "beschreibung": "Bestellung mit Lieferungen, Garantie je Lieferung, Rechnungen und Dokumenten."
+    },
+    "lieferungDetail": {
+      "titel": "Lieferung",
+      "kurz": "Lieferung",
+      "beschreibung": "Öffnet die Bestellung zur Lieferung (Ziel der Garantie-Erinnerung)."
     }
   },
   "liste": {
@@ -1791,13 +1796,22 @@
       "gemeldetAm": "Gemeldet am",
       "beschreibung": "Beschreibung",
       "status": "Status",
-      "verantwortlich": "Verantwortlich"
+      "verantwortlich": "Verantwortlich",
+      "lieferung": "Lieferung"
     },
     "pflicht": {
       "firma": "Bitte den Kunden wählen.",
       "beschreibung": "Bitte beschreiben, was reklamiert wird.",
       "gemeldet": "Bitte das Meldedatum angeben."
-    }
+    },
+    "ohneLieferung": "– keine Lieferung –",
+    "lieferungHinweis": "Lieferungen an diese Firma oder an Projekte, an denen sie beteiligt ist.",
+    "lieferungOption": "{{datum}} · Lieferschein {{lieferschein}} · {{bestellung}} · Garantie bis {{garantie}}",
+    "lieferungKurz": "{{datum}} ({{bestellung}})",
+    "ausLieferung": "Aus der Lieferung: Projekt {{projekt}}, Lieferant {{lieferant}}.",
+    "garantieBis": "Garantie bis {{datum}}",
+    "ausserhalbGarantie": "Achtung: Diese Meldung liegt außerhalb der Garantie der Lieferung. Der Garantiefall wird trotzdem erfasst; die Entscheidung trifft ein Mensch.",
+    "ausserhalbGarantieKurz": "außerhalb der Garantie"
   },
   "auswahlwerte": {
     "neu": "Neuer Wert …",

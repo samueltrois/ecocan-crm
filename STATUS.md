@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P gebaut · als Nächstes Block A**
+Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P gebaut · Block A in Arbeit**
 
 ## Erledigt
 
@@ -55,7 +55,7 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
 
 - Datenanalyse für Liste 2 (Übersichtsliste) und Liste 3 (Bestellliste), sobald die Dateien in `daten/` liegen
 - Phasen 4–8 (siehe `PLAN.md`)
-- Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? Wer sieht KI-Angebots-Freigaben (A-06, angebot.bearbeiten)? Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
+- Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? KI-Angebots-Freigaben (A-06) und die Verwaltungsbereiche Faktoren, Exportprofile, Textvorlagen sind in architektur §12.1/§12.8 entschieden. Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
 - Blöcke A, B, R, W, Z (Phase 4)
@@ -98,6 +98,18 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
     - Outlook-Kalender: nur CRM-Termine, jüngere Änderung gewinnt (Frage 20).
     - KI-Bewertung der Abschlusschance auch nachts (Frage 22, hängt an Frage 8).
     - Anzeige P-06: gewichteter Umsatz, erwartete Marge ungewichtet und gewichtet; Pipeline ohne Auftrag/Lieferung (Fragen 3, 13).
+12. **Fragen aus Block A** (Startwerte gelten bis zur Antwort, Details in `docs/architektur.md` §9 Nr. 23–32 und §12):
+    - Angebotsnummer `A-JJJJ-NNN` nach Geschäftsjahr; die Lexware-Nummer (`AG…`) steht getrennt daneben (Frage 5).
+    - Mindestmarge 20 %; Nachfass-Mails 7 und 14 Tage nach Versand (Frage 6). Angebote gelten 30 Tage (Frage 23).
+    - Produktgruppen und Aufschlagsfaktoren: Wie heißen eure Gruppen, welche Faktoren gelten direkt und über Elektriker? Bis dahin nur Beispielwerte (Frage 24).
+    - Optionale Positionen müssen jede für sich die Mindestmarge erreichen; der Kunde nimmt das Angebot als Ganzes an und schreibt Wünsche in eine Bemerkung (Frage 25).
+    - Duplizieren erzeugt immer ein neues Angebot mit neuer Nummer, keine Version (Frage 26).
+    - Das CRM erzeugt kein eigenes Angebots-PDF; die Mail enthält den Annahme-Link und optional das Lexware-PDF als Anhang (Frage 27).
+    - Öffnungsverfolgung der Angebotsmails ist eingeschaltet; bitte rechtlich prüfen lassen (Frage 28).
+    - Lieferanten-PDFs gehen nur an einen externen KI-Dienst, wenn das ausdrücklich eingeschaltet ist (Frage 29).
+    - Textvorlagen pflegen: Geschäftsführung und Innendienst (Frage 30).
+    - Lexware: Welche Version, und gibt es eine Beispiel-Importdatei? Bis dahin ein angenommenes Standardprofil (Frage 31).
+    - Eine Annahme durch den Kunden stellt das Projekt nicht automatisch auf „Auftrag“, der Verantwortliche bekommt eine Nachricht (Frage 32).
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

@@ -1426,7 +1426,9 @@
       "backup_aufbewahrung_tage": "Sicherungen aufbewahren (Tage)",
       "mindestmarge_pct": "Mindestmarge in %",
       "co2_faktor_g_kwh_standard": "CO₂-Faktor (g/kWh, Standard)",
-      "ki_bewertung_nachts": "KI-Bewertung nachts"
+      "ki_bewertung_nachts": "KI-Bewertung nachts",
+      "foerderung_erinnerung_tage": "Erinnerung an Förderfristen (Tage vorher)",
+      "garantie_erinnerung_tage": "Erinnerung vor Garantieablauf (Tage vorher)"
     },
     "wert": "Wert",
     "speichern": "Speichern",
@@ -1445,7 +1447,10 @@
     "ungueltig": {
       "zahl": "Bitte eine Zahl eingeben.",
       "ganz": "Bitte eine ganze Zahl eingeben.",
-      "bereich": "Der Wert liegt außerhalb des erlaubten Bereichs."
+      "bereich": "Der Wert liegt außerhalb des erlaubten Bereichs.",
+      "liste": "Bitte ganze Zahlen durch Komma getrennt eingeben, z. B. 7, 2.",
+      "listeLeer": "Bitte mindestens einen Wert eingeben.",
+      "listeDoppelt": "Jeder Wert darf nur einmal vorkommen."
     },
     "nurAnzeige": "Wert: {{wert}}",
     "geaendert": "Zuletzt gespeichert von {{name}} am {{zeitpunkt}}",
@@ -1453,7 +1458,10 @@
     "bereichGanzBis": "ganze Zahl bis {{max}}, leer = nicht festgelegt",
     "bereichBis": "Zahl bis {{max}}, leer = nicht festgelegt",
     "bereichGanzFrei": "ganze Zahl, leer = nicht festgelegt",
-    "bereichFrei": "Zahl, leer = nicht festgelegt"
+    "bereichFrei": "Zahl, leer = nicht festgelegt",
+    "bereichListe": "ganze Zahlen, durch Komma getrennt, ohne Doppelte",
+    "bereichListeVonBis": "ganze Zahlen von {{min}} bis {{max}}, durch Komma getrennt, ohne Doppelte",
+    "listeBeispiel": "z. B. 7, 2"
   },
   "referenzliste": {
     "titel": "Referenzliste",

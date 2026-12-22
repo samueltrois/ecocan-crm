@@ -162,6 +162,47 @@ describe('p08 p09: Einstellungen', () => {
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/beispiel_schalter')[0]?.body).toEqual({ wert: true }));
   });
 
+  it('p17 p18: Liste ganzer Zahlen (foerderung_erinnerung_tage) anzeigen und bearbeiten; garantie_erinnerung_tage als ganze Zahl', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const liste = [
+      einstellung('foerderung_erinnerung_tage', [7, 2], { typ: 'liste_ganzzahl', min: 0, max: 365, kennungen: 'P-17' }),
+      einstellung('garantie_erinnerung_tage', 30, { typ: 'ganzzahl', min: 0, max: null, kennungen: 'P-18' }),
+    ];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen(protokoll, { liste }) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/einstellungen');
+    const zeilen = await screen.findAllByTestId('einstellung');
+    const foerder = within(zeilen[0] as HTMLElement);
+    expect(foerder.getByText(de.einstellungen.namen.foerderung_erinnerung_tage)).toBeInTheDocument();
+    const feld = foerder.getByLabelText(de.einstellungen.wert);
+    expect(feld).toHaveValue('7, 2');
+    const speichern = foerder.getByRole('button', { name: `${de.einstellungen.namen.foerderung_erinnerung_tage} speichern` });
+    await user.clear(feld);
+    await user.click(speichern);
+    expect(await foerder.findByText(de.einstellungen.ungueltig.listeLeer)).toBeInTheDocument();
+    await user.type(feld, '7, 7');
+    await user.click(speichern);
+    expect(await foerder.findByText(de.einstellungen.ungueltig.listeDoppelt)).toBeInTheDocument();
+    await user.clear(feld);
+    await user.type(feld, '3, 400');
+    await user.click(speichern);
+    expect(await foerder.findByText(de.einstellungen.ungueltig.bereich)).toBeInTheDocument();
+    await user.clear(feld);
+    await user.type(feld, '3, x');
+    await user.click(speichern);
+    expect(await foerder.findByText(de.einstellungen.ungueltig.liste)).toBeInTheDocument();
+    expect(anfragen(protokoll, 'PATCH', '/einstellungen/foerderung_erinnerung_tage')).toHaveLength(0);
+    await user.clear(feld);
+    await user.type(feld, '3, 14');
+    await user.click(speichern);
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/foerderung_erinnerung_tage')[0]?.body).toEqual({ wert: [14, 3] }));
+    await waitFor(() => expect(within(screen.getAllByTestId('einstellung')[0] as HTMLElement).getByLabelText(de.einstellungen.wert)).toHaveValue('14, 3'));
+
+    const garantie = within(zeilen[1] as HTMLElement);
+    expect(garantie.getByText(de.einstellungen.namen.garantie_erinnerung_tage)).toBeInTheDocument();
+    expect(garantie.getByLabelText(de.einstellungen.wert)).toHaveValue('30');
+  });
+
   it('p09: 422 validierung vom Server erscheint am Feld', async () => {
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_GF),

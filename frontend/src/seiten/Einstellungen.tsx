@@ -29,17 +29,22 @@ const NAMEN: Readonly<Record<string, string>> = {
   mindestmarge_pct: 'einstellungen.namen.mindestmarge_pct',
   co2_faktor_g_kwh_standard: 'einstellungen.namen.co2_faktor_g_kwh_standard',
   ki_bewertung_nachts: 'einstellungen.namen.ki_bewertung_nachts',
+  foerderung_erinnerung_tage: 'einstellungen.namen.foerderung_erinnerung_tage',
+  garantie_erinnerung_tage: 'einstellungen.namen.garantie_erinnerung_tage',
 };
 
 function textAusWert(typ: Typ, wert: unknown): string {
   if (wert === null || wert === undefined) return '';
   if (typ.typ === 'bool') return wert === true ? 'true' : wert === false ? 'false' : '';
   if (typ.typ === 'text') return String(wert);
+  if (typ.typ === 'liste_ganzzahl') return Array.isArray(wert) ? wert.join(', ') : String(wert);
   return typeof wert === 'number' ? zahlFuerEingabe(wert) : String(wert);
 }
 
 /** Eingabe -> Wert für PATCH; undefined = ungültig (Fehlertext-Schlüssel im zweiten Element). */
 export function wertLesen(typ: Typ, text: string): [unknown, string | null] {
+  // Listen dürfen nicht leer sein (Vertrag), daher vor „leer = nicht festgelegt“
+  if (typ.typ === 'liste_ganzzahl') return listeLesen(typ, text);
   if (text.trim() === '') return [null, null];
   if (typ.typ === 'bool') return [text === 'true', null];
   if (typ.typ === 'text') return [text.trim(), null];
@@ -52,9 +57,29 @@ export function wertLesen(typ: Typ, text: string): [unknown, string | null] {
   return [zahl, null];
 }
 
+/** [P-17] [P-18] Liste ganzer Zahlen („7, 2“): nicht leer, ohne Doppelte, jede innerhalb min/max; absteigend wie der Server. */
+function listeLesen(typ: Typ, text: string): [unknown, string | null] {
+  const teile = text.split(/[\s,;]+/).filter(Boolean);
+  if (teile.length === 0) return [undefined, 'einstellungen.ungueltig.listeLeer'];
+  const zahlen: number[] = [];
+  for (const teil of teile) {
+    if (!/^-?\d+$/.test(teil)) return [undefined, 'einstellungen.ungueltig.liste'];
+    const zahl = Number(teil);
+    if ((typ.min !== null && zahl < typ.min) || (typ.max !== null && zahl > typ.max)) return [undefined, 'einstellungen.ungueltig.bereich'];
+    zahlen.push(zahl);
+  }
+  if (new Set(zahlen).size !== zahlen.length) return [undefined, 'einstellungen.ungueltig.listeDoppelt'];
+  return [zahlen.sort((a, b) => b - a), null];
+}
+
 function bereichText(typ: Typ, t: TFunction): string {
   if (typ.typ === 'bool') return '';
   if (typ.typ === 'text') return t('einstellungen.bereichText');
+  if (typ.typ === 'liste_ganzzahl') {
+    return typ.min !== null && typ.max !== null
+      ? t('einstellungen.bereichListeVonBis', { min: typ.min, max: typ.max })
+      : t('einstellungen.bereichListe');
+  }
   if (typ.min !== null && typ.max !== null) return t('einstellungen.bereichVonBis', { min: typ.min, max: typ.max });
   const ganz = typ.typ === 'ganzzahl';
   if (typ.min !== null) return t(ganz ? 'einstellungen.bereichGanz' : 'einstellungen.bereichAb', { min: typ.min });
@@ -63,7 +88,7 @@ function bereichText(typ: Typ, t: TFunction): string {
 }
 
 /** Bekannte Typen laut Vertrag; ein unbekannter `typ` wird nur angezeigt. */
-const TYPEN: ReadonlySet<string> = new Set(['ganzzahl', 'dezimal', 'bool', 'text']);
+const TYPEN: ReadonlySet<string> = new Set(['ganzzahl', 'dezimal', 'bool', 'liste_ganzzahl', 'text']);
 
 function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstellung) => void }) {
   const { t, i18n } = useTranslation();
@@ -140,8 +165,8 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
               <TextInput
                 label={t('einstellungen.wert')}
                 description={bereichText(typ, t)}
-                placeholder={t('einstellungen.nichtFestgelegt')}
-                inputMode={typ.typ === 'text' ? 'text' : 'decimal'}
+                placeholder={typ.typ === 'liste_ganzzahl' ? t('einstellungen.listeBeispiel') : t('einstellungen.nichtFestgelegt')}
+                inputMode={typ.typ === 'text' || typ.typ === 'liste_ganzzahl' ? 'text' : 'decimal'}
                 value={text}
                 onChange={(ev) => {
                   setText(ev.currentTarget.value);

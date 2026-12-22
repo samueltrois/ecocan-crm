@@ -942,7 +942,8 @@ export interface Einstellung {
   geaendert_von: BenutzerKurz | null;
   startwert_unbestaetigt: boolean;
   /** Block P, Scheibe C: Typ und Grenzen (einschließlich) */
-  typ: 'ganzzahl' | 'dezimal' | 'bool' | 'text';
+  typ: 'ganzzahl' | 'dezimal' | 'bool' | 'liste_ganzzahl' | 'text';
+  /** bei liste_ganzzahl: Grenzen je Eintrag */
   min: number | null;
   max: number | null;
 }

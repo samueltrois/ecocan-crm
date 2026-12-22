@@ -1,11 +1,11 @@
 // Projekt-Übersicht: Stammdaten [P-03] [P-04] [K-12] [K-21], Forecast [P-05] mit den drei getrennten Werten [P-06]
-// und der KI-Schätzung daneben (klar gekennzeichnet, P-19 nur lesen), Verlust [P-07], Energie und CO₂ [P-16]. Bearbeiten mit projekt.bearbeiten.
+// und der Abschlusschance: Verkäufer und KI nebeneinander, „KI neu bewerten“ [P-19], Verlust [P-07], Energie und CO₂ [P-16]. Bearbeiten mit projekt.bearbeiten.
 import { Alert, Anchor, Badge, Button, Card, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { IconPencil, IconSparkles } from '@tabler/icons-react';
+import { IconPencil, IconRefresh, IconSparkles } from '@tabler/icons-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { projektAendern } from '../../api/projekte';
+import { kiBewerten, projektAendern } from '../../api/projekte';
 import type { ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
@@ -43,8 +43,89 @@ function Kennzahl({ label, wert, testId }: { label: string; wert: string; testId
   );
 }
 
-/** [P-06] Gewichteter Umsatz und erwartete Marge getrennt; KI-Schätzung daneben. */
-export function Forecast({ p }: { p: ProjektAusgabe }) {
+/** [P-19] Abschlusschance: Schätzung des Verkäufers und KI-Schätzung nebeneinander; „KI neu bewerten“ ändert nur die KI-Werte. */
+function Abschlusschance({ p, gespeichert }: { p: ProjektAusgabe; gespeichert: () => void }) {
+  const { t, i18n } = useTranslation();
+  const sprache = i18n.language;
+  const { hatEinesDerRechte } = useAuth();
+  const [laeuft, setLaeuft] = useState(false);
+  const [fehler, setFehler] = useState<unknown>(null);
+
+  async function neuBewerten() {
+    setLaeuft(true);
+    setFehler(null);
+    try {
+      await kiBewerten(p.id);
+      gespeichert();
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setLaeuft(false);
+    }
+  }
+
+  return (
+    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" data-testid="forecast-chance">
+      <Paper withBorder p="sm" radius="md" data-testid="forecast-verkauf">
+        <Text size="sm" c="dimmed">
+          {t('projekte.forecast.verkaufTitel')}
+        </Text>
+        <Text fw={700} size="lg">
+          {p.wahrscheinlichkeit_pct !== null ? `${zahlAnzeigen(p.wahrscheinlichkeit_pct, sprache)} %` : t('projekte.forecast.verkaufKeine')}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {t('projekte.forecast.verkaufHinweis')}
+        </Text>
+      </Paper>
+      <Paper withBorder p="sm" radius="md" bg="violet.0" style={{ borderColor: 'var(--mantine-color-violet-4)' }} data-testid="forecast-ki">
+        <Stack gap={4}>
+          <Group gap={6} wrap="nowrap">
+            <IconSparkles size={16} color="var(--mantine-color-violet-7)" />
+            <Text size="sm" fw={600}>
+              {t('projekte.forecast.kiTitel')}
+            </Text>
+            <Badge size="xs" color="violet" variant="filled">
+              {t('projekte.forecast.kiKennzeichen')}
+            </Badge>
+          </Group>
+          {p.ki_wahrscheinlichkeit_pct !== null ? (
+            <>
+              <Text fw={700} size="lg">
+                {zahlAnzeigen(p.ki_wahrscheinlichkeit_pct, sprache)} %
+              </Text>
+              {p.ki_begruendung && (
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                  {p.ki_begruendung}
+                </Text>
+              )}
+              {p.ki_bewertet_am && (
+                <Text size="xs" c="dimmed">
+                  {t('projekte.forecast.kiBewertetAm', { zeitpunkt: zeitpunktAnzeigen(p.ki_bewertet_am, sprache) })}
+                </Text>
+              )}
+            </>
+          ) : (
+            <Text size="sm" c="dimmed">
+              {t('projekte.forecast.kiKeine')}
+            </Text>
+          )}
+          <Text size="xs" c="dimmed">
+            {t('projekte.forecast.kiHinweis')}
+          </Text>
+          {hatEinesDerRechte(['projekt.bearbeiten']) && (
+            <Button size="xs" variant="light" color="violet" leftSection={<IconRefresh size={14} />} loading={laeuft} onClick={() => void neuBewerten()} w="fit-content">
+              {t('projekte.forecast.kiNeu')}
+            </Button>
+          )}
+          <Fehlerhinweis fehler={fehler} />
+        </Stack>
+      </Paper>
+    </SimpleGrid>
+  );
+}
+
+/** [P-06] Gewichteter Umsatz und erwartete Marge getrennt; darunter die Abschlusschance [P-19]. */
+export function Forecast({ p, gespeichert }: { p: ProjektAusgabe; gespeichert: () => void }) {
   const { t, i18n } = useTranslation();
   const sprache = i18n.language;
   return (
@@ -52,7 +133,7 @@ export function Forecast({ p }: { p: ProjektAusgabe }) {
       <Title order={2} size="h4">
         {t('projekte.forecast.titel')}
       </Title>
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
         <Kennzahl
           testId="forecast-gewichteter-umsatz"
           label={t('projekte.forecast.gewichteterUmsatz')}
@@ -64,31 +145,8 @@ export function Forecast({ p }: { p: ProjektAusgabe }) {
           label={t('projekte.forecast.erwarteteMargeGewichtet')}
           wert={betragAnzeigen(p.erwartete_marge_gewichtet, sprache)}
         />
-        <Paper withBorder p="sm" radius="md" bg="violet.0" data-testid="forecast-ki">
-          <Group gap={6} wrap="nowrap">
-            <IconSparkles size={16} />
-            <Text size="sm" fw={600}>
-              {t('projekte.forecast.kiTitel')}
-            </Text>
-          </Group>
-          {p.ki_wahrscheinlichkeit_pct !== null ? (
-            <>
-              <Text fw={700} size="lg">
-                {zahlAnzeigen(p.ki_wahrscheinlichkeit_pct, sprache)} %
-              </Text>
-              {p.ki_begruendung && <Text size="xs">{p.ki_begruendung}</Text>}
-              <Text size="xs" c="dimmed">
-                {t('projekte.forecast.kiHinweis')}
-                {p.ki_bewertet_am ? ` · ${zeitpunktAnzeigen(p.ki_bewertet_am, sprache)}` : ''}
-              </Text>
-            </>
-          ) : (
-            <Text size="sm" c="dimmed">
-              {t('projekte.forecast.kiKeine')}
-            </Text>
-          )}
-        </Paper>
       </SimpleGrid>
+      <Abschlusschance p={p} gespeichert={gespeichert} />
     </Stack>
   );
 }
@@ -320,7 +378,7 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
 
   return (
     <Stack gap="md">
-      <Forecast p={p} />
+      <Forecast p={p} gespeichert={gespeichert} />
       <Verlust p={p} gespeichert={gespeichert} />
       <Energie p={p} gespeichert={gespeichert} />
       <Group justify="space-between">

@@ -1109,9 +1109,15 @@
       "erwarteteMarge": "Erwartete Marge (Budget × Marge %)",
       "erwarteteMargeGewichtet": "Erwartete Marge gewichtet (× Wahrscheinlichkeit)",
       "fehlt": "noch nicht berechenbar",
-      "kiTitel": "KI-Schätzung",
-      "kiHinweis": "Schätzung der KI, nicht die Angabe des Verkaufs",
-      "kiKeine": "Noch keine KI-Schätzung."
+      "kiTitel": "KI-Schätzung der Abschlusschance",
+      "kiHinweis": "Einschätzung der KI aus Kennzahlen ohne Namen – nicht die Angabe des Verkaufs.",
+      "kiKeine": "Noch keine KI-Schätzung.",
+      "kiKennzeichen": "KI",
+      "kiBewertetAm": "bewertet am {{zeitpunkt}}",
+      "kiNeu": "KI neu bewerten",
+      "verkaufTitel": "Abschlusschance laut Verkauf",
+      "verkaufKeine": "keine Angabe",
+      "verkaufHinweis": "Schätzung des Verkäufers (Wahrscheinlichkeit im Projekt)"
     },
     "verlust": {
       "titel": "Projekt verloren",

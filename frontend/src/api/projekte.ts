@@ -55,3 +55,8 @@ export function firmaProjekteLaden(firmaId: number, signal?: AbortSignal): Promi
 export function aehnlicheAuswahlwerte(liste: string, text: string, signal?: AbortSignal): Promise<AehnlicherWert[]> {
   return apiAnfrage(mitParametern(`/auswahllisten/${liste}/aehnliche`, { text }), { signal });
 }
+
+/** [P-19] KI bewertet die Abschlusschance sofort; wahrscheinlichkeit_pct (Verkäufer) bleibt unverändert. */
+export function kiBewerten(id: number): Promise<ProjektAusgabe> {
+  return apiAnfrage(`/projekte/${id}/ki-bewertung`, { methode: 'POST' });
+}

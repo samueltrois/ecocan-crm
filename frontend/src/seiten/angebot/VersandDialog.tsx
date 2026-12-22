@@ -58,8 +58,10 @@ export function VersandDialog({
   const schonVersendet = angebot.status === 'versendet';
   const ohneGueltigkeit = !angebot.gueltig_bis;
   const gesperrt = ohneGueltigkeit || angebot.abgelaufen;
+  // Leere Auswahl heißt „Ansprechpartner des Angebots“; ohne ihn ist noch niemand gewählt: keine Vorschau, nur Hinweis.
+  const keinEmpfaenger = !empfaenger && !angebot.ansprechpartner;
   const vorschau = useAnfrage(
-    offen && !gesperrt && vorlagen.daten !== null ? `versand-vorschau|${angebot.id}|${vorlageId}|${empfaenger}` : null,
+    offen && !gesperrt && !keinEmpfaenger && vorlagen.daten !== null ? `versand-vorschau|${angebot.id}|${vorlageId}|${empfaenger}` : null,
     (signal) =>
       versandVorschau(angebot.id, { textvorlage_id: vorlageId ? Number(vorlageId) : null, an_beschaeftigung_id: empfaenger ? Number(empfaenger) : null }, signal),
   );
@@ -165,6 +167,11 @@ export function VersandDialog({
           )}
           {vorschau.fehler !== null && <PlatzhalterFehler fehler={vorschau.fehler} />}
           {gesperrt && <Text size="sm" c="dimmed">{t('angebote.versand.keineVorschau')}</Text>}
+          {!gesperrt && keinEmpfaenger && (
+            <Text size="sm" c="dimmed" data-testid="versand-empfaenger-waehlen">
+              {t('angebote.versand.empfaengerFehltHinweis')}
+            </Text>
+          )}
         </Paper>
         <Stack gap={4}>
           <Text size="sm" fw={500}>

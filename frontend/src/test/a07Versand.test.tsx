@@ -195,4 +195,27 @@ describe('a07: Angebot versenden', () => {
     await screen.findByRole('button', { name: de.angebote.duplizieren.knopf });
     expect(screen.queryByRole('button', { name: de.angebote.versand.knopf })).not.toBeInTheDocument();
   });
+
+  it('[A-07] ohne Ansprechpartner und ohne gewählten Empfänger: Hinweis „Empfänger wählen“, keine Vorschau-Abfrage, nach Wahl Vorschau', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const basis = routen(protokoll, testAngebot(5, { ansprechpartner: null }));
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      // Wie das echte Backend: Vorschau ohne Empfänger -> 422 empfaenger_fehlt
+      routen: (x) =>
+        x.pfad === '/angebote/5/versand-vorschau' && !x.parameter.get('an_beschaeftigung_id') ? (protokoll.push(x), fehler(422, 'empfaenger_fehlt')) : basis(x),
+    });
+    const user = userEvent.setup();
+    appRendern('/angebote/5');
+    const dialog = await oeffnen(user);
+    const vorschau = within(dialog.getByTestId('versand-vorschau'));
+    expect(await vorschau.findByText(de.angebote.versand.empfaengerFehltHinweis)).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(vorschau.queryByText(de.fehler.api.empfaenger_fehlt)).not.toBeInTheDocument();
+    expect(protokoll.filter((x) => x.pfad === '/angebote/5/versand-vorschau')).toHaveLength(0);
+    await user.selectOptions(dialog.getByLabelText(de.angebote.versand.empfaenger), '36');
+    expect(await vorschau.findByText('Ihr Angebot A-2627-005')).toBeInTheDocument();
+    expect(vorschau.queryByText(de.angebote.versand.empfaengerFehltHinweis)).not.toBeInTheDocument();
+    expect(protokoll.filter((x) => x.pfad === '/angebote/5/versand-vorschau').every((x) => x.parameter.get('an_beschaeftigung_id') === '36')).toBe(true);
+  });
 });

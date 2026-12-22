@@ -1996,6 +1996,7 @@
       "keineVorlage": "Standardvorlage",
       "empfaenger": "Empfänger",
       "empfaengerWaehlen": "– Empfänger wählen –",
+      "empfaengerFehltHinweis": "Bitte einen Empfänger wählen. Dann erscheint hier die Vorschau.",
       "ohneEmail": "(keine E-Mail-Adresse)",
       "vorschau": "Vorschau",
       "an": "An: {{an}}",

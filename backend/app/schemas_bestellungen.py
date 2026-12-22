@@ -9,7 +9,7 @@ nicht hat (die Endpunkte geben mit `response_model_exclude_unset=True` aus und s
 """
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +19,20 @@ from app.schemas_projekte import Betrag, Zahl
 from app.schemas_projekte_b import ProjektKurz
 
 Lieferstatus = Literal["offen", "teilgeliefert", "geliefert", "storniert"]
+
+# [B-01] [B-02] [B-03] [P-18] Befunde B-B1/B-B2: Die Bestellnummer trägt das Geschäftsjahr zweistellig
+# (B-JJJJ, z. B. B-2627), eindeutig nur innerhalb eines Jahrhunderts. Lieferdatum und Stichtag daher nur
+# 2000-01-01 bis 2099-12-31, Geschäftsjahre 2000 bis 2098. Das Bestelldatum bestimmt die Nummer und muss deshalb
+# in einem dieser Geschäftsjahre liegen (2000-07-01 bis 2099-06-30): Januar–Juni 2000 gehört zu GJ 1999 und
+# hätte dieselbe Kurzform „9900“ wie GJ 2099. Außerhalb 422 `validierung` (nie 500).
+DATUM_MIN = date(2000, 1, 1)
+DATUM_MAX = date(2099, 12, 31)
+GJ_MIN = 2000
+GJ_MAX = 2098
+BESTELLDATUM_MIN = date(GJ_MIN, 7, 1)
+BESTELLDATUM_MAX = date(GJ_MAX + 1, 6, 30)
+Datum = Annotated[date, Field(ge=DATUM_MIN, le=DATUM_MAX)]
+Bestelldatum = Annotated[date, Field(ge=BESTELLDATUM_MIN, le=BESTELLDATUM_MAX)]
 
 # ---------------------------------------------------------------- Eingaben
 
@@ -44,7 +58,7 @@ class BestellungNeu(BaseModel):
     projekt_id: int | None = None
     kunde_beteiligen: KundeBeteiligen | None = Field(default=None, description="legt die fehlende Beteiligung an (+ projekt.bearbeiten)")
     verkaeufer_id: int | None = Field(default=None, description="null = Vorschlag (Projekt → Angebot → man selbst)")
-    bestelldatum: date | None = Field(default=None, description="Standard heute; bestimmt Geschäftsjahr und Nummer")
+    bestelldatum: Bestelldatum | None = Field(default=None, description="Standard heute; bestimmt Geschäftsjahr und Nummer; 2000-07-01 bis 2099-06-30")
     liefertermin: date | None = None
     konditionen: str | None = None
     vk_netto: Betrag | None = Field(default=None, description="Pflicht (bei aus_angebot Vorschlag)")
@@ -65,7 +79,7 @@ class BestellungAenderung(BaseModel):
     projekt_id: int | None = None
     kunde_beteiligen: KundeBeteiligen | None = None
     verkaeufer_id: int | None = None
-    bestelldatum: date | None = None
+    bestelldatum: Bestelldatum | None = None
     liefertermin: date | None = None
     konditionen: str | None = None
     vk_netto: Betrag | None = None
@@ -85,7 +99,7 @@ class LieferungNeu(BaseModel):
     """POST /bestellungen/{id}/lieferungen [B-02] [P-18]. Kein `garantie_bis` (rechnet die Datenbank)."""
 
     model_config = ConfigDict(extra="forbid")
-    lieferdatum: date
+    lieferdatum: Datum
     lieferschein_nr: str | None = None
     umfang: str | None = None
     projekt_id: int | None = Field(default=None, description="null = Projekt der Bestellung")
@@ -97,7 +111,7 @@ class LieferungNeu(BaseModel):
 
 class LieferungAenderung(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    lieferdatum: date | None = None
+    lieferdatum: Datum | None = None
     lieferschein_nr: str | None = None
     umfang: str | None = None
     projekt_id: int | None = None

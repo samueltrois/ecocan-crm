@@ -2585,7 +2585,7 @@ Es gibt **kein** `DELETE /bestellungen/{id}` (405). Fehleingaben werden stornier
 
 | Werkzeug | Parameter | REST-Aufruf | Antwort |
 |---|---|---|---|
-| `bestellungen_suchen` | `text?`, `firma_id?`, `projekt_id?`, `gj?`, `lieferstatus?` | `GET /bestellungen` | `[BestellungKurz]` (höchstens 50) |
+| `bestellungen_suchen` | `text?`, `firma_id?`, `projekt_id?`, `gj?`, `lieferstatus?` | `GET /bestellungen` | `{"gesamt", "treffer": [BestellungKurz]}` (höchstens 50 Treffer, `gesamt` = alle passenden) |
 | `bestellung_lesen` | `bestellung_id` | `GET /bestellungen/{id}` | `Bestellung` mit Lieferungen und `garantie_bis` |
 | `bestellungen_vergleich` | `gj?`, `firma_id?`, `verkaeufer_id?` | `GET /bestellungen/vergleich` | `Vergleich` |
 
@@ -2630,3 +2630,10 @@ Umgesetzt wie oben, mit diesen Präzisierungen und Ergänzungen (backend-Agent, 
 - **Dokumente einer Bestellung** (`POST /dokumente` mit `bestellung_id`) haben **keinen weiteren Bezug** (zusammen mit `firma_id`, `projekt_id`, `angebot_id` oder `reklamation_id`: 422 `validierung`), damit sie genau wie die Bestellung sichtbar sind. Recht `bestellung.bearbeiten` (fehlt es: 403, auch vor der Prüfung, ob es die Bestellung gibt).
 - **Reklamation mit Lieferung, `PATCH`**: Die Prüfung der meldenden Firma läuft nur, wenn sich `lieferung_id` oder `firma_id` ändert. Benachrichtigungen mit `bezug_tabelle = reklamation` liefern das wirksame Projekt.
 - **`GET /protokoll`** gibt es noch nicht (Architektur §5). Die Regel „ohne `preise.ek_sehen` kein `ek_netto` in `alt`/`neu` für `bestellung`/`lieferung`“ steht als Funktion `app.protokoll.ohne_ek` bereit und ist getestet; ein künftiger Lese-Endpunkt muss sie nutzen.
+- **Jahresgrenzen** (Abnahme Block B, Befunde B-B1 und B-B2) [B-01] [B-02] [B-03] [P-18]: Die Bestellnummer trägt das Geschäftsjahr zweistellig (`B-2627`), eindeutig nur innerhalb eines Jahrhunderts. Erlaubt sind daher:
+  - `gj` (Liste und Vergleich): 2000 bis 2098;
+  - `stichtag` (Vergleich), `lieferdatum` (`POST /bestellungen/{id}/lieferungen`, `PATCH /lieferungen/{id}`): 2000-01-01 bis 2099-12-31;
+  - `bestelldatum` (`POST`/`PATCH /bestellungen`): 2000-07-01 bis 2099-06-30, also genau die Geschäftsjahre 2000 bis 2098 (Januar–Juni 2000 gehört zu GJ 1999 mit derselben Kurzform `9900` wie GJ 2099).
+
+  Außerhalb: 422 `validierung`, `details[].feld` = `gj`, `stichtag`, `bestelldatum` bzw. `lieferdatum`, `fehler` = `greater_than_equal` oder `less_than_equal`. Nie 500. Keine Migration.
+- **MCP `bestellungen_suchen`** (Abnahme Block B, Hinweis H-B1) [T-08]: Antwort `{"gesamt", "treffer": [BestellungKurz]}` statt einer reinen Liste, wie die anderen Such-Werkzeuge (`angebote_suchen`, `meine_wiedervorlagen`, `projekt_suchen`); Tabelle oben angepasst.

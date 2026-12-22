@@ -24,6 +24,10 @@ from app.modelle import Angebot, AngebotPosition, Artikel, Bestellung, Firma, Fi
 from app.rechte import RECHT_ANGEBOT_BEARBEITEN, Angemeldet, recht_erforderlich
 from app.schemas import Fehler
 from app.schemas_bestellungen import (
+    DATUM_MAX,
+    DATUM_MIN,
+    GJ_MAX,
+    GJ_MIN,
     BestellungAenderung,
     BestellungAusgabe,
     BestellungKurz,
@@ -61,7 +65,8 @@ def _ek_eingabe_pruefen(angemeldet: Angemeldet, gesendet: bool, feld: str = "ek_
 
 
 def bestell_filter(
-    gj: int | None = Query(default=None, description="Startjahr des Geschäftsjahres (2026 = 1.7.2026–30.6.2027)"),
+    gj: int | None = Query(default=None, ge=GJ_MIN, le=GJ_MAX,
+                           description="Startjahr des Geschäftsjahres (2026 = 1.7.2026–30.6.2027), 2000 bis 2098"),
     kunde_id: int | None = None,
     lieferant_id: int | None = None,
     firma_id: int | None = Query(default=None, description="als Kunde oder Lieferant"),
@@ -115,7 +120,7 @@ def get_bestellungen(
 def get_vergleich(
     f: bd.BestellFilter = Depends(bestell_filter),
     vergleich: Literal["zeitraum", "ganzes_jahr"] | None = Query(default=None, description="Standard: zeitraum im laufenden GJ, sonst ganzes_jahr"),
-    stichtag: date | None = Query(default=None, description="Stichtag (Standard heute)"),
+    stichtag: date | None = Query(default=None, ge=DATUM_MIN, le=DATUM_MAX, description="Stichtag (Standard heute), 2000-01-01 bis 2099-12-31"),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):

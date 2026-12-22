@@ -1,6 +1,7 @@
 // [P-08] [P-09] Einstellungen bearbeiten (Recht einstellungen.verwalten), z. B. Ampel rot ab N überfälligen
 // Wiedervorlagen und Warnfrist für die Geschäftsführung. Startwerte, die noch niemand gespeichert hat
 // (startwert_unbestaetigt), sind deutlich markiert und lassen sich mit „Bestätigen“ unverändert speichern (§11.2).
+// Eingabeart und Grenzen kommen aus `typ`, `min`, `max` von GET /einstellungen (Scheibe C), keine eigene Typtabelle.
 import { Alert, Badge, Button, Card, Group, Loader, NativeSelect, Stack, Text, TextInput } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -15,22 +16,8 @@ import { fehlerCode, fehlerDetails, feldFehler } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { zahlFuerEingabe, zahlLesen } from './projekt/werkzeug';
 
-type Typ =
-  | { art: 'ganz'; min: number }
-  | { art: 'zahl'; min: number; max?: number }
-  | { art: 'janein' };
-
-/** Typ je Schlüssel laut API-Vertrag (Typprüfung des Servers). Unbekannte Schlüssel nur anzeigen. */
-export const EINSTELLUNG_TYP: Readonly<Record<string, Typ>> = {
-  ampel_rot_ab_ueberfaellig: { art: 'ganz', min: 1 },
-  wiedervorlage_warnung_tage: { art: 'ganz', min: 0 },
-  garantie_monate_standard: { art: 'ganz', min: 0 },
-  nachfass_tage: { art: 'ganz', min: 1 },
-  backup_aufbewahrung_tage: { art: 'ganz', min: 1 },
-  mindestmarge_pct: { art: 'zahl', min: -100, max: 100 },
-  co2_faktor_g_kwh_standard: { art: 'zahl', min: 0 },
-  ki_bewertung_nachts: { art: 'janein' },
-};
+/** Typ und Grenzen (einschließlich) liefert GET /einstellungen (Block P, Scheibe C). */
+type Typ = Pick<Einstellung, 'typ' | 'min' | 'max'>;
 
 /** Bekannte Schlüssel mit Namen aus der Sprachdatei. */
 const NAMEN: Readonly<Record<string, string>> = {
@@ -46,32 +33,41 @@ const NAMEN: Readonly<Record<string, string>> = {
 
 function textAusWert(typ: Typ, wert: unknown): string {
   if (wert === null || wert === undefined) return '';
-  if (typ.art === 'janein') return wert === true ? 'true' : wert === false ? 'false' : '';
+  if (typ.typ === 'bool') return wert === true ? 'true' : wert === false ? 'false' : '';
+  if (typ.typ === 'text') return String(wert);
   return typeof wert === 'number' ? zahlFuerEingabe(wert) : String(wert);
 }
 
 /** Eingabe -> Wert für PATCH; undefined = ungültig (Fehlertext-Schlüssel im zweiten Element). */
 export function wertLesen(typ: Typ, text: string): [unknown, string | null] {
   if (text.trim() === '') return [null, null];
-  if (typ.art === 'janein') return [text === 'true', null];
+  if (typ.typ === 'bool') return [text === 'true', null];
+  if (typ.typ === 'text') return [text.trim(), null];
   const zahl = zahlLesen(text);
   if (zahl === null || zahl === undefined) return [undefined, 'einstellungen.ungueltig.zahl'];
-  if (typ.art === 'ganz' && !Number.isInteger(zahl)) return [undefined, 'einstellungen.ungueltig.ganz'];
-  if (zahl < typ.min || (typ.art === 'zahl' && typ.max !== undefined && zahl > typ.max)) {
+  if (typ.typ === 'ganzzahl' && !Number.isInteger(zahl)) return [undefined, 'einstellungen.ungueltig.ganz'];
+  if ((typ.min !== null && zahl < typ.min) || (typ.max !== null && zahl > typ.max)) {
     return [undefined, 'einstellungen.ungueltig.bereich'];
   }
   return [zahl, null];
 }
 
 function bereichText(typ: Typ, t: TFunction): string {
-  if (typ.art === 'janein') return '';
-  if (typ.art === 'zahl' && typ.max !== undefined) return t('einstellungen.bereichVonBis', { min: typ.min, max: typ.max });
-  return t(typ.art === 'ganz' ? 'einstellungen.bereichGanz' : 'einstellungen.bereichAb', { min: typ.min });
+  if (typ.typ === 'bool') return '';
+  if (typ.typ === 'text') return t('einstellungen.bereichText');
+  if (typ.min !== null && typ.max !== null) return t('einstellungen.bereichVonBis', { min: typ.min, max: typ.max });
+  const ganz = typ.typ === 'ganzzahl';
+  if (typ.min !== null) return t(ganz ? 'einstellungen.bereichGanz' : 'einstellungen.bereichAb', { min: typ.min });
+  if (typ.max !== null) return t(ganz ? 'einstellungen.bereichGanzBis' : 'einstellungen.bereichBis', { max: typ.max });
+  return t(ganz ? 'einstellungen.bereichGanzFrei' : 'einstellungen.bereichFrei');
 }
+
+/** Bekannte Typen laut Vertrag; ein unbekannter `typ` wird nur angezeigt. */
+const TYPEN: ReadonlySet<string> = new Set(['ganzzahl', 'dezimal', 'bool', 'text']);
 
 function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstellung) => void }) {
   const { t, i18n } = useTranslation();
-  const typ = EINSTELLUNG_TYP[e.schluessel];
+  const typ: Typ | null = TYPEN.has(e.typ) ? { typ: e.typ, min: e.min ?? null, max: e.max ?? null } : null;
   const [text, setText] = useState(() => (typ ? textAusWert(typ, e.wert) : ''));
   const [pruef, setPruef] = useState<string | null>(null);
   const [fehler, setFehler] = useState<unknown>(null);
@@ -128,7 +124,7 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
         )}
         {typ ? (
           <Group align="flex-end" gap="xs" wrap="wrap">
-            {typ.art === 'janein' ? (
+            {typ.typ === 'bool' ? (
               <NativeSelect
                 label={t('einstellungen.wert')}
                 value={text}
@@ -145,14 +141,14 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
                 label={t('einstellungen.wert')}
                 description={bereichText(typ, t)}
                 placeholder={t('einstellungen.nichtFestgelegt')}
-                inputMode="decimal"
+                inputMode={typ.typ === 'text' ? 'text' : 'decimal'}
                 value={text}
                 onChange={(ev) => {
                   setText(ev.currentTarget.value);
                   setPruef(null);
                 }}
                 error={pruef ? t(pruef) : server}
-                maw={220}
+                maw={typ.typ === 'text' ? 420 : 220}
               />
             )}
             <Button onClick={speichernAusEingabe} loading={sendet} variant="light" aria-label={t('einstellungen.speichernFuer', { name })}>

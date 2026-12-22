@@ -18,22 +18,24 @@ function einstellung(schluessel: string, wert: unknown, extra: Partial<Einstellu
 }
 
 const EINSTELLUNGEN = [
-  einstellung('ampel_rot_ab_ueberfaellig', 3, { startwert_unbestaetigt: true }),
+  einstellung('ampel_rot_ab_ueberfaellig', 3, { startwert_unbestaetigt: true, min: 1 }),
   einstellung('wiedervorlage_warnung_tage', 3, { kennungen: 'P-08', geaendert_von: { id: 9, kuerzel: 'GF', name: 'Gerda Führung' } }),
-  einstellung('ki_bewertung_nachts', true, { kennungen: 'P-19', startwert_unbestaetigt: true }),
-  einstellung('co2_faktor_g_kwh_standard', null, { kennungen: 'P-16' }),
+  einstellung('ki_bewertung_nachts', true, { kennungen: 'P-19', startwert_unbestaetigt: true, typ: 'bool', min: null }),
+  einstellung('co2_faktor_g_kwh_standard', null, { kennungen: 'P-16', typ: 'dezimal' }),
 ];
 
-function routen(protokoll: TestAnfrage[], o: { patch?: [number, unknown] } = {}) {
+function routen(protokoll: TestAnfrage[], o: { patch?: [number, unknown]; liste?: Einstellung[] } = {}) {
+  const liste = o.liste ?? EINSTELLUNGEN;
   return (a: TestAnfrage): [number, unknown] | undefined => {
     protokoll.push(a);
     if (a.pfad === '/auswertungen/pipeline-ampel') return [200, AMPEL];
-    if (a.pfad === '/einstellungen' && a.methode === 'GET') return [200, EINSTELLUNGEN];
+    if (a.pfad === '/einstellungen' && a.methode === 'GET') return [200, liste];
     if (a.pfad.startsWith('/einstellungen/') && a.methode === 'PATCH') {
       if (o.patch) return o.patch;
       const schluessel = a.pfad.split('/')[2] ?? '';
       const wert = (a.body as { wert: unknown }).wert;
-      return [200, einstellung(schluessel, wert, { geaendert_am: '2026-12-22T10:00:00Z', geaendert_von: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' } })];
+      const alt = liste.find((e) => e.schluessel === schluessel);
+      return [200, einstellung(schluessel, wert, { typ: alt?.typ, min: alt?.min ?? null, max: alt?.max ?? null, geaendert_am: '2026-12-22T10:00:00Z', geaendert_von: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' } })];
     }
     return undefined;
   };
@@ -122,6 +124,42 @@ describe('p08 p09: Einstellungen', () => {
     const co2 = within((await screen.findAllByTestId('einstellung'))[3] as HTMLElement);
     await user.click(co2.getByRole('button', { name: `${de.einstellungen.namen.co2_faktor_g_kwh_standard} speichern` }));
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/co2_faktor_g_kwh_standard')[0]?.body).toEqual({ wert: null }));
+  });
+
+  it('p08 p09: Eingabeart und Grenzen kommen aus typ/min/max von GET /einstellungen (auch für neue Schlüssel)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const liste = [
+      einstellung('beispiel_quote', 5, { typ: 'dezimal', min: 0, max: 10, kennungen: null }),
+      einstellung('beispiel_text', 'alt', { typ: 'text', min: null, max: null, kennungen: null }),
+      einstellung('beispiel_schalter', false, { typ: 'bool', min: null, max: null, kennungen: null }),
+    ];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen(protokoll, { liste }) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/einstellungen');
+    const zeilen = await screen.findAllByTestId('einstellung');
+    const quote = within(zeilen[0] as HTMLElement);
+    expect(quote.getByText(de.einstellungen.bereichVonBis.replace('{{min}}', '0').replace('{{max}}', '10'))).toBeInTheDocument();
+    const feld = quote.getByLabelText(de.einstellungen.wert);
+    await user.clear(feld);
+    await user.type(feld, '10,5');
+    await user.click(quote.getByRole('button', { name: 'beispiel_quote speichern' }));
+    expect(await quote.findByText(de.einstellungen.ungueltig.bereich)).toBeInTheDocument();
+    await user.clear(feld);
+    await user.type(feld, '2,5');
+    await user.click(quote.getByRole('button', { name: 'beispiel_quote speichern' }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/beispiel_quote')[0]?.body).toEqual({ wert: 2.5 }));
+
+    const text = within(zeilen[1] as HTMLElement);
+    const textfeld = text.getByLabelText(de.einstellungen.wert);
+    await user.clear(textfeld);
+    await user.type(textfeld, 'neu');
+    await user.click(text.getByRole('button', { name: 'beispiel_text speichern' }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/beispiel_text')[0]?.body).toEqual({ wert: 'neu' }));
+
+    const schalter = within(zeilen[2] as HTMLElement);
+    await user.selectOptions(schalter.getByLabelText(de.einstellungen.wert), 'true');
+    await user.click(schalter.getByRole('button', { name: 'beispiel_schalter speichern' }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/beispiel_schalter')[0]?.body).toEqual({ wert: true }));
   });
 
   it('p09: 422 validierung vom Server erscheint am Feld', async () => {

@@ -1412,6 +1412,11 @@
       "bereich": "Der Wert liegt außerhalb des erlaubten Bereichs."
     },
     "nurAnzeige": "Wert: {{wert}}",
-    "geaendert": "Zuletzt gespeichert von {{name}} am {{zeitpunkt}}"
+    "geaendert": "Zuletzt gespeichert von {{name}} am {{zeitpunkt}}",
+    "bereichText": "Text, leer = nicht festgelegt",
+    "bereichGanzBis": "ganze Zahl bis {{max}}, leer = nicht festgelegt",
+    "bereichBis": "Zahl bis {{max}}, leer = nicht festgelegt",
+    "bereichGanzFrei": "ganze Zahl, leer = nicht festgelegt",
+    "bereichFrei": "Zahl, leer = nicht festgelegt"
   }
 }

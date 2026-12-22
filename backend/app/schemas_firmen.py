@@ -181,6 +181,9 @@ class FreigabeAusgabe(BaseModel):
     entschieden_am: datetime | None
     kommentar: str | None
     entwurf_id: int | None = Field(default=None, description="[K-21] Herkunft: bestätigter Entwurf (Sprachnotiz/MCP)")
+    bezug: dict | None = Field(
+        default=None, description='[A-03] [A-06] bei Bezug angebot: {"tabelle": "angebot", "id", "nummer", "firma": {"id", "name"}}'
+    )
 
 
 class FreigabeEntscheidung(BaseModel):

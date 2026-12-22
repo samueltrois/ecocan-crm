@@ -11,7 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.auth import angemeldeter_benutzer
@@ -19,8 +19,10 @@ from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import firma_anlegen, name_normalisieren, pruefen_fuer_anlage, uid_pruefung_holen
 from app.personen_dienst import person_aenderung_ausfuehren, person_anlage_ausfuehren
-from app.modelle import Benachrichtigung, Benutzer, Freigabe, Lead
-from app.rechte import Angemeldet, recht_erforderlich
+from app.angebot_dienst import freigabe_daten_filtern, mindestmarge_entscheiden
+from app.modelle import Angebot, Benachrichtigung, Benutzer, Firma, Freigabe, Lead
+from app.rechte import RECHT_PREISE_EK_SEHEN, Angemeldet, recht_erforderlich
+from app.sichtbarkeit import firma_sichtbar
 from app.schemas import Fehler
 from app.schemas_firmen import BenutzerKurz, FirmaNeu, FreigabeAusgabe, FreigabeEntscheidung, Seite
 
@@ -37,13 +39,28 @@ def _benutzer_kurz(sitzung: Session, benutzer_id: int | None) -> BenutzerKurz | 
     return BenutzerKurz(id=b.id, kuerzel=b.kuerzel, name=b.name) if b else None
 
 
-def freigabe_ausgeben(sitzung: Session, f: Freigabe) -> FreigabeAusgabe:
+def _bezug(sitzung: Session, f: Freigabe) -> dict | None:
+    if f.bezug_tabelle != "angebot" or f.bezug_id is None:
+        return None
+    a = sitzung.get(Angebot, f.bezug_id)
+    if a is None:
+        return {"tabelle": "angebot", "id": f.bezug_id, "nummer": None, "firma": None}
+    firma = sitzung.get(Firma, a.firma_id)
+    return {"tabelle": "angebot", "id": a.id, "nummer": a.nummer, "firma": {"id": firma.id, "name": firma.name} if firma else None}
+
+
+def freigabe_ausgeben(sitzung: Session, f: Freigabe, angemeldet: Angemeldet | None = None) -> FreigabeAusgabe:
+    """[R-02] (12.8) Bei Bezug angebot fehlen ohne preise.ek_sehen EK, Faktor, Marge und Margengründe in daten."""
+    daten = f.daten
+    if f.bezug_tabelle == "angebot" or f.typ in ("mindestmarge", "ki_angebot"):
+        daten = freigabe_daten_filtern(f.typ, f.daten, angemeldet is not None and angemeldet.hat(RECHT_PREISE_EK_SEHEN))
     return FreigabeAusgabe(
         id=f.id,
         typ=f.typ,
         status=f.status,
         erforderliches_recht=f.erforderliches_recht,
-        daten=f.daten,
+        daten=daten,
+        bezug=_bezug(sitzung, f),
         bezug_tabelle=f.bezug_tabelle,
         bezug_id=f.bezug_id,
         ergebnis_tabelle=f.ergebnis_tabelle,
@@ -85,8 +102,16 @@ def entscheider_benachrichtigen(sitzung: Session, f: Freigabe, titel: str, text_
 
 
 def _sichtbar(angemeldet: Angemeldet):
-    """Freigaben sieht, wer sie entscheiden darf oder sie beantragt hat."""
-    return or_(Freigabe.erforderliches_recht.in_(sorted(angemeldet.rechte)), Freigabe.beantragt_von == angemeldet.benutzer.id)
+    """Freigaben sieht, wer sie entscheiden darf oder sie beantragt hat. [R-02] (12.8) Freigaben mit Bezug
+    angebot zusätzlich nur, wenn die Firma des Angebots sichtbar ist."""
+    angebot_sichtbar = or_(
+        Freigabe.bezug_tabelle.is_distinct_from("angebot"),
+        Freigabe.bezug_id.in_(select(Angebot.id).where(firma_sichtbar(angemeldet, Angebot.firma_id))),
+    )
+    return and_(
+        or_(Freigabe.erforderliches_recht.in_(sorted(angemeldet.rechte)), Freigabe.beantragt_von == angemeldet.benutzer.id),
+        angebot_sichtbar,
+    )
 
 
 @router.post(
@@ -148,7 +173,7 @@ def post_firmenvorschlag(
     )
     sitzung.commit()
     sitzung.refresh(f)
-    return freigabe_ausgeben(sitzung, f)
+    return freigabe_ausgeben(sitzung, f, angemeldet)
 
 
 @router.get("/freigaben", response_model=Seite[FreigabeAusgabe], summary="Freigaben", responses=FEHLER)
@@ -176,7 +201,7 @@ def get_freigaben(
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     eintraege = sitzung.scalars(q.order_by(Freigabe.beantragt_am, Freigabe.id).offset((seite - 1) * pro_seite).limit(pro_seite))
     return Seite[FreigabeAusgabe](
-        eintraege=[freigabe_ausgeben(sitzung, f) for f in eintraege], gesamt=gesamt, seite=seite, pro_seite=pro_seite
+        eintraege=[freigabe_ausgeben(sitzung, f, angemeldet) for f in eintraege], gesamt=gesamt, seite=seite, pro_seite=pro_seite
     )
 
 
@@ -198,7 +223,7 @@ def _freigabe_holen(sitzung: Session, angemeldet: Angemeldet, freigabe_id: int, 
 )
 def get_freigabe(freigabe_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
     """[K-04]"""
-    return freigabe_ausgeben(sitzung, _freigabe_holen(sitzung, angemeldet, freigabe_id))
+    return freigabe_ausgeben(sitzung, _freigabe_holen(sitzung, angemeldet, freigabe_id), angemeldet)
 
 
 @router.post(
@@ -235,6 +260,17 @@ def post_entscheiden(
         raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": f.erforderliches_recht})
     if f.status != "offen":
         raise ApiFehler(409, "freigabe_entschieden", "Diese Freigabe ist nicht mehr offen.", {"status": f.status})
+    if f.typ == "mindestmarge":  # [A-03] (12.5) Stand prüfen, Angebot freigeben bzw. zurück auf entwurf
+        mindestmarge_entscheiden(sitzung, angemeldet, f, eingabe.entscheidung, eingabe.kommentar)
+        _benachrichtigen(
+            sitzung, f.beantragt_von, "freigabe_entschieden",
+            "Mindestmarge freigegeben" if f.status == "freigegeben" else "Mindestmarge abgelehnt",
+            f"Angebot {f.daten.get('angebot_nummer', '')}: {f.status}" + (f" – {eingabe.kommentar}" if eingabe.kommentar else ""),
+            f.id, f"freigabe:{f.id}:entschieden",
+        )
+        sitzung.commit()
+        sitzung.refresh(f)
+        return freigabe_ausgeben(sitzung, f, angemeldet)
     if eingabe.entscheidung == "freigeben":
         if f.typ == "firma_anlage":
             try:
@@ -303,4 +339,4 @@ def post_entscheiden(
     )
     sitzung.commit()
     sitzung.refresh(f)
-    return freigabe_ausgeben(sitzung, f)
+    return freigabe_ausgeben(sitzung, f, angemeldet)

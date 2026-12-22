@@ -11,6 +11,7 @@ from fastapi import APIRouter, FastAPI
 from app import fehler
 from app.db import engine_schliessen
 from app.routers import (
+    angebote,
     aufgaben,
     ausschreibungen,
     auswahl,
@@ -28,6 +29,7 @@ from app.routers import (
     konzerne,
     leads,
     mailings,
+    produktgruppen,
     personen,
     projekte,
     recherche,
@@ -99,6 +101,8 @@ def app_erzeugen() -> FastAPI:
     api.include_router(referenzliste.router)
     api.include_router(foerderungen.router)
     api.include_router(reklamationen.router)
+    api.include_router(angebote.router)  # [A-01] bis [A-05]
+    api.include_router(produktgruppen.router)  # [A-02]
     app.include_router(api)
     return app
 

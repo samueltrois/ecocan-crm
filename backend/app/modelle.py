@@ -359,6 +359,7 @@ class Textvorlage(Basis):
     inhalt: Mapped[str] = mapped_column(Text)
     sprache: Mapped[str] = mapped_column(Text, default="de")
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True)
+    ist_standard: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))  # ab 0005 [A-07]
 
 
 class EmailNachricht(Basis):
@@ -631,3 +632,105 @@ class Reklamation(Basis):
     erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
     geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
     geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+# ------------------------------------------------------------ Angebote, Faktoren, Artikel [A-01] bis [A-08] (ab 0005)
+
+
+class Produktgruppe(Basis):
+    __tablename__ = "produktgruppe"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    aktiv: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("true"))
+
+
+class Aufschlagsfaktor(Basis):
+    """Standardfaktor je Produktgruppe und Vertriebsweg [A-02]."""
+
+    __tablename__ = "aufschlagsfaktor"
+    produktgruppe_id: Mapped[int] = mapped_column(ForeignKey("produktgruppe.id"), primary_key=True)
+    vertriebsweg_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"), primary_key=True)
+    faktor: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+
+
+class ProjektFaktor(Basis):
+    """Im Projekt angepasster Faktor [A-02]; gilt nur für den Vertriebsweg des Projekts (12.3)."""
+
+    __tablename__ = "projekt_faktor"
+    projekt_id: Mapped[int] = mapped_column(ForeignKey("projekt.id"), primary_key=True)
+    produktgruppe_id: Mapped[int] = mapped_column(ForeignKey("produktgruppe.id"), primary_key=True)
+    faktor: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+
+
+class Artikel(Basis):
+    """Artikelstamm [A-04] [A-06]; ek_listenpreis nur mit preise.ek_sehen (R-02)."""
+
+    __tablename__ = "artikel"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    lieferant_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    artikelnummer: Mapped[str | None] = mapped_column(Text)
+    hersteller: Mapped[str | None] = mapped_column(Text)
+    bezeichnung: Mapped[str] = mapped_column(Text)
+    produktgruppe_id: Mapped[int | None] = mapped_column(ForeignKey("produktgruppe.id"))
+    einheit: Mapped[str] = mapped_column(Text, server_default=sa_text("'Stk'"))
+    ek_listenpreis: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    aktiv: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("true"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class Angebot(Basis):
+    """Angebot (Kopf). `nummer` vergibt ab 0005 der Trigger angebot_nummer_trg (A-JJJJ-NNN) [A-01];
+    Status, Sperren und Mindestmarge prüft der Trigger angebot_regeln_trg (12.5, 12.6)."""
+
+    __tablename__ = "angebot"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    nummer: Mapped[str] = mapped_column(Text, server_default=FetchedValue())
+    lexware_nummer: Mapped[str | None] = mapped_column(Text)
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    ansprechpartner_id: Mapped[int | None] = mapped_column(ForeignKey("beschaeftigung.id"))
+    projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
+    vorlage_angebot_id: Mapped[int | None] = mapped_column(BigInteger)
+    version: Mapped[int] = mapped_column(SmallInteger, server_default=sa_text("1"))
+    vertriebsweg_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    datum: Mapped[date] = mapped_column(Date, server_default=sa_text("current_date"))
+    gueltig_bis: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text, server_default=sa_text("'entwurf'"), server_onupdate=FetchedValue())
+    einleitung: Mapped[str | None] = mapped_column(Text)
+    schlusstext: Mapped[str | None] = mapped_column(Text)
+    ersteller_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    exportiert_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nachfass_stufe: Mapped[int] = mapped_column(SmallInteger, server_default=sa_text("0"))
+    naechstes_nachfassen_am: Mapped[date | None] = mapped_column(Date, server_onupdate=FetchedValue())
+    annahme_token: Mapped[str | None] = mapped_column(UUID(as_uuid=False))
+    angenommen_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    angenommen_name: Mapped[str | None] = mapped_column(Text)
+    annahme_bemerkung: Mapped[str | None] = mapped_column(Text)
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class AngebotPosition(Basis):
+    """Angebotsposition [A-02] [A-03] [A-04]; vk_gesamt/ek_gesamt generiert, CHECK vk = round(ek × faktor, 2)."""
+
+    __tablename__ = "angebot_position"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    angebot_id: Mapped[int] = mapped_column(ForeignKey("angebot.id"))
+    pos_nr: Mapped[int] = mapped_column(Integer)
+    artikel_id: Mapped[int | None] = mapped_column(ForeignKey("artikel.id"))
+    produktgruppe_id: Mapped[int | None] = mapped_column(ForeignKey("produktgruppe.id"))
+    text: Mapped[str] = mapped_column(Text)
+    menge: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    einheit: Mapped[str] = mapped_column(Text, server_default=sa_text("'Stk'"))
+    ek_einzel: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    faktor: Mapped[Decimal | None] = mapped_column(Numeric(6, 3))
+    faktor_quelle: Mapped[str | None] = mapped_column(Text)
+    vk_einzel: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    rabatt_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=sa_text("0"))
+    ist_optional: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
+    vk_gesamt: Mapped[Decimal] = mapped_column(Numeric(14, 2), Computed("round(menge * vk_einzel * (1 - rabatt_pct / 100), 2)", persisted=True))
+    ek_gesamt: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), Computed("round(menge * ek_einzel, 2)", persisted=True))

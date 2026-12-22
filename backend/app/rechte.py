@@ -25,6 +25,10 @@ RECHT_BENUTZER_VERWALTEN = "benutzer.verwalten"  # R-01
 RECHT_PROJEKT_BEARBEITEN = "projekt.bearbeiten"  # P-01 bis P-18
 RECHT_RECHNUNG_BEARBEITEN = "rechnung.bearbeiten"  # P-10, W-01, W-02 (ab 0003)
 RECHT_PROVISION_BEARBEITEN = "provision.bearbeiten"  # P-11, W-02 (ab 0003)
+RECHT_ANGEBOT_BEARBEITEN = "angebot.bearbeiten"  # A-01 bis A-08
+RECHT_MARGE_FREIGEBEN = "angebot.marge_freigeben"  # A-03
+RECHT_EINSTELLUNGEN_VERWALTEN = "einstellungen.verwalten"  # A-01, A-02, A-03, P-09
+RECHT_TEXTVORLAGEN_VERWALTEN = "textvorlagen.verwalten"  # A-07, A-08, K-19 (ab 0005, 12.1)
 
 
 def wirksame_rechte(sitzung: Session, benutzer_id: int) -> list[str]:

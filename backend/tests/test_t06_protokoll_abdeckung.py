@@ -199,3 +199,46 @@ def test_t06_kanal_check_unbekannter_kanal_scheitert():
     with neue_sitzung() as s:
         kommentar = s.execute(text("SELECT col_description('aenderungsprotokoll'::regclass, 4)")).scalar_one()
     assert kommentar and "integration" in kommentar
+
+
+# ---------------------------------------------------------------- Block P: Projekttabellen [P-01] [P-03] [P-11]
+
+PROJEKT_TABELLEN = ("projekt", "projekt_beteiligung", "projekt_provision")
+
+
+def test_t06_projekttabellen_haben_protokoll_trigger():
+    trigger = _protokoll_trigger()
+    for tabelle in PROJEKT_TABELLEN:
+        assert trigger.get(tabelle) == [], tabelle  # Trigger aus 0001, ohne ausgeblendete Spalten
+
+
+def test_t06_projekt_aenderungen_ueber_die_api_im_protokoll(client, testnutzer):
+    """POST/PATCH /projekte, PUT beteiligte, PUT provisionen: je Änderung ein Eintrag mit Kanal web und Benutzer;
+    unverändert erneut gesendete Listen erzeugen keinen Eintrag."""
+    from tests.hilfen import API, als, benutzer_id, firma_anlegen, projekt_anlegen_api
+
+    f = firma_anlegen(client, "Protokollfirma GmbH")
+    p = projekt_anlegen_api(client, "Protokollprojekt")
+    client.patch(f"{API}/projekte/{p['id']}", json={"budgetpreis": 1000})
+    als(client, "TGF")
+    assert client.put(f"{API}/projekte/{p['id']}/beteiligte", json={"beteiligte": [{"firma_id": f["id"], "rolle": "planer"}]}).status_code == 200
+    r = client.put(f"{API}/projekte/{p['id']}/provisionen", json={"provisionen": [{"benutzer_id": benutzer_id("TVK"), "anteil_pct": 100}]})
+    assert r.status_code == 200, r.text
+    # unverändert erneut senden -> kein neuer Eintrag
+    client.put(f"{API}/projekte/{p['id']}/beteiligte", json={"beteiligte": [{"firma_id": f["id"], "rolle": "planer"}]})
+    client.put(f"{API}/projekte/{p['id']}/provisionen", json={"provisionen": [{"benutzer_id": benutzer_id("TVK"), "anteil_pct": 100}]})
+    with neue_sitzung() as s:
+        zeilen = s.execute(
+            text(
+                "SELECT tabelle, aktion, kanal, benutzer_id FROM aenderungsprotokoll "
+                "WHERE tabelle IN ('projekt', 'projekt_beteiligung', 'projekt_provision') ORDER BY id"
+            )
+        ).all()
+    assert [(z[0], z[1]) for z in zeilen] == [
+        ("projekt", "INSERT"),
+        ("projekt", "UPDATE"),
+        ("projekt_beteiligung", "INSERT"),
+        ("projekt_provision", "INSERT"),
+    ]
+    assert all(z[2] == "web" for z in zeilen)
+    assert [z[3] for z in zeilen] == [benutzer_id("TVK")] * 2 + [benutzer_id("TGF")] * 2

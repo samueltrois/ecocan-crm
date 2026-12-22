@@ -238,31 +238,3 @@ def test_t08_mcp_token_schreibt_keine_projekte(client, testnutzer):
         r = getattr(client, methode)(f"{API}{pfad}", json=body, headers=h)
         assert r.status_code == 403 and r.json()["code"] == "mcp_nur_ueber_entwurf", pfad
 
-
-@pytest.mark.anforderung("T-06")
-def test_t06_projekt_aenderungen_im_protokoll(client, testnutzer):
-    f = firma_anlegen(client, "Protokollfirma GmbH")
-    p = projekt_anlegen_api(client, "Protokollprojekt")
-    client.patch(f"{API}/projekte/{p['id']}", json={"budgetpreis": 1000})
-    als(client, "TGF")
-    assert client.put(f"{API}/projekte/{p['id']}/beteiligte", json={"beteiligte": [{"firma_id": f["id"], "rolle": "planer"}]}).status_code == 200
-    r = client.put(f"{API}/projekte/{p['id']}/provisionen", json={"provisionen": [{"benutzer_id": benutzer_id("TVK"), "anteil_pct": 100}]})
-    assert r.status_code == 200, r.text
-    # unverändert erneut senden -> kein neuer Eintrag
-    client.put(f"{API}/projekte/{p['id']}/beteiligte", json={"beteiligte": [{"firma_id": f["id"], "rolle": "planer"}]})
-    client.put(f"{API}/projekte/{p['id']}/provisionen", json={"provisionen": [{"benutzer_id": benutzer_id("TVK"), "anteil_pct": 100}]})
-    with neue_sitzung() as s:
-        zeilen = s.execute(
-            text(
-                "SELECT tabelle, aktion, kanal, benutzer_id FROM aenderungsprotokoll "
-                "WHERE tabelle IN ('projekt', 'projekt_beteiligung', 'projekt_provision') ORDER BY id"
-            )
-        ).all()
-    assert [(z[0], z[1]) for z in zeilen] == [
-        ("projekt", "INSERT"),
-        ("projekt", "UPDATE"),
-        ("projekt_beteiligung", "INSERT"),
-        ("projekt_provision", "INSERT"),
-    ]
-    assert all(z[2] == "web" for z in zeilen)
-    assert [z[3] for z in zeilen] == [benutzer_id("TVK")] * 2 + [benutzer_id("TGF")] * 2

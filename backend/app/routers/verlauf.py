@@ -17,7 +17,7 @@ from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import auswahlwerte_je_id
 from app.modelle import EmailNachricht, Firma, Person, Verlaufseintrag
-from app.rechte import Angemeldet, recht_erforderlich
+from app.rechte import RECHT_PROJEKT_BEARBEITEN, Angemeldet
 from app.schemas import Fehler
 from app.schemas_firmen import Seite, WertKurz
 from app.schemas_personen import (
@@ -31,11 +31,18 @@ from app.schemas_personen import (
 from app.sichtbarkeit import firma_holen, firma_sichtbar, person_holen, projekt_pruefen, projekt_sichtbar
 
 router = APIRouter(tags=["Verlauf"])
-bearbeiten = recht_erforderlich("firma.bearbeiten")
+RECHT_FIRMA_BEARBEITEN = "firma.bearbeiten"
+
+
+def _recht_pruefen(angemeldet: Angemeldet, firma_id: int | None) -> None:
+    """[K-10] [P-14] [R-01] Mit Firma: firma.bearbeiten; Eintrag nur zum Projekt: projekt.bearbeiten (wie P-13)."""
+    recht = RECHT_FIRMA_BEARBEITEN if firma_id is not None else RECHT_PROJEKT_BEARBEITEN
+    if not angemeldet.hat(recht):
+        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": recht})
 FEHLER = {401: {"model": Fehler, "description": "nicht angemeldet"}}
 FEHLER_SCHREIBEN = {
     **FEHLER,
-    403: {"model": Fehler, "description": "Recht firma.bearbeiten fehlt"},
+    403: {"model": Fehler, "description": "Recht firma.bearbeiten (mit Firma) bzw. projekt.bearbeiten (nur Projekt) fehlt"},
     404: {"model": Fehler, "description": "Firma, Projekt, Person oder Eintrag nicht vorhanden oder nicht sichtbar (R-02)"},
 }
 
@@ -132,9 +139,11 @@ def get_firmen_verlauf(
     summary="Verlaufseintrag (Notiz) anlegen",
     responses={**FEHLER_SCHREIBEN, 422: {"model": Fehler, "description": "bezug_fehlt, inhalt_fehlt, auswahlwert_unbekannt"}},
 )
-def post_verlauf(eingabe: VerlaufNeu, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
-    """[K-10] Manuelle Notiz zu einer Firma und/oder einem Projekt, optional mit Person.
+def post_verlauf(eingabe: VerlaufNeu, angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
+    """[K-10] [P-14] Manuelle Notiz zu einer Firma und/oder einem Projekt, optional mit Person.
+    Recht: firma.bearbeiten mit Firma, projekt.bearbeiten bei einer Notiz nur zum Projekt.
     `erfasst_von` = angemeldete Person, `quelle` = manuell (bzw. mcp bei MCP-Token)."""
+    _recht_pruefen(angemeldet, eingabe.firma_id)
     if eingabe.firma_id is None and eingabe.projekt_id is None:
         raise ApiFehler(422, "bezug_fehlt", "Bitte eine Firma oder ein Projekt angeben.", {"feld": "firma_id"})
     if _text(eingabe.text) is None and _text(eingabe.betreff) is None:
@@ -182,12 +191,13 @@ def get_verlauf(verlauf_id: int, angemeldet: Angemeldet = Depends(angemeldeter_b
 def patch_verlauf(
     verlauf_id: int,
     eingabe: VerlaufAenderung,
-    angemeldet: Angemeldet = Depends(bearbeiten),
+    angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
     """[K-10] Text, Betreff, Art, Zeitpunkt oder Person ändern. Die Firma eines Eintrags bleibt (K-07).
     Jede Änderung steht im Änderungsprotokoll (T-06)."""
     e = _holen(sitzung, angemeldet, verlauf_id)
+    _recht_pruefen(angemeldet, e.firma_id)
     daten = eingabe.model_dump(exclude_unset=True)
     for feld in ("art", "zeitpunkt"):
         if feld in daten and daten[feld] is None:
@@ -221,7 +231,7 @@ def patch_verlauf(
     },
 )
 def post_zusammenfassen(
-    verlauf_id: int, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)
+    verlauf_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)
 ):
     """[K-15] Erzeugt mit dem KI-Adapter eine Kurzfassung des Eintrags (Text, bei E-Mails der Mailtext)
     und speichert sie in `ki_zusammenfassung` (überschreibt eine vorhandene). Vor und nach dem
@@ -230,6 +240,7 @@ def post_zusammenfassen(
     from app.zusammenfassung import zusammenfassen
 
     e = _holen(sitzung, angemeldet, verlauf_id)
+    _recht_pruefen(angemeldet, e.firma_id)
     quelle = e.text
     if not quelle and e.email_nachricht_id:
         mail = sitzung.get(EmailNachricht, e.email_nachricht_id)

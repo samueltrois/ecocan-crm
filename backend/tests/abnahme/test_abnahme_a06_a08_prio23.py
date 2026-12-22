@@ -415,14 +415,7 @@ def test_abnahme_a08_annahme_nur_innerhalb_der_gueltigkeit(client, testnutzer, s
     versenden(client, b["id"])
     tb = annahme_token(gesendet()[-1].text)
     r = client.patch(f"{API}/angebote/{b['id']}", json={"gueltig_bis": tag(-1)})
-    if r.status_code != 200:  # Verkürzen über die API nicht erlaubt -> Zeit simulieren (Datenbank des Testers)
-        from sqlalchemy import text
-
-        from app.db import neue_sitzung
-
-        with neue_sitzung(kanal="job") as s:
-            s.execute(text("UPDATE angebot SET gueltig_bis = current_date - 1 WHERE id = :i"), {"i": b["id"]})
-            s.commit()
+    assert r.status_code == 200, r.text  # Ablauf über die API simuliert (gueltig_bis auf gestern, nach datum)
     client.cookies.clear()
     assert client.get(f"{API}/annahme/{tb}").json()["status"] == "abgelaufen"
     r = client.post(f"{API}/annahme/{tb}", json={"name": "Maria Beispiel", "bestaetigt": True})
@@ -476,9 +469,14 @@ def _ohne_ek(r, wo: str):
     try:
         j = r.json()
     except Exception:
-        return
+        return None
     verboten = [p for k, p in _schluessel(j) if k in EK_SCHLUESSEL]
     assert not verboten, (wo, verboten)
+    return j
+
+
+def _eintraege(j):
+    return j["eintraege"] if isinstance(j, dict) and "eintraege" in j else j
 
 
 def test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort(client, testnutzer, startvorlagen):
@@ -511,9 +509,11 @@ def test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort(client, testnu
     rechte_setzen(client, "TVK", {"preise.ek_sehen": False})
     als(client, "TVK")
     _ohne_ek(client.get(f"{API}/angebote/{gut['id']}"), "Angebot")
-    _ohne_ek(client.get(f"{API}/angebote", params={"firma_id": f["id"]}), "Liste")
+    liste = _eintraege(_ohne_ek(client.get(f"{API}/angebote", params={"firma_id": f["id"]}), "Liste"))
+    assert gut["id"] in {x["id"] for x in liste}
     p = lesen(client, gut["id"])["positionen"]
-    zurueck = [{"id": x["id"], "text": x["text"], "menge": x["menge"], "einheit": x["einheit"]} for x in p]
+    zurueck = [{"id": x["id"], "text": x["text"], "menge": x["menge"], "einheit": x["einheit"],
+                "artikel_id": (x["artikel"] or {}).get("id")} for x in p]
     zurueck[0]["menge"] = 11
     _ohne_ek(client.put(f"{API}/angebote/{gut['id']}/positionen", json={"positionen": zurueck}), "Positionen speichern")
     r = client.put(f"{API}/angebote/{gut['id']}/positionen", json={"positionen": [dict(zurueck[0], ek_einzel=1)]})
@@ -521,13 +521,14 @@ def test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort(client, testnu
     r = client.put(f"{API}/angebote/{gut['id']}/positionen", json={"positionen": [dict(zurueck[0], faktor=3)]})
     assert r.status_code == 403
     _ohne_ek(client.post(f"{API}/angebote/{gut['id']}/faktoren-anwenden"), "Faktoren anwenden")
-    _ohne_ek(client.get(f"{API}/angebotspositionen/aehnliche", params={"text": "Geheimleuchte"}), "Ähnliche")
-    _ohne_ek(client.get(f"{API}/angebotspositionen/aehnliche", params={"artikel_id": art["id"]}), "Ähnliche Artikel")
+    assert len(_ohne_ek(client.get(f"{API}/angebotspositionen/aehnliche", params={"text": "Geheimleuchte"}), "Ähnliche")) >= 1
+    assert len(_ohne_ek(client.get(f"{API}/angebotspositionen/aehnliche", params={"artikel_id": art["id"]}), "Ähnliche Artikel")) >= 1
     _ohne_ek(client.post(f"{API}/angebote/{gut['id']}/duplizieren", json={}), "Duplizieren")
     assert client.post(f"{API}/angebote/{gut['id']}/duplizieren", json={"preise": "neu_berechnen"}).status_code == 403
-    _ohne_ek(client.get(f"{API}/artikel"), "Artikel")
+    assert "GEH-1" in {x["artikelnummer"] for x in _eintraege(_ohne_ek(client.get(f"{API}/artikel"), "Artikel"))}
     assert client.patch(f"{API}/artikel/{art['id']}", json={"ek_listenpreis": 1}).status_code == 403
-    _ohne_ek(client.get(f"{API}/projekte/{pr['id']}/faktoren"), "Projektfaktoren")
+    pf = _ohne_ek(client.get(f"{API}/projekte/{pr['id']}/faktoren"), "Projektfaktoren")
+    assert len(pf) == 1 and pf[0]["produktgruppe"]["code"] == "leuchten" and "faktor" not in pf[0]
     assert client.get(f"{API}/produktgruppen/faktoren").status_code == 403
     assert client.put(f"{API}/projekte/{pr['id']}/faktoren", json=[{"produktgruppe": "leuchten", "faktor": 2}]).status_code == 403
     _ohne_ek(client.get(f"{API}/produktgruppen"), "Produktgruppen")
@@ -539,9 +540,11 @@ def test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort(client, testnu
     fr = client.post(f"{API}/angebote/{knapp['id']}/freigabe-anfordern", json={"kommentar": "bitte"})
     assert fr.status_code == 201
     _ohne_ek(fr, "Freigabe anfordern")
-    _ohne_ek(client.get(f"{API}/freigaben", params={"status": "offen"}), "Freigaben")
+    offen = _eintraege(_ohne_ek(client.get(f"{API}/freigaben", params={"status": "offen"}), "Freigaben"))
+    assert fr.json()["id"] in {x["id"] for x in offen}
     _ohne_ek(client.get(f"{API}/freigaben/{fr.json()['id']}"), "Freigabe")
-    _ohne_ek(client.get(f"{API}/freigaben", params={"typ": "ki_angebot"}), "KI-Freigaben")
+    ki = _eintraege(_ohne_ek(client.get(f"{API}/freigaben", params={"typ": "ki_angebot"}), "KI-Freigaben"))
+    assert len(ki) == 1 and ki[0]["daten"]["positionen"], ki  # §12.8: mit angebot.bearbeiten sichtbar, ohne EK-Felder
     assert exportieren(client, gut["id"], 403, profil_id=ek_profil).status_code == 403
     assert _pdf_hochladen(client, gut["id"]).status_code == 403
     # Versand und Annahmeseite
@@ -574,7 +577,7 @@ def test_abnahme_r02_mcp_token_block_a_lesen_ohne_ek_schreiben_gesperrt(client, 
     h = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
     _ohne_ek(client.get(f"{API}/angebote/{a['id']}", headers=h), "MCP Angebot")
-    _ohne_ek(client.get(f"{API}/angebote", headers=h), "MCP Liste")
+    assert a["id"] in {x["id"] for x in _eintraege(_ohne_ek(client.get(f"{API}/angebote", headers=h), "MCP Liste"))}
     for methode, pfad, body in (("POST", f"{API}/angebote", {"firma_id": f["id"], "vertriebsweg": "direkt"}),
                                 ("PUT", f"{API}/angebote/{a['id']}/positionen", {"positionen": []}),
                                 ("POST", f"{API}/angebote/{a['id']}/versenden", {}),
@@ -583,7 +586,7 @@ def test_abnahme_r02_mcp_token_block_a_lesen_ohne_ek_schreiben_gesperrt(client, 
         assert r.status_code == 403 and code(r) == "mcp_nur_ueber_entwurf", (pfad, r.text)
 
 
-@pytest.mark.xfail(strict=True, reason="Befund B-A3: Nachfass-Mail erscheint weder im Kontaktverlauf noch in den Mails der Firma")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Befund B-A2: Nachfass-Mail erscheint weder im Kontaktverlauf noch in den Mails der Firma")
 def test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar(client, testnutzer, startvorlagen):
     """[A-08] [K-10] [K-14] Erwartung: Eine automatisch versendete Nachfass-Mail ist an der Firma nachvollziehbar
     (Verlauf oder Mails der Firma), nicht nur im Angebot. Strikt als xfail markiert, solange Frage offen ist."""

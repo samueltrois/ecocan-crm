@@ -2271,5 +2271,91 @@
       "unbekanntTitel": "Link unbekannt",
       "unbekannt": "Zu diesem Link gibt es kein Angebot. Bitte prüfen Sie, ob der Link vollständig ist, oder wenden Sie sich an Ihren Ansprechpartner."
     }
+  },
+  "bestellungen": {
+    "leer": "Keine Bestellungen gefunden.",
+    "ohneProjekt": "ohne Projekt",
+    "ekFehlt": "EK fehlt",
+    "anlegen": "Bestellung anlegen",
+    "lieferstatus": {
+      "offen": "offen",
+      "teilgeliefert": "teilgeliefert",
+      "geliefert": "geliefert",
+      "storniert": "storniert"
+    },
+    "rolle": {
+      "kunde": "Kunde",
+      "lieferant": "Lieferant"
+    },
+    "felder": {
+      "nummer": "Nummer",
+      "datum": "Datum",
+      "rolle": "Rolle",
+      "kunde": "Kunde",
+      "lieferant": "Lieferant",
+      "projekt": "Projekt",
+      "konditionen": "Konditionen",
+      "ek": "EK netto",
+      "vk": "VK netto",
+      "marge": "Marge",
+      "verkaeufer": "Verkäufer",
+      "lieferstatus": "Lieferstatus",
+      "projektwert": "Wert für dieses Projekt"
+    },
+    "karte": {
+      "kundeLieferant": "{{kunde}} · Lieferant: {{lieferant}}",
+      "vk": "VK {{betrag}}",
+      "marge": "Marge {{marge}}"
+    },
+    "filter": {
+      "geschaeftsjahr": "Geschäftsjahr",
+      "alleJahre": "Alle Geschäftsjahre",
+      "suche": "Suche (Nummer, Konditionen, Firma)",
+      "sortierung": "Sortierung",
+      "status": "Lieferstatus",
+      "kunde": "Kunde",
+      "lieferant": "Lieferant",
+      "verkaeufer": "Verkäufer",
+      "projekt": "Projekt",
+      "ohneProjekt": "nur ohne Projekt (Nachbestellungen)"
+    },
+    "sortierung": {
+      "datumAb": "Bestelldatum, neueste zuerst",
+      "datumAuf": "Bestelldatum, älteste zuerst",
+      "nummerAb": "Nummer absteigend",
+      "nummerAuf": "Nummer aufsteigend",
+      "vkAb": "VK, höchster zuerst",
+      "vkAuf": "VK, niedrigster zuerst",
+      "margeEur": "Marge €, höchste zuerst",
+      "margePct": "Marge %, höchste zuerst"
+    },
+    "vergleich": {
+      "titel": "Vorjahresvergleich",
+      "zeitraum": "gleicher Zeitraum",
+      "ganzesJahr": "ganzes Jahr",
+      "art": "Art des Vergleichs",
+      "zeitraeume": "{{von}} bis {{bis}} gegenüber {{vonVorjahr}} bis {{bisVorjahr}} (stornierte Bestellungen zählen nicht)",
+      "anzahl": "Anzahl Bestellungen",
+      "vk": "Umsatz (VK netto)",
+      "marge": "Marge",
+      "vorjahrWert": "Vorjahr: {{wert}}",
+      "veraenderungWert": "Veränderung: {{wert}} ({{pct}})",
+      "punkte": "Marge %: {{wert}} Prozentpunkte",
+      "ohneEk": "{{anzahl}} Bestellungen ohne EK (nicht in der Marge)",
+      "monatsreihe": "Monate Juli bis Juni (VK netto)",
+      "legendeAktuell": "Geschäftsjahr {{gj}}",
+      "legendeVorjahr": "Vorjahr {{gj}}",
+      "monatZeile": "{{vk}} ({{anzahl}}) · Vorjahr {{vkVorjahr}} ({{anzahlVorjahr}})",
+      "monatMarge": "Marge {{marge}} · Vorjahr {{margeVorjahr}}",
+      "balkenAktuell": "{{monat}} aktuelles Geschäftsjahr",
+      "balkenVorjahr": "{{monat}} Vorjahr"
+    },
+    "wahl": {
+      "aendern": "Ändern",
+      "aendernFuer": "{{feld}} ändern",
+      "keineTreffer": "Keine Treffer.",
+      "treffer": "Treffer für {{feld}}",
+      "waehlen": "{{name}} wählen"
+    }
   }
 }

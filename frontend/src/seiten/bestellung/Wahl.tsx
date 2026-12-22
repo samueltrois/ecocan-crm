@@ -6,6 +6,7 @@ import { IconX } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lieferantenLaden } from '../../api/bestellungen';
+import { konzerneLaden } from '../../api/crm';
 import { projekteLaden } from '../../api/projekte';
 import type { ProjektKurz } from '../../api/typenBestellung';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
@@ -150,6 +151,18 @@ export function ProjektWahl(props: WahlProps) {
       laden={async (suche, signal) =>
         (await projekteLaden({ suche, pro_seite: 10 }, signal)).eintraege.map((p) => ({ id: p.id, titel: projektTitel(p), zusatz: p.phase.bezeichnung }))
       }
+    />
+  );
+}
+
+/** [B-03] Konzern des Kunden (Filter konzern_id, §13.7). */
+export function KonzernWahl(props: WahlProps) {
+  return (
+    <SuchWahl
+      {...props}
+      art="konzern"
+      testId="konzern-wahl"
+      laden={async (suche, signal) => (await konzerneLaden({ suche, pro_seite: 10 }, signal)).eintraege.map((k) => ({ id: k.id, titel: k.name }))}
     />
   );
 }

@@ -2343,7 +2343,10 @@
       "lieferant": "Lieferant",
       "verkaeufer": "Verkäufer",
       "projekt": "Projekt",
-      "ohneProjekt": "nur ohne Projekt (Nachbestellungen)"
+      "ohneProjekt": "nur ohne Projekt (Nachbestellungen)",
+      "konzern": "Konzern des Kunden",
+      "datumVon": "Bestelldatum von",
+      "datumBis": "Bestelldatum bis"
     },
     "sortierung": {
       "datumAb": "Bestelldatum, neueste zuerst",
@@ -2462,7 +2465,7 @@
       "ohneLieferant": "Positionen ohne Lieferant",
       "ohneLieferantHinweis": "Diese Positionen haben keinen Artikel mit Lieferant. Bitte den Lieferanten wählen.",
       "positionen": "{{anzahl}} Positionen",
-      "keinLieferant": "{{name}} ist im Firmenstamm nicht als Lieferant gekennzeichnet. Bitte zuerst den Firmentyp „Lieferant“ ergänzen.",
+      "keinLieferant": "{{name}} ist im Firmenstamm nicht als Lieferant gekennzeichnet. Ohne den Firmentyp „Lieferant“ lässt sich nicht bestellen.",
       "vk": "VK netto (Pflichtpositionen und gewählte Optionen): {{betrag}}",
       "ek": "EK netto der Pflichtpositionen: {{betrag}}",
       "ekUnvollstaendig": "EK unvollständig ({{anzahl}} Positionen ohne EK); die Bestellung bekommt keinen EK.",
@@ -2473,7 +2476,8 @@
       "trotzdem": "Trotzdem anlegen (Nachbestellung)",
       "anlegenFuer": "Bestellung anlegen für {{gruppe}}",
       "zumAngebot": "Bestellungen zu diesem Angebot",
-      "nochKeine": "Noch keine Bestellung."
+      "nochKeine": "Noch keine Bestellung.",
+      "alsLieferant": "Als Lieferant kennzeichnen"
     }
   },
   "lieferungen": {

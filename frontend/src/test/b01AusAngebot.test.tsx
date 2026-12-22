@@ -7,6 +7,7 @@ import { angebotRouten, testAngebot } from './angebotdaten';
 import { ohneEk as bestellOhneEk, testBestellung, testBestellvorschlag } from './bestelldaten';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { seite } from './projektdaten';
+import { testFirma } from './testdaten';
 
 const RECHTE_OHNE_EK = RECHTE_VERKAUF.filter((r) => r !== 'preise.ek_sehen');
 const ANGENOMMEN = testAngebot(5, {
@@ -117,5 +118,57 @@ describe('b01 a01: Bestellung aus dem Angebot', () => {
     appRendern('/angebote/6');
     await screen.findByText(/A-2627/);
     expect(screen.queryByTestId('angebot-bestellungen')).not.toBeInTheDocument();
+  });
+  it('b01: Firma ohne Typ Lieferant – mit firma.bearbeiten „als Lieferant kennzeichnen“ (vorhandene Typen + lieferant), danach neu laden; ohne Recht nur Hinweis', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    let gekennzeichnet = false;
+    const vorschlag = () => {
+      const v = testBestellvorschlag();
+      return { ...v, gruppen: [{ ...v.gruppen[0], lieferant: { id: 9, name: 'Leuchten Beispiel AG', ist_lieferant: gekennzeichnet } }] };
+    };
+    const basis = routen(protokoll);
+    const mitTyp = (a: TestAnfrage): [number, unknown] | undefined => {
+      if (a.pfad === '/angebote/5/bestellvorschlag') {
+        protokoll.push(a);
+        return [200, vorschlag()];
+      }
+      if (a.pfad === '/firmen/9' && a.methode === 'GET') return [200, testFirma(9, 'Leuchten Beispiel AG', { typen: [{ code: 'interessent', bezeichnung: 'Interessent' }] })];
+      if (a.pfad === '/firmen/9' && a.methode === 'PATCH') {
+        protokoll.push(a);
+        gekennzeichnet = true;
+        return [200, testFirma(9, 'Leuchten Beispiel AG')];
+      }
+      return basis(a);
+    };
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: mitTyp });
+    const user = userEvent.setup();
+    appRendern('/angebote/5');
+    await user.click(within(await screen.findByTestId('angebot-bestellungen')).getByRole('button', { name: de.bestellungen.anlegen }));
+    const hinweis = within(await screen.findByTestId('kein-lieferant'));
+    await user.click(hinweis.getByRole('button', { name: de.bestellungen.ausAngebotDialog.alsLieferant }));
+    await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH' && a.pfad === '/firmen/9')).toHaveLength(1));
+    expect(protokoll.find((a) => a.methode === 'PATCH')?.body).toEqual({ typen: ['interessent', 'lieferant'] });
+    await waitFor(() => expect(screen.queryByTestId('kein-lieferant')).not.toBeInTheDocument());
+  });
+
+  it('b01 r01: ohne firma.bearbeiten kein Knopf „als Lieferant kennzeichnen“', async () => {
+    bildschirmSetzen('pc');
+    const basis = routen([]);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF.filter((r) => r !== 'firma.bearbeiten')),
+      routen: (a) => {
+        if (a.pfad === '/angebote/5/bestellvorschlag') {
+          const v = testBestellvorschlag();
+          return [200, { ...v, gruppen: [{ ...v.gruppen[0], lieferant: { id: 9, name: 'Leuchten Beispiel AG', ist_lieferant: false } }] }];
+        }
+        return basis(a);
+      },
+    });
+    const user = userEvent.setup();
+    appRendern('/angebote/5');
+    await user.click(within(await screen.findByTestId('angebot-bestellungen')).getByRole('button', { name: de.bestellungen.anlegen }));
+    const hinweis = await screen.findByTestId('kein-lieferant');
+    expect(within(hinweis).queryByRole('button')).not.toBeInTheDocument();
   });
 });

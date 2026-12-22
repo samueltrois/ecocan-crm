@@ -21,7 +21,7 @@ import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen } from '../projekt/werkzeug';
 import { EkBetrag, LieferantName, LieferstatusBadge, LIEFERSTATUS_SCHLUESSEL, margeText } from './teile';
 import { Vergleich, type VergleichModus } from './Vergleich';
-import { LieferantWahl, ProjektWahl, type WahlEintrag } from './Wahl';
+import { KonzernWahl, LieferantWahl, ProjektWahl, type WahlEintrag } from './Wahl';
 
 const PRO_SEITE = 50;
 const SORTIERUNGEN = ['-bestelldatum', 'bestelldatum', '-nummer', 'nummer', '-vk_netto', 'vk_netto'] as const;
@@ -228,6 +228,9 @@ export function BestellListe({ bezug, hauptseite = false, aktionen, zusatz, stan
   const [projekt, setProjekt] = useState<WahlEintrag | null>(null);
   const [ohneProjekt, setOhneProjekt] = useState(false);
   const [status, setStatus] = useState<Lieferstatus[]>([]);
+  const [konzern, setKonzern] = useState<WahlEintrag | null>(null);
+  const [datumVon, setDatumVon] = useState('');
+  const [datumBis, setDatumBis] = useState('');
   const [suche, setSuche] = useState('');
   const [sortierung, setSortierung] = useState<string>('-bestelldatum');
   const [seite, setSeite] = useState(1);
@@ -247,6 +250,9 @@ export function BestellListe({ bezug, hauptseite = false, aktionen, zusatz, stan
     kunde_id: kunde?.id,
     lieferant_id: lieferant?.id ?? lieferantFirma?.id,
     verkaeufer_id: verkaeufer || undefined,
+    konzern_id: konzern?.id,
+    datum_von: datumVon || undefined,
+    datum_bis: datumBis || undefined,
     lieferstatus: status,
     suche: entprellt || undefined,
   };
@@ -305,6 +311,9 @@ export function BestellListe({ bezug, hauptseite = false, aktionen, zusatz, stan
               onChange={(e) => zurueck(setOhneProjekt)(e.currentTarget.checked)}
             />
           </Stack>
+          <KonzernWahl wert={konzern} aendern={zurueck(setKonzern)} label={t('bestellungen.filter.konzern')} />
+          <TextInput type="date" label={t('bestellungen.filter.datumVon')} value={datumVon} onChange={(e) => zurueck(setDatumVon)(e.currentTarget.value)} />
+          <TextInput type="date" label={t('bestellungen.filter.datumBis')} value={datumBis} onChange={(e) => zurueck(setDatumBis)(e.currentTarget.value)} />
         </SimpleGrid>
       )}
       {hauptseite && <Vergleich filter={filter} modus={modus} modusAendern={setModus} />}

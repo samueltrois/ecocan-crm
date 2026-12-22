@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { bestellungAnlegen, bestellvorschlagLaden } from '../../api/bestellungen';
+import { firmaAendern, firmaLaden } from '../../api/crm';
+import { useAuth } from '../../auth/kontext';
 import type { BestellvorschlagGruppe, Lieferstatus } from '../../api/typenBestellung';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
@@ -20,9 +22,44 @@ import { LieferantWahl, type WahlEintrag } from './Wahl';
 interface GruppeProps {
   angebotId: number;
   g: BestellvorschlagGruppe;
+  /** nach „als Lieferant kennzeichnen“ den Vorschlag neu laden */
+  neuLaden: () => void;
 }
 
-function Gruppe({ angebotId, g }: GruppeProps) {
+/**
+ * [B-01] §13.6: Wer firma.bearbeiten hat, kennzeichnet die Firma hier als Lieferant (PATCH /firmen/{id}, typen ersetzt
+ * alle Typen: vorhandene Typen + lieferant). Keine stille Ergänzung beim Anlegen.
+ */
+function AlsLieferantKennzeichnen({ firmaId, fertig }: { firmaId: number; fertig: () => void }) {
+  const { t } = useTranslation();
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+  async function kennzeichnen() {
+    setSendet(true);
+    setFehler(null);
+    try {
+      const firma = await firmaLaden(firmaId);
+      const typen = firma.typen.map((w) => w.code);
+      if (!typen.includes('lieferant')) await firmaAendern(firmaId, { typen: [...typen, 'lieferant'] });
+      fertig();
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+  return (
+    <Stack gap={4}>
+      <Button size="xs" variant="light" color="yellow" w="fit-content" loading={sendet} onClick={() => void kennzeichnen()}>
+        {t('bestellungen.ausAngebotDialog.alsLieferant')}
+      </Button>
+      <Fehlerhinweis fehler={fehler} />
+    </Stack>
+  );
+}
+
+function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
+  const { hatEinesDerRechte } = useAuth();
   const { t, i18n } = useTranslation();
   const s = i18n.language;
   const navigate = useNavigate();
@@ -66,7 +103,10 @@ function Gruppe({ angebotId, g }: GruppeProps) {
         </Group>
         {g.lieferant && !g.lieferant.ist_lieferant && (
           <Alert color="yellow" variant="light" data-testid="kein-lieferant">
-            {t('bestellungen.ausAngebotDialog.keinLieferant', { name: g.lieferant.name })}
+            <Stack gap="xs">
+              <Text size="sm">{t('bestellungen.ausAngebotDialog.keinLieferant', { name: g.lieferant.name })}</Text>
+              {hatEinesDerRechte(['firma.bearbeiten']) && <AlsLieferantKennzeichnen firmaId={g.lieferant.id} fertig={neuLaden} />}
+            </Stack>
           </Alert>
         )}
         {!g.lieferant && (
@@ -180,7 +220,7 @@ export function BestellungAusAngebotDialog({ angebotId, schliessen }: { angebotI
             )}
             {v.gruppen.length === 0 && <Text c="dimmed">{t('bestellungen.ausAngebotDialog.keineGruppen')}</Text>}
             {v.gruppen.map((g, i) => (
-              <Gruppe key={g.lieferant?.id ?? `ohne-${i}`} angebotId={angebotId} g={g} />
+              <Gruppe key={g.lieferant?.id ?? `ohne-${i}`} angebotId={angebotId} g={g} neuLaden={vorschlag.neuLaden} />
             ))}
           </>
         )}

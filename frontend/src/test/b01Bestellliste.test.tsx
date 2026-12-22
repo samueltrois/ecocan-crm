@@ -20,6 +20,7 @@ function routen(protokoll: TestAnfrage[], mitEk = true) {
     if (a.pfad === '/bestellungen' && a.methode === 'GET') return [200, antwort(seite(LISTE))];
     if (a.pfad === '/bestellungen/vergleich') return [200, antwort(testVergleich())];
     if (a.pfad === '/lieferanten') return [200, [{ id: 9, name: 'Leuchten Beispiel AG', ort: 'Graz' }]];
+    if (a.pfad === '/konzerne') return [200, seite([{ id: 4, name: 'Beispiel Holding', notiz: null, anzahl_firmen: 3 }])];
     return undefined;
   };
 }
@@ -72,7 +73,7 @@ describe('b01: Bestellliste', () => {
     bildschirmSetzen('pc');
   });
 
-  it('b03: Filter Geschäftsjahr, Lieferstatus (wiederholbar), ohne Projekt, Lieferant (GET /lieferanten), Suche gehen an Liste und Vergleich', async () => {
+  it('b03: Filter Geschäftsjahr, Lieferstatus (wiederholbar), ohne Projekt, Lieferant (GET /lieferanten), Konzern, Datum von/bis gehen an Liste und Vergleich', async () => {
     bildschirmSetzen('pc');
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
@@ -87,12 +88,20 @@ describe('b01: Bestellliste', () => {
     await user.type(screen.getByLabelText(de.bestellungen.filter.lieferant), 'Leu');
     await user.click(await screen.findByRole('listitem', { name: de.bestellungen.wahl.waehlen.replace('{{name}}', 'Leuchten Beispiel AG') }));
     await waitFor(() => expect(letzte(protokoll, '/bestellungen')?.parameter.get('lieferant_id')).toBe('9'));
+    await user.type(screen.getByLabelText(de.bestellungen.filter.konzern), 'Beis');
+    await user.click(await screen.findByRole('listitem', { name: de.bestellungen.wahl.waehlen.replace('{{name}}', 'Beispiel Holding') }));
+    await user.type(screen.getByLabelText(de.bestellungen.filter.datumVon), '2026-09-01');
+    await user.type(screen.getByLabelText(de.bestellungen.filter.datumBis), '2026-11-30');
+    await waitFor(() => expect(letzte(protokoll, '/bestellungen')?.parameter.get('datum_bis')).toBe('2026-11-30'));
     for (const pfad of ['/bestellungen', '/bestellungen/vergleich']) {
       const p = letzte(protokoll, pfad)?.parameter;
       expect(p?.get('gj')).toBe(String(vorjahr));
       expect(p?.getAll('lieferstatus')).toEqual(['offen', 'teilgeliefert']);
       expect(p?.get('ohne_projekt')).toBe('true');
       expect(p?.get('lieferant_id')).toBe('9');
+      expect(p?.get('konzern_id')).toBe('4');
+      expect(p?.get('datum_von')).toBe('2026-09-01');
+      expect(p?.get('datum_bis')).toBe('2026-11-30');
     }
     expect(letzte(protokoll, '/lieferanten')?.parameter.get('suche')).toBe('Leu');
     expect(letzte(protokoll, '/bestellungen/vergleich')?.parameter.get('sortierung')).toBeNull();

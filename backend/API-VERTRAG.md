@@ -2635,5 +2635,5 @@ Umgesetzt wie oben, mit diesen Präzisierungen und Ergänzungen (backend-Agent, 
   - `stichtag` (Vergleich), `lieferdatum` (`POST /bestellungen/{id}/lieferungen`, `PATCH /lieferungen/{id}`): 2000-01-01 bis 2099-12-31;
   - `bestelldatum` (`POST`/`PATCH /bestellungen`): 2000-07-01 bis 2099-06-30, also genau die Geschäftsjahre 2000 bis 2098 (Januar–Juni 2000 gehört zu GJ 1999 mit derselben Kurzform `9900` wie GJ 2099).
 
-  Außerhalb: 422 `validierung`, `details[].feld` = `gj`, `stichtag`, `bestelldatum` bzw. `lieferdatum`, `fehler` = `greater_than_equal` oder `less_than_equal`. Nie 500. Keine Migration.
+  Außerhalb: 422 `validierung`, `details[].feld` = `query.gj`, `query.stichtag` (Query-Parameter mit Präfix `query.`, wie überall) bzw. `bestelldatum`, `lieferdatum` (Body), `fehler` = `greater_than_equal` oder `less_than_equal`. Nie 500. Keine Migration.
 - **MCP `bestellungen_suchen`** (Abnahme Block B, Hinweis H-B1) [T-08]: Antwort `{"gesamt", "treffer": [BestellungKurz]}` statt einer reinen Liste, wie die anderen Such-Werkzeuge (`angebote_suchen`, `meine_wiedervorlagen`, `projekt_suchen`); Tabelle oben angepasst.

@@ -26,14 +26,14 @@ from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import auswahlwerte_je_id
 from app.modelle import Dokument
-from app.rechte import Angemeldet, recht_erforderlich
+from app.rechte import RECHT_PROJEKT_BEARBEITEN, Angemeldet
 from app.schemas import Fehler
 from app.schemas_firmen import Seite, WertKurz
 from app.schemas_personen import DokumentAusgabe
 from app.sichtbarkeit import firma_holen, firma_sichtbar, projekt_pruefen, projekt_sichtbar
 
 router = APIRouter(tags=["Dokumente"])
-bearbeiten = recht_erforderlich("firma.bearbeiten")
+RECHT_FIRMA_BEARBEITEN = "firma.bearbeiten"
 FEHLER = {401: {"model": Fehler, "description": "nicht angemeldet"}}
 BLOCK = 1024 * 1024
 
@@ -93,7 +93,7 @@ def _holen(sitzung: Session, angemeldet: Angemeldet, dokument_id: int) -> Dokume
     summary="Dokument hochladen",
     responses={
         **FEHLER,
-        403: {"model": Fehler, "description": "Recht firma.bearbeiten fehlt"},
+        403: {"model": Fehler, "description": "Recht firma.bearbeiten (mit Firma) bzw. projekt.bearbeiten (nur Projekt) fehlt"},
         404: {"model": Fehler, "description": "Firma/Projekt nicht vorhanden oder nicht sichtbar"},
         409: {"model": Fehler, "description": "dokument_doppelt (gleiche Datei schon bei dieser Firma/diesem Projekt)"},
         413: {"model": Fehler, "description": "datei_zu_gross"},
@@ -106,13 +106,17 @@ def post_dokument(
     projekt_id: int | None = Form(default=None, description="[P-13] Projekt (optional zusätzlich)"),
     kategorie: str | None = Form(default=None, description="Code der Liste dokumentkategorie"),
     beschreibung: str | None = Form(default=None),
-    angemeldet: Angemeldet = Depends(bearbeiten),
+    angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
-    """[K-13] Multipart-Upload (`datei`, `firma_id`, optional `projekt_id`, `kategorie`,
-    `beschreibung`). Größenlimit: DOKUMENT_MAX_BYTES (Standard 25 MB) -> 413."""
+    """[K-13] [P-13] Multipart-Upload (`datei`, `firma_id` und/oder `projekt_id`, `kategorie`,
+    `beschreibung`). Recht: firma.bearbeiten mit Firma, projekt.bearbeiten bei reinen Projektdokumenten
+    (docs/architektur.md 11.9). Größenlimit: DOKUMENT_MAX_BYTES (Standard 25 MB) -> 413."""
     if firma_id is None and projekt_id is None:
         raise ApiFehler(422, "bezug_fehlt", "Bitte eine Firma oder ein Projekt angeben.", {"feld": "firma_id"})
+    recht = RECHT_FIRMA_BEARBEITEN if firma_id is not None else RECHT_PROJEKT_BEARBEITEN
+    if not angemeldet.hat(recht):
+        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": recht})
     if firma_id is not None:
         firma_holen(sitzung, angemeldet, firma_id)
     if projekt_id is not None:
@@ -195,12 +199,13 @@ def get_dokumente(
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
-    """[K-13] [R-02] Neueste zuerst. Nicht sichtbare Firma -> 404."""
+    """[K-13] [P-13] [R-02] Neueste zuerst. Nicht sichtbare Firma bzw. nicht sichtbares Projekt -> 404."""
     q = select(Dokument).where(dokument_sichtbar(angemeldet))
     if firma_id is not None:
         firma_holen(sitzung, angemeldet, firma_id)
         q = q.where(Dokument.firma_id == firma_id)
     if projekt_id is not None:
+        projekt_pruefen(sitzung, angemeldet, projekt_id)
         q = q.where(Dokument.projekt_id == projekt_id)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     dokumente = sitzung.scalars(

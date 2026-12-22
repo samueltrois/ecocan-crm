@@ -1,5 +1,6 @@
 // Glocke mit Anzahl ungelesener Benachrichtigungen, Liste, „als gelesen markieren“.
-// [K-04] Freigabe offen/entschieden, [K-20] Website-Anfrage. Fehler bleiben still (die Glocke ist Zusatz).
+// [K-04] Freigabe offen/entschieden, [K-20] Website-Anfrage, [P-08] [P-12] [P-15] [P-17] [P-18] Hinweise zu Projekten
+// (Link über projekt_id). Fehler bleiben still (die Glocke ist Zusatz).
 import { ActionIcon, Badge, Button, Drawer, Group, Indicator, Loader, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useInterval, useMediaQuery } from '@mantine/hooks';
 import { IconBell } from '@tabler/icons-react';
@@ -31,6 +32,19 @@ const ART_SCHLUESSEL: Readonly<Record<string, string>> = {
   wiedervorlage_faellig: 'benachrichtigungen.art.wiedervorlage_faellig',
   wiedervorlage_ueberfaellig: 'benachrichtigungen.art.wiedervorlage_ueberfaellig',
   ausschreibung_frist: 'benachrichtigungen.art.ausschreibung_frist',
+  // Block P, Scheibe C [P-15] [P-17] [P-18]
+  kalender_konflikt: 'benachrichtigungen.art.kalender_konflikt',
+  kalender_geloescht: 'benachrichtigungen.art.kalender_geloescht',
+  foerderung_frist: 'benachrichtigungen.art.foerderung_frist',
+  garantie_ablauf: 'benachrichtigungen.art.garantie_ablauf',
+};
+
+/** Abschnitt im Projekt-Detail je Bezug (projekt_id leitet der Server aus dem Bezug ab, Scheibe C). */
+const PROJEKT_ABSCHNITT: Readonly<Record<string, string>> = {
+  ausschreibung: 'ausschreibungen',
+  foerderung: 'foerderungen',
+  reklamation: 'reklamationen',
+  aufgabe: 'aufgaben',
 };
 
 /** Ziel einer Benachrichtigung in der Oberfläche. */
@@ -48,7 +62,15 @@ export function benachrichtigungZiel(b: Benachrichtigung, darfFreigeben: boolean
   if (b.bezug_tabelle === 'projekt' && b.bezug_id !== null) {
     return `/projekte/${b.bezug_id}`;
   }
-  // [P-12] bezug_id ist die Ausschreibung, nicht das Projekt; ohne Projektnummer bleibt kein direkter Link
+  // [P-12] [P-15] [P-17] [P-18] Ausschreibung, Förderung, Reklamation, Aufgabe, Lieferung -> deren Projekt
+  if (b.projekt_id !== null && b.projekt_id !== undefined) {
+    const abschnitt = b.bezug_tabelle ? PROJEKT_ABSCHNITT[b.bezug_tabelle] : undefined;
+    return abschnitt ? `/projekte/${b.projekt_id}?abschnitt=${abschnitt}` : `/projekte/${b.projekt_id}`;
+  }
+  // [P-15] Aufgabe ohne Projekt: „Meine Wiedervorlagen und Aufgaben“
+  if (b.bezug_tabelle === 'aufgabe') {
+    return '/wiedervorlagen';
+  }
   if (b.bezug_tabelle === 'freigabe') {
     return b.art === 'freigabe_offen' && darfFreigeben ? '/freigaben' : '/freigaben/meine';
   }

@@ -1,5 +1,5 @@
 // [R-03] Neuer Wert für eine erweiterbare Auswahlliste direkt am Auswahlfeld (z. B. Projektrolle, Verlustgrund,
-// Förderprogramm). Mit felder.verwalten: anlegen (POST /auswahllisten/{liste}/werte, gleicher Name -> 409 mit dem
+// Förderprogramm), nur bei `erweiterbar = true`. Mit felder.verwalten: anlegen (POST /auswahllisten/{liste}/werte, gleicher Name -> 409 mit dem
 // vorhandenen Code). Ohne: vorschlagen (POST …/vorschlaege): vorhanden/angelegt -> auswählen, sonst Freigabe mit
 // Hinweis auf „Meine Vorschläge“. Danach werden die Auswahllisten neu geladen.
 import { Alert, Anchor, Button, Group, Stack, Text, TextInput } from '@mantine/core';
@@ -25,6 +25,8 @@ export function NeuerAuswahlwert({ liste, gewaehlt }: { liste: string; gewaehlt:
   const [sendet, setSendet] = useState(false);
   const [fehler, setFehler] = useState<unknown>(null);
   const [meldung, setMeldung] = useState<Meldung | null>(null);
+  // Nur Listen mit erweiterbar = true nehmen neue Werte an (sonst 422 liste_nicht_erweiterbar)
+  const erweiterbar = auswahl.listen.find((l) => l.code === liste)?.erweiterbar === true;
 
   async function absenden() {
     const bezeichnung = name.trim();
@@ -64,6 +66,8 @@ export function NeuerAuswahlwert({ liste, gewaehlt }: { liste: string; gewaehlt:
       setSendet(false);
     }
   }
+
+  if (!erweiterbar) return null;
 
   return (
     <Stack gap={4} data-testid={`neuer-wert-${liste}`}>

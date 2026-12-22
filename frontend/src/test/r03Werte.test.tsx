@@ -144,6 +144,21 @@ describe('r03: neue Auswahlwerte bei Projektrolle und Verlustgrund', () => {
     expect(felder.getByText(de.auswahlwerte.vorhanden)).toBeInTheDocument();
   });
 
+  it('r03: bei einer Liste ohne erweiterbar gibt es keinen „Neuer Wert“', async () => {
+    apiAttrappe({
+      angemeldet: testBenutzer([...RECHTE_VERKAUF, 'felder.verwalten']),
+      routen: routen([], (a) =>
+        a.pfad === '/auswahllisten' ? [200, AUSWAHLLISTEN.map((l) => (l.code === 'projektrolle' ? { ...l, erweiterbar: false } : l))] : undefined,
+      ),
+    });
+    const user = userEvent.setup();
+    appRendern('/projekte/7?abschnitt=beteiligte');
+    await user.click(await screen.findByRole('button', { name: de.projekte.beteiligte.bearbeiten }));
+    const reihe = within((await screen.findAllByTestId('beteiligung-bearbeiten'))[0] as HTMLElement);
+    expect(reihe.getByLabelText(de.projekte.beteiligte.rolle)).toBeInTheDocument();
+    expect(reihe.queryByRole('button', { name: de.auswahlwerte.neu })).not.toBeInTheDocument();
+  });
+
   it('r03: Liste nicht erweiterbar (422) wird verständlich gemeldet', async () => {
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_VERKAUF),

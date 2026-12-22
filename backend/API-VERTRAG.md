@@ -343,11 +343,11 @@ neuen Firma. **Verlaufseinträge behalten ihre `firma_id`** und erscheinen weite
 {"id": 1, "firma": {"id": 5, "name": "…"}|null, "projekt_id": null,
  "person": {"id": 1, "name": "…"}|null, "art": {"code": "notiz", "bezeichnung": "Notiz"},
  "zeitpunkt": "…", "betreff": …, "text": …, "ki_zusammenfassung": null,
- "quelle": "manuell"|"mcp"|"import"|…, "email_nachricht_id": null, "anruf_id": null,
+ "quelle": "manuell"|"mcp"|"import"|"outlook"|"kunde"|"system"|…, "email_nachricht_id": null, "anruf_id": null,
  "erfasst_von": {"id": 2, "kuerzel": "TVK", "name": "…"}, "erstellt_am": "…", "geaendert_am": "…"}
 ```
 
-`quelle` ist `manuell`; Einträge aus bestätigten Entwürfen haben `sprachnotiz` bzw. `mcp` (Scheibe C). Mit einem MCP-Token ist `POST /verlauf` gesperrt (403 `mcp_nur_ueber_entwurf`). Änderungen stehen im Änderungsprotokoll.
+`quelle` ist `manuell`; Einträge aus bestätigten Entwürfen haben `sprachnotiz` bzw. `mcp` (Scheibe C). `system` (ab Migration 0006) kennzeichnet Einträge, die ein Worker-Job anlegt, z. B. Nachfass-Mails (Block A, §12.16). Mit einem MCP-Token ist `POST /verlauf` gesperrt (403 `mcp_nur_ueber_entwurf`). Änderungen stehen im Änderungsprotokoll.
 
 ## Heute anrufen [K-09]
 
@@ -2015,11 +2015,12 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
    {"zeile": 1, "text_original": "LED-PL. 60X60 4000K", "text": "LED-Panel 60×60, 4000 K",
     "artikelnummer": "P6060-40", "hersteller": "Muster", "menge": 12, "einheit": "Stk",
     "ek_einzel": 84.5, "produktgruppe": "leuchten"|null,
+    "produktgruppe_quelle": "artikel"|"vorschlag"|null,   // §12.16: vorschlag = vom KI-Adapter, Mensch prüft
     "faktor": 1.45|null, "faktor_quelle": "standard"|"projekt"|null, "vk_einzel": 122.53|null,
     "artikel_id": 9|null,
     "artikel_kandidaten": [{"id": 11, "artikelnummer": null, "bezeichnung": "…", "aehnlichkeit": 0.71}],
     "artikel_aktion": "verknuepfen"|"neu"|"keiner",
-    "hinweise": ["faktor_fehlt"|"glaettung_verworfen"|"menge_unklar"]}]}
+    "hinweise": ["faktor_fehlt"|"glaettung_verworfen"|"menge_unklar"|"gruppe_vorgeschlagen"|"gruppe_vorschlag_verworfen"]}]}
 ```
 
 `POST /freigaben/{id}/entscheiden` (Typ `ki_angebot`), Body wie Block K, zusätzlich:
@@ -2221,7 +2222,7 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
 - Worker-Job `nachfass` täglich 08:00 (vorher Platzhalter 07:00).
 - Je Angebot eine eigene Transaktion (`FOR UPDATE SKIP LOCKED`). Scheitert der Mail-Adapter, bleibt das Angebot unverändert fällig (neuer Versuch beim nächsten Lauf); die anderen Angebote laufen weiter. Ist kein Mail-Adapter konfiguriert, ändert der Lauf nichts.
 - Nächster Termin = erster Versandtag (Europe/Vienna) + `nachfass_tage[stufe]`, **frühestens am Folgetag**. So gehen nie zwei Stufen am selben Tag hinaus, auch wenn der Job länger nicht lief.
-- Die Nachfass-Mail: `email_nachricht` mit `postfach_benutzer_id` = Ersteller, `textvorlage_id` = Standardvorlage `nachfass`, neuem `tracking_token`, `Reply-To` = Ersteller. Sie steht in `Angebot.mails`. Einen Verlaufseintrag legt der Job **nicht** an (offene Frage, siehe Bericht).
+- Die Nachfass-Mail: `email_nachricht` mit `postfach_benutzer_id` = Ersteller, `textvorlage_id` = Standardvorlage `nachfass`, neuem `tracking_token`, `Reply-To` = Ersteller. Sie steht in `Angebot.mails`. **Geändert mit §12.16 (Befund B-A2, ab Migration 0006):** Der Job legt je Nachfass-Mail genau einen Verlaufseintrag an, siehe „Nachträge aus der Abnahme Block A“ unten. Damit steht sie auch im Firmenverlauf und in `GET /emails?firma_id=`.
 - Ohne Standardvorlage `nachfass` (oder mit unbekannten Platzhaltern) gilt dasselbe wie ohne Empfänger: kein Versand, `angebot_nachfass_fehler`, `naechstes_nachfassen_am = null`.
 - `nachfass-stoppen`: ohne Wirkung, wenn schon gestoppt (dann auch kein Verlaufseintrag). `nachfass-fortsetzen`: zusätzlich 409 `abgelaufen` nach `gueltig_bis`; ein Verlaufseintrag nur, wenn der Nachfass gestoppt war.
 
@@ -2263,6 +2264,37 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
 7. **[A-06] 409 `pdf_vorhanden`:** `details = {"dokument_id": 31, "freigabe_id": 12|null}` (`null`, wenn die Freigabe zu diesem PDF schon entschieden ist).
 8. **[A-08] Benachrichtigungen `angebot_angenommen`, `angebot_geoeffnet`, `angebot_abgelaufen`, `angebot_nachfass_ende`, `angebot_nachfass_fehler`** haben `bezug_tabelle = "angebot"` und `bezug_id` = Angebot. `GET /benachrichtigungen` liefert dazu `projekt_id` (Projekt des Angebots oder `null`).
 9. **[A-08] „Projekt auf Auftrag setzen“** (§12.12): Es gibt **keinen eigenen Endpunkt**. §12.12 sieht nur vor, dass die Benachrichtigung die Aktion anbietet. Die Phase ändert ein Mensch, weil P-03/P-08 beim Wechsel auf „Auftrag“ eine Wiedervorlage und einen Verantwortlichen verlangen. Die Oberfläche nimmt `projekt_id` aus der Benachrichtigung und ruft `PATCH /projekte/{projekt_id}` mit `{"phase": "auftrag", "wiedervorlage_am": …}` auf (Regeln und Fehler wie in Block P).
+
+## Nachträge aus der Abnahme Block A (Befunde B-A1, B-A2) [K-14] [A-06] [A-08] [P-19] (§12.16)
+
+**Nachfass-Mail bei der Firma [K-14] [A-08] (B-A2, Migration 0006)**
+- Neuer Wert `verlaufseintrag.quelle = "system"`: Eintrag aus einem Worker-Job.
+- Der Job `nachfass` legt je gesendeter Nachfass-Mail genau einen Verlaufseintrag an. Er liegt in derselben Transaktion wie die Mail und wird vor dem Senden geschrieben. Scheitert der Versand, gibt es weder Mail noch Eintrag. Ein doppelter Lauf ergibt keinen zweiten Eintrag.
+  - Art `email`, Quelle `system`;
+  - `firma` und `projekt_id` aus dem Angebot, `person` = Empfänger;
+  - `zeitpunkt` = `gesendet_am`;
+  - `betreff` = „Angebot {nummer} Nachfass (Stufe {n}): {Betreff der Mail}“;
+  - `email_nachricht_id` = die Mail;
+  - `erfasst_von` = Ersteller des Angebots (die Mail geht in seinem Namen hinaus).
+- Folge: Die Nachfass-Mail steht im Firmenverlauf (`GET /firmen/{id}/verlauf`) und in `GET /emails?firma_id=`, wie die Mail beim Erstversand.
+- 0006 trägt für schon versendete Nachfass-Mails einen Eintrag nach (`person = null`).
+- [P-19] Einträge mit `quelle = system` zählen nicht als „letzter Kontakt“ für die KI-Bewertung.
+
+**Produktgruppe als Vorschlag [A-06] (B-A1, ohne Schemaänderung)**
+- Beim Hochladen schlägt der KI-Adapter für Zeilen ohne Gruppe aus einem Artikel eine Produktgruppe vor (nur aktive Gruppen, nur Code und Name gehen an den Adapter). Mit dieser Gruppe rechnet der Server Faktor und VK nach §12.3 (`faktor_quelle` `standard`/`projekt`).
+- `freigabe.daten.positionen[]` zusätzlich:
+  - `produktgruppe_quelle`: `"artikel"` (aus dem gefundenen Artikel), `"vorschlag"` (vom Adapter) oder `null` (keine Gruppe);
+  - Hinweis `gruppe_vorgeschlagen`, wenn die Gruppe ein Vorschlag ist;
+  - Hinweis `gruppe_vorschlag_verworfen`, wenn der Adapter einen unbekannten Code geliefert hat. Bei einer Antwort mit falscher Länge steht er in `daten.hinweise`. Die Zeile bleibt ohne Gruppe.
+- Passt keine Gruppe oder gibt es zur Gruppe keinen Faktor: wie bisher `faktor_fehlt`, kein VK.
+- Datenschutz: Die Sperre `KI_DOKUMENTE_EXTERN` gilt auch für den Vorschlag (503 wie bisher).
+- Entscheiden (`ki_angebot`), Vorrang für die Gruppe je Zeile:
+  1. `produktgruppe` aus der Korrektur, auch `null`;
+  2. sonst die Gruppe des tatsächlich verknüpften Artikels, wenn er eine hat;
+  3. sonst der Vorschlag aus `daten`.
+  - Ein neu angelegter Artikel bekommt diese Gruppe. Ein verknüpfter Artikel wird nicht geändert.
+- Test-Adapter: Er arbeitet regelbasiert über Stichwörter (Name und Code der Gruppe, feste Liste für die Codes `leuchten` und `steuerung`, §12.16). Genau ein Treffer ergibt einen Vorschlag, sonst keinen.
+- Erwartung mit dem Beispiel-PDF und nur der Gruppe `leuchten` (mit Standardfaktor): Die Zeilen 1 und 2 bekommen `leuchten` mit Faktor und VK. Die Zeilen 3 bis 5 bekommen `faktor_fehlt`.
 
 ## Einstellungen (Ergänzung zu Block P, Scheibe B)
 

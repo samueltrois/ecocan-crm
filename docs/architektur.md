@@ -229,7 +229,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 **mailing**, **mailing_empfaenger** – [K-19]: gespeicherter Zielgruppenfilter, Empfänger je Person (UK je Mailing). Ohne `werbung_erlaubt` bzw. nach Widerspruch → `ausgeschlossen`
 
 **verlaufseintrag** – [K-07] [K-10] [K-14] [K-15] [K-17] [K-21] [Z-01]
-- `firma_id` und/oder `projekt_id` (mindestens eines) · `person_id` · `art_id` (`verlaufsart`: notiz, telefon, email, besuch, sprachnotiz, import) · `zeitpunkt` · `betreff`, `text` (K-10), `ki_zusammenfassung` (K-15) · `quelle` (manuell, import, outlook, telefonanlage, website, sprachnotiz, mcp) · `email_nachricht_id`, `anruf_id` · `erfasst_von` (Kürzel → benutzer)
+- `firma_id` und/oder `projekt_id` (mindestens eines) · `person_id` · `art_id` (`verlaufsart`: notiz, telefon, email, besuch, sprachnotiz, import) · `zeitpunkt` · `betreff`, `text` (K-10), `ki_zusammenfassung` (K-15) · `quelle` (manuell, import, outlook, telefonanlage, website, sprachnotiz, mcp; `kunde` ab 0005, `system` ab 0006, 12.16) · `email_nachricht_id`, `anruf_id` · `erfasst_von` (Kürzel → benutzer)
 - UK (`email_nachricht_id`, `firma_id`): dieselbe Mail nur einmal je Firma
 
 **aufgabe** – [P-14] [P-15] [Z-01]: `art` (aufgabe/termin), `titel`, `faellig_am` oder `beginn`/`ende`, `verantwortlich_id`, `firma_id` und/oder `projekt_id`, `person_id`, `erledigt_am`, `outlook_event_id` UK, `outlook_aenderung`, `outlook_sync_am`
@@ -469,7 +469,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **K-11** | firma.klassifizierung_id | /firmen | Firma-Detail, Filter | – |
 | **K-12** | firma.lead_quelle_id, projekt.lead_quelle_id, lead.quelle_id | /firmen, /projekte, /leads | Firma, Projekt, Leads | – |
 | **K-13** | dokument.firma_id | /dokumente | Firma-Detail Dokumente | Backup Volume |
-| **K-14** | email_nachricht, verlaufseintrag.email_nachricht_id, beschaeftigung.email, benutzer_verbindung | /emails, /integrationen/outlook/verbinden | Firma-Detail Verlauf | Outlook-Abgleich |
+| **K-14** | email_nachricht, verlaufseintrag.email_nachricht_id (auch Nachfass-Mails, `quelle = 'system'` ab 0006, 12.16), beschaeftigung.email, benutzer_verbindung | /emails, /integrationen/outlook/verbinden | Firma-Detail Verlauf | Outlook-Abgleich, Nachfass-Job |
 | **K-15** | verlaufseintrag.ki_zusammenfassung, erfassung_entwurf | POST /verlauf/{id}/zusammenfassen, /sprachnotizen | Verlauf, Sprachnotiz | KI-Adapter |
 | **K-16** | freigabe (firma_anlage), uid_pruefung | POST /firmen/recherche, /uid/{uid}/pruefung | Firma anlegen „aus dem Internet“ | VIES- und Recherche-Adapter |
 | **K-17** | anruf (inkl. herkunft), v_telefonverzeichnis, benutzer.nebenstelle, verlaufseintrag.anruf_id, lead.anruf_id | /integrationen/telefon/ereignis, /telefon/erkennen, /telefon/waehlen | Anruf-Hinweis, Telefonnotiz, Klick zum Wählen | Telefon-Adapter |
@@ -501,7 +501,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **A-03** | einstellung mindestmarge_pct, v_angebot_kalkulation, angebot_pruefsumme(), angebot_marge_ok(), freigabe (mindestmarge, daten.stand), angebot.status + angebot_regeln_trg | POST /angebote/{id}/freigabe-anfordern, /versenden, /export, /freigaben | Angebot-Editor, Freigaben | – |
 | **A-04** | artikel (eindeutige Teilindizes ab 0005), angebot_position (Trigramm auf text) | GET /angebotspositionen/aehnliche, /artikel | Angebot-Editor | – |
 | **A-05** | angebot.vorlage_angebot_id | POST /angebote/{id}/duplizieren | Angebot-Editor | – |
-| **A-06** | dokument (lieferanten_pdf), freigabe (ki_angebot), artikel | POST /angebote/{id}/lieferanten-pdf, /freigaben/{id}/entscheiden | Angebot-Editor, Freigaben | KI-Adapter pdf_auslesen, texte_glaetten (12.13) |
+| **A-06** | dokument (lieferanten_pdf), freigabe (ki_angebot), artikel | POST /angebote/{id}/lieferanten-pdf, /freigaben/{id}/entscheiden | Angebot-Editor, Freigaben | KI-Adapter pdf_auslesen, texte_glaetten (12.13), produktgruppe_vorschlagen (12.16) |
 | **A-07** | textvorlage (ist_standard ab 0005), angebot.einleitung/schlusstext, recht textvorlagen.verwalten | /textvorlagen, /textvorlagen/platzhalter, POST /angebote/{id}/versenden, POST /emails | Angebot-Editor, Verwaltung | Mail-Adapter (HTML, Anhänge) |
 | **A-08** | email_nachricht.tracking_token/oeffnungen, angebot.nachfass_*, angebot.annahme_token/angenommen_*/annahme_bemerkung, einstellung nachfass_tage/angebot_gueltig_tage/angebot_oeffnung_verfolgen, Kanal/Quelle `kunde` | GET /t/{token}.gif, GET/POST /annahme/{token} | Angebot-Editor, öffentliche Annahmeseite | Nachfass-Job |
 | **B-01** | bestellung, nummernkreis, Trigger bestellnummer_vergeben | /bestellungen | Bestellliste | – |
@@ -1426,7 +1426,7 @@ Das Duplikat ist ein Entwurf. Die Mindestmarge wird beim Versand normal geprüft
 4. Die API ordnet zu:
    - **Lieferant:** UID → `firma.uid`, sonst Name ähnlich (K-03-Logik). Er wird nur vorgeschlagen und nicht angelegt.
    - **Artikel** (12.9).
-   - **Produktgruppe** aus dem Artikel.
+   - **Produktgruppe** aus dem Artikel, sonst als **Vorschlag des KI-Adapters** (`produktgruppe_vorschlagen`, 12.16, Hinweis `gruppe_vorgeschlagen`).
    - **Faktor** nach 12.3 und **VK** = EK × Faktor. Zeilen ohne Faktor bekommen den Hinweis `faktor_fehlt` und keinen VK.
 5. Eine `freigabe` entsteht: Typ `ki_angebot`, `erforderliches_recht = 'angebot.bearbeiten'`, Bezug `angebot`. `daten` enthält `dokument_id`, `lieferant` (Vorschlag), `adapter`, `hinweise` und `positionen[]`. Jede Position hat `text_original`, `text` (geglättet), `artikelnummer`, `hersteller`, `menge`, `einheit`, `ek_einzel`, `produktgruppe`, `faktor`, `faktor_quelle`, `vk_einzel`, `artikel_id` oder `artikel_kandidaten[]` sowie `artikel_aktion` (Vorschlag: `verknuepfen` / `neu` / `keiner`).
    - Höchstens eine offene Freigabe je Dokument (Teilindex).
@@ -1634,7 +1634,7 @@ Das Duplikat ist ein Entwurf. Die Mindestmarge wird beim Versand normal geprüft
 - Einstellung `nachfass_tage` wird eine **Liste** von Tagen nach dem Versand (Startwert **`[7, 14]`**, also zwei Stufen; Frage 6). Typ `liste_ganzzahl`: 1 … 365, nicht leer, ohne Doppelte, aufsteigend gespeichert. Ein vorhandener Einzelwert `n` wird zu `[n]`.
 - Fällig sind Angebote mit `status = 'versendet'` und `naechstes_nachfassen_am <= heute`. Für jedes:
   - Liegt `gueltig_bis` vor heute: kein Nachfass, `naechstes_nachfassen_am = NULL`, Benachrichtigung `angebot_abgelaufen` an den Ersteller (Schlüssel `angebot_abgelaufen:{id}`).
-  - Sonst eine Mail mit der Standardvorlage `nachfass` an den Ansprechpartner des Angebots und einem neuen Tracking-Token.
+  - Sonst eine Mail mit der Standardvorlage `nachfass` an den Ansprechpartner des Angebots und einem neuen Tracking-Token. Dazu ein Verlaufseintrag (Art `email`, Quelle `system`) an Firma und Projekt, siehe 12.16 (K-14).
     - Die `internet_message_id` ist **deterministisch**: `<angebot-{id}-nachfass-{stufe}@{domain}>`. Läuft der Job doppelt, verhindert die UNIQUE-Spalte eine zweite Mail derselben Stufe. Die Zeile wird vor dem Versand in derselben Transaktion angelegt (`FOR UPDATE SKIP LOCKED` auf das Angebot).
     - Danach `nachfass_stufe + 1` und `naechstes_nachfassen_am = versanddatum + nachfass_tage[stufe]` bzw. NULL nach der letzten Stufe.
     - Nach der letzten Stufe bekommt der Ersteller eine Benachrichtigung `angebot_nachfass_ende` („keine Reaktion, bitte anrufen“).
@@ -1677,6 +1677,7 @@ def texte_glaetten(self, texte: list[str], kontext: KiKontext) -> list[str]: ...
 - Beispiel-PDF eines fiktiven Lieferanten: `backend/app/integrationen/beispieldaten/lieferantenangebot_beispiel.pdf`, erzeugt per Skript. Keine echten Daten.
 - `ollama` und `anthropic`: 503 bis Phase 6. Für `anthropic` gilt zusätzlich `KI_DOKUMENTE_EXTERN` (12.8).
 - `texte_glaetten` darf **keine** Zahlen, Maße oder Artikelnummern ändern. Die API prüft das: Alle Ziffernfolgen des Originals müssen im geglätteten Text vorkommen. Sonst bleibt der Originaltext, mit Hinweis `glaettung_verworfen`.
+- Dritte neue Methode `produktgruppe_vorschlagen` (Nachtrag nach der Abnahme, Befund B-A1): siehe 12.16.
 
 ### 12.14 Vorgabe für Migration 0005 (SQL-Skizze)
 
@@ -2163,3 +2164,150 @@ Gilt nur, wenn Datenanalyse-Frage 5 bestätigt, dass `AG…`-Nummern als Angebot
 - Status unklar: Prüfliste (`wert_unklar`, Z-02). Es wird nicht geraten.
 - `vertriebsweg_id` ist NOT NULL. Er kommt aus dem Projekt. Ohne Projekt geht die Zeile auf die Prüfliste (`pflichtfeld_fehlt`). Es gibt keinen erfundenen Standard.
 - `ersteller_id`: Nutzer zum Kürzel. Unbekanntes Kürzel: Prüfliste (`kuerzel_unbekannt`), wie 3.3.
+
+### 12.16 Nachträge aus der Abnahme Block A: Befunde B-A1 und B-A2 [K-14] [A-06] [A-08] [P-19] [T-06]
+
+Quelle: `docs/abnahme-block-a.md`. Ziel ist die kleinste Änderung, die den Wortlaut erfüllt. **Migration 0006 ist nur für B-A2 nötig** (ein CHECK und ein Nachtrag von Daten). B-A1 kommt ohne Schemaänderung aus.
+
+#### B-A2 – Nachfass-Mails sind der Firma zugeordnet [K-14] [A-08]
+
+**Befund:** Der Worker-Job `nachfass` legt `email_nachricht` an, aber keinen Verlaufseintrag. Die Zuordnung einer Mail zu einer Firma läuft im Modell **nur** über `verlaufseintrag.email_nachricht_id` (Kommentar an `email_nachricht`, 3.2; `GET /emails?firma_id` und der Firmenverlauf lesen genau diese Verbindung). Deshalb fehlt die Nachfass-Mail bei der Firma. Der Erstversand (`angebot_versand.versenden`) schreibt den Eintrag, der Job nicht.
+
+**Entscheidung:**
+- **Neue Quelle `system`** in `verlaufseintrag.quelle` (Migration 0006). Bedeutung: „vom CRM selbst erzeugt, ohne dass ein Mensch es in diesem Moment ausgelöst hat“ (Worker-Jobs).
+  - Nicht `manuell`: K-10 meint mit manuellen Einträgen, was ein Mensch erfasst. Eine automatische Mail darf im Verlauf nicht so aussehen, als hätte jemand sie von Hand geschrieben. (Das Mailing nutzt `manuell` zu Recht, denn dort löst ein Mensch den Versand aus.)
+  - Nicht `kunde`, `outlook` o. Ä.: Die Mail kommt weder vom Kunden noch aus Outlook.
+  - Das Änderungsprotokoll ist schon richtig: Der Job läuft mit `app.kanal = 'job'` (10.2). Dort ändert sich nichts.
+- **Der Job schreibt je Nachfass-Mail genau einen Verlaufseintrag, wie beim Erstversand:**
+
+| Spalte | Wert |
+|---|---|
+| `firma_id` | `angebot.firma_id` |
+| `projekt_id` | `angebot.projekt_id` |
+| `person_id` | Person des Empfängers (`mail_entwerfen(...).empfaenger.person.id`) |
+| `art_id` | Verlaufsart `email` |
+| `zeitpunkt` | `email_nachricht.gesendet_am` |
+| `betreff` | `Angebot {nummer} Nachfass (Stufe {n}): {Betreff der Mail}` |
+| `quelle` | `system` |
+| `email_nachricht_id` | die neue Mail |
+| `erfasst_von` | `angebot.ersteller_id` |
+
+- **Autor:** `erfasst_von = angebot.ersteller_id`. Die Mail geht in dessen Namen hinaus (`postfach_benutzer_id`, `Reply-To`), wie beim Mailing (`erfasst_von = mailing.erstellt_von`). Dass kein Mensch sie in diesem Moment geschrieben hat, zeigt `quelle = 'system'`. Die Oberfläche zeigt dazu „automatisch (Nachfass), im Namen von {Kürzel}“. Die Sichtbarkeit hängt nicht von `erfasst_von` ab (`verlauf_sichtbar` prüft nur Firma bzw. Projekt).
+- **Reihenfolge im Job** (`nachfass_dienst.ein_angebot_nachfassen`): `email_nachricht` anlegen, `flush` mit dem bestehenden Schutz gegen doppelte Stufen (UNIQUE `internet_message_id`), **dann** den Verlaufseintrag anlegen und `flush`, danach `adapter.senden`, dann `commit`. Alles in derselben Transaktion. Ein doppelter Lauf legt also keinen zweiten Eintrag an. Zusätzlich schützt `verlauf_email_firma_uk`. Scheitert der Versand, wird der Eintrag mit zurückgerollt.
+- Der Betreff darf nie gleich `hand_stopp_betreff(a)` sein, denn `gestoppt_grund` sucht genau diesen Text. Das ist mit dem Präfix „Nachfass (Stufe …)“ erfüllt.
+- **Kein neuer Weg für die Zuordnung.** `email_nachricht` bekommt **keine** eigene `firma_id`. Die Zuordnung bleibt an einer Stelle (Grundsatz 3.1).
+- **„Letzter Kontakt“ für die KI-Bewertung [P-19]:** `ki_bewertung.py` zählt als `tage_seit_letztem_kontakt` den jüngsten Verlaufseintrag des Projekts. Eine automatische Nachfass-Mail ist kein Kontakt, sonst würde gerade das Ausbleiben einer Reaktion die Bewertung verbessern. Deshalb gilt dort für `tage_kontakt` und `kontakte_90` zusätzlich `AND v.quelle <> 'system'`. Die Prüfung, ob sich seit der letzten Bewertung etwas geändert hat (`max(greatest(erstellt_am, geaendert_am))`), bleibt, wie sie ist. Andere Kontakt-Berechnungen auf dem Verlauf gibt es nicht (Karte: nur Art `besuch`, bleibt).
+- **Bestehende Nachfass-Mails** ohne Verlaufseintrag bekommt 0006 einmalig nachgetragen (siehe Skizze). Die Person bleibt dort `NULL`, weil sich der Ansprechpartner seit dem Versand geändert haben kann. Es wird nicht geraten.
+
+#### B-A1 – Der Faktor wird auch bei neuen Produkten angewendet [A-06] [A-02]
+
+**Befund:** Nach 12.8 Schritt 4 kam die Produktgruppe nur aus einem vorhandenen Artikel. Bei neuen Produkten hatte daher keine Zeile einen Faktor (`faktor_fehlt`), bis ein Mensch die Gruppe wählte. A-06 sagt aber „KI liest Lieferanten-PDF aus, **wendet den Faktor an**“.
+
+**Entscheidung:** Der KI-Adapter **schlägt die Produktgruppe vor**. Mit dieser Gruppe rechnet die API den Faktor nach 12.3 wie bisher. Der Mensch bestätigt oder korrigiert in der Freigabe. **Keine Schemaänderung.**
+
+- **Neue Methode im `KiAdapter`** (Protokoll, `_NichtKonfiguriert`, `TestAdapter`; `ollama`/`anthropic` 503 bis Phase 6):
+
+```python
+@dataclass
+class GruppeAuswahl:
+    code: str
+    name: str
+
+def produktgruppe_vorschlagen(self, texte: list[str], gruppen: list[GruppeAuswahl],
+                              kontext: KiKontext) -> list[str | None]: ...   # gleiche Länge und Reihenfolge; Code oder None
+```
+
+  - Kein Feld im Ergebnis von `pdf_auslesen`: Der Adapter kennt die Gruppen aus der Datenbank nicht. Er bekommt sie als Liste.
+  - An den Adapter gehen nur `code` und `name` der **aktiven** Produktgruppen und die geglätteten Positionstexte. Er bekommt keine Faktoren, keine Preise und keinen Lieferanten.
+  - Aufgerufen wird die Methode im selben `try`-Block wie `pdf_auslesen` und `texte_glaetten`, also **nach** `dokumente_an_adapter_erlaubt`. Die Datenschutz-Sperre `KI_DOKUMENTE_EXTERN` gilt damit auch hier (12.8). `AdapterNichtKonfiguriert` ergibt 503 wie bisher.
+  - Aufgerufen wird nur für Zeilen ohne Gruppe aus dem Artikel und nur, wenn es aktive Gruppen gibt. Sonst gibt es keinen Aufruf.
+- **Die API prüft die Antwort:** Nur ein Code aus der übergebenen Liste zählt. Ein unbekannter Code wird für diese Zeile verworfen. Bei falscher Länge oder einem Fehler in der Antwort (keine Liste) werden alle Vorschläge verworfen. Beides ergibt den Hinweis `gruppe_vorschlag_verworfen` (je Zeile bzw. in `daten.hinweise`), analog `glaettung_verworfen`. Die Zeile bleibt dann ohne Gruppe.
+- **Vorrang beim Hochladen** (`positionen_vorschlagen`): Gruppe des gefundenen Artikels > Vorschlag des Adapters > keine.
+- **Herkunft nur in `freigabe.daten`**, je Zeile:
+  - neues Feld `produktgruppe_quelle`: `"artikel"` | `"vorschlag"` | `null`;
+  - bei `vorschlag` zusätzlich der Hinweis `gruppe_vorgeschlagen`. Die Oberfläche hebt die Gruppe dann als „vorgeschlagen, bitte prüfen“ hervor.
+  - **`faktor_quelle` bleibt `standard`/`projekt`.** Unsicher ist die Gruppe, nicht der Faktor. Ein neuer Wert in `faktor_quelle` würde den CHECK aus 0005, das `Literal` in `schemas_angebote.py` und `faktoren-anwenden` (rechnet nur `standard`/`projekt` neu) brechen. Die angelegte Position braucht die Herkunft der Gruppe nicht. Der Nachweis bleibt die entschiedene Freigabe (T-06).
+  - Passt keine Gruppe, gibt es zur Gruppe keinen Faktor oder fehlt der EK: wie bisher `faktor_fehlt` bzw. `ek_fehlt` ohne VK. Es wird kein Preis erfunden.
+- **Vorrang beim Entscheiden** (`ki_angebot_entscheiden`, Code-Anpassung): Korrektur des Menschen > Gruppe des **tatsächlich** verknüpften Artikels > Vorschlag aus `daten`.
+  - Sendet der Mensch `produktgruppe` (auch `null`), gilt sie.
+  - Sonst gilt die Gruppe des verknüpften Artikels, wenn er eine hat. Wählt der Mensch also einen anderen Artikel, gewinnt dessen Gruppe und nicht der alte Vorschlag. Bisher stand `z["produktgruppe"]` vor der Gruppe des Artikels. Das war nur richtig, solange `z` die Gruppe ausschließlich aus dem Artikel hatte.
+  - Sonst gilt der Vorschlag aus `daten`.
+  - Ein **neu angelegter** Artikel bekommt die so ermittelte Gruppe in den Stamm. Das ist gewollt, weil ein Mensch freigegeben hat. Ein **verknüpfter** Artikel ohne Gruppe wird nicht nachträglich geändert (Stammdaten ändert man im Artikel, 12.9).
+- **Test-Adapter (regelbasiert, deterministisch):**
+  - Je Zeile und je übergebener Gruppe zählt er Treffer von Stichwörtern im kleingeschriebenen Text:
+    - Name und Code der Gruppe (ab 4 Zeichen) als Teilwort;
+    - eine **feste Stichwortliste je Code** im Adapter (wie die Abkürzungsliste beim Glätten). Sie gilt nur, wenn eine Gruppe mit diesem Code übergeben wird:
+      - `leuchten`: Wörter `led`, `spot`; Teilwörter `leuchte`, `panel`, `strahler`, `downlight`, `lampe`;
+      - `steuerung`: Wörter `dali`, `knx`; Teilwörter `melder`, `sensor`, `steuerung`, `dimmer`.
+    - Kurze Stichwörter (unter 5 Zeichen) zählen nur als ganzes Wort, längere auch als Teil eines Wortes (`Hallenstrahler` enthält `strahler`).
+    - Nicht `licht`, sonst passt „Lichtsteuerung“ auch zu `leuchten`.
+  - Genau eine Gruppe mit Treffern ergibt einen Vorschlag. Keine oder mehrere ergeben `None`, es wird also nicht geraten.
+  - **Erwartung mit dem Beispiel-PDF** und nur der Gruppe `leuchten` mit Standardfaktor: Zeile 1 (LED-Panel) und Zeile 2 (LED-Hallenstrahler) bekommen `leuchten`, `produktgruppe_quelle = "vorschlag"`, Faktor und VK. Zeile 3 (Bewegungsmelder), 4 (Montageschiene) und 5 (Lichtsteuerung DALI) bleiben bei `faktor_fehlt`. Ein PDF zeigt so den Vorschlag und den Rückfall.
+  - Wer im Echtbetrieb eine Regel ohne KI möchte, bräuchte pflegbare Stichwörter je Produktgruppe (z. B. Spalte `produktgruppe.stichwoerter`). Das ist **nicht** Teil dieses Nachtrags, weil A-06 die KI verlangt und die echten Gruppen noch offen sind (Frage 24).
+
+#### Vorgabe für Migration 0006 (SQL-Skizze)
+
+In einer Transaktion, Kontext `app.kanal = 'job'`, ohne `app.benutzer_id`.
+
+```sql
+-- 0006_abnahme_block_a  [K-14] [A-08] [T-06]  (12.16)
+
+-- 1. Quelle "system" für Einträge aus Worker-Jobs
+ALTER TABLE verlaufseintrag DROP CONSTRAINT verlaufseintrag_quelle_check;
+ALTER TABLE verlaufseintrag ADD CONSTRAINT verlaufseintrag_quelle_check CHECK (quelle IN (
+  'manuell', 'import', 'outlook', 'telefonanlage', 'website', 'sprachnotiz', 'mcp', 'kunde', 'system'));
+COMMENT ON COLUMN verlaufseintrag.quelle IS
+  'manuell = Mensch in der Oberfläche/API, mcp = MCP, import = Excel-Import, outlook = Mailabgleich, telefonanlage, website, sprachnotiz, kunde = Kunde über Annahmeseite, system = Worker-Job (z. B. Nachfass-Mail). [K-10] [K-14] [A-08]';
+
+-- 2. Nachtrag: vorhandene Nachfass-Mails der Firma zuordnen (idempotent)
+INSERT INTO verlaufseintrag (firma_id, projekt_id, person_id, art_id, zeitpunkt, betreff, quelle,
+                             email_nachricht_id, erfasst_von)
+SELECT a.firma_id, a.projekt_id, NULL,
+       (SELECT id FROM auswahlwert WHERE liste = 'verlaufsart' AND code = 'email'),
+       m.gesendet_am,
+       format('Angebot %s Nachfass (Stufe %s): %s', a.nummer,
+              substring(m.internet_message_id FROM '^<angebot-[0-9]+-nachfass-([0-9]+)@'), coalesce(m.betreff, '')),
+       'system', m.id, a.ersteller_id
+FROM email_nachricht m
+JOIN angebot a ON a.id = m.angebot_id
+WHERE m.richtung = 'ausgehend'
+  AND m.internet_message_id ~ '^<angebot-[0-9]+-nachfass-[0-9]+@'
+  AND NOT EXISTS (SELECT 1 FROM verlaufseintrag v WHERE v.email_nachricht_id = m.id);
+```
+
+**Downgrade:** Abbruch mit Meldung, wenn Zeilen mit `quelle = 'system'` existieren (Muster aus 0005, keine stille Löschung von Verlauf). Sonst den CHECK auf den Stand von 0005 zurücksetzen und `COMMENT ON COLUMN verlaufseintrag.quelle IS NULL`.
+
+**Keine neue Tabelle, keine neue Spalte.** Der Protokoll-Trigger deckt `verlaufseintrag` schon ab. Der Nachtrag erscheint dort mit Kanal `job`.
+
+#### Code-Anpassungen (backend), die zu 12.16 gehören
+
+- `nachfass_dienst.py`: Verlaufseintrag wie oben, an der beschriebenen Stelle. `Verlaufseintrag` ist schon importiert.
+- `ki_bewertung.py`: `tage_kontakt` und `kontakte_90` ohne `quelle = 'system'`.
+- `integrationen/ki/__init__.py`: `GruppeAuswahl`, `produktgruppe_vorschlagen` im Protokoll, in `_NichtKonfiguriert` (503) und im `TestAdapter` (Stichwortregel oben, z. B. in `integrationen/ki/pdf.py` neben der Glättung).
+- `lieferanten_pdf.py`:
+  - `pdf_hochladen`: aktive Gruppen laden und `produktgruppe_vorschlagen` im selben `try` aufrufen;
+  - `positionen_vorschlagen`: Vorrang Artikel > Vorschlag, `produktgruppe_quelle`, Hinweise `gruppe_vorgeschlagen` und `gruppe_vorschlag_verworfen`;
+  - `ki_angebot_entscheiden`: Vorrang Korrektur > Artikel > Vorschlag (oben).
+- Oberfläche: Beschriftung der Quelle `system` im Verlauf („automatisch“). In der KI-Freigabe wird eine vorgeschlagene Gruppe markiert.
+- `docs/handbuch` bzw. `ABNAHME.md`: K-14 nennt die Nachfass-Mail; A-06 nennt den Gruppenvorschlag.
+
+#### Tests mit Kennung (Auswahl)
+
+- `[K-14] [A-08]`:
+  - Nach Stufe 1 steht die Nachfass-Mail in `GET /emails?firma_id=` und im Firmenverlauf (Art `email`, Quelle `system`, Person = Empfänger, `erfasst_von` = Ersteller);
+  - ein doppelter Lauf ergibt genau einen Eintrag;
+  - scheitert der Mail-Adapter, gibt es weder Mail noch Eintrag;
+  - `gestoppt_grund` bleibt `null` bzw. unverändert.
+- `[P-19]`: Eine Nachfass-Mail ändert weder `tage_seit_letztem_kontakt` noch die Zahl der Kontakte in 90 Tagen.
+- `[A-06]`:
+  - Beispiel-PDF ohne vorhandene Artikel, Gruppe `leuchten` mit Standardfaktor: Zeilen 1 und 2 haben Gruppe, Faktor (`standard`), VK und `gruppe_vorgeschlagen`. Die übrigen Zeilen haben `faktor_fehlt`;
+  - ein Adapter, der einen unbekannten Code liefert, ergibt `gruppe_vorschlag_verworfen` und keine Gruppe;
+  - beim Entscheiden gewinnt eine Korrektur der Gruppe; ein anders gewählter Artikel mit Gruppe gewinnt gegen den Vorschlag;
+  - ein neu angelegter Artikel trägt die bestätigte Gruppe;
+  - `anthropic` ohne `KI_DOKUMENTE_EXTERN` ergibt weiter 503, ohne dass der Adapter aufgerufen wird.
+- `[T-06]`: `upgrade → downgrade → upgrade` läuft auf leerer Datenbank fehlerfrei.
+
+**Folgen für die Abnahmetests (Hinweis an den tester):**
+- `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar` ist ein strikter `xfail`. Nach der Umsetzung schlägt er als XPASS fehl. Er wird zu einem normalen Test.
+- `test_abnahme_a06_ohne_artikel_kein_faktor_ohne_zuordnung` erwartet das alte Verhalten (kein Faktor ohne Artikel). Er ist an 12.16 anzupassen: ohne passende Gruppe weiterhin `faktor_fehlt`, mit passender Gruppe ein Vorschlag.
+- Entwicklertests, die das Beispiel-PDF mit einer Gruppe `leuchten` auslesen und `faktor_fehlt` bzw. die genaue Hinweisliste erwarten, prüft der backend beim Umsetzen: `tests/test_a06_lieferanten_pdf.py` (Erwartung um Zeile 125), `tests/test_a_scheibe_c_klaerungen.py` (um Zeile 127).

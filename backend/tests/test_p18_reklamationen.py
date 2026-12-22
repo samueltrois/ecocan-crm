@@ -154,3 +154,39 @@ def test_p18_job_fristen_garantieablauf_je_lieferung_vorbereitet(client, testnut
         letzte = s.execute(text("SELECT benutzer_id, bezug_id FROM benachrichtigung WHERE art = 'garantie_ablauf' ORDER BY id DESC LIMIT 1")).one()
     assert letzte == (benutzer_id("TID"), l2)
     assert fristen_erinnern(heute + timedelta(days=61))["garantie"] == 0  # nach Ablauf keine Erinnerung
+
+
+
+def _inaktiv(*kuerzel):
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE benutzer SET aktiv = false WHERE kuerzel = ANY(:k)"), {"k": list(kuerzel)})
+        s.commit()
+
+
+def _garantie_hinweise() -> list[tuple]:
+    with neue_sitzung() as s:
+        return s.execute(text("SELECT benutzer_id, bezug_id FROM benachrichtigung WHERE art = 'garantie_ablauf' ORDER BY id")).all()
+
+
+def test_p18_empfaengerkette_nur_aktive_und_vorlauf_aus_einstellung(client, testnutzer):
+    """11.11, Punkte 4 und 6: Verantwortlicher -> Verkäufer der Bestellung -> alle mit bericht.empfangen."""
+    kunde = firma_anlegen(client, "Kette Kunde GmbH")
+    lieferant = firma_anlegen(client, "Kette Lieferant AG")
+    p = projekt_anlegen_api(client, "Ketten-Projekt")
+    heute = date.today()
+    l1 = _lieferung(kunde["id"], lieferant["id"], p["id"], benutzer_id("TID"), heute - timedelta(days=400), garantie_bis=heute + timedelta(days=40), nummer="B-2627-911")
+    assert fristen_erinnern(heute)["garantie"] == 0  # 40 > 30 (Startwert)
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE einstellung SET wert = '45'::jsonb WHERE schluessel = 'garantie_erinnerung_tage'"))
+        s.commit()
+    _inaktiv("TVK")  # Projektverantwortlicher inaktiv -> Verkäufer der Bestellung
+    assert fristen_erinnern(heute)["garantie"] == 1
+    assert _garantie_hinweise() == [(benutzer_id("TID"), l1)]
+    _inaktiv("TID")  # beide inaktiv -> alle aktiven mit bericht.empfangen, je genau einmal
+    with neue_sitzung() as s:
+        bericht = set(s.execute(text("SELECT b.id FROM v_benutzer_recht r JOIN benutzer b ON b.id = r.benutzer_id "
+                                     "WHERE r.recht_code = 'bericht.empfangen' AND b.aktiv")).scalars())
+    assert bericht
+    assert fristen_erinnern(heute)["garantie"] == len(bericht)
+    assert fristen_erinnern(heute)["garantie"] == 0
+    assert {x[0] for x in _garantie_hinweise()[1:]} == bericht

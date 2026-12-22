@@ -6,10 +6,13 @@ eingefügt wird mit ON CONFLICT DO NOTHING. Mehrfaches Ausführen am selben Stic
 daher keine Dubletten. Der Stichtag ist ein Parameter (Tests mit festem Datum), Standard: heute.
 """
 
+import logging
 from datetime import date
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+log = logging.getLogger("ecocan.fristen")
 
 EINFUEGEN = text(
     "INSERT INTO benachrichtigung (benutzer_id, art, titel, text, bezug_tabelle, bezug_id, schluessel) "
@@ -120,27 +123,65 @@ def ausschreibungen_pruefen(sitzung: Session, stichtag: date | None = None) -> i
     return neu
 
 
-# Startwerte (API-Vertrag Block P, Scheibe C): Vorlauf wie bei Ausschreibungen, Garantie 30 Tage vorher
+# Rückfall, wenn die Einstellung fehlt oder ungültig ist (docs/architektur.md 11.11, Punkt 4)
 FOERDERUNG_VORLAUF_TAGE = (7, 2)
 GARANTIE_VORLAUF_TAGE = 30
 
 
+def _einstellung_roh(sitzung: Session, schluessel: str):
+    return sitzung.execute(text("SELECT wert FROM einstellung WHERE schluessel = :s"), {"s": schluessel}).scalar()
+
+
+def foerderung_vorlauf(sitzung: Session) -> tuple[int, ...]:
+    """[P-17] einstellung.foerderung_erinnerung_tage (Liste ganzer Zahlen >= 0), sonst [7, 2]."""
+    wert = _einstellung_roh(sitzung, "foerderung_erinnerung_tage")
+    if isinstance(wert, list) and wert and all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in wert):
+        return tuple(sorted(set(wert), reverse=True))
+    log.warning("foerderung_erinnerung_tage fehlt oder ist ungültig (%r); es gilt %s", wert, list(FOERDERUNG_VORLAUF_TAGE))
+    return FOERDERUNG_VORLAUF_TAGE
+
+
+def garantie_vorlauf(sitzung: Session) -> int:
+    """[P-18] einstellung.garantie_erinnerung_tage (ganze Zahl >= 0), sonst 30."""
+    wert = _einstellung_roh(sitzung, "garantie_erinnerung_tage")
+    if isinstance(wert, int) and not isinstance(wert, bool) and wert >= 0:
+        return wert
+    log.warning("garantie_erinnerung_tage fehlt oder ist ungültig (%r); es gilt %s", wert, GARANTIE_VORLAUF_TAGE)
+    return GARANTIE_VORLAUF_TAGE
+
+
+def _empfaenger(sitzung: Session, kandidaten: list[int | None], was: str) -> list[int]:
+    """Empfängerkette nur mit aktiven Nutzern (11.11, Punkt 6): der erste aktive Kandidat, sonst alle aktiven
+    mit bericht.empfangen. Niemand da -> Warnung im Log (keine Sackgasse)."""
+    for bid in kandidaten:
+        if bid is not None and sitzung.execute(text("SELECT aktiv FROM benutzer WHERE id = :b"), {"b": bid}).scalar():
+            return [bid]
+    bericht = list(
+        sitzung.execute(
+            text("SELECT b.id FROM v_benutzer_recht r JOIN benutzer b ON b.id = r.benutzer_id WHERE r.recht_code = 'bericht.empfangen' AND b.aktiv ORDER BY b.id")
+        ).scalars()
+    )
+    if not bericht:
+        log.warning("Keine aktive Person für die Erinnerung %s (kein Verantwortlicher, niemand mit bericht.empfangen)", was)
+    return bericht
+
+
 def foerderungen_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
-    """[P-17] Erinnerung an den Verantwortlichen des Projekts an die aktive Frist (Antrag bei geplant,
-    Nachweis bei beantragt/bewilligt), sobald Frist - Stichtag <= n für n aus FOERDERUNG_VORLAUF_TAGE
-    (nur die kleinste erreichte Stufe), nicht nach der Frist.
+    """[P-17] Erinnerung an die aktive Frist (Antrag bei geplant, Nachweis bei beantragt/bewilligt), sobald
+    Frist - Stichtag <= n für n aus einstellung.foerderung_erinnerung_tage (nur die kleinste erreichte Stufe),
+    nicht nach der Frist. Empfänger: aktiver Projektverantwortlicher, sonst alle aktiven mit bericht.empfangen.
     Schlüssel foerderung:{id}:{antrag|nachweis}:{frist}:{n}:{empfaenger}."""
     tag = stichtag_oder_heute(sitzung, stichtag)
+    stufen = foerderung_vorlauf(sitzung)
     zeilen = sitzung.execute(
         text(
             "SELECT f.id, f.status, f.frist_antrag, f.frist_nachweis, w.bezeichnung, p.verantwortlich_id, p.nummer, p.name "
             "FROM foerderung f JOIN projekt p ON p.id = f.projekt_id JOIN auswahlwert w ON w.id = f.programm_id "
-            "JOIN benutzer b ON b.id = p.verantwortlich_id AND b.aktiv "
             "WHERE f.status IN ('geplant', 'beantragt', 'bewilligt') ORDER BY f.id"
         )
     ).all()
     neu = 0
-    for fid, status, frist_antrag, frist_nachweis, programm, bid, nummer, name in zeilen:
+    for fid, status, frist_antrag, frist_nachweis, programm, verantwortlich, nummer, name in zeilen:
         if status == "geplant":
             art, frist = "antrag", frist_antrag
         else:
@@ -148,47 +189,49 @@ def foerderungen_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
         if frist is None or frist < tag:
             continue
         rest = (frist - tag).days
-        erreicht = [n for n in FOERDERUNG_VORLAUF_TAGE if rest <= n]
+        erreicht = [n for n in stufen if rest <= n]
         if not erreicht:
             continue
         n = min(erreicht)
         wann = "heute" if rest == 0 else ("morgen" if rest == 1 else f"in {rest} Tagen")
         was = "Antragsfrist" if art == "antrag" else "Nachweisfrist"
-        neu += _einfuegen(
-            sitzung, benutzer_id=bid, art="foerderung_frist",
-            titel=f"{was} {wann}: {programm}",
-            text=f"Förderung „{programm}“ zu {nummer} {name}: {was} bis {frist:%d.%m.%Y}.",
-            bezug_tabelle="foerderung", bezug_id=fid, schluessel=f"foerderung:{fid}:{art}:{frist.isoformat()}:{n}:{bid}",
-        )
+        for bid in _empfaenger(sitzung, [verantwortlich], f"foerderung:{fid}"):
+            neu += _einfuegen(
+                sitzung, benutzer_id=bid, art="foerderung_frist",
+                titel=f"{was} {wann}: {programm}",
+                text=f"Förderung „{programm}“ zu {nummer} {name}: {was} bis {frist:%d.%m.%Y}.",
+                bezug_tabelle="foerderung", bezug_id=fid, schluessel=f"foerderung:{fid}:{art}:{frist.isoformat()}:{n}:{bid}",
+            )
     return neu
 
 
 def garantie_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
     """[P-18] Erinnerung vor Ablauf der Garantie einer Lieferung (Ende = garantie_bis, sonst lieferdatum +
-    garantie_monate; so bleibt es richtig, falls garantie_bis mit Block B eine generierte Spalte wird, 11.5),
-    sobald das Ende in GARANTIE_VORLAUF_TAGE Tagen oder weniger erreicht ist, an den Verantwortlichen des
-    Projekts der Lieferung, sonst an den Verkäufer der Bestellung. Schlüssel garantie:{lieferung}:{ende}:{empfaenger}."""
+    garantie_monate; bleibt richtig, falls garantie_bis mit Block B generiert wird, 11.5), sobald das Ende in
+    einstellung.garantie_erinnerung_tage Tagen oder weniger erreicht ist. Empfänger (nur aktive): Verantwortlicher
+    des Projekts der Lieferung, sonst Verkäufer der Bestellung, sonst alle mit bericht.empfangen.
+    Schlüssel garantie:{lieferung}:{ende}:{empfaenger}."""
     tag = stichtag_oder_heute(sitzung, stichtag)
     zeilen = sitzung.execute(
         text(
-            "SELECT x.id, x.ende, x.empfaenger, x.lieferschein_nr, x.nummer, x.projekt FROM ("
+            "SELECT x.id, x.ende, x.verantwortlich, x.verkaeufer, x.lieferschein_nr, x.nummer, x.projekt FROM ("
             "  SELECT l.id, coalesce(l.garantie_bis, (l.lieferdatum + make_interval(months => l.garantie_monate))::date) AS ende, "
-            "         coalesce(p.verantwortlich_id, bs.verkaeufer_id) AS empfaenger, l.lieferschein_nr, bs.nummer, "
+            "         p.verantwortlich_id AS verantwortlich, bs.verkaeufer_id AS verkaeufer, l.lieferschein_nr, bs.nummer, "
             "         p.nummer || ' ' || p.name AS projekt "
             "  FROM lieferung l JOIN bestellung bs ON bs.id = l.bestellung_id LEFT JOIN projekt p ON p.id = coalesce(l.projekt_id, bs.projekt_id)"
-            ") x JOIN benutzer b ON b.id = x.empfaenger AND b.aktiv "
-            "WHERE x.ende IS NOT NULL AND x.ende >= :t AND x.ende - :t <= :vorlauf ORDER BY x.ende, x.id"
+            ") x WHERE x.ende IS NOT NULL AND x.ende >= :t AND x.ende - :t <= :vorlauf ORDER BY x.ende, x.id"
         ),
-        {"t": tag, "vorlauf": GARANTIE_VORLAUF_TAGE},
+        {"t": tag, "vorlauf": garantie_vorlauf(sitzung)},
     ).all()
     neu = 0
-    for lid, ende, bid, lieferschein, bestellnummer, projekt in zeilen:
+    for lid, ende, verantwortlich, verkaeufer, lieferschein, bestellnummer, projekt in zeilen:
         rest = (ende - tag).days
         bezug = f"Lieferung {lieferschein or lid} zu Bestellung {bestellnummer}" + (f" ({projekt})" if projekt else "")
-        neu += _einfuegen(
-            sitzung, benutzer_id=bid, art="garantie_ablauf",
-            titel=f"Garantie läuft in {rest} Tagen ab" if rest > 1 else ("Garantie läuft morgen ab" if rest == 1 else "Garantie läuft heute ab"),
-            text=f"{bezug}: Garantie bis {ende:%d.%m.%Y}.",
-            bezug_tabelle="lieferung", bezug_id=lid, schluessel=f"garantie:{lid}:{ende.isoformat()}:{bid}",
-        )
+        for bid in _empfaenger(sitzung, [verantwortlich, verkaeufer], f"garantie:{lid}"):
+            neu += _einfuegen(
+                sitzung, benutzer_id=bid, art="garantie_ablauf",
+                titel=f"Garantie läuft in {rest} Tagen ab" if rest > 1 else ("Garantie läuft morgen ab" if rest == 1 else "Garantie läuft heute ab"),
+                text=f"{bezug}: Garantie bis {ende:%d.%m.%Y}.",
+                bezug_tabelle="lieferung", bezug_id=lid, schluessel=f"garantie:{lid}:{ende.isoformat()}:{bid}",
+            )
     return neu

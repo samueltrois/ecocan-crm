@@ -35,6 +35,8 @@ TYPEN: dict[str, tuple[str, float | None, float | None]] = {
     "mindestmarge_pct": ("zahl", -100, 100),
     "co2_faktor_g_kwh_standard": ("zahl", 0, None),
     "ki_bewertung_nachts": ("bool", None, None),
+    "foerderung_erinnerung_tage": ("liste", 0, 365),   # [P-17] Liste ganzer Zahlen (11.11)
+    "garantie_erinnerung_tage": ("int", 0, None),       # [P-18]
 }
 
 
@@ -50,6 +52,12 @@ def _pruefen(schluessel: str, wert):
         if not isinstance(wert, bool):
             raise fehler()
         return wert
+    if typ == "liste":
+        if not isinstance(wert, list) or not wert or any(isinstance(n, bool) or not isinstance(n, int) or n < mini or n > maxi for n in wert):
+            raise fehler()
+        if len(set(wert)) != len(wert):
+            raise fehler()
+        return sorted(wert, reverse=True)
     if isinstance(wert, bool) or not isinstance(wert, (int, float)):
         raise fehler()
     if typ == "int":
@@ -62,7 +70,7 @@ def _pruefen(schluessel: str, wert):
     return wert
 
 
-TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool"}
+TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool", "liste": "liste_ganzzahl"}
 
 
 def _aus(sitzung: Session, z) -> EinstellungAusgabe:

@@ -89,3 +89,45 @@ def test_p17_job_fristen_erinnert_verantwortlichen_idempotent(client, testnutzer
     # nach Antrag (Status beantragt ohne Nachweisfrist) keine Antragserinnerung mehr
     client.patch(f"{API}/foerderungen/{antrag['id']}", json={"status": "beantragt"})
     assert fristen_erinnern(heute + timedelta(days=6))["foerderungen"] == 0
+
+
+def _setze(schluessel, wert_json):
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE einstellung SET wert = CAST(:w AS jsonb) WHERE schluessel = :s"), {"w": wert_json, "s": schluessel})
+        s.commit()
+
+
+def _bericht_empfaenger() -> set[int]:
+    with neue_sitzung() as s:
+        return set(s.execute(text("SELECT b.id FROM v_benutzer_recht r JOIN benutzer b ON b.id = r.benutzer_id "
+                                  "WHERE r.recht_code = 'bericht.empfangen' AND b.aktiv")).scalars())
+
+
+def test_p17_vorlauf_aus_einstellung_und_ungueltig_ergibt_7_2(client, testnutzer):
+    heute = date.today()
+    p = projekt_anlegen_api(client, "Förder-Vorlauf")
+    client.post(f"{API}/foerderungen", json={"projekt_id": p["id"], "programm": "sonstiges", "frist_antrag": tag(10)})
+    assert fristen_erinnern(heute)["foerderungen"] == 0  # Startwert [7, 2]
+    als(client, "TGF")
+    r = client.patch(f"{API}/einstellungen/foerderung_erinnerung_tage", json={"wert": [3, 14]})
+    assert r.status_code == 200 and r.json()["wert"] == [14, 3] and r.json()["typ"] == "liste_ganzzahl"
+    assert client.patch(f"{API}/einstellungen/foerderung_erinnerung_tage", json={"wert": [-1]}).status_code == 422
+    assert client.patch(f"{API}/einstellungen/foerderung_erinnerung_tage", json={"wert": 7}).status_code == 422
+    assert fristen_erinnern(heute)["foerderungen"] == 1  # 10 <= 14
+    assert _erinnerungen()[0][3].endswith(f":14:{benutzer_id('TVK')}")
+    _setze("foerderung_erinnerung_tage", '"kaputt"')  # ungültig -> [7, 2]
+    assert fristen_erinnern(heute + timedelta(days=3))["foerderungen"] == 1  # 7 Tage vorher
+    assert _erinnerungen()[-1][3].endswith(f":7:{benutzer_id('TVK')}")
+
+
+def test_p17_ohne_aktiven_verantwortlichen_an_bericht_empfangen(client, testnutzer):
+    p = projekt_anlegen_api(client, "Förderung abgeschlossen")
+    client.post(f"{API}/foerderungen", json={"projekt_id": p["id"], "programm": "sonstiges", "status": "bewilligt", "frist_nachweis": tag(2)})
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE benutzer SET aktiv = false WHERE kuerzel = 'TVK'"))
+        s.commit()
+    empfaenger = _bericht_empfaenger()
+    assert empfaenger and benutzer_id("TVK") not in empfaenger
+    assert fristen_erinnern(date.today())["foerderungen"] == len(empfaenger)
+    assert {x[0] for x in _erinnerungen()} == empfaenger
+    assert fristen_erinnern(date.today())["foerderungen"] == 0  # je Empfänger genau einmal

@@ -604,7 +604,8 @@
       "projekte": "Projekte",
       "aufgaben": "Aufgaben und Termine",
       "reklamationen": "Reklamationen",
-      "angebote": "Angebote"
+      "angebote": "Angebote",
+      "bestellungen": "Bestellungen"
     }
   },
   "ansprechpartner": {
@@ -1327,7 +1328,8 @@
       "foerderungen": "Förderungen",
       "reklamationen": "Reklamationen",
       "angebote": "Angebote",
-      "faktoren": "Faktoren"
+      "faktoren": "Faktoren",
+      "bestellungen": "Bestellungen & Lieferungen"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -2402,7 +2404,9 @@
       "titel": "Wert je Projekt",
       "anteil": "(Anteil aus Lieferungen)",
       "rest": "(Rest der Bestellung)",
-      "ek": "EK {{betrag}}"
+      "ek": "EK {{betrag}}",
+      "keiner": "kein Wert für dieses Projekt",
+      "fuerProjekt": "{{betrag}}"
     },
     "rechnungen": {
       "titel": "Rechnungen zur Bestellung",
@@ -2516,6 +2520,8 @@
       "titel": "Lieferung löschen",
       "frage": "Lieferung vom {{datum}} (Lieferschein {{lieferschein}}) löschen? Das ist nur für Fehleingaben gedacht; das Änderungsprotokoll behält sie.",
       "bestaetigen": "Löschen"
-    }
+    },
+    "imProjekt": "Lieferungen für dieses Projekt",
+    "leerProjekt": "Keine Lieferungen für dieses Projekt."
   }
 }

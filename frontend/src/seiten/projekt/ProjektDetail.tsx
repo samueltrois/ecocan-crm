@@ -1,6 +1,6 @@
 // Projekt-Detail: Kopf mit Nummer, Phase (Wechsel mit Pflichtdialog [P-03] [P-07] [P-08]), Verantwortlichem und
 // Wiedervorlage; Abschnitte Übersicht (Stammdaten, Forecast [P-05] [P-06], Verlust [P-07]), Beteiligte [P-01] [P-04],
-// Provisionen [P-11], Rechnungen und Nachkalkulation [P-10], Ausschreibungen [P-12], Förderungen [P-17], Reklamationen [P-18], Dokumente [P-13],
+// Provisionen [P-11], Rechnungen und Nachkalkulation [P-10], Ausschreibungen [P-12], Förderungen [P-17], Reklamationen [P-18], Bestellungen & Lieferungen [B-02], Dokumente [P-13],
 // Aufgaben und Termine [P-14] [P-15], Verlauf. Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
 import { Alert, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
@@ -24,9 +24,10 @@ import { Rechnungen } from './Rechnungen';
 import { Uebersicht } from './Uebersicht';
 import { AngebotListe } from '../angebot/AngeboteListe';
 import { Faktoren } from './Faktoren';
+import { ProjektBestellungen } from '../bestellung/ProjektBestellungen';
 import { useAuth } from '../../auth/kontext';
 
-const ABSCHNITTE = ['uebersicht', 'beteiligte', 'angebote', 'faktoren', 'provisionen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf'] as const;
+const ABSCHNITTE = ['uebersicht', 'beteiligte', 'angebote', 'faktoren', 'provisionen', 'bestellungen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function ProjektDetail() {
@@ -141,6 +142,9 @@ export function ProjektDetail() {
         <Tabs.Panel value="provisionen" pt="md">
           <Provisionen p={p} gespeichert={projekt.neuLaden} />
         </Tabs.Panel>
+        <Tabs.Panel value="bestellungen" pt="md">
+          <ProjektBestellungen p={p} />
+        </Tabs.Panel>
         <Tabs.Panel value="rechnungen" pt="md">
           <Rechnungen p={p} />
         </Tabs.Panel>
@@ -182,6 +186,7 @@ const ABSCHNITT_SCHLUESSEL: Readonly<Record<Abschnitt, string>> = {
   angebote: 'projekte.abschnitte.angebote',
   faktoren: 'projekte.abschnitte.faktoren',
   provisionen: 'projekte.abschnitte.provisionen',
+  bestellungen: 'projekte.abschnitte.bestellungen',
   rechnungen: 'projekte.abschnitte.rechnungen',
   ausschreibungen: 'projekte.abschnitte.ausschreibungen',
   foerderungen: 'projekte.abschnitte.foerderungen',

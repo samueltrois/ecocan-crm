@@ -1,5 +1,5 @@
 // Firmendetail: Kopf mit Status, nächstem Kontakt, Telefon; Abschnitte Stammdaten [K-01] [K-06] [K-08]
-// [K-11] [K-12], Ansprechpartner [K-05] [K-07], Projekte mit Rolle [P-02], Angebote [A-01], Aufgaben und Termine [P-14], Reklamationen [P-18],
+// [K-11] [K-12], Ansprechpartner [K-05] [K-07], Projekte mit Rolle [P-02], Angebote [A-01], Bestellungen als Kunde oder Lieferant [B-01], Aufgaben und Termine [P-14], Reklamationen [P-18],
 // Verlauf [K-10] [K-15], E-Mails [K-14], Dokumente [K-13].
 import { Alert, Anchor, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { IconMail, IconPhone } from '@tabler/icons-react';
@@ -15,6 +15,8 @@ import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { AngebotListe } from '../angebot/AngeboteListe';
 import { AufgabenListe } from '../aufgaben/AufgabenListe';
+import { BestellListe } from '../bestellung/BestellListe';
+import { BestellungAnlegenKnopf } from '../bestellung/BestellungAnlegen';
 import { Reklamationen } from '../reklamationen/Reklamationen';
 import { AnsprechpartnerAbschnitt } from './Ansprechpartner';
 import { DokumenteAbschnitt } from './Dokumente';
@@ -23,7 +25,7 @@ import { ProjekteAbschnitt } from './Projekte';
 import { Stammdaten } from './Stammdaten';
 import { VerlaufAbschnitt } from './Verlauf';
 
-const ABSCHNITTE = ['stammdaten', 'ansprechpartner', 'projekte', 'angebote', 'aufgaben', 'reklamationen', 'verlauf', 'emails', 'dokumente'] as const;
+const ABSCHNITTE = ['stammdaten', 'ansprechpartner', 'projekte', 'angebote', 'bestellungen', 'aufgaben', 'reklamationen', 'verlauf', 'emails', 'dokumente'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function FirmaDetail() {
@@ -129,6 +131,7 @@ export function FirmaDetail() {
           <Tabs.Tab value="ansprechpartner">{t('firmaDetail.abschnitte.ansprechpartner')}</Tabs.Tab>
           <Tabs.Tab value="projekte">{t('firmaDetail.abschnitte.projekte')}</Tabs.Tab>
           <Tabs.Tab value="angebote">{t('firmaDetail.abschnitte.angebote')}</Tabs.Tab>
+          <Tabs.Tab value="bestellungen">{t('firmaDetail.abschnitte.bestellungen')}</Tabs.Tab>
           <Tabs.Tab value="aufgaben">{t('firmaDetail.abschnitte.aufgaben')}</Tabs.Tab>
           <Tabs.Tab value="reklamationen">{t('firmaDetail.abschnitte.reklamationen')}</Tabs.Tab>
           <Tabs.Tab value="verlauf">{t('firmaDetail.abschnitte.verlauf')}</Tabs.Tab>
@@ -146,6 +149,9 @@ export function FirmaDetail() {
         </Tabs.Panel>
         <Tabs.Panel value="angebote" pt="md">
           <AngebotListe bezug={{ firma: { id: f.id, name: f.name } }} />
+        </Tabs.Panel>
+        <Tabs.Panel value="bestellungen" pt="md">
+          <BestellListe bezug={{ firma: { id: f.id, name: f.name } }} aktionen={<BestellungAnlegenKnopf vorlage={{ kunde: { id: f.id, name: f.name } }} />} />
         </Tabs.Panel>
         <Tabs.Panel value="aufgaben" pt="md">
           <AufgabenListe bezug={{ firma_id: f.id }} schluessel={`firma-${f.id}`} />

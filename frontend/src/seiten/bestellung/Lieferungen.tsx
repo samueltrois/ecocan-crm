@@ -1,11 +1,11 @@
 // [B-02] [P-18] Lieferungen einer Bestellung: Teillieferungen mit eigener Projektzuordnung (sonst „wie die Bestellung“),
 // optionaler Anteil am Bestellwert (VK, EK nur mit preise.ek_sehen), Garantie in Monaten mit Vorschlag aus den
 // Einstellungen und angezeigtem Garantieende, „Das war die letzte Lieferung“, Löschen mit verständlichen Meldungen.
-import { Alert, Badge, Button, Card, Checkbox, Group, Modal, NativeSelect, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, Modal, NativeSelect, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { einstellungLaden, lieferungAendern, lieferungAnlegen, lieferungLoeschen } from '../../api/bestellungen';
 import { firmaProjekteLaden } from '../../api/projekte';
 import type { Bestellung, Lieferung, LieferungAenderung, LieferungNeu } from '../../api/typenBestellung';
@@ -318,9 +318,9 @@ export function LieferungKarte({ l, mitBestellung = false, hervorheben = false, 
           <GarantieBadge l={l} />
         </Group>
         {mitBestellung && (
-          <Text size="sm">
+          <Anchor component={Link} to={`/bestellungen/${l.bestellung.id}?lieferung=${l.id}`} size="sm">
             {t('lieferungen.ausBestellung', { nummer: l.bestellung.nummer, lieferant: l.bestellung.lieferant.name })}
-          </Text>
+          </Anchor>
         )}
         {l.umfang && (
           <Text size="sm" style={{ wordBreak: 'break-word' }}>

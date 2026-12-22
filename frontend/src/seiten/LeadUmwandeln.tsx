@@ -1,6 +1,7 @@
 // [K-20] [K-12] Lead umwandeln (POST /leads/{id}/umwandeln): vorhandene Firma wählen oder neue Firma anlegen.
 // Neue Firma: [K-02] Dublette sperrt, [K-03] ähnliche Firmen erst nach ausdrücklicher Bestätigung,
 // [K-04] ohne firma.anlegen entsteht ein Vorschlag zur Freigabe (ergebnis freigabe_beantragt).
+// [K-12] [K-21] Block P: mit projekt.bearbeiten optional gleich ein Projekt (Feld `projekt`).
 import { Alert, Anchor, Button, Checkbox, Group, Paper, SegmentedControl, Stack, Text } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,10 @@ import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { FirmaFormular, LEERE_FIRMA, pflichtfelderPruefen, zuFirmaNeu, type FirmaWerte } from '../komponenten/FirmaFormular';
 import { Trefferliste, trefferAusDetails } from '../komponenten/Trefferliste';
 import { FirmaWahl, type FirmaKurz } from '../sprachnotiz/FirmaWahl';
+import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { fehlerCode, fehlerDetails, feldFehler } from '../werkzeuge/fehler';
+import { LeadProjekt, leadProjektDaten, leadProjektPruefen } from './projekt/LeadProjekt';
+import { LEERES_PROJEKT, type ProjektWerte } from './projekt/ProjektFormular';
 
 const HARTE_SPERREN = ['dublette_uid', 'dublette_firmenbuchnummer', 'dublette_gemeinde'];
 
@@ -36,7 +40,16 @@ export function LeadUmwandeln({
   fertig: (antwort: UmwandlungAntwort) => void;
 }) {
   const { t } = useTranslation();
-  const { hatEinesDerRechte } = useAuth();
+  const { benutzer, hatEinesDerRechte } = useAuth();
+  const auswahl = useAuswahl();
+  const darfProjekt = hatEinesDerRechte(['projekt.bearbeiten']);
+  const [mitProjekt, setMitProjekt] = useState(false);
+  const [projekt, setProjekt] = useState<ProjektWerte>(() => ({
+    ...LEERES_PROJEKT,
+    name: lead.firmenname ?? '',
+    verantwortlich_id: benutzer ? String(benutzer.id) : '',
+  }));
+  const [projektFehler, setProjektFehler] = useState<Record<string, string>>({});
   const darfNeu = hatEinesDerRechte(['firma.anlegen', 'firma.vorschlagen']);
   const darfAnlegen = hatEinesDerRechte(['firma.anlegen']);
   const [art, setArt] = useState<'vorhanden' | 'neu'>(vorgewaehlt || !darfNeu ? 'vorhanden' : lead.firmenname ? 'neu' : 'vorhanden');
@@ -71,12 +84,18 @@ export function LeadUmwandeln({
       if (Object.keys(pflicht).length > 0) return;
       if (aktuelleTreffer.length > 0 && !bestaetigt) return;
     }
+    if (mitProjekt) {
+      const pruefung = leadProjektPruefen(projekt, auswahl.listen);
+      setProjektFehler(pruefung);
+      if (Object.keys(pruefung).length > 0) return;
+    }
     setSendet(true);
     try {
       const antwort = await leadUmwandeln(lead.id, {
         firma_id: art === 'vorhanden' ? (firma?.id ?? null) : null,
         firma: art === 'neu' ? zuFirmaNeu(werte, aktuelleTreffer.length > 0 && bestaetigt) : null,
         notiz_uebernehmen: notiz,
+        ...(mitProjekt ? { projekt: leadProjektDaten(projekt) } : {}),
       });
       fertig(antwort);
     } catch (err) {
@@ -139,6 +158,24 @@ export function LeadUmwandeln({
             </>
           )}
           <Checkbox label={t('leads.umwandeln.notiz')} checked={notiz} onChange={(ev) => setNotiz(ev.currentTarget.checked)} />
+          {darfProjekt && (
+            <Checkbox
+              label={t('projekte.lead.mitProjekt')}
+              checked={mitProjekt}
+              onChange={(ev) => setMitProjekt(ev.currentTarget.checked)}
+            />
+          )}
+          {darfProjekt && mitProjekt && (
+            <LeadProjekt
+              werte={projekt}
+              setzen={(a) => {
+                setProjekt((alt) => ({ ...alt, ...a }));
+                setProjektFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !(k in a))));
+              }}
+              fehler={projektFehler}
+              vorschlag={art === 'neu' && !darfAnlegen}
+            />
+          )}
           {fehler !== null && code !== 'aehnliche_firmen' && (
             <Fehlerhinweis fehler={fehler}>
               {harteSperre && <Trefferliste treffer={trefferAusDetails(fehlerDetails(fehler))} testId="umwandeln-dublette" />}
@@ -174,6 +211,14 @@ export function UmwandlungErgebnis({ antwort }: { antwort: UmwandlungAntwort }) 
         <Anchor component={Link} to={`/firmen/${antwort.firma.id}`}>
           {antwort.firma.name}
         </Anchor>
+      )}
+      {antwort.projekt_id != null && (
+        <>
+          {' · '}
+          <Anchor component={Link} to={`/projekte/${antwort.projekt_id}`}>
+            {t('projekte.lead.zumProjekt')}
+          </Anchor>
+        </>
       )}
     </Alert>
   );

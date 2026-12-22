@@ -255,6 +255,7 @@ class Dokument(Basis):
 class Freigabe(Basis):
     __tablename__ = "freigabe"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # firma_anlage, person_anlage, person_aenderung, mindestmarge, ki_angebot, ab 0003 auswahlwert_anlage [R-03]
     typ: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="offen")
     erforderliches_recht: Mapped[str] = mapped_column(ForeignKey("recht.code"))
@@ -450,3 +451,66 @@ class TourStopp(Basis):
     tour_id: Mapped[int] = mapped_column(ForeignKey("tour.id"), primary_key=True)
     reihenfolge: Mapped[int] = mapped_column(Integer, primary_key=True)
     firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+
+
+# ------------------------------------------------------------ Projekte [P-01] bis [P-11] [K-12] [K-21] [Z-01]
+
+
+class Projekt(Basis):
+    """Projekt. `nummer` vergibt ab 0003 der Trigger projekt_nummer_trg (P-JJJJ-NNN) [Z-01];
+    einsparung_* sind generierte Spalten [P-16]."""
+
+    __tablename__ = "projekt"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    nummer: Mapped[str] = mapped_column(Text, server_default=FetchedValue())
+    fremdreferenz: Mapped[str | None] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    beschreibung: Mapped[str | None] = mapped_column(Text)
+    phase_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    phase_seit: Mapped[date] = mapped_column(Date, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    verantwortlich_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    vertriebsweg_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    lead_quelle_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    tippgeber_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    tippgeber_person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    veranstaltung_id: Mapped[int | None] = mapped_column(BigInteger)
+    budgetpreis: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    wahrscheinlichkeit_pct: Mapped[int | None] = mapped_column(Integer)
+    marge_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    vergabemonat: Mapped[date | None] = mapped_column(Date)
+    umsetzung_von: Mapped[date | None] = mapped_column(Date)
+    umsetzung_bis: Mapped[date | None] = mapped_column(Date)
+    wiedervorlage_am: Mapped[date | None] = mapped_column(Date)
+    wiedervorlage_notiz: Mapped[str | None] = mapped_column(Text)
+    verlustgrund_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    mitbewerber_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
+    vergabepreis: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    als_referenz_freigegeben: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
+    ki_wahrscheinlichkeit_pct: Mapped[int | None] = mapped_column(Integer)
+    ki_begruendung: Mapped[str | None] = mapped_column(Text)
+    ki_bewertet_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class ProjektBeteiligung(Basis):
+    __tablename__ = "projekt_beteiligung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    projekt_id: Mapped[int] = mapped_column(ForeignKey("projekt.id"))
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    rolle_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    ansprechpartner_id: Mapped[int | None] = mapped_column(ForeignKey("beschaeftigung.id"))
+    ist_rechnungsempfaenger: Mapped[bool] = mapped_column(Boolean, default=False)
+    notiz: Mapped[str | None] = mapped_column(Text)
+
+
+class ProjektProvision(Basis):
+    __tablename__ = "projekt_provision"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    projekt_id: Mapped[int] = mapped_column(ForeignKey("projekt.id"))
+    benutzer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    partner_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    anteil_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))

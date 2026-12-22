@@ -58,9 +58,11 @@ def sauber(datenbank):
                 "erfassung_entwurf, lead, mailing_empfaenger, mailing, email_nachricht, anruf, uid_pruefung, "
                 "tour_stopp, tour, benutzer_verbindung, textvorlage, "
                 "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "
-                "projekt_provision, projekt_beteiligung, projekt RESTART IDENTITY CASCADE"
+                "projekt_provision, projekt_beteiligung, projekt, nummernkreis RESTART IDENTITY CASCADE"
             )
         )
+        # [P-07] [R-03] im Test angelegte Mitbewerber entfernen (Liste startet leer, 11.3)
+        s.execute(text("DELETE FROM auswahlwert WHERE liste = 'mitbewerber'"))
         s.commit()
     yield
 

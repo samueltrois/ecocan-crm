@@ -36,6 +36,8 @@ NEU_MIT_AUSBLENDUNG = {
     "tour": ["route"],
     "tour_stopp": [],
     "benutzer_verbindung": ["token_verschluesselt", "delta_mail", "delta_kalender"],
+    # 0003 (11.7): Abgleich mit Outlook ohne Protokoll-Rauschen [P-15]
+    "aufgabe": ["outlook_sync_am", "outlook_aenderung", "geaendert_am", "geaendert_von"],
 }
 
 

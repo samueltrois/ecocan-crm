@@ -22,6 +22,9 @@ RECHT_FIRMA_LESEN_ALLE = "firma.lesen_alle"   # R-02 Zeilenfilter
 RECHT_PREISE_EK_SEHEN = "preise.ek_sehen"     # R-02 Feldfilter
 RECHT_FELDER_VERWALTEN = "felder.verwalten"   # R-03
 RECHT_BENUTZER_VERWALTEN = "benutzer.verwalten"  # R-01
+RECHT_PROJEKT_BEARBEITEN = "projekt.bearbeiten"  # P-01 bis P-18
+RECHT_RECHNUNG_BEARBEITEN = "rechnung.bearbeiten"  # P-10, W-01, W-02 (ab 0003)
+RECHT_PROVISION_BEARBEITEN = "provision.bearbeiten"  # P-11, W-02 (ab 0003)
 
 
 def wirksame_rechte(sitzung: Session, benutzer_id: int) -> list[str]:

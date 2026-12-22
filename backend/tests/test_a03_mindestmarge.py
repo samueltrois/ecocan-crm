@@ -198,7 +198,7 @@ def test_a03_keine_freigabe_noetig_nur_mit_ek_recht(client, testnutzer):
     als(client, "TVK")
     r = client.post(f"{API}/angebote/{a['id']}/freigabe-anfordern", json={})
     assert r.status_code == 201, r.text
-    assert r.json()["daten"] == {"angebot_nummer": a["nummer"]}
+    assert r.json()["daten"] == {"angebot_nummer": a["nummer"], "begruendung": None}
     als(client, "TGF")
     gf = client.get(f"{API}/freigaben/{r.json()['id']}").json()
     assert gf["daten"]["gruende"] == [] and gf["daten"]["marge_pct"] == 50.0
@@ -258,3 +258,20 @@ def test_a03_t06_freigabe_und_entscheidung_im_protokoll(client, testnutzer):
         aktionen = s.execute(text("SELECT aktion, benutzer_id, neu ->> 'status' FROM aenderungsprotokoll WHERE tabelle = 'freigabe' "
                                   "ORDER BY id")).all()
     assert aktionen == [("INSERT", benutzer_id("TVK"), "offen"), ("UPDATE", benutzer_id("TGF"), "freigegeben")]
+
+
+def test_a03_begruendung_des_antrags_kommt_bei_der_gf_an(client, testnutzer):
+    """Vertragslücke 2: Der Kommentar beim Anfordern steht als daten.begruendung in der Freigabe;
+    freigabe.kommentar bleibt der Kommentar zur Entscheidung."""
+    d = grunddaten(client)
+    a = angebot_anlegen(client, d["firma"]["id"])
+    positionen(client, a["id"], [pos(menge=10, ek_einzel=100, vk_einzel=110)])
+    recht_entziehen(client, "TVK", "preise.ek_sehen")
+    als(client, "TVK")
+    f = client.post(f"{API}/angebote/{a['id']}/freigabe-anfordern", json={"kommentar": " Rahmenvertrag Großkunde "}).json()
+    assert f["daten"] == {"angebot_nummer": a["nummer"], "begruendung": "Rahmenvertrag Großkunde"} and f["kommentar"] is None
+    als(client, "TGF")
+    liste = client.get(f"{API}/freigaben", params={"typ": "mindestmarge"}).json()["eintraege"]
+    assert liste[0]["daten"]["begruendung"] == "Rahmenvertrag Großkunde" and liste[0]["daten"]["gruende"] == ["marge_zu_niedrig"]
+    r = client.post(f"{API}/freigaben/{f['id']}/entscheiden", json={"entscheidung": "freigeben", "kommentar": "einmalig"})
+    assert r.json()["kommentar"] == "einmalig" and r.json()["daten"]["begruendung"] == "Rahmenvertrag Großkunde"

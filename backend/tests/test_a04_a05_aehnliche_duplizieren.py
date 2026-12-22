@@ -177,3 +177,34 @@ def test_a05_preise_neu_berechnen_nur_mit_ek_recht(client, testnutzer):
     r = client.post(f"{API}/angebote/{a['id']}/duplizieren", json={"mengenfaktor": 2})
     assert r.status_code == 201 and ek_schluessel_in(r.json()) == []
     assert sql("SELECT ek_einzel FROM angebot_position WHERE angebot_id = :a AND pos_nr = 1", a=r.json()["id"]) == 80
+
+
+@pytest.mark.anforderung("A-04")
+def test_a04_treffer_liefern_artikel_id_und_produktgruppe(client, testnutzer):
+    """Vertragslücke 3: „Übernehmen“ kann Artikel und Produktgruppe verknüpfen."""
+    d = grunddaten(client)
+    art = artikel_anlegen("Hallenleuchte 150 W", ek=80, gruppe="leuchten")
+    a = angebot_anlegen(client, d["firma"]["id"])
+    positionen(client, a["id"], [pos("Hallenleuchte 150 W", 2, artikel_id=art), pos("Hallenleuchte frei", 1, vk_einzel=5)])
+    treffer = client.get(f"{API}/angebotspositionen/aehnliche", params={"text": "Hallenleuchte", "artikel_id": art}).json()
+    assert (treffer[0]["artikel_id"], treffer[0]["produktgruppe"]) == (art, {"code": "leuchten", "name": "Leuchten"})
+    assert (treffer[1]["artikel_id"], treffer[1]["produktgruppe"]) == (None, None)
+
+
+@pytest.mark.anforderung("A-05")
+def test_a05_gleiche_firma_fehlend_wie_vorlage_null_leert(client, testnutzer):
+    """Vertragslücke 1: Bei gleicher Firma heißt ein fehlendes ansprechpartner_id/projekt_id „wie in der Vorlage“,
+    ein ausdrückliches null leert das Feld. Bei anderer Firma werden beide geleert (sofern nicht mitgegeben)."""
+    d = grunddaten(client)
+    p = projekt_anlegen_api(client, "Projekt Vorlage", firma_id=d["firma"]["id"])
+    person = sql("INSERT INTO person (vorname, nachname) VALUES ('Maria', 'Beispiel') RETURNING id")
+    bs = sql("INSERT INTO beschaeftigung (person_id, firma_id, email) VALUES (:p, :f, 'maria@beispiel.test') RETURNING id",
+             p=person, f=d["firma"]["id"])
+    a = angebot_anlegen(client, d["firma"]["id"], ansprechpartner_id=bs, projekt_id=p["id"])
+    positionen(client, a["id"], [pos("X", 1, vk_einzel=10)])
+    wie = client.post(f"{API}/angebote/{a['id']}/duplizieren", json={}).json()
+    assert wie["ansprechpartner"]["id"] == bs and wie["projekt"]["id"] == p["id"]
+    leer = client.post(f"{API}/angebote/{a['id']}/duplizieren", json={"ansprechpartner_id": None, "projekt_id": None}).json()
+    assert leer["ansprechpartner"] is None and leer["projekt"] is None
+    teil = client.post(f"{API}/angebote/{a['id']}/duplizieren", json={"firma_id": d["firma"]["id"], "projekt_id": None}).json()
+    assert teil["ansprechpartner"]["id"] == bs and teil["projekt"] is None

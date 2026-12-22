@@ -205,3 +205,20 @@ def test_a01_datenbank_neue_angebote_beginnen_als_entwurf(client, testnutzer):
                            "SELECT firma_id, vertriebsweg_id, ersteller_id, 'versendet', gen_random_uuid(), gueltig_bis "
                            "FROM angebot WHERE id = :a"), {"a": a["id"]})
     assert sql("SELECT count(*) FROM angebot") == 1
+
+
+@pytest.mark.anforderung("A-08")
+def test_a08_einstellungen_nachfass_tage_aufsteigend_gueltig_tage_und_pixel(client, testnutzer):
+    """nachfass_tage: die API sortiert beim Speichern aufsteigend (absteigende Eingabe wird angenommen),
+    lehnt Doppelte, leere Listen und Werte außerhalb 1 … 365 ab (12.12)."""
+    als(client, "TGF")
+    r = client.patch(f"{API}/einstellungen/nachfass_tage", json={"wert": [14, 7, 21]})
+    assert r.status_code == 200 and r.json()["wert"] == [7, 14, 21] and r.json()["typ"] == "liste_ganzzahl"
+    for falsch in ([], [7, 7], [0], [366], 7):
+        assert client.patch(f"{API}/einstellungen/nachfass_tage", json={"wert": falsch}).status_code == 422, falsch
+    assert client.patch(f"{API}/einstellungen/angebot_gueltig_tage", json={"wert": 0}).status_code == 422
+    assert client.patch(f"{API}/einstellungen/angebot_gueltig_tage", json={"wert": 45}).json()["wert"] == 45
+    assert client.patch(f"{API}/einstellungen/angebot_oeffnung_verfolgen", json={"wert": "ja"}).status_code == 422
+    assert client.patch(f"{API}/einstellungen/angebot_oeffnung_verfolgen", json={"wert": False}).json()["wert"] is False
+    # foerderung_erinnerung_tage bleibt absteigend (P-17, unverändert)
+    assert client.patch(f"{API}/einstellungen/foerderung_erinnerung_tage", json={"wert": [2, 7]}).json()["wert"] == [7, 2]

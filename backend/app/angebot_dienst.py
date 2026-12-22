@@ -784,7 +784,7 @@ def freigabe_anfordern(sitzung: Session, angemeldet: Angemeldet, a: Angebot, kom
         "mindestmarge_pct": zahl(k.get("mindestmarge_pct")),
         "gruende": gruende,
         "anzahl_ohne_ek": int(k.get("anzahl_ohne_ek") or 0),
-        "antrag_kommentar": (kommentar or "").strip() or None,
+        "begruendung": (kommentar or "").strip() or None,   # Begründung des Antragstellers (kein EK, R-02 erlaubt)
     }
     f = Freigabe(typ="mindestmarge", status="offen", erforderliches_recht=RECHT_MARGE_FREIGEBEN, daten=daten,
                  bezug_tabelle="angebot", bezug_id=a.id, beantragt_von=angemeldet.benutzer.id)
@@ -843,8 +843,8 @@ def freigabe_daten_filtern(typ: str, daten: dict | None, darf_ek: bool) -> dict:
     daten = daten or {}
     if darf_ek:
         return daten
-    if typ == "mindestmarge":   # Vertrag: ohne preise.ek_sehen nur die Angebotsnummer
-        return {"angebot_nummer": daten.get("angebot_nummer")}
+    if typ == "mindestmarge":   # Vertrag: ohne preise.ek_sehen nur Angebotsnummer und Begründung des Antrags
+        return {"angebot_nummer": daten.get("angebot_nummer"), "begruendung": daten.get("begruendung")}
     return daten_ohne_ek(daten)
 
 
@@ -879,13 +879,17 @@ def aehnliche_positionen(
     if ohne_angebot_id is not None:
         q = q.where(Angebot.id != ohne_angebot_id)
     q = q.order_by(gleich.desc(), aehnlich.desc(), Angebot.datum.desc(), AngebotPosition.id.desc()).limit(limit)
+    zeilen = sitzung.execute(q).all()
+    gruppen = _gruppen(sitzung, [z[0].produktgruppe_id for z in zeilen])
     ergebnis = []
-    for p, a, firmenname, ist_gleich, sim in sitzung.execute(q).all():
+    for p, a, firmenname, ist_gleich, sim in zeilen:
         rabatt = Decimal(p.rabatt_pct or 0)
         eintrag = {
             "angebot": {"id": a.id, "nummer": a.nummer, "datum": a.datum, "status": a.status},
             "firma": {"id": a.firma_id, "name": firmenname},
             "gleicher_artikel": bool(ist_gleich),
+            "artikel_id": p.artikel_id,
+            "produktgruppe": gruppen.get(p.produktgruppe_id),
             "aehnlichkeit": float(Decimal(str(sim or 0)).quantize(GELD, rounding=ROUND_HALF_UP)),
             "text": p.text,
             "menge": zahl(p.menge),

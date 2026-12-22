@@ -1883,7 +1883,7 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
 
 ## Positionen und Faktoren [A-02] [A-04] [R-02] (§12.3, §12.10)
 
-`PUT /angebote/{id}/positionen` ersetzt die **ganze Liste**:
+`PUT /angebote/{id}/positionen` ersetzt die **ganze Liste**. Der Body ist eingepackt: `{"positionen": [PositionEingabe, …]}` (höchstens 500).
 - Positionen mit `id` werden geändert, ohne `id` neu angelegt.
 - Fehlende Positionen werden gelöscht.
 - `pos_nr` vergibt der Server aus der Reihenfolge der Liste (1, 2, 3 …).
@@ -1906,6 +1906,12 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
 2. Ist `vk_einzel` gesetzt: VK direkt, `faktor` = null.
 3. Sonst wird der Faktor ermittelt: Projekt (nur bei gleichem Vertriebsweg), dann Standard (§12.3). VK = EK × Faktor.
 4. Sonst 422 `preis_fehlt` mit `details: {pos_nr, grund: "ohne_produktgruppe"|"faktor_fehlt"|"ek_fehlt"}`.
+
+**Position mit `id` behält ihre Herkunft** (Umsetzung `position_berechnen`, ergänzt Scheibe A):
+- Wird derselbe `faktor` zurückgeschickt, bleibt `faktor_quelle` (`standard`/`projekt`) erhalten; nur ein geänderter Faktor wird `manuell`.
+- Wird ohne `faktor` derselbe `vk_einzel` zurückgeschickt (EK und Produktgruppe unverändert), bleibt die Position gerechnet (Faktor und Herkunft bleiben). Nur ein geänderter VK macht sie zu „VK direkt“.
+- Fehlen `faktor` und `vk_einzel` und war die Position aus Standard/Projekt gerechnet, bleibt ihr gespeicherter Faktor (kein stilles Neuanwenden, §12.3); neu gerechnet wird nur über `faktoren-anwenden`.
+- Ein nicht mitgesendetes `produktgruppe` bedeutet bei einer Position mit `id` „unverändert“, ein mitgesendetes `null` „vom Artikel bzw. keine“. `artikel_id` wird immer übernommen wie gesendet.
 
 **Rundung:** Der VK wird kaufmännisch gerundet, wie PostgreSQL `round(…, 2)`. Im Code also `Decimal.quantize(Decimal('0.01'), ROUND_HALF_UP)`, **nie** Pythons `round()`. Beispiel: 84,5 × 1,45 = 122,525 ergibt 122,53. Sonst scheitert der CHECK `angebot_position_faktor_ck`.
 
@@ -1937,6 +1943,10 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
 - **Jede Positionsänderung** setzt ein Angebot in `freigabe_noetig`/`freigegeben` zurück auf `entwurf`. Eine offene Mindestmarge-Freigabe wird `zurueckgezogen` (Datenbank-Trigger, §12.5). Die Antwort zeigt den neuen Status.
 - **Faktoren:** `PUT /produktgruppen/{id}/faktoren` mit Body `[{"vertriebsweg": "direkt", "faktor": 1.45}, …]`. Fehlende Vertriebswege werden gelöscht. `faktor > 0`, höchstens 3 Nachkommastellen.
 - **Projektfaktoren:** `PUT /projekte/{id}/faktoren` mit Body `[{"produktgruppe": "leuchten", "faktor": 1.38}]`. Die Liste ersetzt alle Projektfaktoren.
+- **Formen (ergänzt Scheibe A):**
+  - Eingaben nehmen Codes: `vertriebsweg` (Liste `vertriebsweg`), `produktgruppe` (Code der Produktgruppe). Doppelte Einträge ergeben 422 `validierung`, unbekannte Codes 422 `auswahlwert_unbekannt` bzw. `produktgruppe_unbekannt`.
+  - Antworten: `GET /produktgruppen/faktoren` → `[{"produktgruppe": {"code", "name"}, "vertriebsweg": {"code", "bezeichnung"}, "faktor"}]`; `PUT /produktgruppen/{id}/faktoren` → `[{"vertriebsweg": {"code", "bezeichnung"}, "faktor"}]`; `GET`/`PUT /projekte/{id}/faktoren` → `[{"produktgruppe": {"code", "name"}, "faktor"}]` (`faktor` fehlt ohne `preise.ek_sehen`).
+  - Produktgruppen-Code: Muster `^[a-z][a-z0-9_]*$`, höchstens 50 Zeichen, eindeutig (409 `code_doppelt`). `name` 1 … 200 Zeichen. `PATCH` ändert `code`, `name`, `aktiv`.
 
 ## Ähnliche frühere Positionen [A-04] [R-02] (§12.10)
 
@@ -1944,6 +1954,7 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
 // AehnlichePosition
 {"angebot": {"id", "nummer", "datum", "status"}, "firma": {"id", "name"},
  "gleicher_artikel": true, "aehnlichkeit": 0.82,
+ "artikel_id": 9|null, "produktgruppe": {"code", "name"}|null,   // zum Verknüpfen beim „Übernehmen“ (ergänzt Scheibe A)
  "text", "menge", "einheit", "vk_einzel", "rabatt_pct", "vk_einzel_netto",
  // nur mit preise.ek_sehen:
  "ek_einzel", "faktor", "marge_pct"}
@@ -1966,6 +1977,9 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
  "preise": "uebernehmen"|"neu_berechnen"} // neu_berechnen nur mit preise.ek_sehen
 ```
 
+- **Fehlend oder `null` (ergänzt Scheibe A):** Bei gleicher Firma (ohne `firma_id` oder mit der Firma der Vorlage) bedeutet ein **fehlendes** `ansprechpartner_id` bzw. `projekt_id` „wie in der Vorlage“, ein ausdrückliches `null` leert das Feld. Bei anderer Firma werden beide geleert, sofern sie nicht mitgegeben werden.
+- `mengen`: Schlüssel sind Positions-Ids der Vorlage; eine fremde Id ergibt 422 `validierung`. Mengen ≥ 0, höchstens 3 Nachkommastellen.
+- `preise = neu_berechnen`: Manuelle Faktoren bleiben (mit neuem EK), „VK direkt“ bleibt. Positionen aus Standard/Projekt bekommen den aktuellen Faktor; gibt es keinen (oder keinen EK), bleiben sie mit dem bisherigen VK als „VK direkt“.
 - Rundung: Bei `Stk` kaufmännisch auf ganze Stück, mindestens 1. Sonst 3 Nachkommastellen.
 - Bleibt keine Position übrig: 422 `keine_positionen`.
 - Antwort: das neue `Angebot` (Status `entwurf`, neue Nummer, `vorlage_angebot`, `version` 1). Nicht übernommen werden Lexware-Nummer, Token, Annahme, Nachfass, Export, Freigaben, Mails und Dokumente.
@@ -1975,13 +1989,13 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
 - `POST /angebote/{id}/freigabe-anfordern` mit `{"kommentar": "…"|null}`. Erlaubt aus `entwurf` (sonst 409 `angebot_status`).
   - Liegt das Angebot nicht unter der Mindestmarge: 409 `keine_freigabe_noetig`, **aber nur mit `preise.ek_sehen`**. Ohne dieses Recht wird die Freigabe immer angelegt (kein Margen-Orakel, §12.10).
   - Ist schon eine offen: 409 `freigabe_offen` mit `freigabe_id`.
-  - Ergebnis: `freigabe` mit Typ `mindestmarge` und `erforderliches_recht = angebot.marge_freigeben`. `daten = {stand, vk_netto, ek_netto, marge_pct, min_marge_pct_optional, mindestmarge_pct, gruende, anzahl_ohne_ek, angebot_nummer}`. Das Angebot wechselt in `freigabe_noetig`, und die Benachrichtigung `freigabe_offen` geht an alle mit dem Recht.
-- **Ohne `preise.ek_sehen`** ist die Anforderung erlaubt. `daten` enthält in der Antwort dann nur `angebot_nummer`. **Eine Regel für alle Stellen:** Ohne `preise.ek_sehen` gibt es nirgends `gruende` (Kalkulation, `freigabe.daten`, Fehlerdetails von 409 `mindestmarge_freigabe_noetig`).
+  - Ergebnis: `freigabe` mit Typ `mindestmarge` und `erforderliches_recht = angebot.marge_freigeben`. `daten = {stand, vk_netto, ek_netto, marge_pct, min_marge_pct_optional, mindestmarge_pct, gruende, anzahl_ohne_ek, angebot_nummer, begruendung}`. `begruendung` ist der `kommentar` des Antrags (getrimmt, sonst `null`); `freigabe.kommentar` bleibt der Kommentar zur Entscheidung. Das Angebot wechselt in `freigabe_noetig`, und die Benachrichtigung `freigabe_offen` geht an alle mit dem Recht.
+- **Ohne `preise.ek_sehen`** ist die Anforderung erlaubt. `daten` enthält dann (in der Antwort und in `GET /freigaben`) nur `angebot_nummer` und `begruendung`; auch `stand` fehlt (die Prüfsumme über EK-Werte wäre durch Probieren umkehrbar). **Eine Regel für alle Stellen:** Ohne `preise.ek_sehen` gibt es nirgends `gruende` (Kalkulation, `freigabe.daten`, Fehlerdetails von 409 `mindestmarge_freigabe_noetig`).
 - `POST /freigaben/{id}/entscheiden` (Typ `mindestmarge`):
   - Passt `daten.stand` nicht mehr zu `angebot_pruefsumme`, kommt 409 `freigabe_veraltet`, und die Freigabe wird `zurueckgezogen`.
   - Freigeben setzt `angebot.status = freigegeben`, Ablehnen `entwurf`.
   - Der Antragsteller bekommt `freigabe_entschieden`.
-- **`GET /freigaben` für Bezug `angebot`:** nur mit sichtbarer Firma (sonst nicht in der Liste bzw. 404). `daten` ohne EK, Faktor und Marge, wenn `preise.ek_sehen` fehlt. `FreigabeAusgabe` bekommt zusätzlich `bezug: {"tabelle": "angebot", "id", "nummer", "firma": {"id", "name"}}|null`.
+- **`GET /freigaben` für Bezug `angebot`:** nur mit sichtbarer Firma (sonst nicht in der Liste bzw. 404). `daten` ohne EK, Faktor und Marge, wenn `preise.ek_sehen` fehlt. `FreigabeAusgabe` bekommt zusätzlich `bezug: {"tabelle": "angebot", "id", "nummer", "firma": {"id", "name"}}|null`. `bezug.nummer` und `bezug.firma` sind `null`, wenn das Angebot nicht mehr existiert.
 
 ## KI aus Lieferanten-PDF [A-06] (§12.8, §12.9, §12.13)
 
@@ -2124,7 +2138,7 @@ Fehler:
 | Schlüssel | Typ | Startwert (0005) |
 |---|---|---|
 | `mindestmarge_pct` | Zahl 0 … 100, **nicht null** (422 `wert_pflicht`) | 20 |
-| `nachfass_tage` | `liste_ganzzahl` 1 … 365, nicht leer, ohne Doppelte, **aufsteigend** gespeichert (**geändert**, bisher Zahl) | [7, 14] |
+| `nachfass_tage` | `liste_ganzzahl` 1 … 365, nicht leer, ohne Doppelte, **aufsteigend** gespeichert (**geändert**, bisher Zahl). Die API **sortiert** beim Speichern; eine absteigende Eingabe wird angenommen und aufsteigend zurückgegeben | [7, 14] |
 | `angebot_gueltig_tage` | ganze Zahl 1 … 365 | 30 |
 | `angebot_oeffnung_verfolgen` | true/false | true |
 

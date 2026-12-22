@@ -254,6 +254,8 @@ class AehnlichePosition(BaseModel):
     angebot: AngebotBezug
     firma: FirmaKurz
     gleicher_artikel: bool
+    artikel_id: int | None = Field(description="zum Verknüpfen beim Übernehmen")
+    produktgruppe: ProduktgruppeKurz | None
     aehnlichkeit: Zahl
     text: str
     menge: Zahl

@@ -1330,8 +1330,8 @@ Sortierung nach Kürzel. Die Schwelle ändert man über `PATCH /einstellungen/am
 |---|---|
 | `ampel_rot_ab_ueberfaellig` | ganze Zahl ≥ 1 |
 | `wiedervorlage_warnung_tage` | ganze Zahl ≥ 0 |
-| `garantie_monate_standard`, `nachfass_tage`, `backup_aufbewahrung_tage` | ganze Zahl ≥ 0 bzw. ≥ 1 (nachfass, backup) |
-| `mindestmarge_pct` | Zahl −100 … 100 |
+| `garantie_monate_standard`, `nachfass_tage`, `backup_aufbewahrung_tage` | ganze Zahl ≥ 0 bzw. ≥ 1 (nachfass, backup) – **`nachfass_tage` ab 0005: Liste, siehe Block A** |
+| `mindestmarge_pct` | Zahl −100 … 100 – **ab 0005: 0 … 100, nicht null, siehe Block A** |
 | `co2_faktor_g_kwh_standard` | Zahl ≥ 0 |
 | `ki_bewertung_nachts` | true/false |
 | `foerderung_erinnerung_tage` (ab 0004) | Liste ganzer Zahlen 0 … 365, nicht leer, ohne Doppelte; gespeichert absteigend (`typ: liste_ganzzahl`) |
@@ -1747,3 +1747,402 @@ des Verkäufers) wird nie geändert**; beide Werte stehen nebeneinander, die Obe
 | 503 | `m365_nicht_konfiguriert`, `ki_nicht_konfiguriert` |
 
 Benachrichtigung `art` zusätzlich: `kalender_konflikt`, `kalender_geloescht`, `foerderung_frist`, `garantie_ablauf`.
+
+---
+
+# Block A: Angebote, Faktoren, Mindestmarge, ähnliche Positionen, Duplizieren, KI aus Lieferanten-PDF, Vorlagen, Nachfass, Annahme, Lexware-Export [A-01] [A-02] [A-03] [A-04] [A-05] [A-06] [A-07] [A-08] [R-01] [R-02] [T-05] [T-06] [T-08]
+
+Grundlage: `docs/architektur.md` §12 (Migration 0005). Es gelten die Regeln aus Block K und P:
+- Auswahlwerte als `code`, Antworten `{"code", "bezeichnung"}`;
+- `Seite[...]`, Fehler `{code, meldung, details}`;
+- unbekannte Felder ergeben 422 `validierung`;
+- Beträge als JSON-Zahl.
+
+Zusätzlich gilt:
+- **Eingaben:** `ek_einzel` und `vk_einzel` höchstens 4 Nachkommastellen, `faktor` höchstens 3, `menge` höchstens 3, `rabatt_pct` höchstens 2 (sonst 422 `validierung`).
+- **MCP-Token:** Alle schreibenden Endpunkte dieses Blocks sind gesperrt (403 `mcp_nur_ueber_entwurf`, T-08). Lesend gibt es die MCP-Werkzeuge `angebote_suchen` und `angebot_lesen`.
+- **Datenbankfehler:** Eine Regel, die die Datenbank ablehnt (Trigger aus 0005, `check_violation`), übersetzt die API in den passenden Code unten. Ein solcher Fehler darf nie als 500 ankommen. Die API prüft vorher selbst. Die Datenbank ist die zweite Sicherung (§12, „Wichtigste Regel“).
+
+## Rechte und Sichtbarkeit [R-01] [R-02] (§12.1)
+
+- **Lesen:**
+  - Angebote sieht, wer die **Firma des Angebots** sieht (`firma_sichtbar`). Sonst kommt **404**. Es gibt kein eigenes Leserecht.
+  - Positionen, Kalkulation, Freigaben und Dokumente eines Angebots folgen derselben Regel.
+- **Schreiben:** `angebot.bearbeiten`.
+  - PDF-Import und KI-Freigabe zusätzlich `preise.ek_sehen`.
+  - Mindestmarge-Freigabe `angebot.marge_freigeben`.
+  - Faktoren und Exportprofile `einstellungen.verwalten`.
+  - Textvorlagen `textvorlagen.verwalten` (neu).
+- **Ohne `preise.ek_sehen` (R-02):** Die API **entfernt** folgende Felder. Sie sind nicht `null`, sie fehlen ganz:
+  - an Positionen: `ek_einzel`, `ek_gesamt`, `faktor`, `faktor_quelle`;
+  - in der Kalkulation: `ek_netto`, `marge_eur`, `marge_pct`, `min_marge_pct_optional`, `unter_mindestmarge`, `gruende`, `mindestmarge_pct`;
+  - am Artikel: `ek_listenpreis`;
+  - alle Faktoren (Standard und Projekt);
+  - EK, Faktor und Marge in `freigabe.daten`.
+  - Eingaben von `ek_einzel` oder `faktor` ergeben 403 `ek_recht_noetig`.
+  - Grund: VK geteilt durch Faktor ergibt den EK (§12.10).
+
+## Endpunkte
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/angebote?firma_id=&projekt_id=&status=&ersteller_id=&suche=&sortierung=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[AngebotKurz]` |
+| POST | `/angebote` | `angebot.bearbeiten` | 201 `Angebot`; 403; 404 (Firma/Projekt nicht sichtbar); 422 |
+| GET | `/angebote/{id}` | angemeldet, R-02 | 200 `Angebot` (mit Positionen, Kalkulation, Freigaben, Mails); 404 |
+| PATCH | `/angebote/{id}` | `angebot.bearbeiten`, R-02 | 200 `Angebot`; 403; 404; 409 `angebot_gesperrt`, `status_wechsel_unzulaessig`, `abgelaufen`; 422 |
+| DELETE | `/angebote/{id}` | `angebot.bearbeiten`, R-02 | 204; 403; 404; 409 `angebot_nicht_loeschbar` (nicht `entwurf`, exportiert, oder es hängen Dokumente, Mails oder Freigaben daran; Fremdschlüsselfehler werden auf diesen Code abgebildet, nie 500) |
+| PUT | `/angebote/{id}/positionen` | `angebot.bearbeiten`, R-02 | 200 `Angebot`; 403 `ek_recht_noetig`; 404; 409 `angebot_gesperrt`; 422 `preis_fehlt`, `artikel_unbekannt`, `produktgruppe_unbekannt`, `faktor_ohne_ek` |
+| POST | `/angebote/{id}/faktoren-anwenden` | `angebot.bearbeiten`, R-02 | 200 `Angebot`; 404; 409 `angebot_gesperrt` |
+| GET | `/angebotspositionen/aehnliche?text=&artikel_id=&ohne_angebot_id=&limit=` | angemeldet, R-02 | 200 `[AehnlichePosition]`; 422 (weder `text` noch `artikel_id`) |
+| POST | `/angebote/{id}/duplizieren` | `angebot.bearbeiten`, R-02 | 201 `Angebot`; 403 `ek_recht_noetig` (bei `neu_berechnen`); 404; 422 `ansprechpartner_falsche_firma`, `keine_positionen` |
+| POST | `/angebote/{id}/freigabe-anfordern` | `angebot.bearbeiten`, R-02 | 201 `Freigabe`; 404; 409 `keine_freigabe_noetig`, `freigabe_offen`, `angebot_status` |
+| POST | `/angebote/{id}/lieferanten-pdf` (multipart `datei`, `lieferant_firma_id?`) | `angebot.bearbeiten` + `preise.ek_sehen`, R-02 | 201 `Freigabe` (Typ `ki_angebot`); 403; 404; 409 `angebot_gesperrt`, `pdf_vorhanden`; 413 `datei_zu_gross`; 422 `kein_pdf`, `pdf_leer`; 503 `adapter_nicht_konfiguriert` |
+| POST | `/angebote/{id}/export` | `angebot.bearbeiten` (+ `preise.ek_sehen` bei EK-Spalten), R-02 | 200 Datei (`text/csv; charset=windows-1252` bzw. XLSX, `Content-Disposition`); 403; 404; 409 `mindestmarge_freigabe_noetig`, `bereits_exportiert`, `angebot_status`; 422 `zeichen_nicht_darstellbar`, `keine_positionen` |
+| GET | `/angebote/{id}/versand-vorschau?textvorlage_id=&an_beschaeftigung_id=` | `angebot.bearbeiten`, R-02 | 200 `{an, betreff, text, html}`; 404; 422 `empfaenger_fehlt`, `platzhalter_unbekannt` |
+| POST | `/angebote/{id}/versenden` | `angebot.bearbeiten`, R-02 | 200 `Angebot`; 404; 409 `mindestmarge_freigabe_noetig`, `angebot_status`, `bereits_versendet`, `abgelaufen`; 422 `empfaenger_fehlt`, `keine_positionen`, `platzhalter_unbekannt`, `anhang_unbekannt`; 503 `mailversand_nicht_konfiguriert` |
+| POST | `/angebote/{id}/nachfass-stoppen` | `angebot.bearbeiten`, R-02 | 200 `Angebot`; 404; 409 `angebot_status` |
+| POST | `/angebote/{id}/nachfass-fortsetzen` | `angebot.bearbeiten`, R-02 | 200 `Angebot`; 404; 409 `angebot_status`, `nachfass_ende` |
+| GET | `/produktgruppen` | angemeldet | 200 `[{id, code, name, aktiv}]` |
+| POST / PATCH | `/produktgruppen`, `/produktgruppen/{id}` | `einstellungen.verwalten` | 201/200; 403; 409 `code_doppelt`; 422 |
+| GET | `/produktgruppen/faktoren` | `preise.ek_sehen` | 200 `[{produktgruppe, vertriebsweg, faktor}]` (Matrix); 403 |
+| PUT | `/produktgruppen/{id}/faktoren` | `einstellungen.verwalten` + `preise.ek_sehen` | 200 `[{vertriebsweg, faktor}]`; 403; 404; 422 |
+| GET | `/projekte/{id}/faktoren` | angemeldet, R-02 | 200 `[{produktgruppe, faktor?}]` (`faktor` nur mit `preise.ek_sehen`); 404 |
+| PUT | `/projekte/{id}/faktoren` | `projekt.bearbeiten` + `preise.ek_sehen`, R-02 | 200; 403; 404; 422 |
+| GET | `/artikel?suche=&lieferant_id=&produktgruppe=&aktiv=&seite=&pro_seite=` | `angebot.bearbeiten` | 200 `Seite[Artikel]` |
+| POST / PATCH | `/artikel`, `/artikel/{id}` | `angebot.bearbeiten` (`ek_listenpreis` nur mit `preise.ek_sehen`) | 201/200; 403; 409 `artikel_doppelt`, `aehnliche_artikel`; 422 |
+| GET | `/lexware-exportprofile` | `angebot.bearbeiten` | 200 `[Exportprofil]` |
+| GET | `/lexware-exportprofile/quellen` | `angebot.bearbeiten` | 200 `[{quelle, bezeichnung, ek: bool}]` |
+| POST / PATCH / DELETE | `/lexware-exportprofile`, `/lexware-exportprofile/{id}` | `einstellungen.verwalten` | 201/200/204; 403; 409 `profil_benutzt` (DELETE nach Export), `name_doppelt`; 422 `quelle_unbekannt`, `format_unbekannt` |
+| GET | `/textvorlagen?art=&aktiv=` | `angebot.bearbeiten` oder `mailing.versenden` oder `textvorlagen.verwalten` | 200 `[Textvorlage]` (**geändert**, bisher nur `mailing.versenden`) |
+| GET | `/textvorlagen/platzhalter?verwendung=angebot\|mailing` | wie GET | 200 `{name: beispiel}` |
+| POST | `/textvorlagen` | **`textvorlagen.verwalten`** (geändert) | 201; 403; 409 `name_doppelt`; 422 `platzhalter_unbekannt` |
+| PATCH | `/textvorlagen/{id}` | `textvorlagen.verwalten` | 200; 403; 404; 409; 422 |
+| POST | `/emails` | `firma.bearbeiten`, R-02 | 201 `EmailAusgabe`; 404; 422 `empfaenger_fehlt`, `platzhalter_unbekannt`; 503 |
+| GET | `/t/{token}.gif` | **ohne Login** | 200 `image/gif` (immer, auch bei unbekanntem Token), `Cache-Control: no-store` |
+| GET | `/annahme/{token}` | **ohne Login** | 200 `AnnahmeSeite`; 404 `nicht_gefunden` |
+| POST | `/annahme/{token}` | **ohne Login** | 200 `AnnahmeSeite`; 404; 409 `bereits_angenommen`, `nicht_annehmbar`, `abgelaufen`; 422 |
+| POST | `/freigaben/{id}/entscheiden` | wie Block K; bei `ki_angebot` zusätzlich `preise.ek_sehen` | wie Block K; zusätzlich 409 `freigabe_veraltet`, `angebot_gesperrt`, `aehnliche_artikel`, `artikel_doppelt` |
+
+**Filter `GET /angebote`:**
+- `status`: wiederholbar.
+- `suche`: Teil von `nummer`, `lexware_nummer` oder Firmenname.
+- `sortierung`: `-datum` (Standard) | `datum` | `nummer` | `-geaendert_am` | `gueltig_bis`.
+- `pro_seite`: max. 200.
+
+## Angebot [A-01] [A-02] [A-03] [A-05] [A-07] [A-08]
+
+```jsonc
+// AngebotNeu (POST /angebote)
+{"firma_id": 12,                          // Pflicht, sichtbar
+ "ansprechpartner_id": 34|null,           // beschaeftigung.id bei dieser Firma (sonst 422 ansprechpartner_falsche_firma)
+ "projekt_id": 7|null,                    // sichtbar; die Firma muss nicht am Projekt beteiligt sein
+ "vertriebsweg": "direkt"|"elektriker"|null,   // null = Vertriebsweg des Projekts; ohne Projekt Pflicht (422 vertriebsweg_fehlt)
+ "datum": "2026-12-22"|null,              // Standard heute; bestimmt das Geschäftsjahr der Nummer
+ "gueltig_bis": "2027-01-21"|null,        // Standard datum + einstellung angebot_gueltig_tage (30); >= datum
+ "einleitung": "…"|null, "schlusstext": "…"|null,   // Platzhalter der Verwendung "angebot" erlaubt (422 platzhalter_unbekannt)
+ "zusatzfelder": {}}
+// keine "nummer": die vergibt der Server (A-JJJJ-NNN); ein mitgesendetes Feld nummer -> 422 validierung
+
+// AngebotAenderung (PATCH) – alles optional
+{"ansprechpartner_id", "projekt_id", "vertriebsweg", "gueltig_bis", "einleitung", "schlusstext",
+ "lexware_nummer": "AG3459"|null,         // jederzeit änderbar; 409 lexware_nummer_doppelt
+ "zusatzfelder",
+ "status": "abgelehnt"|"storniert"|"angenommen",   // nur diese von Hand; andere Übergänge über Aktionen
+ "angenommen_name": "…"}                  // Pflicht bei status=angenommen (Annahme z. B. telefonisch), nur aus versendet, nur bis gueltig_bis
+```
+
+Sperren (§12.6), sonst 409 `angebot_gesperrt` mit `details.feld`:
+- `vertriebsweg` und Firma nach Export oder Versand;
+- `einleitung` und `schlusstext` nach dem Versand;
+- `gueltig_bis` nach angenommen, abgelehnt oder storniert.
+
+Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, nach}`.
+
+```jsonc
+// Angebot (Antwort)
+{"id": 5, "nummer": "A-2627-001", "lexware_nummer": "AG3459"|null, "version": 1,
+ "firma": {"id", "name"}, "ansprechpartner": {"id", "person_id", "name", "email"}|null,
+ "projekt": {"id", "nummer", "name"}|null, "vorlage_angebot": {"id", "nummer"}|null,
+ "vertriebsweg": {"code", "bezeichnung"}, "datum", "gueltig_bis",
+ "status": "entwurf"|"freigabe_noetig"|"freigegeben"|"versendet"|"angenommen"|"abgelehnt"|"storniert",
+ "abgelaufen": false,                     // gueltig_bis < heute (abgeleitet)
+ "einleitung", "schlusstext", "ersteller": {"id", "kuerzel", "name"},
+ "exportiert_am": null|"…", "versendet_am": null|"…",   // versendet_am abgeleitet aus email_nachricht (§12.12)
+ "bearbeitbar": true,                     // Positionen änderbar (§12.6)
+ "nachfass": {"stufe": 0, "naechstes_am": "2026-12-29"|null, "stufen_gesamt": 2},
+ "annahme": {"link": "https://…/annahme/<token>"|null, "angenommen_am": null, "angenommen_name": null, "bemerkung": null},
+ "oeffnung": {"erste_oeffnung_am": null|"…", "oeffnungen": 0},   // über alle Mails des Angebots; Text „geöffnet (ungefähr)“
+ "positionen": [Position],
+ "kalkulation": Kalkulation,
+ "freigabe": {"id", "status", "entschieden_von", "entschieden_am", "kommentar", "gilt_fuer_aktuellen_stand": true}|null,  // jüngste Mindestmarge-Freigabe
+ "zusatzfelder": {}, "erstellt_am", "geaendert_am"}
+
+// AngebotKurz (Liste): id, nummer, lexware_nummer, firma, projekt, datum, gueltig_bis, status, abgelaufen,
+//                      summe_netto (= kalkulation.vk_netto), ersteller, versendet_am, nachfass.naechstes_am
+```
+
+## Positionen und Faktoren [A-02] [A-04] [R-02] (§12.3, §12.10)
+
+`PUT /angebote/{id}/positionen` ersetzt die **ganze Liste**:
+- Positionen mit `id` werden geändert, ohne `id` neu angelegt.
+- Fehlende Positionen werden gelöscht.
+- `pos_nr` vergibt der Server aus der Reihenfolge der Liste (1, 2, 3 …).
+
+```jsonc
+// PositionEingabe
+{"id": 77|null,
+ "artikel_id": 9|null,                    // EK, Einheit, Produktgruppe werden vom Artikel vorgeschlagen, wenn nicht angegeben
+ "produktgruppe": "leuchten"|null,        // Code; null = vom Artikel
+ "text": "LED-Panel 60×60, 4000 K",        // Pflicht
+ "menge": 12, "einheit": "Stk",
+ "ek_einzel": 84.5|null,                  // nur mit preise.ek_sehen (sonst 403 ek_recht_noetig)
+ "faktor": 1.45|null,                     // nur mit preise.ek_sehen; gesetzt = faktor_quelle "manuell"
+ "vk_einzel": 129.0|null,                 // direkt eingegebener VK -> faktor null ("VK direkt")
+ "rabatt_pct": 0, "ist_optional": false}
+```
+
+**Preisregel** (je Position, in dieser Reihenfolge):
+1. Ist `faktor` gesetzt: `vk_einzel = round(ek_einzel × faktor, 2)`. Ohne EK kommt 422 `faktor_ohne_ek`. Ein zugleich gesendeter, abweichender `vk_einzel` ergibt 422 `validierung`.
+2. Ist `vk_einzel` gesetzt: VK direkt, `faktor` = null.
+3. Sonst wird der Faktor ermittelt: Projekt (nur bei gleichem Vertriebsweg), dann Standard (§12.3). VK = EK × Faktor.
+4. Sonst 422 `preis_fehlt` mit `details: {pos_nr, grund: "ohne_produktgruppe"|"faktor_fehlt"|"ek_fehlt"}`.
+
+**Rundung:** Der VK wird kaufmännisch gerundet, wie PostgreSQL `round(…, 2)`. Im Code also `Decimal.quantize(Decimal('0.01'), ROUND_HALF_UP)`, **nie** Pythons `round()`. Beispiel: 84,5 × 1,45 = 122,525 ergibt 122,53. Sonst scheitert der CHECK `angebot_position_faktor_ck`.
+
+**Ohne `preise.ek_sehen`:**
+- Bei Positionen mit `id` übernimmt der Server den gespeicherten EK, Faktor und `faktor_quelle`, statt sie zu leeren.
+- Ändert die Person den `vk_einzel` einer gerechneten Position, wird sie „VK direkt“, und der EK bleibt.
+
+```jsonc
+// Position (Antwort)
+{"id", "pos_nr", "artikel": {"id", "artikelnummer", "hersteller", "bezeichnung"}|null,
+ "produktgruppe": {"code", "name"}|null, "text", "menge", "einheit",
+ "vk_einzel", "rabatt_pct", "vk_gesamt", "ist_optional",
+ // nur mit preise.ek_sehen:
+ "ek_einzel", "ek_gesamt", "faktor", "faktor_quelle": "standard"|"projekt"|"manuell"|null,
+ "marge_pct": 34.5|null}                  // je Position, null bei vk_gesamt = 0
+
+// Kalkulation (aus v_angebot_kalkulation; die Felder unter "nur mit ek_sehen" fehlen sonst)
+{"vk_netto": 1548.0,                      // Pflichtteil (ohne optionale Positionen)
+ "vk_optional": 240.0,
+ "anzahl_pflicht": 3, "anzahl_ohne_ek": 0,
+ // nur mit preise.ek_sehen:
+ "ek_netto": 1014.0, "marge_eur": 534.0, "marge_pct": 34.5|null, "min_marge_pct_optional": 28.0|null,
+ "mindestmarge_pct": 20.0|null,
+ "unter_mindestmarge": false,
+ "gruende": []}                           // mindestmarge_fehlt | ek_fehlt | keine_positionen | marge_zu_niedrig | option_unter_mindestmarge
+```
+
+- `POST /angebote/{id}/faktoren-anwenden` rechnet Positionen mit `faktor_quelle` `standard`/`projekt` nach den aktuellen Faktoren neu. `manuell` und „VK direkt“ bleiben. Die Antwort enthält zusätzlich `"geaendert": [pos_nr…]`.
+- **Jede Positionsänderung** setzt ein Angebot in `freigabe_noetig`/`freigegeben` zurück auf `entwurf`. Eine offene Mindestmarge-Freigabe wird `zurueckgezogen` (Datenbank-Trigger, §12.5). Die Antwort zeigt den neuen Status.
+- **Faktoren:** `PUT /produktgruppen/{id}/faktoren` mit Body `[{"vertriebsweg": "direkt", "faktor": 1.45}, …]`. Fehlende Vertriebswege werden gelöscht. `faktor > 0`, höchstens 3 Nachkommastellen.
+- **Projektfaktoren:** `PUT /projekte/{id}/faktoren` mit Body `[{"produktgruppe": "leuchten", "faktor": 1.38}]`. Die Liste ersetzt alle Projektfaktoren.
+
+## Ähnliche frühere Positionen [A-04] [R-02] (§12.10)
+
+```jsonc
+// AehnlichePosition
+{"angebot": {"id", "nummer", "datum", "status"}, "firma": {"id", "name"},
+ "gleicher_artikel": true, "aehnlichkeit": 0.82,
+ "text", "menge", "einheit", "vk_einzel", "rabatt_pct", "vk_einzel_netto",
+ // nur mit preise.ek_sehen:
+ "ek_einzel", "faktor", "marge_pct"}
+```
+
+- Gleicher Artikel kommt zuerst, dann Trigramm ≥ 0,3, je nach Ähnlichkeit und neuestem Datum.
+- `limit`: Standard 10, max. 50.
+- Nur Angebote mit **sichtbarer Firma**. Stornierte Angebote zählen nicht. `ohne_angebot_id` schließt das aktuelle Angebot aus.
+
+## Duplizieren [A-05] (§12.7)
+
+```jsonc
+// POST /angebote/{id}/duplizieren
+{"firma_id": 15|null,                     // null = gleiche Firma; andere Firma muss sichtbar sein (sonst 404)
+ "ansprechpartner_id": 40|null,           // bei anderer Firma sonst leer
+ "projekt_id": 8|null,                    // bei anderer Firma sonst leer
+ "vertriebsweg": "elektriker"|null,       // null = wie Vorlage
+ "mengenfaktor": 2,                       // > 0, Standard 1
+ "mengen": {"77": 30, "78": 0},           // position_id -> Menge; 0 = weglassen; gewinnt gegen mengenfaktor
+ "preise": "uebernehmen"|"neu_berechnen"} // neu_berechnen nur mit preise.ek_sehen
+```
+
+- Rundung: Bei `Stk` kaufmännisch auf ganze Stück, mindestens 1. Sonst 3 Nachkommastellen.
+- Bleibt keine Position übrig: 422 `keine_positionen`.
+- Antwort: das neue `Angebot` (Status `entwurf`, neue Nummer, `vorlage_angebot`, `version` 1). Nicht übernommen werden Lexware-Nummer, Token, Annahme, Nachfass, Export, Freigaben, Mails und Dokumente.
+
+## Mindestmarge-Freigabe [A-03] (§12.4, §12.5)
+
+- `POST /angebote/{id}/freigabe-anfordern` mit `{"kommentar": "…"|null}`. Erlaubt aus `entwurf` (sonst 409 `angebot_status`).
+  - Liegt das Angebot nicht unter der Mindestmarge: 409 `keine_freigabe_noetig`, **aber nur mit `preise.ek_sehen`**. Ohne dieses Recht wird die Freigabe immer angelegt (kein Margen-Orakel, §12.10).
+  - Ist schon eine offen: 409 `freigabe_offen` mit `freigabe_id`.
+  - Ergebnis: `freigabe` mit Typ `mindestmarge` und `erforderliches_recht = angebot.marge_freigeben`. `daten = {stand, vk_netto, ek_netto, marge_pct, min_marge_pct_optional, mindestmarge_pct, gruende, anzahl_ohne_ek, angebot_nummer}`. Das Angebot wechselt in `freigabe_noetig`, und die Benachrichtigung `freigabe_offen` geht an alle mit dem Recht.
+- **Ohne `preise.ek_sehen`** ist die Anforderung erlaubt. `daten` enthält in der Antwort dann nur `angebot_nummer`. **Eine Regel für alle Stellen:** Ohne `preise.ek_sehen` gibt es nirgends `gruende` (Kalkulation, `freigabe.daten`, Fehlerdetails von 409 `mindestmarge_freigabe_noetig`).
+- `POST /freigaben/{id}/entscheiden` (Typ `mindestmarge`):
+  - Passt `daten.stand` nicht mehr zu `angebot_pruefsumme`, kommt 409 `freigabe_veraltet`, und die Freigabe wird `zurueckgezogen`.
+  - Freigeben setzt `angebot.status = freigegeben`, Ablehnen `entwurf`.
+  - Der Antragsteller bekommt `freigabe_entschieden`.
+- **`GET /freigaben` für Bezug `angebot`:** nur mit sichtbarer Firma (sonst nicht in der Liste bzw. 404). `daten` ohne EK, Faktor und Marge, wenn `preise.ek_sehen` fehlt. `FreigabeAusgabe` bekommt zusätzlich `bezug: {"tabelle": "angebot", "id", "nummer", "firma": {"id", "name"}}|null`.
+
+## KI aus Lieferanten-PDF [A-06] (§12.8, §12.9, §12.13)
+
+`POST /angebote/{id}/lieferanten-pdf` (multipart):
+- Datei nur PDF (MIME `application/pdf` und Anfang `%PDF`), höchstens 20 MB.
+- Ergebnis: ein `dokument` (Kategorie `lieferanten_pdf`, `angebot_id`) und eine Freigabe:
+
+```jsonc
+// freigabe.daten (Typ ki_angebot)
+{"dokument_id": 31, "adapter": "test",
+ "lieferant": {"firma_id": 20|null, "name_erkannt": "Leuchten Muster GmbH", "uid_erkannt": "ATU12345678"|null},
+ "hinweise": ["Seite 3 nicht lesbar"],
+ "positionen": [
+   {"zeile": 1, "text_original": "LED-PL. 60X60 4000K", "text": "LED-Panel 60×60, 4000 K",
+    "artikelnummer": "P6060-40", "hersteller": "Muster", "menge": 12, "einheit": "Stk",
+    "ek_einzel": 84.5, "produktgruppe": "leuchten"|null,
+    "faktor": 1.45|null, "faktor_quelle": "standard"|"projekt"|null, "vk_einzel": 122.53|null,
+    "artikel_id": 9|null,
+    "artikel_kandidaten": [{"id": 11, "artikelnummer": null, "bezeichnung": "…", "aehnlichkeit": 0.71}],
+    "artikel_aktion": "verknuepfen"|"neu"|"keiner",
+    "hinweise": ["faktor_fehlt"|"glaettung_verworfen"|"menge_unklar"]}]}
+```
+
+`POST /freigaben/{id}/entscheiden` (Typ `ki_angebot`), Body wie Block K, zusätzlich:
+
+```jsonc
+{"entscheidung": "freigeben", "kommentar": null,
+ "positionen": [ /* optional: korrigierte Liste; je Zeile wie oben, zusätzlich "weglassen": true|false,
+                   "artikel_preis_aktualisieren": false */ ],
+ "aehnliche_bestaetigt": false,           // neue Artikel trotz ähnlicher Kandidaten
+ "lieferant_firma_id": 20|null}           // bestätigter Lieferant für neue Artikel
+```
+
+- Rechte: `angebot.bearbeiten` und `preise.ek_sehen`, Firma sichtbar.
+- Bei Freigabe werden die Positionen hinten angehängt. Artikel werden nach §12.9 verknüpft oder angelegt (409 `aehnliche_artikel` / `artikel_doppelt` mit Zeile, die Freigabe bleibt offen). `ergebnis_tabelle = angebot`.
+- Ist das Angebot gesperrt: 409 `angebot_gesperrt`.
+- `KI_ADAPTER=anthropic` ohne `KI_DOKUMENTE_EXTERN=true`: 503 `adapter_nicht_konfiguriert` (Datenschutz-Hinweis in `meldung`).
+
+## Artikel [A-04] [A-06] (§12.9)
+
+```jsonc
+// Artikel
+{"id", "lieferant": {"id", "name"}|null, "artikelnummer": "P6060-40"|null, "hersteller", "bezeichnung",
+ "produktgruppe": {"code", "name"}|null, "einheit", "aktiv",
+ "ek_listenpreis": 84.5|null}            // nur mit preise.ek_sehen
+// ArtikelNeu: lieferant_firma_id?, artikelnummer? (Rand-Leerzeichen entfernt, leer -> null), hersteller?, bezeichnung,
+//             produktgruppe?, einheit = "Stk", ek_listenpreis?, aehnliche_bestaetigt = false
+```
+
+Fehler:
+- 409 `artikel_doppelt`: gleiche Nummer beim selben Lieferanten (ohne Groß-/Kleinschreibung) oder gleiche Bezeichnung ohne Nummer. `details.artikel_id` ist der vorhandene Artikel.
+- 409 `aehnliche_artikel`: Ohne Nummer gibt es ähnliche Bezeichnungen beim selben Lieferanten (≥ 0,6). Mit `aehnliche_bestaetigt = true` erneut senden. `details.treffer[]`.
+
+## Lexware-Export [A-01] (§12.11)
+
+- `POST /angebote/{id}/export` mit `{"profil_id": 1|null, "erneut": false}`. `null` = Standardprofil (keins vorhanden: 422 `profil_fehlt`).
+- Beim ersten Export wird `exportiert_am` gesetzt, und die Positionen sind gesperrt.
+- Ein zweiter Export ohne `erneut=true` ergibt 409 `bereits_exportiert` mit `{exportiert_am, exportiert_von}`.
+- Jeder Export erzeugt eine Zeile in `lexware_export`. Die Antwort-Kopfzeile `X-Export-Id` nennt sie.
+- 422 `zeichen_nicht_darstellbar` mit `details: [{"pos_nr": 2, "spalte": "Bezeichnung", "zeichen": "≥"}]`. In diesem Fall wird nichts gesetzt.
+- Formelschutz: Textzellen, die mit `= + - @ \t \r` beginnen, bekommen ein vorangestelltes `'`. Zahlenzellen werden nicht verändert.
+
+```jsonc
+// Exportprofil
+{"id", "name": "Lexware Standard (Annahme)", "format": "csv"|"xlsx", "trennzeichen": ";", "dezimaltrenner": ",",
+ "zeichensatz": "windows-1252", "kopfzeile": true, "ist_standard": true,
+ "spalten": [{"ueberschrift": "Menge", "quelle": "position.menge", "format": "zahl:3"}],
+ "enthaelt_ek": false}                    // abgeleitet: eine Spalte mit EK-Quelle
+// format: text (Standard) | zahl:N (N = 0..4) | datum | ja_nein
+// zeichensatz: windows-1252 | utf-8 | iso-8859-15; trennzeichen: ; , | Tab
+// ist_standard=true setzt das bisherige Standardprofil auf false (in einer Transaktion)
+```
+
+## Versand, Vorlagen, Nachfass [A-07] [A-08] (§12.12)
+
+```jsonc
+// POST /angebote/{id}/versenden
+{"textvorlage_id": 3|null,                // null = Standardvorlage art=email; betreff/inhalt überschreiben die Vorlage
+ "betreff": "…"|null, "inhalt": "…"|null,
+ "an_beschaeftigung_id": 34|null,         // null = ansprechpartner_id des Angebots
+ "anhaenge": [41],                        // dokument_ids dieses Angebots (z. B. Kategorie angebot_pdf), sonst 422 anhang_unbekannt
+ "erneut": false}                         // aus versendet nur mit true (sonst 409 bereits_versendet); Token und Nachfass bleiben
+```
+
+- **Voraussetzungen:**
+  - Status `entwurf` oder `freigegeben` (beim Erstversand);
+  - Marge ok (409 `mindestmarge_freigabe_noetig` mit `details.gruende`, nur mit `preise.ek_sehen`);
+  - mindestens eine Pflichtposition;
+  - Empfänger mit E-Mail;
+  - `gueltig_bis >= heute` (409 `abgelaufen`).
+- **Wirkung:**
+  - Token, `status = versendet`, Nachfass-Plan;
+  - `email_nachricht` mit `tracking_token`, Verlaufseintrag (Art `email`) an Firma und Projekt;
+  - Mail mit Text- und HTML-Teil, Pixel nur bei `angebot_oeffnung_verfolgen = true`, `Reply-To` = Ersteller.
+  - `{{angebot.annahme_link}}` wird angehängt, wenn er fehlt.
+- **Fehler beim Mail-Adapter:** 503. Dann wird nichts gespeichert.
+- **Platzhalter der Verwendung `angebot`:** `briefanrede`, `person.anrede`, `person.titel`, `person.vorname`, `person.nachname`, `person.name`, `person.funktion`, `firma.name`, `firma.ort`, `angebot.nummer`, `angebot.lexware_nummer`, `angebot.datum`, `angebot.gueltig_bis`, `angebot.summe_netto`, `angebot.annahme_link`, `projekt.name`, `verkaeufer.name`, `verkaeufer.email`. Formate: Datum `TT.MM.JJJJ`, Betrag `1.548,00 €`.
+- **Mailing (K-19):** nur die bisherigen Platzhalter. Eine Vorlage mit `angebot.*` in einem Mailing ergibt 422 `platzhalter_unbekannt`.
+- **Textvorlage:**
+  - `{id, art: "email"|"nachfass"|"textbaustein", name, betreff, inhalt, sprache, aktiv, ist_standard}`.
+  - Beim Speichern prüft der Server die Platzhalter je `art` (§12.12).
+  - `ist_standard = true` setzt den bisherigen Standard derselben Art und Sprache auf false.
+- **Nachfass (Worker, täglich 08:00):**
+  - Stufen aus `einstellung.nachfass_tage` (Startwert `[7, 14]`, Tage nach dem Versand). Standardvorlage `art = nachfass`.
+  - Je Stufe genau eine Mail (deterministische `internet_message_id`).
+  - Stopp bei angenommen, abgelehnt, storniert, abgelaufen oder von Hand.
+  - `nachfass-fortsetzen` plant die nächste offene Stufe ab heute + (Abstand zur vorigen Stufe). Sind alle Stufen gesendet: 409 `nachfass_ende`.
+- **`POST /emails`** (A-07, allgemeine Mail aus Vorlage): `{beschaeftigung_id, textvorlage_id?, betreff?, inhalt?, angebot_id?}`. Platzhalter: `angebot` mit `angebot_id`, sonst nur `briefanrede`, `person.*` und `firma.*`. Es entstehen `email_nachricht` und Verlaufseintrag. Ein Pixel gibt es nur mit `angebot_id`.
+
+## Öffentliche Annahmeseite [A-08] (§12.12)
+
+- Oberfläche: öffentliche Route `/annahme/:token` ohne Anmeldung, mobil bedienbar (T-01).
+- API: `GET/POST /api/v1/annahme/{token}`.
+- Protokoll-Kanal `kunde`.
+
+```jsonc
+// AnnahmeSeite – NIE EK, Faktor, Marge, Artikel-Ids, Projektdaten
+{"firma": {"name"}, "angebot": {"nummer", "lexware_nummer", "datum", "gueltig_bis"},
+ "einleitung": "…", "schlusstext": "…",   // Platzhalter ersetzt
+ "positionen": [{"pos_nr", "text", "menge", "einheit", "vk_einzel", "rabatt_pct", "vk_gesamt", "ist_optional"}],
+ "summe_netto": 1548.0, "hinweis_preise": "Alle Preise netto zuzüglich USt.",
+ "kontakt": {"name", "email"},             // Ersteller bei EcoCan
+ "status": "offen"|"angenommen"|"abgelaufen"|"nicht_mehr_gueltig",
+ "angenommen_am": null, "angenommen_name": null}
+
+// POST /annahme/{token}
+{"name": "Maria Beispiel", "bestaetigt": true, "bemerkung": "bitte inkl. Option 4"|null}
+// 422 validierung: name leer oder bestaetigt != true; Annahme genau einmal (bedingtes UPDATE)
+```
+
+- **Wirkung der Annahme:**
+  - Status `angenommen`, Nachfass stoppt;
+  - Verlaufseintrag (Quelle `kunde`);
+  - Benachrichtigung `angebot_angenommen` an Ersteller und Projektverantwortlichen.
+- Die Projektphase bleibt (Frage 32).
+- `GET /t/{token}.gif`: zählt `oeffnungen` und setzt `erste_oeffnung_am`. Beim ersten Mal geht `angebot_geoeffnet` an den Ersteller. IP und User-Agent werden nicht gespeichert und nicht geloggt.
+
+## Einstellungen (Ergänzung zu Block P, Scheibe B)
+
+| Schlüssel | Typ | Startwert (0005) |
+|---|---|---|
+| `mindestmarge_pct` | Zahl 0 … 100, **nicht null** (422 `wert_pflicht`) | 20 |
+| `nachfass_tage` | `liste_ganzzahl` 1 … 365, nicht leer, ohne Doppelte, **aufsteigend** gespeichert (**geändert**, bisher Zahl) | [7, 14] |
+| `angebot_gueltig_tage` | ganze Zahl 1 … 365 | 30 |
+| `angebot_oeffnung_verfolgen` | true/false | true |
+
+## Neue Fehlercodes und Benachrichtigungen (Block A)
+
+| HTTP | code |
+|---|---|
+| 403 | `ek_recht_noetig` |
+| 404 | `nicht_gefunden` (Angebot, Position, Artikel, Produktgruppe, Exportprofil, Textvorlage, Token) |
+| 409 | `angebot_gesperrt`, `angebot_status`, `status_wechsel_unzulaessig`, `angebot_nicht_loeschbar`, `mindestmarge_freigabe_noetig`, `keine_freigabe_noetig`, `freigabe_offen`, `freigabe_veraltet`, `bereits_exportiert`, `bereits_versendet`, `bereits_angenommen`, `nicht_annehmbar`, `abgelaufen`, `nachfass_ende`, `pdf_vorhanden`, `artikel_doppelt`, `aehnliche_artikel`, `lexware_nummer_doppelt`, `profil_benutzt`, `name_doppelt`, `code_doppelt` |
+| 413 | `datei_zu_gross` |
+| 422 | `preis_fehlt`, `faktor_ohne_ek`, `vertriebsweg_fehlt`, `ansprechpartner_falsche_firma`, `keine_positionen`, `empfaenger_fehlt`, `anhang_unbekannt`, `platzhalter_unbekannt`, `zeichen_nicht_darstellbar`, `quelle_unbekannt`, `format_unbekannt`, `profil_fehlt`, `kein_pdf`, `pdf_leer`, `artikel_unbekannt`, `produktgruppe_unbekannt`, `wert_pflicht`, `validierung` |
+| 503 | `adapter_nicht_konfiguriert` (KI, auch Datenschutz-Sperre `KI_DOKUMENTE_EXTERN`), `mailversand_nicht_konfiguriert` |
+
+Benachrichtigung `art` zusätzlich:
+- `angebot_angenommen` (Schlüssel `angebot_angenommen:{angebot_id}:{benutzer_id}`);
+- `angebot_geoeffnet` (`angebot_geoeffnet:{email_id}`);
+- `angebot_abgelaufen` (`angebot_abgelaufen:{angebot_id}`);
+- `angebot_nachfass_ende` (`angebot_nachfass_ende:{angebot_id}`);
+- `angebot_nachfass_fehler` (`angebot_nachfass_fehler:{angebot_id}:{stufe}`);
+- `freigabe_offen` / `freigabe_entschieden` auch für `mindestmarge` und `ki_angebot`.

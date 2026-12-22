@@ -978,3 +978,239 @@ Unbekannter Typ → 422.
   Höchstens 50 Stopps. Firmen ohne Koordinaten hängt `POST /touren` am Ende an.
 - `GEO_ADAPTER=test|nominatim` (`test`: feste Koordinaten je österreichischer PLZ), `ROUTING_ADAPTER=test|osrm`,
   `GEO_URL`, `ROUTING_URL` (Phase 6) → 503. `KARTE_KACHEL_URL` für die Kartenkacheln im Browser.
+
+---
+
+# Block P, Scheibe A: Projekte, Beteiligte, Provisionen, Forecast, Verlust [P-01] [P-02] [P-03] [P-04] [P-05] [P-06] [P-07] [P-11] [K-12] [K-21] [R-02] [R-03]
+
+Grundlage: `docs/architektur.md` §3 (projekt*-Tabellen) und §11 (Migration 0003). Es gelten die Regeln aus Block K
+(Auswahlwerte als `code`, Antworten `{"code","bezeichnung"}`, Seitenblättern `Seite[...]`, Fehler `{code, meldung, details}`).
+
+**Zahlen:** Beträge und Prozente sind in Antworten **JSON-Zahlen** (`125000.0`, `35.5`). Eingaben als Zahl, höchstens
+2 Nachkommastellen (sonst 422 `validierung`).
+
+## Rechte und Sichtbarkeit [R-01] [R-02] [P-11]
+
+- Lesen: angemeldet. **R-02:** Mit `firma.lesen_alle` alle Projekte, sonst nur Projekte, für die man **verantwortlich** ist,
+  an denen man eine **Provision** hat oder an denen eine **sichtbare Firma beteiligt** ist. Nicht sichtbar → **404**.
+- Schreiben (`POST`, `PATCH`, `PUT …/beteiligte`): Recht `projekt.bearbeiten` (GF, Verkauf, Innendienst; nicht externe Akquise).
+- `PUT …/provisionen`: Recht **`provision.bearbeiten`** (neu ab 0003, Startwert nur GF). Lesen dürfen alle, die das Projekt sehen.
+- Mit einem MCP-Token sind alle schreibenden Projekt-Endpunkte gesperrt (403 `mcp_nur_ueber_entwurf`, T-08).
+
+## Endpunkte
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/projekte` | angemeldet, R-02 | 200 `Seite[ProjektAusgabe]` |
+| POST | `/projekte` | `projekt.bearbeiten` | 201 `ProjektAusgabe`; 403; 404 (Firma nicht sichtbar); 422 |
+| GET | `/projekte/{id}` | angemeldet, R-02 | 200 `ProjektAusgabe`; 404 |
+| PATCH | `/projekte/{id}` | `projekt.bearbeiten`, R-02 | 200 `ProjektAusgabe`; 403; 404; 422 |
+| PUT | `/projekte/{id}/beteiligte` | `projekt.bearbeiten`, R-02 | 200 `ProjektAusgabe`; 403; 404; 422 |
+| PUT | `/projekte/{id}/provisionen` | `provision.bearbeiten`, R-02 | 200 `ProjektAusgabe`; 403; 404; 422 |
+| GET | `/projekte/{id}/verlauf?seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[VerlaufAusgabe]` (wie `/firmen/{id}/verlauf`, nur Einträge mit `projekt_id`), neueste zuerst; 404 |
+| GET | `/firmen/{id}/projekte` | angemeldet, R-02 | 200 `[FirmaProjekt]`; 404 (Firma nicht sichtbar) |
+| GET | `/auswahllisten/{liste}/aehnliche?text=` | angemeldet | 200 `[{"id","code","bezeichnung","aehnlichkeit"}]` – ähnliche aktive Werte beim Tippen (z. B. Mitbewerber), 404 unbekannte Liste |
+
+**Filter `GET /projekte`:** `phase` (Code, wiederholbar), `offen` (true = nur offene Phasen Anfrage…Lieferung, false = nur
+Abgeschlossen/Verloren), `verantwortlich_id`, `firma_id` (Firma in beliebiger Rolle beteiligt), `lead_quelle` (Code),
+`suche` (Teil von Name, Nummer oder Fremdreferenz), `sortierung` = `-erstellt_am` (Standard) | `erstellt_am` | `nummer` |
+`name` | `wiedervorlage_am` | `vergabemonat` | `geaendert_am`, jeweils mit `-` absteigend; `seite`, `pro_seite` (max. 200).
+
+## Projekt anlegen und ändern [P-03] [P-04] [P-05] [P-07] [K-12] [K-21] [Z-01]
+
+```jsonc
+// ProjektNeu (POST /projekte)
+{"name": "Hallenbeleuchtung Nord",          // Pflicht
+ "phase": "anfrage",                         // Pflicht, Liste projektphase [P-03]
+ "verantwortlich_id": 3|null,                // Pflicht bei offener Phase [P-08] (aktiver Benutzer)
+ "wiedervorlage_am": "2027-01-15"|null,      // Pflicht bei offener Phase [P-08]
+ "wiedervorlage_notiz": null,
+ "beschreibung": null, "fremdreferenz": null,
+ "vertriebsweg": "direkt"|"elektriker"|null, // [P-04] direkt fakturiert / über Elektriker
+ "lead_quelle": "messe"|null,                // [K-12] Liste lead_quelle
+ "tippgeber_firma_id": null, "tippgeber_person_id": null,   // [K-21]
+ "budgetpreis": 125000|null,                 // [P-05] >= 0
+ "wahrscheinlichkeit_pct": 40|null,          // [P-05] ganze Zahl 0–100
+ "marge_pct": 22.5|null,                     // [P-05] -100 bis 100
+ "vergabemonat": "2027-03-17"|null,          // [P-05] wird IMMER auf den 1. des Monats gesetzt -> "2027-03-01"
+ "umsetzung_von": null, "umsetzung_bis": null,   // [P-05] bis >= von
+ "verlustgrund": null, "mitbewerber": null, "mitbewerber_vorschlag": null, "vergabepreis": null, "verlust_bemerkung": null,  // [P-07] siehe unten
+ "firma_id": 5|null,                         // optional: diese Firma gleich als Beteiligte eintragen
+ "firma_rolle": "auftraggeber"}              // Rolle dazu (Liste projektrolle, Standard auftraggeber)
+
+// ProjektAenderung (PATCH): dieselben Felder ohne firma_id/firma_rolle, alle optional; nur gesendete Felder ändern sich.
+// name und phase dürfen nicht null sein (422 validierung).
+```
+
+- **`nummer` wird nie angenommen** (Z-01, §11.1): Das System vergibt `P-JJJJ-NNN` je Geschäftsjahr (1.7.–30.6.), z. B.
+  `P-2627-001`. Ein mitgeschicktes Feld `nummer` (POST oder PATCH) → **422 `validierung`** mit
+  `details: [{"feld": "nummer", "fehler": "extra_forbidden", …}]`. Unbekannte Felder generell ebenso.
+- **Pflicht nach dem Speichern** (geprüft auf den Werten *nach* der Änderung, daher auch beim Phasenwechsel):
+  - offene Phase (`anfrage` … `lieferung`) ohne Verantwortlichen → **422 `verantwortlich_fehlt`**
+  - offene Phase ohne Wiedervorlage → **422 `wiedervorlage_fehlt`**
+  - Phase `verloren` ohne Verlustgrund → **422 `verlustgrund_fehlt`**
+
+  `details: {"feld": "verantwortlich_id"|"wiedervorlage_am"|"verlustgrund", "phase": "anfrage"}`.
+- **Phasenwechsel** [P-03]: `PATCH {"phase": "verhandlung"}`; `phase_seit` setzt die Datenbank auf heute.
+  Abgeschlossen/Verloren brauchen keine Wiedervorlage (bleibt gespeichert, zählt aber nicht mehr).
+- **Verlust** [P-07]: `PATCH {"phase": "verloren", "verlustgrund": "preis", "mitbewerber": "<code>"|null,
+  "mitbewerber_vorschlag": "Neuer Mitbewerber"|null, "vergabepreis": 98000|null, "verlust_bemerkung": "…"|null}`.
+  - `verlustgrund`-Codes (Startwerte 0003): `preis`, `technik`, `termin`, `kein_bedarf`, `beziehung_mitbewerber`, `sonstiges`.
+  - `verlust_bemerkung` wird **kein Feld**, sondern ein Verlaufseintrag am Projekt (Art `notiz`, Betreff „Projekt verloren“),
+    sichtbar unter `GET /projekte/{id}/verlauf`. Nur zusammen mit Phase `verloren` (sonst 422 `validierung`, `feld: verlust_bemerkung`).
+  - `mitbewerber` = vorhandener Code der Liste `mitbewerber` (startet leer; leer heißt „unbekannt“).
+- **Neuer Mitbewerber** [P-07] [R-03] (§11.3): `mitbewerber_vorschlag` ist ein Name (Text). Ablauf:
+  1. Gibt es schon einen aktiven Wert mit gleichem Namen (Groß/Klein, Akzente und Leerzeichen egal) → wird direkt zugeordnet.
+  2. Sonst mit Recht `felder.verwalten` → Wert wird angelegt und zugeordnet.
+  3. Sonst → **Freigabe** `typ: auswahlwert_anlage`, `erforderliches_recht: felder.verwalten`, `bezug_tabelle: projekt`,
+     `daten: {"liste": "mitbewerber", "bezeichnung": "…", "ziel_spalte": "mitbewerber_id", "weitere_bezuege": [projekt_ids]}`.
+     `mitbewerber_id` bleibt leer; das Projekt zeigt `mitbewerber_vorschlag: {"freigabe_id", "bezeichnung"}`.
+     Ist für denselben Namen schon eine Freigabe offen, entsteht **keine zweite**; das Projekt kommt in `weitere_bezuege`.
+  - Gleichzeitig `mitbewerber` und `mitbewerber_vorschlag` → 422 `validierung`.
+  - Ähnliche vorhandene Werte vorher anzeigen: `GET /auswahllisten/mitbewerber/aehnliche?text=…`.
+- Weitere 422-Codes: `auswahlwert_unbekannt` (`details: {"feld","liste","wert"}`), `benutzer_unbekannt` (Verantwortlicher
+  fehlt oder inaktiv), `firma_unbekannt` / `person_unbekannt` (Tippgeber), `validierung` (z. B. `umsetzung_bis` vor `umsetzung_von`).
+  `firma_id` einer nicht sichtbaren Firma → 404.
+
+```jsonc
+// ProjektAusgabe (Liste und Detail)
+{"id": 7, "nummer": "P-2627-001", "fremdreferenz": null, "name": "Hallenbeleuchtung Nord", "beschreibung": null,
+ "phase": {"code": "angebot", "bezeichnung": "Angebot"}, "phase_seit": "2026-12-22",
+ "ist_offen": true, "ist_pipeline": true,          // aus projektphase.merkmale (Pipeline = Anfrage bis Verhandlung)
+ "verantwortlich": {"id": 3, "kuerzel": "TVK", "name": "Viktor Probst"}|null,
+ "vertriebsweg": {"code": "elektriker", "bezeichnung": "über Elektriker"}|null,          // [P-04]
+ "rechnungsempfaenger": {"id": 9, "name": "Elektro Beispiel GmbH"}|null,                // [P-04] aus beteiligte
+ "lead_quelle": {"code": "messe", "bezeichnung": "Messe"}|null,                          // [K-12]
+ "tippgeber_firma": {"id", "name"}|null, "tippgeber_person": {"id", "name"}|null,      // [K-21]
+ "budgetpreis": 125000.0|null, "wahrscheinlichkeit_pct": 40|null, "marge_pct": 22.5|null,
+ "vergabemonat": "2027-03-01"|null, "umsetzung_von": null, "umsetzung_bis": null,     // [P-05]
+ "gewichteter_umsatz": 50000.0|null,            // [P-06] „Gewichteter Umsatz (Budget × Wahrscheinlichkeit)“
+ "erwartete_marge": 28125.0|null,               // [P-06] „Erwartete Marge (Budget × Marge %)“ – ungewichtet
+ "erwartete_marge_gewichtet": 11250.0|null,     // [P-06] „Erwartete Marge gewichtet (× Wahrscheinlichkeit)“
+ "ki_wahrscheinlichkeit_pct": null, "ki_begruendung": null, "ki_bewertet_am": null,   // [P-19] nur lesen, „KI-Schätzung“
+ "wiedervorlage_am": "2027-01-15"|null, "wiedervorlage_notiz": null,
+ "wiedervorlage_ueberfaellig": false,           // offene Phase und wiedervorlage_am < heute
+ "verlustgrund": {"code": "preis", "bezeichnung": "Preis zu hoch"}|null,
+ "mitbewerber": {"code", "bezeichnung"}|null,
+ "mitbewerber_vorschlag": {"freigabe_id": 4, "bezeichnung": "Neuer Mitbewerber"}|null,   // offene Freigabe (§11.3)
+ "vergabepreis": 98000.0|null,
+ "beteiligte": [Beteiligung], "provisionen": [Provision],
+ "erstellt_am": "…", "erstellt_von": {"id", "kuerzel", "name"}|null, "geaendert_am": "…"}
+```
+
+Die drei Forecast-Werte kommen aus der Sicht `v_projekt_forecast` und werden **nicht gespeichert**. Sie sind `null`,
+solange Budget bzw. Wahrscheinlichkeit/Marge fehlen. Das Frontend zeigt sie getrennt mit den Beschriftungen oben und die
+KI-Schätzung daneben, klar als solche gekennzeichnet.
+
+## Beteiligte [P-01] [P-02] [P-04]
+
+`PUT /projekte/{id}/beteiligte` **ersetzt die ganze Liste** (leere Liste = keine Beteiligten). Unveränderte Zeilen bleiben
+unverändert (kein Protokolleintrag).
+
+```jsonc
+// Body
+{"beteiligte": [
+  {"firma_id": 5, "rolle": "auftraggeber", "ansprechpartner_id": 12|null, "ist_rechnungsempfaenger": false, "notiz": null},
+  {"firma_id": 9, "rolle": "elektriker", "ansprechpartner_id": null, "ist_rechnungsempfaenger": true, "notiz": null}]}
+
+// Beteiligung (in ProjektAusgabe.beteiligte, sortiert nach Rolle, dann Firmenname)
+{"id": 3, "firma": {"id": 5, "name": "…"}, "rolle": {"code": "auftraggeber", "bezeichnung": "Auftraggeber"},
+ "ansprechpartner": {"id": 12, "person_id": 4, "name": "Max Beispielmann"}|null,   // id = beschaeftigung.id
+ "ist_rechnungsempfaenger": false, "notiz": null}
+```
+
+- `rolle`: Liste **`projektrolle`** (erweiterbar, R-03): `auftraggeber`, `architekt`, `planer`, `elektriker`, `lieferant` und
+  später angelegte Werte. Eine Firma darf mehrere Rollen haben, dieselbe Kombination Firma + Rolle nur einmal
+  (422 `beteiligung_doppelt`, `details: {"firma_id","rolle"}`).
+- **Höchstens ein Rechnungsempfänger** je Projekt (P-04: fakturiert über diesen Elektriker) → sonst 422 `rechnungsempfaenger_mehrfach`.
+- `ansprechpartner_id` = `beschaeftigung.id` einer Person **bei dieser Firma** (`GET /firmen/{id}/ansprechpartner`), sonst
+  422 `ansprechpartner_ungueltig`.
+- Unbekannte oder nicht sichtbare Firma → 422 `firma_unbekannt` (`details: {"firma_id"}`).
+
+```jsonc
+// FirmaProjekt (GET /firmen/{id}/projekte) [P-02] – je Projekt und Rolle eine Zeile, neueste Projekte zuerst
+{"projekt_id": 7, "nummer": "P-2627-001", "name": "…", "rolle": {"code": "elektriker", "bezeichnung": "Elektriker"},
+ "phase": {"code": "auftrag", "bezeichnung": "Auftrag"}, "ist_rechnungsempfaenger": true}
+```
+
+Ist die Firma sichtbar, sind es nach R-02 auch alle ihre Projekte.
+
+## Provisionen [P-11]
+
+`PUT /projekte/{id}/provisionen` **ersetzt die ganze Aufteilung** in einer Transaktion.
+
+```jsonc
+// Body
+{"provisionen": [
+  {"benutzer_id": 3, "partner_firma_id": null, "anteil_pct": 60},
+  {"benutzer_id": null, "partner_firma_id": 9, "anteil_pct": 40}]}
+
+// Provision (in ProjektAusgabe.provisionen)
+{"id": 2, "benutzer": {"id", "kuerzel", "name"}|null, "partner_firma": {"id", "name"}|null, "anteil_pct": 60.0}
+```
+
+- Je Zeile **genau eines** von `benutzer_id` (Verkäufer) oder `partner_firma_id` (Partnerfirma), sonst 422 `validierung`.
+  `anteil_pct` > 0 und ≤ 100, höchstens 2 Nachkommastellen.
+- **Summe = 100 %** (geprüft von der Datenbank am Ende der Transaktion) → sonst **422 `provision_summe_ungueltig`**,
+  `details: {"summe": 99.0}`. Nichts wird gespeichert.
+- **Leere Liste ist erlaubt** (keine Aufteilung; die Marge geht dann zu 100 % an den Verantwortlichen, §11.6).
+- Doppelter Verkäufer oder doppelte Partnerfirma → 422 `provision_doppelt`. Unbekannter Benutzer → 422 `benutzer_unbekannt`,
+  unbekannte Firma → 422 `firma_unbekannt`.
+- R-02: Wer eine Provision hat, sieht das Projekt (und dessen beteiligte Firmen), auch ohne `firma.lesen_alle`.
+
+## Freigabe neuer Auswahlwerte [R-03] [P-07]
+
+Neuer Freigabe-Typ **`auswahlwert_anlage`** (ab 0003). `GET /freigaben?typ=auswahlwert_anlage` funktioniert.
+
+- Benachrichtigung `freigabe_offen` an alle aktiven Personen mit `felder.verwalten`. **Hat niemand dieses Recht**, geht sie an
+  alle mit `benutzer.verwalten` (`art: recht_vergeben`, Titel „Recht felder.verwalten vergeben“, `bezug_tabelle: freigabe`). Diese Personen
+  sehen die Freigabe selbst nicht (404), bis sie sich oder jemand anderem `felder.verwalten` geben.
+- `POST /freigaben/{id}/entscheiden` (Recht `felder.verwalten`), Body wie bisher plus:
+
+```jsonc
+{"entscheidung": "freigeben"|"ablehnen", "kommentar": null,
+ "auswahlwert_id": 17|null,     // vorhandenen Wert der Liste zuordnen statt neu anlegen (keine Doppeleinträge)
+ "bezeichnung": "Korrigierter Name"|null}   // nur beim Neuanlegen: Name korrigieren
+```
+
+- Freigeben: Wert anlegen (Code aus dem Namen, z. B. `licht_mueller`) **oder** vorhandenen zuordnen; gibt es schon einen Wert
+  mit gleichem Namen, wird dieser genommen. `ergebnis_tabelle: auswahlwert`, `ergebnis_id`. Danach wird `mitbewerber_id`
+  in **allen** bezogenen Projekten (`bezug_id` + `daten.weitere_bezuege`) gesetzt, **sofern dort noch leer**.
+- `auswahlwert_id` aus einer anderen Liste oder inaktiv → 422 `auswahlwert_unbekannt`.
+- Ablehnen: kein Wert, Projekte bleiben ohne Mitbewerber; der Antragsteller wird benachrichtigt.
+
+## Lead-Umwandlung mit Projekt [K-12] [K-21] [K-20]
+
+`POST /leads/{id}/umwandeln` akzeptiert zusätzlich **`"projekt": ProjektNeu | null`** (ohne `firma_id`/`firma_rolle`).
+Dafür ist zusätzlich `projekt.bearbeiten` nötig (sonst 403). Das Projekt wird über denselben Dienst wie `POST /projekte` angelegt:
+
+- `lead_quelle`, `tippgeber_firma_id`, `tippgeber_person_id` werden **aus dem Lead übernommen**, wenn im Projekt nicht angegeben.
+- Die (zugeordnete oder neue) Firma wird **Auftraggeber**; `lead.projekt_id` wird gesetzt.
+- Bei Firmenvorschlag (ohne `firma.anlegen`) werden die Projektdaten vorab geprüft und in `freigabe.daten.projekt`
+  gespeichert; das Projekt entsteht bei der Freigabe der Firma.
+- `UmwandlungAntwort` hat zusätzlich `"projekt_id": 7|null`.
+- Dieselben 422-Codes wie `POST /projekte` (z. B. `wiedervorlage_fehlt`).
+
+## Codes
+
+| Liste / Feld | Codes |
+|---|---|
+| `projektphase` | `anfrage`, `lichtplanung`, `angebot`, `verhandlung` (offen, Pipeline), `auftrag`, `lieferung` (offen), `abgeschlossen`, `verloren` (geschlossen) |
+| `projektrolle` (erweiterbar) | `auftraggeber`, `architekt`, `planer`, `elektriker`, `lieferant` |
+| `vertriebsweg` | `direkt`, `elektriker` |
+| `verlustgrund` (erweiterbar) | `preis`, `technik`, `termin`, `kein_bedarf`, `beziehung_mitbewerber`, `sonstiges` |
+| `mitbewerber` (erweiterbar) | startet leer |
+| `foerderprogramm` | `sonstiges` (ab 0003; Förderungen folgen in einer späteren Scheibe) |
+| `freigabe.typ` | zusätzlich `auswahlwert_anlage` |
+| Benachrichtigung `art` | zusätzlich `recht_vergeben` |
+
+## Neue Fehlercodes (Block P, Scheibe A)
+
+| HTTP | code |
+|---|---|
+| 403 | `keine_berechtigung` (`projekt.bearbeiten` / `provision.bearbeiten`), `mcp_nur_ueber_entwurf` |
+| 404 | `nicht_gefunden` (Projekt nach R-02 nicht sichtbar) |
+| 422 | `verantwortlich_fehlt`, `wiedervorlage_fehlt`, `verlustgrund_fehlt`, `beteiligung_doppelt`, `rechnungsempfaenger_mehrfach`, `ansprechpartner_ungueltig`, `provision_summe_ungueltig`, `provision_doppelt`, `auswahlwert_unbekannt`, `benutzer_unbekannt`, `firma_unbekannt`, `person_unbekannt`, `validierung` |
+
+**Bewusst noch nicht in Scheibe A:** Energie/CO₂ (P-16), KI-Bewertung auslösen (P-19), Wiedervorlage-Liste und Ampel (P-08/P-09),
+Nachkalkulation (P-10), Ausschreibungen, Förderungen, Aufgaben, Reklamationen. MCP: Die Werkzeuge kennen noch keine Projekte.

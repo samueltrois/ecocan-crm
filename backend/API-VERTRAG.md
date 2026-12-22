@@ -1349,7 +1349,8 @@ Manuelle Erfassung von Kunden- (`ausgang`) und Lieferantenrechnungen (`eingang`)
 {"id": 1, "art": "ausgang", "nummer": "RE-2026-0042", "firma": {"id": 5, "name": "…"},
  "projekt": {"id": 7, "nummer": "P-2627-001", "name": "…"}|null,
  "rechnungsdatum": "2026-12-01", "betrag_netto": 12500.0, "ist_gutschrift": false,
- "geschaeftsjahr": 2627, "quelle": "manuell", "erstellt_am": "…", "geaendert_am": "…"}
+ "geschaeftsjahr": 2026,              // Startjahr des Geschäftsjahres 1.7.–30.6. (2026 = 1.7.2026–30.6.2027, B-03)
+ "quelle": "manuell", "erstellt_am": "…", "geaendert_am": "…"}
 ```
 
 - **Eindeutig je Art, Firma und Nummer.** Doppelt → **409 `rechnung_doppelt`**, `details: {"rechnung_id"}`.
@@ -1358,7 +1359,7 @@ Manuelle Erfassung von Kunden- (`ausgang`) und Lieferantenrechnungen (`eingang`)
 - Sichtbar ist eine Rechnung, wenn ihre Firma (R-02) oder ihr Projekt sichtbar ist.
 - `firma_id` unbekannt/nicht sichtbar → 422 `firma_unbekannt`; `projekt_id` unbekannt/nicht sichtbar → 422 `projekt_unbekannt`;
   `betrag_netto` 0 → 422 `validierung`.
-- Filter: `art`, `projekt_id`, `firma_id`, `gj` (Geschäftsjahr wie `2627`). Sortierung: Rechnungsdatum absteigend.
+- Filter: `art`, `projekt_id`, `firma_id`, `gj` (Startjahr des Geschäftsjahres, z. B. `2026` für 1.7.2026–30.6.2027). Sortierung: Rechnungsdatum absteigend.
 - `DELETE` nur für Fehleingaben; das Protokoll (T-06) hält die gelöschte Rechnung fest.
 
 ## Nachkalkulation [P-10] [P-11]

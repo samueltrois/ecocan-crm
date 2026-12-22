@@ -28,6 +28,7 @@ from app.routers import (
     personen,
     projekte,
     recherche,
+    rechnungen,
     system,
     telefon,
     verlauf,
@@ -86,6 +87,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(karte.router)
     api.include_router(projekte.router)
     api.include_router(wiedervorlagen.router)
+    api.include_router(rechnungen.router)
     api.include_router(einstellungen_router.router)
     app.include_router(api)
     return app

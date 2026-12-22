@@ -10,7 +10,7 @@ from app.config import einstellungen
 DIENSTE: list[tuple[str, str, str, str, dict[str, tuple[bool, bool]]]] = [
     ("m365", "Outlook / Microsoft 365 (E-Mail, Kalender)", "K-14, P-15", "m365_adapter", {"test": (True, True), "graph": (False, False)}),
     ("mailversand", "E-Mail-Versand", "K-19, P-08", "mail_adapter", {"test": (True, True), "smtp": (False, True), "graph": (False, False)}),
-    ("ki", "KI-Dienst", "K-15, K-21, P-19", "ki_adapter",
+    ("ki", "KI-Dienst", "K-15, K-21, P-19, A-06", "ki_adapter",
      {"test": (True, True), "ollama": (False, False), "anthropic": (False, False), "claude": (False, False)}),
     ("transkription", "Spracherkennung", "K-21", "transkription_adapter", {"test": (True, True), "whisper_lokal": (False, False), "whisper": (False, False)}),
     ("telefon", "Telefonanlage", "K-17", "telefon_adapter", {"test": (True, True), "tel_link": (False, True)}),
@@ -36,5 +36,9 @@ def adapter_status() -> list[dict]:
             testmodus, bereit = False, False  # konkrete Anlage: Anbindung folgt in Phase 6
         else:
             testmodus, bereit = bekannt.get(wahl, (False, False))
-        aus.append({"dienst": dienst, "bezeichnung": bezeichnung, "adapter": wahl, "testmodus": testmodus, "bereit": bereit, "kennungen": kennungen})
+        eintrag = {"dienst": dienst, "bezeichnung": bezeichnung, "adapter": wahl, "testmodus": testmodus, "bereit": bereit, "kennungen": kennungen}
+        if dienst == "ki":
+            # [A-06] (12.8) Datenschutz: Lieferanten-PDFs gehen nur mit KI_DOKUMENTE_EXTERN=true an einen externen Dienst
+            eintrag["dokumente_extern"] = bool(e.ki_dokumente_extern)
+        aus.append(eintrag)
     return aus

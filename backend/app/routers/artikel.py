@@ -100,34 +100,45 @@ def _doppelt(x: Artikel) -> ApiFehler:
                      {"artikel_id": x.id, "artikelnummer": x.artikelnummer, "bezeichnung": x.bezeichnung})
 
 
-def dubletten_pruefen(sitzung: Session, lieferant_id: int | None, nummer: str | None, bezeichnung: str,
-                      aehnliche_bestaetigt: bool, ausser_id: int | None = None) -> None:
-    """[A-04] [A-06] (12.9) Abgleich vor dem Speichern (die Teilindizes sind die zweite Sicherung)."""
+def abgleich(sitzung: Session, lieferant_id: int | None, nummer: str | None, bezeichnung: str,
+             ausser_id: int | None = None) -> tuple[Artikel | None, list[tuple[Artikel, float]]]:
+    """[A-04] [A-06] (12.9) Abgleich ohne Fehler: (derselbe Artikel, ähnliche Kandidaten).
+    Mit Nummer: gleicher Lieferant und Nummer ohne Groß-/Kleinschreibung = derselbe Artikel (keine Kandidaten).
+    Ohne Nummer: gleiche Bezeichnung = derselbe Artikel, sonst ähnliche Bezeichnungen desselben Lieferanten (≥ 0,6)."""
     gleicher_lieferant = Artikel.lieferant_firma_id.is_(None) if lieferant_id is None else Artikel.lieferant_firma_id == lieferant_id
     q = select(Artikel).where(gleicher_lieferant)
     if ausser_id is not None:
         q = q.where(Artikel.id != ausser_id)
     if nummer is not None:
-        x = sitzung.scalars(q.where(func.upper(Artikel.artikelnummer) == nummer.upper())).first()
-        if x is not None:
-            raise _doppelt(x)
-        return
+        return sitzung.scalars(q.where(func.upper(Artikel.artikelnummer) == nummer.upper())).first(), []
     x = sitzung.scalars(q.where(Artikel.artikelnummer.is_(None),
                                 func.lower(func.btrim(Artikel.bezeichnung)) == bezeichnung.strip().lower())).first()
     if x is not None:
-        raise _doppelt(x)
-    if aehnliche_bestaetigt:
-        return
+        return x, []
     aehnlichkeit = func.similarity(func.lower(Artikel.bezeichnung), bezeichnung.lower())
     treffer = sitzung.execute(
         q.add_columns(aehnlichkeit.cast(Float).label("a")).where(aehnlichkeit >= AEHNLICH_AB).order_by(aehnlichkeit.desc()).limit(10)
     ).all()
-    if treffer:
-        raise ApiFehler(
-            409, "aehnliche_artikel", "Es gibt ähnliche Artikel bei diesem Lieferanten. Bitte prüfen oder bestätigen.",
-            {"treffer": [{"id": t.id, "artikelnummer": t.artikelnummer, "bezeichnung": t.bezeichnung, "aehnlichkeit": round(a, 2)}
-                         for t, a in treffer]},
-        )
+    return None, [(t, float(a)) for t, a in treffer]
+
+
+def treffer_liste(treffer: list[tuple[Artikel, float]]) -> list[dict]:
+    return [{"id": t.id, "artikelnummer": t.artikelnummer, "bezeichnung": t.bezeichnung, "aehnlichkeit": round(a, 2)}
+            for t, a in treffer]
+
+
+def dubletten_pruefen(sitzung: Session, lieferant_id: int | None, nummer: str | None, bezeichnung: str,
+                      aehnliche_bestaetigt: bool, ausser_id: int | None = None) -> None:
+    """[A-04] [A-06] (12.9) Abgleich vor dem Speichern (die Teilindizes sind die zweite Sicherung)."""
+    x, treffer = abgleich(sitzung, lieferant_id, nummer, bezeichnung, ausser_id)
+    if x is not None:
+        raise _doppelt(x)
+    if aehnliche_bestaetigt or not treffer:
+        return
+    raise ApiFehler(
+        409, "aehnliche_artikel", "Es gibt ähnliche Artikel bei diesem Lieferanten. Bitte prüfen oder bestätigen.",
+        {"treffer": treffer_liste(treffer)},
+    )
 
 
 def _speichern(sitzung: Session, lieferant_id, nummer, bezeichnung) -> None:

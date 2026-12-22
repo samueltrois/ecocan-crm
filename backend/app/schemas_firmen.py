@@ -2,9 +2,9 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Generic, Literal, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 E164 = r"^\+[1-9][0-9]{4,14}$"
 T = TypeVar("T")
@@ -186,6 +186,27 @@ class FreigabeAusgabe(BaseModel):
     )
 
 
+class KiPositionKorrektur(BaseModel):
+    """[A-06] Korrektur einer vorgeschlagenen Zeile (Typ ki_angebot). Nicht gesendete Felder = Vorschlag;
+    nicht aufgeführte Zeilen werden wie vorgeschlagen übernommen."""
+
+    model_config = ConfigDict(extra="forbid")
+    zeile: int = Field(ge=1, description="Nummer der Zeile im Vorschlag (daten.positionen[].zeile)")
+    weglassen: bool = False
+    text: str | None = Field(default=None, min_length=1, max_length=2000)
+    menge: Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=3)] | None = None
+    einheit: str | None = Field(default=None, max_length=20)
+    ek_einzel: Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)] | None = None
+    faktor: Annotated[Decimal, Field(gt=0, max_digits=6, decimal_places=3)] | None = Field(default=None, description="geändert = manuell")
+    vk_einzel: Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)] | None = Field(default=None, description="VK direkt")
+    produktgruppe: str | None = Field(default=None, description="Code")
+    rabatt_pct: Annotated[Decimal, Field(ge=0, le=100, max_digits=5, decimal_places=2)] | None = None
+    ist_optional: bool | None = None
+    artikel_aktion: Literal["verknuepfen", "neu", "keiner"] | None = None
+    artikel_id: int | None = Field(default=None, description="bei verknuepfen: gewählter Artikel (z. B. ein Kandidat)")
+    artikel_preis_aktualisieren: bool = Field(default=False, description="ek_listenpreis des Artikels auf diesen EK setzen")
+
+
 class FreigabeEntscheidung(BaseModel):
     entscheidung: Literal["freigeben", "ablehnen"]
     kommentar: str | None = None
@@ -203,6 +224,11 @@ class FreigabeEntscheidung(BaseModel):
     bezeichnung: str | None = Field(
         default=None, max_length=200, description="[R-03] nur bei auswahlwert_anlage: Name beim Neuanlegen korrigieren"
     )
+    positionen: list[KiPositionKorrektur] | None = Field(
+        default=None, max_length=500, description="[A-06] nur bei ki_angebot: Korrekturen je Zeile (Text, Menge, Faktor, VK, "
+        "Artikel-Aktion, weglassen)"
+    )
+    lieferant_firma_id: int | None = Field(default=None, description="[A-06] nur bei ki_angebot: bestätigter Lieferant für neue Artikel")
 
 
 # ---------------------------------------------------------------- Konzerne [K-06]

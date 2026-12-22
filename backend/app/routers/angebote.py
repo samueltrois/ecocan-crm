@@ -8,7 +8,7 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -287,3 +287,28 @@ def post_nachfass_fortsetzen(angebot_id: int, angemeldet: Angemeldet = Depends(b
     nachfass_fortsetzen(sitzung, angemeldet, a)
     speichern(sitzung)
     return _antwort(sitzung, angemeldet, a)
+
+
+@router.post(
+    "/angebote/{angebot_id}/lieferanten-pdf", response_model=FreigabeAusgabe, status_code=status.HTTP_201_CREATED,
+    summary="Lieferanten-PDF hochladen und von der KI auslesen lassen",
+    responses={**FEHLER_SCHREIBEN,
+               409: {"model": Fehler, "description": "angebot_gesperrt, pdf_vorhanden (details.freigabe_id)"},
+               413: {"model": Fehler, "description": "datei_zu_gross (höchstens 20 MB)"},
+               422: {"model": Fehler, "description": "kein_pdf, pdf_leer"},
+               503: {"model": Fehler, "description": "adapter_nicht_konfiguriert (auch Datenschutz-Sperre KI_DOKUMENTE_EXTERN)"}},
+)
+def post_lieferanten_pdf(
+    angebot_id: int,
+    datei: UploadFile = File(description="PDF des Lieferanten (application/pdf, höchstens 20 MB)"),
+    lieferant_firma_id: int | None = Form(default=None, description="bekannter Lieferant (sonst Vorschlag aus UID/Name)"),
+    angemeldet: Angemeldet = Depends(bearbeiten),
+    sitzung: Session = Depends(db_sitzung),
+):
+    """[A-06] Recht angebot.bearbeiten und preise.ek_sehen. Der KI-Adapter liest Positionen und Lieferant aus und glättet
+    die Texte; die API ordnet Artikel (12.9), Produktgruppe und Faktor zu (VK = EK × Faktor). Ergebnis ist eine offene
+    Freigabe vom Typ ki_angebot. Erst wenn ein Mensch sie freigibt, entstehen die Positionen."""
+    from app.lieferanten_pdf import pdf_hochladen
+
+    f = pdf_hochladen(sitzung, angemeldet, angebot_id, datei, lieferant_firma_id)
+    return freigabe_ausgeben(sitzung, f, angemeldet)

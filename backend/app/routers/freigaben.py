@@ -271,6 +271,24 @@ def post_entscheiden(
         sitzung.commit()
         sitzung.refresh(f)
         return freigabe_ausgeben(sitzung, f, angemeldet)
+    if f.typ == "ki_angebot":  # [A-06] (12.8) Positionen anhängen, Artikel nach 12.9; Fehler: Freigabe bleibt offen
+        from app.angebot_dienst import speichern
+        from app.lieferanten_pdf import ki_angebot_entscheiden
+
+        ki_angebot_entscheiden(sitzung, angemeldet, f, eingabe)
+        f.entschieden_von = angemeldet.benutzer.id
+        f.entschieden_am = datetime.now(UTC)
+        f.kommentar = eingabe.kommentar
+        if f.beantragt_von != angemeldet.benutzer.id:
+            _benachrichtigen(
+                sitzung, f.beantragt_von, "freigabe_entschieden",
+                "KI-Angebot übernommen" if f.status == "freigegeben" else "KI-Angebot abgelehnt",
+                f"Angebot {f.daten.get('angebot_nummer', '')}: {f.status}" + (f" – {eingabe.kommentar}" if eingabe.kommentar else ""),
+                f.id, f"freigabe:{f.id}:entschieden",
+            )
+        speichern(sitzung)
+        sitzung.refresh(f)
+        return freigabe_ausgeben(sitzung, f, angemeldet)
     if eingabe.entscheidung == "freigeben":
         if f.typ == "firma_anlage":
             try:

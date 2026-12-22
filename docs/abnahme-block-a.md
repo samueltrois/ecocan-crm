@@ -49,7 +49,7 @@ nicht gelesen.
 - Fremdsysteme laufen nur im Testmodus: `MAIL_ADAPTER=test` und `KI_ADAPTER=test` (pypdf und feste Glättungsregeln).
 - **Ergebnis Block A: 38 Tests. 37 grün, 1 als `xfail` (strict) markiert.** Der xfail-Test belegt Befund B-A2. Er wird rot,
   sobald der Befund behoben ist, und muss dann zu einem normalen Test werden.
-- Gesamtlauf `backend/tests` auf `ecocan_tester`: siehe Abschnitt „Gesamtlauf“ unten.
+- Gesamtlauf `backend/tests` auf `ecocan_tester`: 730 Tests, 728 grün, 1 rot (K-06, erwartet), 1 xfail (B-A2).
 
 Abkürzungen der Testdateien:
 - `a` = `test_abnahme_a01_a05_angebote.py` (22 Tests)
@@ -67,7 +67,7 @@ Abkürzungen der Testdateien:
 | A-05 | API grün, Prüfschritt Frontend offen | Stückzahl je Position und per Faktor, Preise bleiben, die Vorlage bleibt unverändert |
 | A-06 | **im Testmodus teilweise nachgewiesen, Befund B-A1** | Bei bekanntem Artikel wird der Faktor angewendet. Bei neuen Produkten erst, wenn der Mensch die Produktgruppe wählt. Ohne Freigabe gelangt nichts ins Angebot |
 | A-07 | API grün, Prüfschritt Frontend offen | Vorlagen (E-Mail, Nachfass) und Textbausteine gepflegt und verwendet. Das Einfügen eines Bausteins im Editor ist ein Prüfschritt im Frontend |
-| A-08 | **im Testmodus nachgewiesen**, Befund B-A2 | Nachfass automatisch und nicht doppelt, Öffnung gezählt, Annahme ohne Login genau einmal und nur innerhalb der Gültigkeit |
+| A-08 | **im Testmodus nachgewiesen** | Nachfass automatisch und nicht doppelt, Öffnung gezählt, Annahme ohne Login genau einmal und nur innerhalb der Gültigkeit |
 | R-02 (Block A) | grün | Ohne `preise.ek_sehen` steht der EK in keiner der 22 geprüften Antworten (auch nicht über Faktor oder Marge), darunter Mail, Annahmeseite und zwei Abrufe mit MCP-Token |
 
 ## Kriterien und Tests
@@ -109,8 +109,8 @@ Abkürzungen der Testdateien:
 | A-08 | **Öffnung gezählt:** Pixel aus der Mail ohne Login, `image/gif`, `no-store`. Zwei Abrufe ergeben 2 Öffnungen (am Angebot und an der Mail). Die erste Öffnung erzeugt genau eine Benachrichtigung an den Ersteller. Ein unbekannter oder kaputter Token liefert dieselbe Antwort. Abschaltbar: ohne Verfolgung kein Pixel | b `test_abnahme_a08_oeffnung_wird_gezaehlt` | grün (Testmodus) | rechtliche Prüfung offen (Frage 28) |
 | A-08 | **Annahme ohne Login, genau einmal:** Link aus der Mail. Die Seite zeigt Nummer, Positionen und 1.548,00. Leerer Name, nur Leerzeichen, `bestaetigt` false oder fehlend und unbekannte Felder ergeben 422. Annahme: Name ohne Randleerzeichen. Eine zweite Annahme mit anderem Namen ergibt 409 `bereits_angenommen`, der erste Name bleibt. Das Angebot ist angenommen, mit Bemerkung. Je eine Benachrichtigung an den Ersteller und den Projektverantwortlichen, ein Verlaufseintrag mit Quelle `kunde`. Danach keine Statusänderung von Hand | b `test_abnahme_a08_digitale_annahme_ohne_login_genau_einmal` | grün | |
 | A-08 | **Nur innerhalb der Gültigkeit:** am letzten Tag (`gueltig_bis` = heute) möglich. Nach Ablauf zeigt die Seite `abgelaufen`, der POST ergibt 409 `abgelaufen`, auch die Annahme von Hand ergibt 409. Storniert: 409 `nicht_annehmbar`. Unbekannter und ungültiger Token: 404. Ein Entwurf hat keinen Link | b `test_abnahme_a08_annahme_nur_innerhalb_der_gueltigkeit` | grün | |
-| A-08 | Erwartung: Eine automatische Nachfass-Mail ist an der Firma nachvollziehbar (Verlauf oder Mails der Firma) | b `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar` | **xfail (strict)** | **Befund B-A2** |
-| R-02 | TVK ohne `preise.ek_sehen`, EK 73,1234, Faktor 1,437, Projektfaktor 1,389, Listen-EK 61,4321. Weder diese Werte noch einer der Schlüssel `ek_*`, `faktor*`, `marge_*`, `gruende`, `unter_mindestmarge`, `mindestmarge_pct`, `stand` erscheinen in: Angebot, Liste, Positionen speichern, Faktoren anwenden, ähnliche Positionen (Text und Artikel), Duplikat, Artikel, Projektfaktoren, Produktgruppen, Versandvorschau, 409 Versand, 409 Export, Freigabe anfordern, Freigabenliste, Freigabe, KI-Freigaben, Export (Standardprofil), versendete Mail (Text und HTML), Annahmeseite (auch keine Artikel- und Projektdaten). 403: EK- oder Faktor-Eingabe, Neuberechnung beim Duplizieren, Listen-EK, Faktormatrix, Projektfaktor setzen, Export mit EK-Profil, PDF-Upload. Der verborgene EK bleibt beim Speichern erhalten | b `test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort` | grün | Hinweis H-A4 |
+| K-14 (aus A-08) | Erwartung: Eine automatische Nachfass-Mail ist an der Firma nachvollziehbar (Verlauf oder Mails der Firma) | b `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar` | **xfail (strict)** | **Befund B-A2** |
+| R-02 | TVK ohne `preise.ek_sehen`, EK 73,1234, Faktor 1,437, Projektfaktor 1,389, Listen-EK 61,4321. Weder diese Werte noch einer der Schlüssel `ek_*`, `faktor*`, `marge_*`, `gruende`, `unter_mindestmarge`, `mindestmarge_pct`, `stand` erscheinen in: Angebot, Liste, Positionen speichern, Faktoren anwenden, ähnliche Positionen (Text und Artikel), Duplikat, Artikel, Projektfaktoren, Produktgruppen, Versandvorschau, 409 Versand, 409 Export, Freigabe anfordern, Freigabenliste, Freigabe, KI-Freigaben, Export (Standardprofil), versendete Mail (Text und HTML), Annahmeseite (auch keine Artikel- und Projektdaten). 403: EK- oder Faktor-Eingabe, Neuberechnung beim Duplizieren, Listen-EK, Faktormatrix, Projektfaktor setzen, Export mit EK-Profil, PDF-Upload. Jede Liste enthält das geprüfte Objekt (kein Grün durch leere Antworten), auch die KI-Freigabe ist für TVK ohne EK-Recht sichtbar. Der verborgene EK bleibt beim Speichern erhalten | b `test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort` | grün | Hinweis H-A4 |
 | R-02, T-08 | MCP-Token einer Person ohne EK-Recht: Angebot und Liste ohne EK. Anlegen, Positionen, Versand und Export ergeben 403 `mcp_nur_ueber_entwurf` | b `test_abnahme_r02_mcp_token_block_a_lesen_ohne_ek_schreiben_gesperrt` | grün | |
 
 **Prüfpunkte:** 38 Kriterienzeilen (je Zeile ein Test, der jeden Teil des Kriteriums prüft): 37 grün, 1 xfail als Beleg für Befund B-A2.
@@ -129,17 +129,21 @@ Abkürzungen der Testdateien:
 - Stelle: `POST /api/v1/angebote/{id}/lieferanten-pdf`, `freigabe.daten.positionen[].produktgruppe`, `docs/architektur.md`
   §12.8 Schritt 4 und §12.13.
 
-**B-A2 – A-08 / K-10, Nachfass-Mail an der Firma nicht nachvollziehbar (mittel).**
-- Wortlaut A-08: „Automatische Nachfass-Mails“. Das ist erfüllt (grün).
+**B-A2 – K-14 (aus A-08), Nachfass-Mail nicht der Firma zugeordnet (niedrig).**
+- A-08 selbst ist erfüllt: Die Nachfass-Mails gehen automatisch hinaus (grün).
 - Der Job legt **keinen Verlaufseintrag** an (Vertrag Scheibe C: „offene Frage, siehe Bericht“). Die Nachfass-Mail fehlt
   außerdem in `GET /emails?firma_id=`. Sichtbar ist sie nur im Angebot unter `mails`.
 - Die Erstversand-Mail steht dagegen im Verlauf (Art `email`) und in den Mails der Firma.
-- Folge: Wer den Kunden anruft und den Kontaktverlauf (K-10) oder die Mails der Firma (K-14) ansieht, erfährt nicht, dass
-  EcoCan schon nachgefasst hat. Das widerspricht dem Ziel, die Excel-Listen vollständig zu ersetzen, wo der letzte Kontakt
-  steht. Der Wortlaut von K-10 („mit manuellen Notizen“) verlangt automatische Einträge aber nicht ausdrücklich.
-- Beleg: `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar`, strikt als xfail markiert.
-- Entscheidung Samuel (offene Frage aus Scheibe C): Soll jede Nachfass-Mail einen Verlaufseintrag (Art `email`) an Firma und
-  Projekt bekommen, wie der Erstversand?
+- Bezug zum Wortlaut: K-14 „…werden automatisch der Firma zugeordnet, **gesendete** und empfangene“. Die Nachfass-Mail ist
+  eine gesendete Mail an einen Ansprechpartner der Firma und erscheint nicht bei der Firma. K-14 spricht von Mails aus
+  Outlook. Im Echtbetrieb (Phase 6, Versand über Microsoft 365) könnte die Mail über den Outlook-Abgleich doch noch bei der
+  Firma landen. Mit `EMAIL_ABLAGE=nur_crm` ist das aber offen. Daher nur „niedrig“.
+- K-10 („Kontaktverlauf mit manuellen Notizen“) verlangt keine automatischen Einträge und ist kein Bezug.
+- Folge: Wer den Kunden anruft und die Mails oder den Verlauf der Firma ansieht, erfährt nicht, dass EcoCan schon nachgefasst hat.
+- Beleg: `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar`, strikt als xfail markiert. Mit `--runxfail` schlägt
+  er an der letzten Zeile fehl (eine Mail bei der Firma, ein Verlaufseintrag; zwei Mails wurden versendet).
+- Entscheidung Samuel (offene Frage aus Scheibe C): Soll jede Nachfass-Mail wie der Erstversand der Firma zugeordnet werden
+  und einen Verlaufseintrag (Art `email`) an Firma und Projekt bekommen?
 
 **B-A3 – A-02, Projektfaktor nur für den Vertriebsweg des Projekts (niedrig).**
 - Wortlaut: „…im Projekt anpassbar“.
@@ -217,4 +221,10 @@ Abkürzungen der Testdateien:
 
 ## Gesamtlauf
 
-Wird nach dem Lauf eingetragen.
+`cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests -q`
+(alembic head mit 0005, 22.12.2026):
+
+- **730 Tests: 728 grün, 1 rot, 1 xfail.**
+- Rot ist nur K-06 (`test_abnahme_k06_konzernumsatz_auswertbar`, Konzernumsatz, folgt mit W-02). Das ist erwartet.
+- xfail ist der Befund-Test B-A2 (strict).
+- Alle Abnahmetests der Blöcke K und P sind weiter grün.

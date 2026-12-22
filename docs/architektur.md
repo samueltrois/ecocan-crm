@@ -48,7 +48,7 @@ Gemeinsames Muster: Python-Protokoll (Interface) in `backend/app/integrationen/<
 | **Telefonanlage** | K-17 | eingehend: `POST /api/v1/integrationen/telefon/ereignis` (allgemeines JSON: richtung, rufnummer, nebenstelle, zeitpunkt, anlage_ref); ausgehend: `waehlen(nebenstelle, rufnummer)` | `TELEFON_ADAPTER=test\|tel_link\|<anlagenname>`, `TELEFON_URL`, `TELEFON_TOKEN` | Knopf „Testanruf simulieren“; `tel_link` öffnet `tel:` am Handy/PC |
 | **Website-Formular** | K-20 | `POST /api/v1/integrationen/website/anfrage` mit HMAC-Signatur; Feldzuordnung konfigurierbar (JSON) | `WEBSITE_SECRET`, `WEBSITE_FELDZUORDNUNG` | Beispielanfragen per Skript `integrationen/beispieldaten/website_anfrage.sh` |
 | **Lexware-Export** | A-01 | `exportieren(angebot, profil) -> Datei` (CSV oder XLSX) | keine; Profile liegen in `lexware_exportprofil` | Beispielprofil „Lexware Standard (Annahme)“ und Testangebot |
-| **KI-Dienst** | K-15, K-21, A-06, P-19, W-05 | `zusammenfassen(text)`, `transkribieren(audio)`, `sprachnotiz_auswerten(text, kontext) -> Aktionen`, `pdf_auslesen(pdf) -> Positionen`, `texte_glaetten(positionen)`, `abschlusschance(projekt) -> (pct, begruendung)`, `auffaelligkeiten(kennzahlen) -> text` | `KI_ADAPTER=test\|ollama\|anthropic`, `KI_URL`, `KI_MODELL`, `KI_API_KEY`, `TRANSKRIPTION_ADAPTER=test\|whisper_lokal\|…` | regelbasierte, feste Antworten; Beispiel-PDF eines fiktiven Lieferanten |
+| **KI-Dienst** | K-15, K-21, A-06, P-19, W-05 | `zusammenfassen(text)`, `transkribieren(audio)`, `sprachnotiz_auswerten(text, kontext) -> Aktionen`, `pdf_auslesen(pdf) -> Positionen`, `texte_glaetten(positionen)`, `abschlusschance(projekt) -> (pct, begruendung)`, `auffaelligkeiten(kennzahlen) -> text` | `KI_ADAPTER=test\|ollama\|anthropic`, `KI_URL`, `KI_MODELL`, `KI_API_KEY`, `KI_DOKUMENTE_EXTERN=false\|true` (ab Block A, 12.8), `TRANSKRIPTION_ADAPTER=test\|whisper_lokal\|…` | regelbasierte, feste Antworten; Beispiel-PDF eines fiktiven Lieferanten |
 | **EU-UID-Prüfung (VIES)** und Firmenrecherche | K-16, K-02 | `uid_pruefen(uid) -> Ergebnis`, `website_auslesen(url) -> Vorschlag` (Impressum: Name, Adresse, UID, Firmenbuchnummer) | `VIES_ADAPTER=test\|vies`, `VIES_URL`, `RECHERCHE_ADAPTER=test\|web` | Beispielantworten für gültige und ungültige UID |
 | **Karten / Routing / Geocoding** | K-18 | `geocodieren(adresse) -> (breite, laenge)`, `route(start, stopps) -> Route`; Kartenkacheln im Browser | `GEO_ADAPTER=test\|nominatim`, `GEO_URL`, `ROUTING_ADAPTER=test\|osrm`, `ROUTING_URL`, `KARTE_KACHEL_URL` | feste Koordinaten je PLZ, Route per Nächster-Nachbar-Verfahren |
 | **E-Mail-Versand (SMTP)** | K-19, A-07, A-08, W-05, P-08 | `senden(nachricht) -> message_id` | `MAIL_ADAPTER=test\|smtp\|graph`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORT`, `SMTP_ABSENDER` | Compose-Profil `mailpit` bzw. `.eml`-Dateien im Volume |
@@ -316,6 +316,7 @@ Vorgeschlagene Zuordnung (steht als Startwert in `schema.sql`, Bestätigung durc
 | import.ausfuehren (Z-01, Z-02) | – | – | x | – |
 | rechnung.bearbeiten (P-10, W-01, W-02; ab 0003, Lieferantenrechnungen zusätzlich nur mit preise.ek_sehen) | x | – | x | – |
 | provision.bearbeiten (P-11, W-02; ab 0003) | x | – | – | – |
+| textvorlagen.verwalten (A-07, A-08, K-19; ab 0005, Frage 30) | x | – | x | – |
 | felder.verwalten (R-03) | offen | offen | offen | offen |
 
 ### 4.2 Freigabe-Workflows
@@ -323,9 +324,11 @@ Vorgeschlagene Zuordnung (steht als Startwert in `schema.sql`, Bestätigung durc
 | Workflow | Auslöser | Ablage | Wer entscheidet | Ergebnis |
 |---|---|---|---|---|
 | **Firmenvorschlag** (K-04) | Person ohne `firma.anlegen` legt eine Firma an, oder Lead-Umwandlung, oder K-16-Recherche | `freigabe` typ `firma_anlage`, `daten` = Firmendaten inkl. VIES-Ergebnis | Recht `firma.anlegen` | Freigabe legt `firma` an (mit Prüfung K-02/K-03), `ergebnis_id` gesetzt, Benachrichtigung an den Antragsteller |
-| **Mindestmarge** (A-03) | Angebot soll versendet/exportiert werden, Marge < `mindestmarge_pct` | `freigabe` typ `mindestmarge`, Bezug `angebot` | Recht `angebot.marge_freigeben` (GF) | `angebot.status` freigegeben; ohne Freigabe sperrt die API Versand und Export |
+| **Mindestmarge** (A-03) | Angebot soll versendet/exportiert werden und liegt unter der Mindestmarge (Regeln 12.4: auch fehlender EK, Option unter Mindestmarge, keine Mindestmarge eingestellt) | `freigabe` typ `mindestmarge`, Bezug `angebot`, `daten.stand` = `angebot_pruefsumme()` | Recht `angebot.marge_freigeben` (GF) | `angebot.status` freigegeben. Die Freigabe gilt nur für diesen Stand (12.5). Ohne gültige Freigabe sperrt die **Datenbank** Versand und Export |
 | **Vorschläge aus Sprachnotiz** (K-21) | bestätigter `erfassung_entwurf` mit neuem oder geändertem Ansprechpartner | `freigabe` typ `person_anlage` / `person_aenderung`, `entwurf_id` gesetzt | Recht `person.freigeben` | `person` + `beschaeftigung` angelegt bzw. geändert |
-| **KI-Angebot aus PDF** (A-06) | Lieferanten-PDF hochgeladen und ausgelesen | `freigabe` typ `ki_angebot`, `daten` = Positionen mit Faktor | Recht `angebot.bearbeiten` | Positionen werden ins Angebot übernommen |
+| **KI-Angebot aus PDF** (A-06) | Lieferanten-PDF hochgeladen und ausgelesen | `freigabe` typ `ki_angebot`, `daten` = Positionen mit Faktor, `dokument_id` | Recht `angebot.bearbeiten` **und** `preise.ek_sehen`, Firma des Angebots sichtbar (12.8) | Positionen werden ans Angebot angehängt, Artikel verknüpft oder angelegt (12.9) |
+
+Für Freigaben mit Bezug `angebot` gelten zusätzlich der Zeilenfilter (Firma sichtbar) und der Feldfilter für EK, Faktor und Marge nach R-02 (12.8).
 | **Auswahlwert-Vorschlag** (R-03, P-07; ab 0003) | Person ohne `felder.verwalten` tippt einen neuen Wert in eine erweiterbare Liste, z. B. einen neuen Mitbewerber beim Verlust | `freigabe` typ `auswahlwert_anlage`, `daten` = Liste, Bezeichnung, Zielspalte; Bezug `projekt`; je Liste und normalisiertem Namen nur eine offene Freigabe | Recht `felder.verwalten`; hat es niemand, geht der Hinweis an `benutzer.verwalten` | Wert angelegt **oder** vorhandener zugeordnet, Zielspalte in den bezogenen Projekten gesetzt (11.3) |
 
 Notiz, nächster Kontakt und Lead aus einer Sprachnotiz werden nach der Bestätigung durch den Nutzer direkt gespeichert. Nur neue oder geänderte Ansprechpartner gehen in die Freigabe, wie K-21 es verlangt. Eine neue Firma aus einem Tipp wird zunächst ein `lead`.
@@ -352,7 +355,7 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 | Freigaben | `GET /freigaben?status=offen`, `POST /freigaben/{id}/entscheiden` | K-04, K-21, A-03, A-06 |
 | Leads | `GET/POST/PATCH /leads`, `POST /leads/{id}/umwandeln` | K-12, K-20, K-21 |
 | Dokumente | `POST /dokumente` (Upload, multipart), `GET /dokumente?firma_id=&projekt_id=`, `GET /dokumente/{id}/datei` | K-13, P-13 |
-| E-Mail | `GET /emails?firma_id=`, `POST /emails` (aus Vorlage senden), `POST /integrationen/outlook/verbinden`, `GET /t/{token}` (Öffnungspixel, ohne Login) | K-14, A-07, A-08 |
+| E-Mail | `GET /emails?firma_id=`, `POST /emails` (aus Vorlage senden), `POST /integrationen/outlook/verbinden`, `GET /t/{token}.gif` (Öffnungspixel, ohne Login, 12.12) | K-14, A-07, A-08 |
 | Telefonie | `POST /integrationen/telefon/ereignis`, `GET /telefon/erkennen?nummer=`, `POST /telefon/waehlen` | K-17 |
 | Karte & Touren | `GET /karte/firmen?status=` (Fähnchen aktiv/fällig/inaktiv), `POST /touren/vorschlag`, `GET/POST /touren` | K-18 |
 | Mailings | `GET/POST/PATCH /mailings`, `GET /mailings/{id}/empfaenger-vorschau`, `POST /mailings/{id}/senden`, `GET /abmelden/{token}` (ohne Login) | K-19 |
@@ -363,8 +366,8 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 | Aufgaben & Termine | `GET/POST/PATCH /aufgaben`, `POST /aufgaben/{id}/erledigt` | P-14, P-15 |
 | Referenzliste | `GET /referenzliste?format=pdf\|xlsx` | P-16 |
 | Lieferungen, Reklamationen | `GET/POST/PATCH /bestellungen/{id}/lieferungen`, `GET/POST/PATCH /reklamationen` | B-02, P-18 |
-| Angebote | `GET/POST/PATCH /angebote`, `PUT /angebote/{id}/positionen`, `GET /angebotspositionen/aehnliche?text=&artikel_id=`, `POST /angebote/{id}/duplizieren` (mit Mengenfaktor), `POST /angebote/{id}/versenden`, `GET /angebote/{id}/export?profil=`, `POST /angebote/aus-pdf`, `GET/POST /annahme/{token}` (ohne Login) | A-01–A-08 |
-| Artikel, Exportprofile, Textvorlagen | `GET/POST/PATCH /artikel`, `/lexware-exportprofile`, `/textvorlagen` | A-01, A-04, A-07 |
+| Angebote | `GET/POST/PATCH/DELETE /angebote`, `PUT /angebote/{id}/positionen`, `POST /angebote/{id}/faktoren-anwenden`, `GET /angebotspositionen/aehnliche?text=&artikel_id=`, `POST /angebote/{id}/duplizieren` (mit Mengenfaktor), `POST /angebote/{id}/freigabe-anfordern`, `POST /angebote/{id}/versenden`, `POST /angebote/{id}/export` (ab Block A POST statt GET, 12.11), `POST /angebote/{id}/lieferanten-pdf` (statt `/angebote/aus-pdf`, 12.8), `POST /angebote/{id}/nachfass-stoppen` / `-fortsetzen`, `GET/POST /annahme/{token}` (ohne Login) | A-01–A-08 |
+| Artikel, Produktgruppen, Exportprofile, Textvorlagen | `GET/POST/PATCH /artikel`, `GET/POST/PATCH /produktgruppen`, `GET/PUT /produktgruppen/{id}/faktoren`, `/lexware-exportprofile`, `/textvorlagen`, `GET /textvorlagen/platzhalter?verwendung=` | A-01, A-02, A-04, A-07 |
 | Bestellungen | `GET /bestellungen?gj=&vorjahr=true`, `POST /bestellungen` (Nummer automatisch), `PATCH /bestellungen/{id}` | B-01–B-03 |
 | Rechnungen | `GET/POST/PATCH /rechnungen` | P-10, W-01, W-02 |
 | Auswertungen | `GET /auswertungen/ist-soll?gj=`, `/umsatz-marge?gruppe=verkaeufer\|kunde\|konzern\|lieferant`, `/forecast?gruppe=monat\|verkaeufer\|team\|gesamt`, `/pipeline-ampel`, `/lead-quellen`, `/verlustgruende` | W-01–W-04, P-09 |
@@ -389,6 +392,8 @@ Werkzeuge (lesend sofort, schreibend nur als Entwurf):
 | `naechsten_kontakt_setzen(firma_id, datum)` | Entwurf | `POST /entwuerfe` | T-08, K-08 |
 | `besuch_erfassen(freitext)` | Entwurf: erkennt die Firma, zerlegt den Text in die Aktionen von K-21 | `POST /sprachnotizen` | K-21, K-15 |
 | `entwurf_bestaetigen(entwurf_id)` / `entwurf_verwerfen` / `entwurf_korrigieren` | Ausführung | `POST /entwuerfe/{id}/bestaetigen` | T-08, K-21 |
+| `angebote_suchen(firma, status)` (ab Block A) | lesen | `GET /angebote` | T-08, A-01, R-02 |
+| `angebot_lesen(angebot_id)` (ab Block A) | lesen, EK-Felder nur mit `preise.ek_sehen` | `GET /angebote/{id}` | T-08, A-03, R-02 |
 
 - Schreibende Werkzeuge sind im MCP mit `destructiveHint` gekennzeichnet. Sie liefern die Zusammenfassung zum Vorlesen. Gespeichert wird erst nach `entwurf_bestaetigen`, und das prüft der Server.
 - Der Verlaufseintrag trägt `quelle = mcp` bzw. `sprachnotiz`. Das Protokoll trägt `kanal = mcp`.
@@ -414,7 +419,8 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | Projektliste / Pipeline | Liste und Kanban nach Phase, Filter Verkäufer | P-03, W-03 |
 | Projekt-Detail | Beteiligte mit Rollen, Phase, Vertriebsweg, Forecast (gewichteter Umsatz und erwartete Marge getrennt, KI-Schätzung daneben), Verlust, Wiedervorlage, Provisionen, Faktoren, Nachkalkulation, Ausschreibung, Förderungen, Energie/CO₂, Dokumente, Aufgaben, Reklamationen | P-01–P-19 |
 | Meine Wiedervorlagen & Aufgaben | tägliche Liste je Verkäufer, Termine | P-08, P-14, P-15 |
-| Angebot-Editor | Positionen, Faktor je Produktgruppe/Vertriebsweg, ähnliche frühere Positionen mit Preis, Marge, Mindestmarge-Hinweis, Duplizieren mit Stückzahl, PDF-Import, Textbausteine, Export Lexware, Versand, Nachfass-Status | A-01–A-08 |
+| Angebot-Editor | Positionen, Faktor je Produktgruppe/Vertriebsweg, ähnliche frühere Positionen mit Preis, Marge und Mindestmarge-Hinweis (Faktor, EK, Marge nur mit `preise.ek_sehen`, 12.10), Duplizieren mit Stückzahl, PDF-Import, Textbausteine, Export Lexware, Versand, Nachfass-Status | A-01–A-08 |
+| Annahmeseite (`/annahme/:token`, öffentlich, ohne Anmeldung, ab Block A) | Angebot mit Positionen und VK (ohne EK), Summe netto, Gültigkeit, „Angebot annehmen“ mit Name und Bemerkung | A-08, T-01 |
 | Bestellliste | Nummer, Kunde, Lieferant, Konditionen, Datum, EK, VK, Verkäufer; Filter Geschäftsjahr + Vorjahr; Lieferungen | B-01–B-03 |
 | Karte & Tour | Fähnchen aktiv / Besuch fällig / inaktiv, Tour zusammenstellen, Routenvorschlag | K-18 |
 | Leads-Eingang | Website-Anfragen, Tipps, Messe-Kontakte; zuordnen oder umwandeln | K-20, K-21, K-12 |
@@ -490,14 +496,14 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **P-17** | foerderung | /foerderungen | Projekt-Detail | Fristen-Job |
 | **P-18** | lieferung.garantie_bis, reklamation | /reklamationen, /bestellungen/{id}/lieferungen | Projekt-Detail | Garantie-Job. **Teilweise bis Block B** (Reklamationen/Garantiefälle in Block P, Garantieablauf je Lieferung mit Block B, siehe 11.5) |
 | **P-19** | projekt.ki_wahrscheinlichkeit_pct, ki_begruendung | POST /projekte/{id}/ki-bewertung | Projekt-Detail | nächtlicher KI-Job |
-| **A-01** | lexware_exportprofil, lexware_export, angebot.lexware_nummer, angebot_position | GET /angebote/{id}/export | Angebot-Editor, Verwaltung | Lexware-Adapter |
-| **A-02** | produktgruppe, aufschlagsfaktor, projekt_faktor, angebot_position.faktor | /produktgruppen/{id}/faktoren, /projekte/{id}/faktoren | Angebot-Editor, Verwaltung | – |
-| **A-03** | einstellung mindestmarge_pct, freigabe (mindestmarge), angebot.status | POST /angebote/{id}/versenden, /freigaben | Angebot-Editor, Freigaben | – |
-| **A-04** | artikel, angebot_position (Trigramm auf text) | GET /angebotspositionen/aehnliche | Angebot-Editor | – |
+| **A-01** | lexware_exportprofil (Beispielprofil ab 0005), lexware_export, angebot.lexware_nummer, angebot.nummer (Trigger A-JJJJ-NNN ab 0005), angebot.exportiert_am + Sperre (angebot_regeln_trg, angebot_position_regeln_trg) | POST /angebote/{id}/export, /lexware-exportprofile | Angebot-Editor, Verwaltung | Lexware-Export (12.11) |
+| **A-02** | produktgruppe, aufschlagsfaktor, projekt_faktor, angebot_position.faktor/faktor_quelle (ab 0005), CHECK angebot_position_faktor_ck | /produktgruppen, /produktgruppen/{id}/faktoren, /projekte/{id}/faktoren, POST /angebote/{id}/faktoren-anwenden | Angebot-Editor, Verwaltung, Projekt-Detail | – |
+| **A-03** | einstellung mindestmarge_pct, v_angebot_kalkulation, angebot_pruefsumme(), angebot_marge_ok(), freigabe (mindestmarge, daten.stand), angebot.status + angebot_regeln_trg | POST /angebote/{id}/freigabe-anfordern, /versenden, /export, /freigaben | Angebot-Editor, Freigaben | – |
+| **A-04** | artikel (eindeutige Teilindizes ab 0005), angebot_position (Trigramm auf text) | GET /angebotspositionen/aehnliche, /artikel | Angebot-Editor | – |
 | **A-05** | angebot.vorlage_angebot_id | POST /angebote/{id}/duplizieren | Angebot-Editor | – |
-| **A-06** | dokument (lieferanten_pdf), freigabe (ki_angebot), artikel | POST /angebote/aus-pdf | Angebot-Editor, Freigaben | KI-Adapter |
-| **A-07** | textvorlage, angebot.einleitung/schlusstext | /textvorlagen, POST /emails | Angebot-Editor, Verwaltung | – |
-| **A-08** | email_nachricht.tracking_token/oeffnungen, angebot.nachfass_*, angebot.annahme_token/angenommen_* | GET /t/{token}, /annahme/{token} | Angebot-Editor | Nachfass-Job |
+| **A-06** | dokument (lieferanten_pdf), freigabe (ki_angebot), artikel | POST /angebote/{id}/lieferanten-pdf, /freigaben/{id}/entscheiden | Angebot-Editor, Freigaben | KI-Adapter pdf_auslesen, texte_glaetten (12.13) |
+| **A-07** | textvorlage (ist_standard ab 0005), angebot.einleitung/schlusstext, recht textvorlagen.verwalten | /textvorlagen, /textvorlagen/platzhalter, POST /angebote/{id}/versenden, POST /emails | Angebot-Editor, Verwaltung | Mail-Adapter (HTML, Anhänge) |
+| **A-08** | email_nachricht.tracking_token/oeffnungen, angebot.nachfass_*, angebot.annahme_token/angenommen_*/annahme_bemerkung, einstellung nachfass_tage/angebot_gueltig_tage/angebot_oeffnung_verfolgen, Kanal/Quelle `kunde` | GET /t/{token}.gif, GET/POST /annahme/{token} | Angebot-Editor, öffentliche Annahmeseite | Nachfass-Job |
 | **B-01** | bestellung, nummernkreis, Trigger bestellnummer_vergeben | /bestellungen | Bestellliste | – |
 | **B-02** | bestellung.projekt_id (optional), lieferung.projekt_id | /bestellungen/{id}/lieferungen | Bestellliste | – |
 | **B-03** | geschaeftsjahr() und generierte Spalten bestellung/rechnung.geschaeftsjahr | GET /bestellungen?gj=&vorjahr=true | Bestellliste | – |
@@ -571,6 +577,23 @@ Neue Fragen aus Phase 4, Block P (Startwert vorgegeben, Umsetzung mit Migration 
 20. **Outlook-Kalenderabgleich (P-15):** Startwert: Nur Aufgaben und Termine aus dem CRM werden in beide Richtungen abgeglichen. Termine, die nur in Outlook entstehen, kommen nicht ins CRM. Wurde ein Termin in beiden Systemen geändert, gewinnt die jüngere Änderung, und der Verantwortliche bekommt einen Hinweis. Gewinnt Outlook, bleibt der überschriebene CRM-Stand im Änderungsprotokoll. Gewinnt das CRM, steht der überschriebene Outlook-Stand nur im Text des Hinweises (11.11). Ein in Outlook gelöschter Termin bleibt im CRM und kommt erst nach einer Änderung im CRM wieder in den Kalender. Passt das?
 21. **Verlustgründe (P-07, W-04):** Startliste: Preis, Technik/Produkt, Termin, Projekt gestoppt/kein Bedarf, Beziehung zum Mitbewerber, Sonstiges. Für Förderprogramme gibt es nur den Wert „Sonstiges Förderprogramm“ (Name in der Notiz), bis echte Programme eingetragen sind. Bitte Liste bestätigen oder ergänzen.
 22. **Nächtliche KI-Bewertung (P-19):** Startwert: auf Knopfdruck und jede Nacht für offene Pipeline-Projekte, die sich seit der letzten Bewertung geändert haben (abschaltbar über `einstellung.ki_bewertung_nachts`). Bei einem externen KI-Dienst gehen dabei jede Nacht Projektdaten hinaus. Diese Frage gehört zur offenen KI-Dienst-Frage (STATUS Nr. 8). Bis dahin läuft nur der Testadapter.
+
+Startwerte aus Phase 4, Block A für **bestehende** Fragen (gelten, bis Samuel entscheidet; Details in Abschnitt 12):
+- **Frage 5 (Angebotsnummer):** Das CRM vergibt eine eigene Nummer `A-JJJJ-NNN` je Geschäftsjahr (aus dem Angebotsdatum), z. B. `A-2627-001`. Die Lexware-Nummer (`AG…`) steht getrennt in `lexware_nummer` und wird nach dem Import in Lexware eingetragen (12.2). Bitte bestätigen, oder soll das CRM keine eigene Nummer zeigen?
+- **Frage 6 (Einstellungen):** Mindestmarge **20 %**. Ohne Wert braucht jedes Angebot eine Freigabe, „leer“ heißt also nie „keine Prüfung“ (12.4). Nachfass **7 und 14 Tage** nach dem Versand (zwei Stufen), danach ein Hinweis an den Ersteller „bitte anrufen“ (12.12).
+
+Neue Fragen aus Phase 4, Block A (Startwert vorgegeben, Umsetzung mit Migration 0005):
+
+23. **Gültigkeit eines Angebots (A-08):** Startwert: 30 Tage ab Angebotsdatum, je Angebot änderbar. Nach Ablauf ist keine digitale Annahme mehr möglich, und der Nachfass endet. Passt die Dauer?
+24. **Produktgruppen und Faktoren (A-02):** Die Migration legt keine Gruppen und Faktoren an. Die Beispieldaten nutzen Leuchten 1,45/1,30, Lichtsteuerung 1,40/1,25, Zubehör 1,50/1,35 (direkt/über Elektriker), **nur als Beispiel**. Bitte echte Gruppen und Faktoren nennen. Außerdem gilt ein im Projekt angepasster Faktor nur für Angebote mit dem Vertriebsweg des Projekts. Ein Vergleichsangebot über den anderen Weg nimmt den Standard. Passt das?
+25. **Optionale Positionen (A-03, A-08):** Startwert: Sie zählen nicht zur Angebotssumme. Jede muss aber für sich die Mindestmarge erreichen, sonst braucht das Angebot eine Freigabe. Der Kunde nimmt online das Angebot als Ganzes an und schreibt Wünsche zu Optionen in eine Bemerkung. Soll der Kunde Optionen online ankreuzen können?
+26. **Duplizieren und Überarbeiten (A-05):** Startwert: Ein dupliziertes Angebot bekommt immer eine neue Nummer und verweist auf die Vorlage. Eine Überarbeitung ist ein Duplikat, das alte Angebot wird storniert. Soll eine Überarbeitung stattdessen dieselbe Nummer mit Versionszähler behalten (z. B. `A-2627-001/2`)? Mengen in Stück werden beim Mengenfaktor kaufmännisch auf ganze Stück gerundet (mindestens 1). Passt das?
+27. **Angebots-PDF (A-01, A-08):** Startwert: Das CRM erzeugt kein eigenes PDF. Lexware bleibt das System für Belege. Die Mail des CRM enthält den Link zur Annahmeseite und optional das hochgeladene PDF aus Lexware als Anhang. Soll das CRM stattdessen selbst ein Angebots-PDF erzeugen (mit Briefkopf von EcoCan)?
+28. **Öffnungsverfolgung (A-08, Datenschutz):** Startwert: an (abschaltbar über `angebot_oeffnung_verfolgen`). Gespeichert werden nur Zeitpunkt der ersten Öffnung und Anzahl, keine IP-Adresse. Ob ein Zählpixel in Geschäftsmails ohne Einwilligung zulässig ist und in die Datenschutzerklärung gehört, sollte rechtlich geprüft werden (wie Frage 9).
+29. **Lieferanten-PDF an einen KI-Dienst (A-06, Datenschutz):** Startwert: PDFs gehen nur an einen lokalen KI-Dienst oder den Testadapter. An einen externen Dienst (z. B. Claude) gehen sie nur, wenn `KI_DOKUMENTE_EXTERN=true` gesetzt ist. Die PDFs enthalten Einkaufspreise und Kontaktdaten des Lieferanten. Diese Frage gehört zur offenen KI-Dienst-Frage (STATUS Nr. 8).
+30. **Wer pflegt Textvorlagen (A-07):** Startwert: neues Recht `textvorlagen.verwalten` für Geschäftsführung und Innendienst. Lesen und Verwenden dürfen alle mit `angebot.bearbeiten`. Grund: Die Vorlagen steuern auch die automatischen Nachfass-Mails an alle Kunden. Soll auch der Verkauf Vorlagen ändern dürfen?
+31. **Lexware-Importformat (A-01):** Das Beispielprofil „Lexware Standard (Annahme)“ ist eine Annahme: CSV, Semikolon, Dezimalkomma, windows-1252, Spalten Pos, Artikelnummer, Bezeichnung, Menge, Einheit, Einzelpreis, Rabatt %, Gesamtpreis, Optional. Bitte die Lexware-Version nennen oder eine Beispiel-Importdatei schicken (offene Frage aus STATUS). Nach dem ersten Export sind die Positionen im CRM gesperrt. Änderungen gehen dann über ein Duplikat. Passt das?
+32. **Was eine digitale Annahme auslöst (A-08, P-03):** Startwert: Status „angenommen“, Eintrag im Verlauf und eine Benachrichtigung an Ersteller und Projektverantwortlichen mit dem Knopf „Projekt auf Auftrag setzen“. Die Projektphase wechselt **nicht** automatisch, weil die Phase „Auftrag“ eine Wiedervorlage verlangt (P-08). Soll die Annahme das Projekt automatisch auf „Auftrag“ setzen?
 
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
@@ -1235,3 +1258,908 @@ ON CONFLICT (schluessel) DO NOTHING;
     - Ein Abgleich, der nur `kalender_nachgeholt_bis` setzt, erzeugt keinen Protokolleintrag.
     - Die Trigger-Abdeckung ist unverändert grün.
   - **Migration:** `upgrade → downgrade → upgrade` läuft auf einer Datenbank mit Merker-Aufgaben und Verbindungen fehlerfrei. Die Anzahl der Aufgaben, die zum erneuten Eintragen fällig sind, ist vorher und nachher gleich.
+
+---
+
+## 12. Nachträge Phase 4 (Block A)
+
+Agent: architekt · Stand 22.12.2026 · Anlass: Start von Block A (A-01 bis A-08).
+Grundsatz: Die Angebotstabellen aus 0001 bleiben. Es gibt **keine neue Tabelle**, der Pflicht-Test zur Trigger-Abdeckung (10.1) ist also nicht betroffen. Alle Änderungen kommen als **Revision 0005** (`backend/alembic/versions/0005_block_a.py`), geschrieben vom backend-Agenten nach der Vorgabe in 12.14. Die Endpunkte stehen in `backend/API-VERTRAG.md`, Abschnitt „# Block A“. Jeder Startwert gilt, bis Samuel entscheidet (Fragen in Abschnitt 9: Startwerte zu Frage 5 und 6, neue Fragen 23–32).
+
+**Wichtigste Regel des Blocks:** Mindestmarge, Freigabe-Stand, Sperren nach Versand/Export und die Statusübergänge prüft die **Datenbank** (Trigger und SQL-Funktionen aus 0005). Die API prüft dasselbe vorher, um gute Fehlermeldungen zu liefern. So gilt jede Regel auch für MCP, Worker, Import und Wartung, und es gibt nur **eine** Umsetzung der Margenformel.
+
+### 12.1 Lesen, Rechte, Verwaltungsbereiche [R-01] [R-02] [A-01] [A-02] [A-07]
+
+**Kein `angebot.lesen`.** Es gibt kein eigenes Leserecht (geprüft in `schema.sql`, Abschnitt 20). Wie bei Projekten (11.9) gilt: **Angebote sieht, wer die Firma des Angebots sieht** (`firma_sichtbar`, R-02). Ein zweites Leserecht wäre eine zweite Regel für dieselbe Sache.
+
+| Bereich | Lesen | Schreiben |
+|---|---|---|
+| Angebote, Positionen, Duplizieren, Versand, Export, PDF-Import | sichtbare Firma | `angebot.bearbeiten` (PDF-Import und KI-Freigabe zusätzlich `preise.ek_sehen`, 12.8) |
+| Mindestmarge-Freigabe entscheiden | – | `angebot.marge_freigeben` (Startwert: GF) |
+| Produktgruppen (Name, Code) | angemeldet | `einstellungen.verwalten` |
+| Standardfaktoren `aufschlagsfaktor` | `preise.ek_sehen` | `einstellungen.verwalten` **und** `preise.ek_sehen` |
+| Projektfaktoren `projekt_faktor` (A-02 „im Projekt anpassbar“) | Projekt sichtbar; Faktor nur mit `preise.ek_sehen` | `projekt.bearbeiten` **und** `preise.ek_sehen` |
+| Artikelstamm | `angebot.bearbeiten`; `ek_listenpreis` nur mit `preise.ek_sehen` | `angebot.bearbeiten` (`ek_listenpreis` nur mit `preise.ek_sehen`) |
+| Lexware-Exportprofile | `angebot.bearbeiten` | `einstellungen.verwalten` (die Bezeichnung des Rechts nennt Exportprofile schon) |
+| Textvorlagen und Textbausteine | `angebot.bearbeiten` **oder** `mailing.versenden` **oder** `textvorlagen.verwalten` | **neu: `textvorlagen.verwalten`** (Startwert GF und Innendienst, Frage 30) |
+| Einstellungen `mindestmarge_pct`, `nachfass_tage`, `angebot_gueltig_tage`, `angebot_oeffnung_verfolgen` | angemeldet | `einstellungen.verwalten` |
+
+**Verwaltung in der Oberfläche** (wie Block P `/verwaltung/einstellungen`): „Produktgruppen und Faktoren“ und „Lexware-Exportprofile“ erscheinen mit `einstellungen.verwalten`. „Textvorlagen“ erscheint mit `textvorlagen.verwalten`. Die Projektfaktoren stehen im Projekt-Detail (Reiter „Faktoren“), sichtbar nur mit `preise.ek_sehen`.
+
+**Warum `textvorlagen.verwalten` neu ist:** Heute schreibt `POST /textvorlagen` mit `mailing.versenden`. Ab Block A steuern Vorlagen auch die automatischen Nachfass-Mails an alle Kunden (A-08). Das ist eine andere Verantwortung als ein Mailing zu versenden. 0005 vergibt das neue Recht an alle Rollenvorlagen und Personen, die heute `mailing.versenden` haben. Es geht also niemandem ein Recht verloren. `mailing.versenden` allein erlaubt danach nur noch das Lesen von Vorlagen.
+
+### 12.2 Angebotsnummer [A-01] [A-05] [Z-01] – Frage 5, Startwert
+
+**Entscheidung:** Neue Angebote bekommen **`A-JJJJ-NNN`** je Geschäftsjahr, z. B. `A-2627-001`, nach demselben Verfahren wie Projekt (11.1) und Bestellung (B-01). `nummernkreis.kreis` erlaubt `angebot` schon seit 0001.
+
+- Trigger `angebotsnummer_vergeben()`, BEFORE INSERT OR UPDATE OF nummer.
+- **Geschäftsjahr aus `NEW.datum`**, nicht aus `current_date`. Grund: Ein Angebot hat ein fachliches Datum. Wird ein altes Angebot nachgetragen (z. B. Import Phase 5), verbraucht es keine Nummer des laufenden Jahres. Der DEFAULT `current_date` von `datum` ist im BEFORE-Trigger schon gesetzt.
+- Das Format `A-JJJJ-NNN` ist dem System vorbehalten. Eine mitgegebene Nummer in diesem Format scheitert, ebenso jede Änderung von `nummer` (die CRM-Nummer ist unveränderlich).
+- `POST /angebote` nimmt keine Nummer an.
+- **`lexware_nummer` bleibt getrennt.** Sie ist die Nummer, die Lexware nach dem Import vergibt (z. B. `AG3459`, auch aus Liste 1, Phase 5). Sie wird von Hand eingetragen und ist auch nach Versand und Export änderbar. Der Teilindex `angebot_lexware_uk` verhindert Doppelte.
+- Ob der Import (Phase 5) aus `AG…`-Nummern überhaupt `angebot`-Zeilen anlegt, entscheidet Datenanalyse-Frage 5. Falls ja, bekommen sie per Trigger eine `A-…`-Nummer aus ihrem Datum und `lexware_nummer = 'AG…'`.
+
+### 12.3 Aufschlagsfaktor [A-02] – Frage 24, Startwert
+
+**Reihenfolge beim Ermitteln des Faktors einer Position** (in `app/angebot_dienst.py`, nur an dieser Stelle):
+
+1. **Faktor an der Position**, wenn jemand ihn ausdrücklich eingibt (`faktor_quelle = 'manuell'`).
+2. **`projekt_faktor(angebot.projekt_id, position.produktgruppe_id)`**, aber nur, wenn das Angebot ein Projekt hat **und** `angebot.vertriebsweg_id = projekt.vertriebsweg_id` gilt oder das Projekt keinen Vertriebsweg hat (`faktor_quelle = 'projekt'`).
+3. **`aufschlagsfaktor(position.produktgruppe_id, angebot.vertriebsweg_id)`** (`faktor_quelle = 'standard'`).
+4. **Kein Faktor.** Es gibt **keinen** stillen Rückfall auf 1,0. Die Position braucht dann einen VK, der direkt eingegeben wird (`faktor` und `faktor_quelle` bleiben NULL). Fehlt auch der VK, lehnt die API die Position ab (422 `preis_fehlt`, mit `pos_nr` und Grund `ohne_produktgruppe` bzw. `faktor_fehlt`). Der Editor zeigt an der Position „Kein Faktor hinterlegt“ und bei `einstellungen.verwalten` einen Link in die Verwaltung.
+
+- **Ohne Produktgruppe** greift nur Stufe 1 oder ein direkt eingegebener VK. Die Gruppe kommt aus dem Artikel (`artikel.produktgruppe_id`), wenn die Position einen hat, sonst aus der Eingabe.
+- **Warum Stufe 2 den Vertriebsweg vergleicht:** `projekt_faktor` hat keinen Vertriebsweg. In einem Projekt kann es ein Angebot an den Elektriker und ein direktes Angebot geben (P-04). Würde der Projektfaktor für beide gelten, wäre die Unterscheidung „direkt höher, über Elektriker niedriger“ aus A-02 aufgehoben. Der Projektfaktor gilt daher für den Vertriebsweg des Projekts. Dafür braucht es keine neue Spalte.
+- **`angebot.vertriebsweg_id` ist keine Doppelung von `projekt.vertriebsweg_id` (3.1):** Es ist der Vertriebsweg **dieses** Angebots (Empfänger: Endkunde oder Elektriker). `POST /angebote` übernimmt den Vertriebsweg des Projekts als Vorschlag. Er darf abweichen, z. B. für ein Vergleichsangebot. Ohne Projekt ist die Angabe Pflicht.
+- **Einheitliche Rechnung:** `vk_einzel = round(ek_einzel × faktor, 2)`. Das sichert ein neuer CHECK `angebot_position_faktor_ck`. Ein Faktor ohne EK ist nicht möglich. Wer den VK von Hand überschreibt (z. B. auf einen runden Preis), macht die Position zu „VK direkt“ (`faktor` NULL). Der tatsächliche Aufschlag `vk_einzel / ek_einzel` wird dann nur angezeigt, nicht gespeichert. So steht der Preis nur einmal da, und die Spalte `faktor` bedeutet immer „mit diesem Faktor gerechnet“.
+- **Neue Spalte `angebot_position.faktor_quelle`** (`standard`, `projekt`, `manuell`, NULL bei „VK direkt“). Sie ist kein abgeleiteter Wert, denn der Standard kann sich später ändern.
+- **Änderungen an Faktoren wirken nicht rückwirkend.** Ein versendetes Angebot darf sich nicht verändern. Für Angebote, die noch bearbeitbar sind (12.6), gibt es `POST /angebote/{id}/faktoren-anwenden`. Es rechnet alle Positionen mit `faktor_quelle IN ('standard', 'projekt')` nach der Reihenfolge oben neu. Manuelle Faktoren und direkte VK bleiben.
+- **Startfaktoren:** In der **Migration gibt es keine Produktgruppen und keine Faktoren.** Das ist Fachwissen von EcoCan (wie der CO₂-Faktor, 11.2). Die **Beispieldaten** (T-03, `seed_test`/Beispieldaten-Skript) legen als Beispiel an: `leuchten` „Leuchten“ (direkt 1,45 / Elektriker 1,30), `lichtsteuerung` „Lichtsteuerung“ (1,40 / 1,25), `zubehoer` „Zubehör“ (1,50 / 1,35). Sie sind als Beispiel gekennzeichnet (Frage 24).
+
+### 12.4 Marge und Mindestmarge [A-03] – Frage 6 und 25, Startwert
+
+**Definition** (eine Umsetzung: Sicht `v_angebot_kalkulation` und Funktion `angebot_marge_ok(id)` aus 0005):
+- Je Position: `vk_gesamt` (nach Positionsrabatt, schon generiert) und `ek_gesamt`.
+- **Pflichtteil** = alle Positionen mit `ist_optional = false`: `vk_netto = Σ vk_gesamt`, `ek_netto = Σ ek_gesamt`, `marge_eur = vk_netto − ek_netto`, `marge_pct = marge_eur / vk_netto × 100`. Bei `vk_netto = 0` ist `marge_pct` NULL (keine Division durch null).
+- **Optionale Positionen** zählen **nicht** in die Angebotssumme. Sie werden **einzeln** geprüft: Jede optionale Position mit `vk_gesamt > 0` muss selbst die Mindestmarge erreichen. Eine optionale Position mit `vk_gesamt = 0` und `ek_gesamt > 0` liegt immer darunter.
+  - **Warum einzeln:** Die Marge einer Summe ist der mit dem VK gewichtete Durchschnitt der Teilmargen. Erreichen der Pflichtteil und jede Option für sich die Mindestmarge, dann erreicht sie auch **jede** Kombination, die der Kunde später wählt. Eine Prüfung nur „mit allen“ und „ohne alle“ Optionen reicht nicht. Beispiel: Eine Option mit hoher Marge kann eine zweite mit Verlust verdecken.
+- **Unter Mindestmarge** (`unter_mindestmarge = true`) ist ein Angebot, wenn **eines** gilt:
+  1. `mindestmarge_pct` ist nicht gesetzt oder ungültig (**fail closed**: dann braucht jedes Angebot eine Freigabe);
+  2. eine Position (Pflicht oder optional) hat **keinen EK** (`ek_einzel IS NULL`). Eine fehlende Angabe darf die Prüfung nicht umgehen. EK 0 ist eine bewusste Angabe und zählt als 0;
+  3. es gibt keine Pflichtposition oder `vk_netto <= 0`;
+  4. `marge_pct < mindestmarge_pct`;
+  5. eine optionale Position liegt unter der Mindestmarge (siehe oben).
+- Die Sicht liefert die Gründe als Liste (`gruende`: `mindestmarge_fehlt`, `ek_fehlt`, `keine_positionen`, `marge_zu_niedrig`, `option_unter_mindestmarge`). Der Editor und die Freigabe zeigen sie an (Texte in `de.json`).
+- **Startwert `mindestmarge_pct` = 20** (Frage 6). `PATCH /einstellungen/mindestmarge_pct` mit `null` wird abgelehnt (422 `wert_pflicht`). Erlaubt ist 0 … 100.
+- **Kein Angebotsrabatt.** Es gibt nur den Positionsrabatt (`rabatt_pct`). Er steckt schon in `vk_gesamt`.
+
+### 12.5 Freigabe und Bindung an einen Stand [A-03] [T-06]
+
+**Ablauf:**
+1. Liegt das Angebot unter der Mindestmarge, sperren Versand und Export (409 `mindestmarge_freigabe_noetig`).
+2. `POST /angebote/{id}/freigabe-anfordern` legt eine `freigabe` an (ohne `preise.ek_sehen` immer, auch wenn die Marge reicht, 12.10): Typ `mindestmarge`, `erforderliches_recht = 'angebot.marge_freigeben'`, `bezug_tabelle = 'angebot'`. Dazu kommen `daten = {stand, marge_pct, vk_netto, ek_netto, mindestmarge_pct, gruende, anzahl_ohne_ek}`. `angebot.status` wird `freigabe_noetig`. Alle Personen mit dem Recht bekommen eine Benachrichtigung (`freigabe_offen`).
+3. Die Geschäftsführung gibt frei: `angebot.status = freigegeben`. Oder sie lehnt ab: `angebot.status = entwurf`, mit Kommentar an den Antragsteller.
+
+**Bindung an den Stand:** `stand` ist die Prüfsumme aus der SQL-Funktion **`angebot_pruefsumme(angebot_id)`** (0005).
+- Sie ist SHA-256 über alle Positionen in `pos_nr`-Reihenfolge, mit `artikel_id`, `produktgruppe_id`, `text`, `menge`, `einheit`, `ek_einzel`, `faktor`, `vk_einzel`, `rabatt_pct` und `ist_optional`. Dazu kommen `firma_id` und `vertriebsweg_id` des Angebots.
+- Jeder Wert geht mit `format('%L')` ein. So ist NULL vom leeren Text unterscheidbar.
+- **Gültig** ist eine Freigabe nur, wenn `status = 'freigegeben'` **und** `daten->>'stand' = angebot_pruefsumme(id)` gilt. Das prüft `angebot_marge_ok(id)`: Sie ist `true`, wenn das Angebot nicht unter der Mindestmarge liegt oder eine gültige Freigabe hat.
+- Die Funktion läuft in der Datenbank. Damit rechnen API, Export, Worker und MCP gleich.
+
+**Veraltete Freigabe:**
+- Jede Änderung an Positionen (INSERT, UPDATE, DELETE, also auch Faktor, Rabatt, Menge und Optional-Merker) und jede Änderung von `firma_id` oder `vertriebsweg_id` löst einen Trigger aus.
+  - Er setzt das Angebot aus `freigabe_noetig`/`freigegeben` zurück auf `entwurf`.
+  - Er setzt **offene** `mindestmarge`-Freigaben auf `zurueckgezogen`.
+- **Entschiedene Freigaben bleiben `freigegeben`.** Der CHECK an `freigabe` verlangt bei `freigegeben` die Entscheidung (`entschieden_von`), und die Entscheidung ist ein Nachweis (T-06). Sie passt nur nicht mehr zum Stand und ist damit wirkungslos.
+- Die Oberfläche zeigt „Freigabe vom … gilt nicht mehr (Angebot geändert)“, wenn eine freigegebene Freigabe einen anderen Stand hat.
+- Entscheidet die GF über eine offene Freigabe, deren Stand nicht mehr passt, antwortet die API mit 409 `freigabe_veraltet` und setzt sie auf `zurueckgezogen`. (Der Trigger hat das normalerweise schon getan.)
+- Höchstens **eine offene** `mindestmarge`-Freigabe je Angebot (Teilindex `freigabe_mindestmarge_offen_uk`).
+
+**Serverseitige Sperre:** Der Trigger `angebot_regeln_trg` (12.6) lehnt den Statuswechsel auf `versendet` und das erste Setzen von `exportiert_am` ab, wenn `angebot_marge_ok(id)` falsch ist. Damit kann kein Weg (MCP, Worker, direkter API-Aufruf) die Freigabe umgehen. Ein MCP-Token darf ohnehin nicht schreiben (403 `mcp_nur_ueber_entwurf`, T-08).
+
+**Selbstfreigabe:** Hat die Person, die das Angebot erstellt, selbst `angebot.marge_freigeben` (z. B. die GF), darf sie selbst freigeben. Die Freigabe bleibt trotzdem als Nachweis bestehen.
+
+### 12.6 Status, Sperren, Übergänge [A-01] [A-03] [A-08]
+
+| von \ nach | entwurf | freigabe_noetig | freigegeben | versendet | angenommen | abgelehnt | storniert |
+|---|---|---|---|---|---|---|---|
+| entwurf | – | Freigabe anfordern | (nur über Freigabe) | Versand, wenn Marge ok | – | – | ja |
+| freigabe_noetig | Ablehnung / Änderung | – | Freigabe der GF | – | – | – | ja |
+| freigegeben | Änderung | – | – | Versand | – | – | ja |
+| versendet | – | – | – | – | Annahme (Kunde oder von Hand mit Name) | von Hand | ja |
+| angenommen, abgelehnt, storniert | Endstatus | | | | | | |
+
+- `entwurf → freigegeben` ohne Freigabe kommt nicht vor. Liegt die Marge über der Mindestmarge, geht der Versand direkt aus `entwurf`.
+- **Positionen sind bearbeitbar**, solange `status IN ('entwurf', 'freigabe_noetig', 'freigegeben')` **und** `exportiert_am IS NULL` gilt. Sonst lehnt der Trigger `angebot_position_regeln_trg` jede Änderung ab.
+  - Nach dem **Export** ist das Angebot in Lexware. Eine Änderung im CRM würde die beiden Stände auseinanderlaufen lassen.
+  - Wer nach Export oder Versand ändern will, dupliziert das Angebot (12.7) und storniert das alte.
+- Nach Export oder Versand sind auch `firma_id` und `vertriebsweg_id` gesperrt. Nach dem Versand sind zusätzlich `einleitung` und `schlusstext` gesperrt (der Kunde hat sie gesehen).
+- Weiter änderbar bleiben:
+  - `lexware_nummer` und `zusatzfelder`;
+  - `ansprechpartner_id`, solange nicht versendet;
+  - `gueltig_bis`, solange `versendet` (Verlängern); nie vor `datum`.
+- `exportiert_am` wird nie zurückgesetzt.
+- **`angenommen`** verlangt `angenommen_am` und `angenommen_name` (CHECK). Das gilt auch bei einer Annahme von Hand, z. B. telefonisch: `PATCH status = angenommen` mit `angenommen_name`, nur aus `versendet` und nur bis `gueltig_bis`.
+- **`versendet`, `angenommen`, `abgelehnt`** verlangen `annahme_token` und `gueltig_bis` (CHECK). Die API setzt beides beim ersten Versand.
+- Verlässt ein Angebot `versendet`, setzt der Trigger `naechstes_nachfassen_am = NULL`. Der Nachfass stoppt also bei angenommen, abgelehnt und storniert (A-08).
+- **Löschen** (`DELETE /angebote/{id}`) nur im Status `entwurf`, ohne Export und ohne gesendete Mail. Sonst 409, und der Weg ist `storniert`.
+- **Gültigkeit (Frage 23):** `POST /angebote` setzt `gueltig_bis = datum + angebot_gueltig_tage` (Startwert **30**), wenn nichts angegeben ist. Ein Angebot ohne `gueltig_bis` lässt sich nicht versenden. Es gibt also kein „unbegrenzt gültig“ durch NULL.
+
+### 12.7 Duplizieren [A-05] – Frage 26, Startwert
+
+`POST /angebote/{id}/duplizieren` legt ein **neues Angebot mit neuer Nummer** an.
+- `version` bleibt 1. `vorlage_angebot_id` zeigt auf die Vorlage. Der Kopf zeigt „dupliziert aus A-…“.
+- Die Spalte `version` hat bis zur Antwort auf Frage 26 keine Funktion. Die API gibt sie nur aus.
+
+**Übernommen:**
+- `firma_id`, `ansprechpartner_id`, `projekt_id`, `vertriebsweg_id`, `einleitung`, `schlusstext`, `zusatzfelder`;
+- alle Positionen mit `artikel_id`, `produktgruppe_id`, `text`, `einheit`, `ek_einzel`, `faktor`, `faktor_quelle`, `vk_einzel`, `rabatt_pct` und `ist_optional`.
+
+**Nicht übernommen:**
+- `nummer` (neu), `lexware_nummer`, `status` (immer `entwurf`), `exportiert_am`, `annahme_token`, `angenommen_*`, `annahme_bemerkung`, `nachfass_stufe` (0), `naechstes_nachfassen_am`;
+- Freigaben, Mails, Dokumente;
+- `datum` (heute) und `gueltig_bis` (neu nach 12.6);
+- `ersteller_id` ist die Person, die dupliziert.
+
+**Eingaben:**
+- `firma_id` (optional): eine **andere** Firma ist erlaubt, z. B. eine weitere Gesellschaft eines großen Kunden. Die Firma muss sichtbar sein (R-02).
+  - Bei anderer Firma werden `ansprechpartner_id` und `projekt_id` geleert, sofern sie nicht mitgegeben werden.
+  - Ein mitgegebener Ansprechpartner muss eine Beschäftigung bei der Zielfirma sein (422 `ansprechpartner_falsche_firma`).
+- `vertriebsweg` (optional, Code).
+- `mengenfaktor` (Zahl > 0, Standard 1): wirkt auf **alle** Positionen.
+- `mengen` (optional, `{position_id: menge}`): je Position eine eigene Menge. Diese gewinnt gegen den Mengenfaktor. `0` lässt die Position weg. Die `pos_nr` werden danach lückenlos neu vergeben.
+- **Rundung (Startwert):** Bei der Einheit `Stk` wird kaufmännisch auf ganze Stück gerundet, mindestens 1. Bei anderen Einheiten auf 3 Nachkommastellen.
+- `preise`:
+  - `uebernehmen` (Standard): gleiche Preise wie die Vorlage, das ist der Sinn bei Standardprodukten großer Kunden.
+  - `neu_berechnen`: EK aus dem aktuellen `artikel.ek_listenpreis`, wo es einen Artikel gibt, und Faktoren nach 12.3. Das ist nur mit `preise.ek_sehen` erlaubt.
+
+Das Duplikat ist ein Entwurf. Die Mindestmarge wird beim Versand normal geprüft, denn die Freigabe der Vorlage gilt nicht (anderer Stand, andere Id).
+
+### 12.8 KI liest Lieferanten-PDF [A-06] – Frage 29, Startwert
+
+**Ablauf:**
+1. `POST /angebote/{id}/lieferanten-pdf` (multipart: `datei`, optional `lieferant_firma_id`).
+   - Voraussetzungen: Das Angebot ist bearbeitbar (12.6). Recht `angebot.bearbeiten` **und** `preise.ek_sehen`. Das PDF enthält Einkaufspreise, und wer die Positionen prüft, muss den EK sehen (R-02).
+   - Nur PDF: MIME-Typ, Anfang `%PDF` und höchstens 20 MB.
+2. Die Datei wird `dokument`: Kategorie `lieferanten_pdf`, `angebot_id`, `firma_id` = Lieferant, falls bekannt. Gleiches `sha256` am selben Angebot ergibt 409 `pdf_vorhanden` mit der offenen Freigabe.
+3. Der KI-Adapter liest das PDF aus und glättet die Texte (neue Methoden, 12.13). Ergebnis je Zeile: `artikelnummer`, `hersteller`, `bezeichnung` (roh), `menge`, `einheit`, `ek_einzel`, dazu der erkannte Lieferant (Name, UID).
+4. Die API ordnet zu:
+   - **Lieferant:** UID → `firma.uid`, sonst Name ähnlich (K-03-Logik). Er wird nur vorgeschlagen und nicht angelegt.
+   - **Artikel** (12.9).
+   - **Produktgruppe** aus dem Artikel.
+   - **Faktor** nach 12.3 und **VK** = EK × Faktor. Zeilen ohne Faktor bekommen den Hinweis `faktor_fehlt` und keinen VK.
+5. Eine `freigabe` entsteht: Typ `ki_angebot`, `erforderliches_recht = 'angebot.bearbeiten'`, Bezug `angebot`. `daten` enthält `dokument_id`, `lieferant` (Vorschlag), `adapter`, `hinweise` und `positionen[]`. Jede Position hat `text_original`, `text` (geglättet), `artikelnummer`, `hersteller`, `menge`, `einheit`, `ek_einzel`, `produktgruppe`, `faktor`, `faktor_quelle`, `vk_einzel`, `artikel_id` oder `artikel_kandidaten[]` sowie `artikel_aktion` (Vorschlag: `verknuepfen` / `neu` / `keiner`).
+   - Höchstens eine offene Freigabe je Dokument (Teilindex).
+6. **Ein Mensch gibt frei:** `POST /freigaben/{id}/entscheiden`. Optional mit `positionen` (korrigierte Liste: Text, Menge, Faktor, VK, Artikel-Aktion, Weglassen).
+   - Entscheiden darf, wer `angebot.bearbeiten` **und** `preise.ek_sehen` hat und die Firma des Angebots sieht. Das darf auch die Person sein, die hochgeladen hat: A-06 verlangt einen Menschen, keine zweite Person.
+   - Bei Freigabe werden die Positionen **hinten an das Angebot angehängt** (`pos_nr` fortlaufend), mit `faktor_quelle` wie vorgeschlagen bzw. `manuell`, wenn der Faktor geändert wurde.
+   - Artikel werden verknüpft oder angelegt (12.9).
+   - Danach gilt `ergebnis_tabelle = 'angebot'`, `ergebnis_id` = Angebot.
+   - Ist das Angebot inzwischen nicht mehr bearbeitbar, kommt 409 `angebot_gesperrt`, und die Freigabe bleibt offen.
+   - Die neuen Positionen setzen über den Trigger eine Mindestmarge-Freigabe zurück (12.5). So soll es sein.
+7. Bei Ablehnung bleibt das Dokument am Angebot. Es werden keine Positionen angelegt.
+
+**Wer sieht KI-Freigaben (offene Frage aus Phase 3, STATUS):** Für alle Freigaben mit `bezug_tabelle = 'angebot'` (Typ `mindestmarge` und `ki_angebot`) erweitert die API die Sichtbarkeit aus `routers/freigaben.py` (`_sichtbar`) um zwei Filter:
+- **Zeilenfilter R-02:** Nur wenn die Firma des Angebots sichtbar ist. Das gilt auch für die Liste und für `GET /freigaben/{id}` (sonst 404).
+- **Feldfilter R-02:** Ohne `preise.ek_sehen` entfernt die API aus `daten` die Felder `ek_*`, `faktor*`, `marge_*`, `mindestmarge_pct`, `gruende`, `anzahl_ohne_ek` und `artikel_kandidaten[].ek_listenpreis`. Eine Regel für alle Stellen: Ohne `preise.ek_sehen` gibt es **nirgends** Margengründe (Kalkulation, Freigabe, Fehlerdetails), siehe 12.10.
+- Damit sieht jede Person mit `angebot.bearbeiten` und sichtbarer Firma die KI-Freigaben. Entscheiden darf sie nur mit `preise.ek_sehen`.
+- Mindestmarge-Freigaben sehen die Personen mit `angebot.marge_freigeben` und der Antragsteller, beide mit den zwei Filtern.
+
+**Datenschutz:** Ein Lieferanten-PDF enthält Einkaufspreise und oft Namen und Kontaktdaten von Ansprechpartnern des Lieferanten.
+- Neue Umgebungsvariable **`KI_DOKUMENTE_EXTERN`** (Standard `false`).
+- Ist ein externer KI-Dienst eingestellt (`KI_ADAPTER=anthropic`) und `KI_DOKUMENTE_EXTERN` nicht `true`, antworten `pdf_auslesen` und `texte_glaetten` mit 503 `adapter_nicht_konfiguriert` und dem Hinweis „Lieferanten-PDFs werden nur an einen externen KI-Dienst geschickt, wenn KI_DOKUMENTE_EXTERN=true gesetzt ist (Datenschutz).“
+- `test` und `ollama` (lokal) sind nicht betroffen.
+- Der Hinweis steht in `ABNAHME.md` und im Handbuch.
+- Diese Frage gehört zur offenen KI-Dienst-Frage (STATUS Nr. 8, Frage 29).
+- Das Protokoll der Adapter-Aufrufe enthält keine Inhalte (Abschnitt 2).
+
+### 12.9 Artikelstamm ohne Doppeleinträge [A-04] [A-06]
+
+**Lücken in 0001:** `UNIQUE (lieferant_firma_id, artikelnummer)` greift nicht, wenn eine der beiden Spalten NULL ist. Außerdem unterscheidet sie Groß- und Kleinschreibung.
+
+**0005:**
+- Neuer CHECK `artikel_nummer_ck`: `artikelnummer` ist NULL oder ohne führende/folgende Leerzeichen und nicht leer. Die API normalisiert vorher: Leerzeichen am Rand entfernen, leere Eingabe wird NULL.
+- Die alte Bedingung `UNIQUE (lieferant_firma_id, artikelnummer)` entfällt. Neu sind drei eindeutige Teilindizes:
+  - `artikel_nummer_uk`: `(lieferant_firma_id, upper(artikelnummer))` mit Lieferant und Nummer;
+  - `artikel_nummer_ohne_lieferant_uk`: `(upper(artikelnummer))` ohne Lieferant;
+  - `artikel_ohne_nummer_uk`: `(coalesce(lieferant_firma_id, 0), lower(btrim(bezeichnung)))` ohne Nummer.
+- **Nicht** `UNIQUE NULLS NOT DISTINCT`. Das würde nur einen Artikel ohne Nummer je Lieferant zulassen.
+
+**Abgleich (Freigabe A-06 und `POST /artikel`):**
+1. Lieferant und Nummer gleich (ohne Groß-/Kleinschreibung): **derselbe Artikel**. Er wird verknüpft. `ek_listenpreis` wird nur aktualisiert, wenn `artikel_preis_aktualisieren = true` mitkommt.
+2. Keine Nummer: Ähnliche Artikel desselben Lieferanten (Trigramm auf `lower(bezeichnung)`, Ähnlichkeit ≥ 0,6) sind **Kandidaten**. Ein neuer Artikel entsteht nur mit `artikel_aktion = 'neu'` und bei Kandidaten mit `aehnliche_bestaetigt = true` (409 `aehnliche_artikel`, wie K-03). Exakt gleiche Bezeichnungen sperrt der Teilindex hart (409 `artikel_doppelt`).
+3. `artikel_aktion = 'keiner'`: Die Position bleibt ohne Artikel. Sie wird über A-04 trotzdem per Text gefunden.
+
+### 12.10 Ähnliche frühere Positionen und EK-Schutz [A-04] [R-02] – zu Frage 6 der Aufgabe
+
+`GET /angebotspositionen/aehnliche?text=&artikel_id=&ohne_angebot_id=&limit=`:
+
+**Treffer:**
+- zuerst gleiche `artikel_id`;
+- dann Trigramm `similarity(lower(text), lower(:text)) ≥ 0,3`;
+- je Gruppe nach Ähnlichkeit und `datum` absteigend; höchstens `limit` (Standard 10, max. 50).
+
+**Zeilenfilter R-02:** Nur Positionen aus Angeboten, deren Firma sichtbar ist. Stornierte Angebote zählen nicht. **Kundenpreise fremder Firmen werden also nicht gezeigt**, auch nicht ohne Namen. Ohne `firma.lesen_alle` wären das sonst genau die Daten, die R-02 verbirgt.
+
+**Felder:**
+- Für alle: Angebot (`id`, `nummer`, `datum`, `status`), Firma (`id`, `name`), `text`, `menge`, `einheit`, `vk_einzel`, `rabatt_pct`, `vk_einzel_netto` (= `vk_einzel × (1 − rabatt/100)`).
+- Nur mit `preise.ek_sehen`: `ek_einzel`, `faktor`, `marge_pct`.
+
+**R-02 im Angebot-Editor ohne `preise.ek_sehen`:**
+- Die API entfernt an jeder Stelle:
+  - `ek_einzel`, `ek_gesamt`, `faktor`, `faktor_quelle` an Positionen;
+  - `ek_netto`, `marge_eur`, `marge_pct`, `unter_mindestmarge` und `gruende` aus der Kalkulation;
+  - `ek_listenpreis` am Artikel;
+  - Standard- und Projektfaktoren;
+  - die Felder in Freigaben (12.8);
+  - EK-Spalten im Export (12.11).
+- **Grund für das Verbergen des Faktors:** `vk_einzel / faktor = ek_einzel`. Den Faktor zu zeigen, hieße den EK zu zeigen.
+- **Eingaben ohne `preise.ek_sehen`:**
+  - `ek_einzel` und `faktor` sind verboten (403 `ek_recht_noetig`).
+  - Erlaubt sind Text, Menge, Einheit, Rabatt, Optional, Artikel und ein **direkter VK**.
+  - Wählt die Person einen Artikel, rechnet der Server EK und VK nach 12.3, ohne sie ihr zu zeigen. Sichtbar ist nur der VK.
+  - Bei `PUT /angebote/{id}/positionen` behalten Positionen mit bekannter `id` ihren verborgenen EK und Faktor. Der Server übernimmt sie, statt sie mit NULL zu überschreiben. Ändert die Person den VK einer gerechneten Position, wird sie „VK direkt“ (`faktor` NULL), und der EK bleibt.
+- **Kein Marge-Anzeiger** für diese Personen, auch kein „unter Mindestmarge ja/nein“ im Editor. Ein solcher Anzeiger wäre ein Orakel: VK ändern, Anzeige beobachten, EK eingrenzen.
+  - Sie erfahren es erst beim **Versand oder Export** (409 `mindestmarge_freigabe_noetig`, **ohne** `details.gruende`) und fordern dann die Freigabe an.
+  - **`freigabe-anfordern` ist für sie kein Prüfweg:** Ohne `preise.ek_sehen` legt der Endpunkt die Freigabe **immer** an und antwortet nie 409 `keine_freigabe_noetig`. Liegt die Marge in Wahrheit über der Grenze, sieht die GF das an den Gründen (leer) und gibt frei. Sonst wäre „anfordern, Antwort ansehen, VK ändern, wieder anfordern“ ein kostenloses Orakel.
+  - Der Versuch ist nicht beliebig wiederholbar, ohne etwas auszulösen: Ein Versand über der Grenze geht an den Kunden. Ein Export sperrt die Positionen (12.6).
+  - **Restrisiko** (bewusst, nicht wegzubekommen): Dass eine Freigabe nötig ist, muss die Person erfahren, sonst kann sie A-03 nicht befolgen. Aus diesem einen Ja/Nein je fertigem Angebot lässt sich der EK nicht zurückrechnen.
+
+### 12.11 Lexware-Export [A-01] – Frage 31, Startwert
+
+**`POST /angebote/{id}/export`** mit `{profil_id?, erneut?}` liefert die Datei als Download. Ohne `profil_id` gilt das Standardprofil. Es ist ein POST und kein GET, weil der Export etwas verändert: `exportiert_am`, Sperre und Eintrag in `lexware_export`.
+
+**Ablauf:**
+- Die Marge wird geprüft (12.5). Bei Fehler kommt 409 `mindestmarge_freigabe_noetig`.
+- Der Status muss `entwurf`, `freigegeben`, `versendet` oder `angenommen` sein. Bei `freigabe_noetig`, `abgelehnt` oder `storniert` kommt 409 `angebot_status`.
+- **Beim ersten Export** setzt die API `exportiert_am = now()`. Danach sind die Positionen gesperrt (12.6). Der Status ändert sich nicht, denn Export ist kein Versand.
+- **Erneuter Export** nur mit `erneut = true`. Sonst kommt 409 `bereits_exportiert` mit Zeitpunkt und Person. Ein zweiter Import in Lexware würde dort eine Dublette anlegen. Der Inhalt ist gleich, weil die Positionen gesperrt sind.
+- Jeder Export schreibt eine Zeile in `lexware_export`.
+
+**Profil** (`lexware_exportprofil.spalten`, geordnete Liste `{ueberschrift, quelle, format?}`):
+- **Erlaubte Quellen** (Liste in `GET /lexware-exportprofile/quellen`):
+  - `position.pos_nr`, `position.text`, `position.menge`, `position.einheit`, `position.vk_einzel`, `position.rabatt_pct`, `position.vk_gesamt`, `position.ist_optional`;
+  - `artikel.artikelnummer`, `artikel.hersteller`, `produktgruppe.name`;
+  - `angebot.nummer`, `angebot.lexware_nummer`, `angebot.datum`, `angebot.gueltig_bis`;
+  - `firma.name`, `firma.uid`;
+  - **EK-Quellen** `position.ek_einzel`, `position.ek_gesamt`, `position.faktor`.
+- Ein Profil mit EK-Quelle kann nur exportieren, wer `preise.ek_sehen` hat (sonst 403 `ek_recht_noetig`).
+- Unbekannte Quelle beim Speichern: 422 `quelle_unbekannt`.
+- **Formate:** `text` (Standard), `zahl:N` (N Nachkommastellen, Dezimaltrenner aus dem Profil, kein Tausendertrennzeichen), `datum` (`TT.MM.JJJJ`), `ja_nein` (`ja`/`nein`).
+- **Beispielprofil „Lexware Standard (Annahme)“** (0005, `ist_standard`, nur wenn noch kein Standard existiert):
+  - CSV, `;`, Dezimalkomma, `windows-1252`, mit Kopfzeile;
+  - Spalten: Pos (`position.pos_nr`), Artikelnummer, Bezeichnung (`position.text`), Menge (`zahl:3`), Einheit, Einzelpreis netto (`zahl:2`), Rabatt % (`zahl:2`), Gesamtpreis netto (`zahl:2`), Optional (`ja_nein`).
+  - Das Profil beruht auf einer **Annahme**. Die Lexware-Version ist offen (Frage 31). Ein anderes Format ist nur ein neues Profil, ohne Schemaänderung.
+
+**Sicherheit und Zeichensatz:**
+- **Formelinjektion:** In Zellen mit Format `text` bekommt ein Wert, der mit `=`, `+`, `-`, `@`, Tabulator oder Wagenrücklauf beginnt, ein vorangestelltes `'`.
+  - Zahlen- und Datumszellen werden **nicht** verändert. Sie kommen aus numerischen Spalten und können keine Formel sein.
+  - In XLSX werden Textzellen als Text geschrieben (`data_type = 's'`), ebenfalls mit Schutz.
+- **CSV:** Felder werden gequotet, wenn sie Trennzeichen, `"` oder einen Zeilenumbruch enthalten. Zeilenumbrüche im Text werden zu einem Leerzeichen, weil Lexware-Importe mehrzeilige Felder oft nicht verarbeiten (Startwert).
+- **Zeichensatz:** Kann ein Zeichen nicht in `zeichensatz` dargestellt werden (z. B. „≥“ oder ein Emoji in `windows-1252`), kommt **422 `zeichen_nicht_darstellbar`** mit `details: [{pos_nr, zeichen}]`. Es gibt keine stille Ersetzung, denn Daten sollen nicht unbemerkt verändert werden. Die Person korrigiert den Text, solange das Angebot noch nicht exportiert ist. Die erste Prüfung läuft vor dem Setzen von `exportiert_am`.
+- Dateiname: `<nummer>_<profilname-slug>.<csv|xlsx>`.
+
+### 12.12 Versand, Textvorlagen, Öffnung, Annahme, Nachfass [A-07] [A-08] – Fragen 25, 27, 28, 30, 32, Startwert
+
+**Kein PDF aus dem CRM (Frage 27, Startwert):** Lexware bleibt das System für die Belege (A-01). Das CRM erzeugt **kein** eigenes Angebots-PDF.
+- Die Versandmail enthält den Text aus der Vorlage und den **Link zur Annahmeseite**.
+- Optional hängen Dokumente des Angebots an. Neue Dokumentkategorie `angebot_pdf` „Angebot (PDF aus Lexware)“. Die Person lädt das von Lexware erzeugte PDF dort hoch.
+- Die Annahmeseite zeigt die Positionen aus dem CRM. Sie stimmen mit Lexware überein, weil die Positionen nach dem Export gesperrt sind.
+- Im Testmodus genügt der Link (`MAIL_ADAPTER=test`).
+
+**Textvorlagen (A-07):**
+- `textvorlage.art`:
+  - `email`: Versandmail, auch für Mailings (K-19);
+  - `nachfass`: automatische Nachfass-Mail;
+  - `textbaustein`: Einleitung oder Schlusstext.
+- Neue Spalte **`ist_standard`**, höchstens eine je `art` und `sprache` (Teilindex). Die Standardvorlage wird beim Versand vorgeschlagen. Der Nachfass-Job nimmt immer sie.
+- 0005 legt je eine Startvorlage an: `email` „Angebot“ und `nachfass` „Nachfass“. Ihr Text ist neutral und von der GF anpassbar.
+- **Platzhalter je Verwendung.** `platzhalter_pruefen` aus `mailing_dienst.py` wird wiederverwendet und bekommt den Parameter `verwendung`:
+
+| Verwendung | Erlaubt |
+|---|---|
+| `mailing` | wie bisher (`briefanrede`, `person.*`, `firma.name`, `firma.ort`, `abmelde_link`) |
+| `angebot` (Versand, Nachfass, Textbaustein) | `briefanrede`, `person.*`, `firma.name`, `firma.ort`, `angebot.nummer`, `angebot.lexware_nummer`, `angebot.datum`, `angebot.gueltig_bis`, `angebot.summe_netto`, `angebot.annahme_link`, `projekt.name`, `verkaeufer.name`, `verkaeufer.email` |
+
+- Beim Speichern einer Vorlage gilt:
+  - `email`: Vereinigung beider Mengen;
+  - `nachfass` und `textbaustein`: nur `angebot`.
+- Beim **Verwenden** wird streng geprüft: Ein Mailing mit `{{angebot.nummer}}` ergibt 422 `platzhalter_unbekannt`. So bleibt ein Platzhalter nie leer.
+- `GET /textvorlagen/platzhalter?verwendung=` liefert die Liste mit Beispielen.
+- `einleitung` und `schlusstext` des Angebots dürfen Platzhalter der Verwendung `angebot` enthalten. Sie werden erst beim Versand und auf der Annahmeseite ersetzt, also immer mit aktuellen Werten.
+- Ein Textbaustein wird als Text in `einleitung`/`schlusstext` **eingefügt**. Das ist eine bearbeitbare Fassung je Angebot und keine Verknüpfung.
+- Fehlt `{{angebot.annahme_link}}` in der Mail, hängt der Server den Link an, wie beim Abmelde-Link (K-19).
+- Angebots- und Nachfass-Mails sind keine Werbung. Daher gibt es **keine** Prüfung von `werbung_erlaubt` und keinen Abmelde-Link. Ist die Person anonymisiert, wird nicht versendet (422 bzw. Abbruch des Nachfass).
+- **Allgemeine Mail aus Vorlage:** `POST /emails` mit `beschaeftigung_id`, Vorlage oder Text und optional `angebot_id`. Recht `firma.bearbeiten`. Es entstehen eine `email_nachricht` und ein Verlaufseintrag. Das deckt den Eintrag „`POST /emails` (aus Vorlage senden)“ aus Abschnitt 5 ab.
+
+**Versand** (`POST /angebote/{id}/versenden`):
+- Voraussetzungen:
+  - Marge ok (12.5);
+  - mindestens eine Pflichtposition;
+  - Empfänger = Beschäftigung (`ansprechpartner_id` oder Eingabe `an_beschaeftigung_id`) mit E-Mail (422 `empfaenger_fehlt`);
+  - `gueltig_bis` ≥ heute.
+- Ablauf in **einer** Transaktion:
+  - `annahme_token = gen_random_uuid()`, wenn leer;
+  - `status = versendet`;
+  - `nachfass_stufe = 0` und `naechstes_nachfassen_am = heute + nachfass_tage[0]`;
+  - eine `email_nachricht` (`herkunft crm`, `richtung ausgehend`, `angebot_id`, `textvorlage_id`, `tracking_token`);
+  - ein Verlaufseintrag (Art `email`, Firma und Projekt);
+  - danach der Versand über den Mail-Adapter.
+- Schlägt der Versand fehl, wird alles zurückgerollt (503).
+- `Reply-To` ist die E-Mail des Erstellers.
+- **Erneut versenden** (z. B. an eine zweite Person) nur mit `erneut = true` aus `versendet`. Token und Nachfass-Plan bleiben gleich.
+- Das Versanddatum steht nicht doppelt am Angebot. Es ist `min(email_nachricht.gesendet_am)` der Mails mit `angebot_id` und `richtung = 'ausgehend'`.
+
+**Mail-Adapter:** `Nachricht` bekommt `html: str | None` und `anhaenge: list[(dateiname, mime, bytes)]`. Gebaut wird `multipart/alternative` (Text und HTML) bzw. `multipart/mixed`. Die Öffnungsverfolgung braucht den HTML-Teil, denn eine reine Textmail kann kein Pixel laden.
+
+**Öffnung verfolgen (Frage 28, Startwert: an):**
+- Einstellung `angebot_oeffnung_verfolgen` (Startwert `true`). Ist sie an, enthält der HTML-Teil von Versand- und Nachfass-Mails `<img src="{oeffentliche_url}/api/v1/t/{tracking_token}.gif" width="1" height="1" alt="">`.
+- `GET /t/{token}.gif` ohne Login:
+  - Die Antwort ist immer dasselbe 1×1-GIF mit `Cache-Control: no-store`, auch bei unbekanntem Token. So verrät die Antwort nicht, ob ein Token existiert.
+  - Bei bekanntem Token: `oeffnungen + 1`, `erste_oeffnung_am` beim ersten Mal.
+  - Beim ersten Öffnen bekommt der Ersteller eine Benachrichtigung `angebot_geoeffnet` (Schlüssel `angebot_geoeffnet:{email_id}`).
+- **Datenschutz:**
+  - Gespeichert werden nur Zeitpunkt und Zähler, **keine** IP-Adresse und kein User-Agent. Auch das Log der API schreibt den Token-Pfad ohne IP (Middleware-Ausnahme).
+  - Im Protokoll sind die Spalten ausgeblendet (10.1).
+  - Die Anzeige im Editor heißt „geöffnet (ungefähr)“, weil Mailprogramme Bilder vorladen oder blockieren.
+  - Ob die Verfolgung rechtlich ohne Einwilligung zulässig ist und in die Datenschutzerklärung muss, ist Frage 28. Mit `false` gibt es kein Pixel, und der Rest von A-08 bleibt.
+
+**Digitale Annahme (A-08):**
+- **`GET /annahme/{token}`** (ohne Login, JSON für die öffentliche Seite `/annahme/:token` der Oberfläche). Die Antwort enthält nur:
+  - Firma (Name), Angebot (`nummer`, `lexware_nummer`, `datum`, `gueltig_bis`);
+  - `einleitung` und `schlusstext` (mit ersetzten Platzhaltern);
+  - Positionen (`pos_nr`, `text`, `menge`, `einheit`, `vk_einzel`, `rabatt_pct`, `vk_gesamt`, `ist_optional`);
+  - `summe_netto` (Pflichtteil);
+  - den Hinweis „Alle Preise netto zuzüglich USt.“;
+  - Ansprechpartner bei EcoCan (Name, E-Mail des Erstellers);
+  - `status` (`offen` / `angenommen` / `abgelaufen` / `nicht_mehr_gueltig`) und bei Annahme `angenommen_am` und `angenommen_name`.
+- **Nie** in der Antwort: EK, Faktor, Marge, Artikel-Ids, interne Notizen, Projektdaten.
+- Unbekannter Token: 404 `nicht_gefunden`. Der Token ist eine UUID mit 122 Zufallsbits.
+- **`POST /annahme/{token}`** mit `{name (Pflicht), bestaetigt: true, bemerkung?}`:
+  - **Nur einmal, nur aus `versendet`, nur bis einschließlich `gueltig_bis`** (Datum in Europe/Vienna).
+  - Umgesetzt als bedingtes `UPDATE … WHERE annahme_token = :t AND status = 'versendet' AND gueltig_bis >= heute RETURNING id`. Der Trigger prüft das zusätzlich, und der CHECK verlangt Zeitpunkt und Name.
+  - Fehler: 409 `bereits_angenommen`, 409 `nicht_annehmbar` (abgelehnt, storniert), 409 `abgelaufen`.
+  - Ein zweiter POST ändert nichts.
+- **Optionale Positionen:** Der Kunde nimmt das Angebot **als Ganzes** an. Optionale Positionen sind gekennzeichnet. Wünsche dazu schreibt er in `bemerkung`, das wird die neue Spalte **`angebot.annahme_bemerkung`** (Frage 25). Die Margenregel aus 12.4 deckt jede spätere Auswahl ab.
+- **Was die Annahme auslöst (Frage 32, Startwert):**
+  - `status = angenommen`, `angenommen_am`, `angenommen_name`, `annahme_bemerkung`;
+  - der Nachfass stoppt (Trigger);
+  - ein Verlaufseintrag an Firma und Projekt (Art `notiz`, **neue `quelle = 'kunde'`**, Betreff „Angebot A-… digital angenommen“);
+  - eine Benachrichtigung `angebot_angenommen` an den Ersteller und an den Verantwortlichen des Projekts (Schlüssel `angebot_angenommen:{angebot_id}:{benutzer_id}`).
+  - **Die Projektphase ändert sich nicht automatisch.** P-03 und P-08 verlangen beim Wechsel auf „Auftrag“ eine Wiedervorlage und einen Verantwortlichen. Das entscheidet ein Mensch. Die Benachrichtigung bietet „Projekt auf Auftrag setzen“ an.
+- **Protokoll:** Die Annahme ändert `angebot` mit dem **neuen Kanal `kunde`** (10.2). Das ist nötig, weil der CHECK aus 0002 unbekannte Kanäle ablehnt. Das Öffnungspixel erzeugt keinen Eintrag, weil die Spalten ausgeblendet sind. Der Kanal wird trotzdem auf `kunde` gesetzt.
+- **Ablehnen über die Seite** gibt es nicht (A-08 verlangt nur die Annahme). „Abgelehnt“ setzt der Verkäufer von Hand.
+
+**Automatischer Nachfass (Worker-Job `nachfass`, täglich 08:00):**
+- Einstellung `nachfass_tage` wird eine **Liste** von Tagen nach dem Versand (Startwert **`[7, 14]`**, also zwei Stufen; Frage 6). Typ `liste_ganzzahl`: 1 … 365, nicht leer, ohne Doppelte, aufsteigend gespeichert. Ein vorhandener Einzelwert `n` wird zu `[n]`.
+- Fällig sind Angebote mit `status = 'versendet'` und `naechstes_nachfassen_am <= heute`. Für jedes:
+  - Liegt `gueltig_bis` vor heute: kein Nachfass, `naechstes_nachfassen_am = NULL`, Benachrichtigung `angebot_abgelaufen` an den Ersteller (Schlüssel `angebot_abgelaufen:{id}`).
+  - Sonst eine Mail mit der Standardvorlage `nachfass` an den Ansprechpartner des Angebots und einem neuen Tracking-Token.
+    - Die `internet_message_id` ist **deterministisch**: `<angebot-{id}-nachfass-{stufe}@{domain}>`. Läuft der Job doppelt, verhindert die UNIQUE-Spalte eine zweite Mail derselben Stufe. Die Zeile wird vor dem Versand in derselben Transaktion angelegt (`FOR UPDATE SKIP LOCKED` auf das Angebot).
+    - Danach `nachfass_stufe + 1` und `naechstes_nachfassen_am = versanddatum + nachfass_tage[stufe]` bzw. NULL nach der letzten Stufe.
+    - Nach der letzten Stufe bekommt der Ersteller eine Benachrichtigung `angebot_nachfass_ende` („keine Reaktion, bitte anrufen“).
+- Ohne Ansprechpartner mit E-Mail oder bei anonymisierter Person: kein Versand. Der Ersteller bekommt einmal `angebot_nachfass_fehler`, und `naechstes_nachfassen_am = NULL`.
+- **Stopp:**
+  - automatisch bei angenommen, abgelehnt und storniert (Trigger);
+  - von Hand mit `POST /angebote/{id}/nachfass-stoppen` (`naechstes_nachfassen_am = NULL`, ein Verlaufseintrag hält es fest);
+  - `POST /angebote/{id}/nachfass-fortsetzen` plant die nächste offene Stufe ab heute.
+  - NULL bedeutet hier ausdrücklich „kein weiterer Nachfass“. Das ist ein gesetzter Zustand je Angebot und keine fehlende Prüfung.
+
+### 12.13 KI-Adapter: neue Methoden [A-06]
+
+In `app/integrationen/ki/__init__.py` (Protokoll `KiAdapter`, `_NichtKonfiguriert`, `TestAdapter`):
+
+```python
+@dataclass
+class PdfZeile:
+    bezeichnung: str
+    menge: Decimal
+    einheit: str = "Stk"
+    ek_einzel: Decimal | None = None     # Einkaufspreis netto je Einheit (nach Lieferantenrabatt)
+    artikelnummer: str | None = None
+    hersteller: str | None = None
+
+@dataclass
+class PdfAuswertung:
+    zeilen: list[PdfZeile]
+    lieferant_name: str | None = None
+    lieferant_uid: str | None = None
+    hinweise: list[str] = field(default_factory=list)   # z. B. "Seite 3 nicht lesbar"
+
+def pdf_auslesen(self, pdf: bytes, kontext: KiKontext) -> PdfAuswertung: ...
+def texte_glaetten(self, texte: list[str], kontext: KiKontext) -> list[str]: ...   # gleiche Länge und Reihenfolge
+```
+
+- **Test-Adapter:**
+  - liest die Textebene mit `pypdf` (reines Python, keine Systempakete);
+  - erkennt Zeilen der Form `ArtNr  Bezeichnung  Menge Einheit  Preis` per Regel;
+  - glättet deterministisch: Mehrfach-Leerzeichen entfernen, Großschrift in normale Schreibung, Abkürzungen aus einer festen Liste ausschreiben (z. B. `LED-PL.` → `LED-Panel`).
+- Beispiel-PDF eines fiktiven Lieferanten: `backend/app/integrationen/beispieldaten/lieferantenangebot_beispiel.pdf`, erzeugt per Skript. Keine echten Daten.
+- `ollama` und `anthropic`: 503 bis Phase 6. Für `anthropic` gilt zusätzlich `KI_DOKUMENTE_EXTERN` (12.8).
+- `texte_glaetten` darf **keine** Zahlen, Maße oder Artikelnummern ändern. Die API prüft das: Alle Ziffernfolgen des Originals müssen im geglätteten Text vorkommen. Sonst bleibt der Originaltext, mit Hinweis `glaettung_verworfen`.
+
+### 12.14 Vorgabe für Migration 0005 (SQL-Skizze)
+
+Alles in einer Transaktion, Kontext `app.kanal = 'job'`, ohne `app.benutzer_id` (wie 11.2, damit Startwerte als „noch nicht bestätigt“ erscheinen). Vorher prüfen: Namen der unbenannten CHECKs in `pg_constraint` (`verlaufseintrag_quelle_check`, `artikel_lieferant_firma_id_artikelnummer_key`).
+
+```sql
+-- 0005_block_a  [A-01] [A-02] [A-03] [A-04] [A-05] [A-06] [A-07] [A-08] [R-02] [T-06]
+
+-- 0. Vorprüfungen (Abbruch mit Meldung statt stiller Änderung)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM angebot WHERE nummer ~ '^A-[0-9]{4}-[0-9]{3,}$') THEN
+    RAISE EXCEPTION 'Migration 0005: Angebote mit Nummer im reservierten Format A-JJJJ-NNN vorhanden; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM artikel WHERE artikelnummer IS NOT NULL AND artikelnummer <> btrim(artikelnummer)) THEN
+    RAISE EXCEPTION 'Migration 0005: Artikelnummern mit Leerzeichen am Rand; bitte bereinigen.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM artikel WHERE artikelnummer IS NOT NULL
+             GROUP BY lieferant_firma_id, upper(artikelnummer) HAVING count(*) > 1)
+     OR EXISTS (SELECT 1 FROM artikel WHERE artikelnummer IS NULL
+             GROUP BY coalesce(lieferant_firma_id, 0), lower(btrim(bezeichnung)) HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'Migration 0005: doppelte Artikel vorhanden; bitte zuerst zusammenführen (keine automatische Zusammenlegung).';
+  END IF;
+  IF EXISTS (SELECT 1 FROM angebot WHERE status IN ('versendet', 'angenommen', 'abgelehnt')
+             AND (annahme_token IS NULL OR gueltig_bis IS NULL))
+     OR EXISTS (SELECT 1 FROM angebot WHERE (status = 'angenommen') <> (angenommen_am IS NOT NULL))
+     OR EXISTS (SELECT 1 FROM angebot WHERE (angenommen_am IS NULL) <> (angenommen_name IS NULL))
+     OR EXISTS (SELECT 1 FROM angebot WHERE gueltig_bis < datum)
+     OR EXISTS (SELECT 1 FROM angebot WHERE naechstes_nachfassen_am IS NOT NULL AND status <> 'versendet') THEN
+    RAISE EXCEPTION 'Migration 0005: Angebote verletzen die neuen Statusregeln; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM angebot_position
+             WHERE faktor IS NOT NULL AND (ek_einzel IS NULL OR vk_einzel <> round(ek_einzel * faktor, 2))) THEN
+    RAISE EXCEPTION 'Migration 0005: Positionen mit Faktor, deren VK nicht EK × Faktor ist (oder ohne EK); bitte von Hand klären, keine stille Neuberechnung.';
+  END IF;
+END $$;
+
+-- 1. Angebotsnummer A-JJJJ-NNN [A-01] [A-05] (12.2)
+CREATE FUNCTION angebotsnummer_vergeben() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_gj smallint;
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.nummer IS NULL THEN
+    v_gj := geschaeftsjahr(coalesce(NEW.datum, current_date));
+    NEW.nummer := 'A-' || geschaeftsjahr_kurz(v_gj) || '-'
+                  || lpad(naechste_nummer('angebot', v_gj)::text, 3, '0');
+  ELSIF TG_OP = 'INSERT' AND NEW.nummer ~ '^A-[0-9]{4}-[0-9]{3,}$' THEN
+    RAISE EXCEPTION 'Angebotsnummer % hat das Format der CRM-Nummern; diese vergibt nur das System [A-01]', NEW.nummer
+      USING ERRCODE = 'check_violation';
+  ELSIF TG_OP = 'UPDATE' AND NEW.nummer IS DISTINCT FROM OLD.nummer THEN
+    RAISE EXCEPTION 'Die Angebotsnummer % ist unveränderlich [A-01]', OLD.nummer
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER angebot_nummer_trg BEFORE INSERT OR UPDATE OF nummer ON angebot
+  FOR EACH ROW EXECUTE FUNCTION angebotsnummer_vergeben();
+COMMENT ON COLUMN angebot.nummer IS
+  'CRM-Angebotsnummer A-JJJJ-NNN je Geschäftsjahr aus datum (Trigger, unveränderlich); Lexware-Nummer getrennt in lexware_nummer. [A-01]';
+
+-- 2. Neue Spalten [A-02] [A-07] [A-08]
+ALTER TABLE angebot ADD COLUMN annahme_bemerkung text;
+COMMENT ON COLUMN angebot.annahme_bemerkung IS 'Bemerkung des Kunden bei der digitalen Annahme. [A-08]';
+ALTER TABLE angebot_position ADD COLUMN faktor_quelle text
+  CHECK (faktor_quelle IN ('standard', 'projekt', 'manuell'));
+COMMENT ON COLUMN angebot_position.faktor_quelle IS
+  'Herkunft des Faktors: standard (aufschlagsfaktor), projekt (projekt_faktor), manuell; NULL = VK direkt. [A-02]';
+UPDATE angebot_position SET faktor_quelle = 'manuell' WHERE faktor IS NOT NULL;   -- Herkunft unbekannt -> manuell (bleibt bei faktoren-anwenden)
+ALTER TABLE textvorlage ADD COLUMN ist_standard boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX textvorlage_standard_uk ON textvorlage (art, sprache) WHERE ist_standard;
+
+-- 3. CHECKs Angebot und Position [A-02] [A-03] [A-08] (12.3, 12.6)
+ALTER TABLE angebot_position ADD CONSTRAINT angebot_position_faktor_ck CHECK (
+  (faktor IS NULL) = (faktor_quelle IS NULL)
+  AND (faktor IS NULL OR (ek_einzel IS NOT NULL AND vk_einzel = round(ek_einzel * faktor, 2))));
+ALTER TABLE angebot ADD CONSTRAINT angebot_gueltig_ck CHECK (gueltig_bis IS NULL OR gueltig_bis >= datum);
+ALTER TABLE angebot ADD CONSTRAINT angebot_versand_ck CHECK (
+  status NOT IN ('versendet', 'angenommen', 'abgelehnt') OR (annahme_token IS NOT NULL AND gueltig_bis IS NOT NULL));
+ALTER TABLE angebot ADD CONSTRAINT angebot_annahme_ck CHECK (
+  (status = 'angenommen') = (angenommen_am IS NOT NULL)
+  AND (angenommen_am IS NULL) = (angenommen_name IS NULL));
+ALTER TABLE angebot ADD CONSTRAINT angebot_nachfass_ck CHECK (
+  nachfass_stufe >= 0 AND (naechstes_nachfassen_am IS NULL OR status = 'versendet'));
+
+-- 4. Stand, Kalkulation, Marge-Prüfung (eine Umsetzung für API, Export, Worker, MCP) [A-03] (12.4, 12.5)
+CREATE FUNCTION angebot_pruefsumme(p_angebot_id bigint) RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT encode(sha256(convert_to(
+           format('%L|%L#', a.firma_id, a.vertriebsweg_id)
+           || coalesce((SELECT string_agg(format('%L|%L|%L|%L|%L|%L|%L|%L|%L|%L|%L',
+                                  p.pos_nr, p.artikel_id, p.produktgruppe_id, p.text, p.menge, p.einheit,
+                                  p.ek_einzel, p.faktor, p.vk_einzel, p.rabatt_pct, p.ist_optional),
+                                  E'\n' ORDER BY p.pos_nr)
+                        FROM angebot_position p WHERE p.angebot_id = a.id), ''),
+         'UTF8')), 'hex')
+  FROM angebot a WHERE a.id = p_angebot_id
+$$;
+
+CREATE VIEW v_angebot_kalkulation AS
+WITH m AS (
+  SELECT CASE WHEN jsonb_typeof(e.wert) = 'number' AND (e.wert #>> '{}')::numeric BETWEEN 0 AND 100
+              THEN (e.wert #>> '{}')::numeric END AS pct
+  FROM einstellung e WHERE e.schluessel = 'mindestmarge_pct'
+), k AS (
+  SELECT a.id AS angebot_id,
+         coalesce(sum(p.vk_gesamt) FILTER (WHERE NOT p.ist_optional), 0) AS vk_netto,
+         coalesce(sum(p.ek_gesamt) FILTER (WHERE NOT p.ist_optional), 0) AS ek_netto,
+         count(p.id) FILTER (WHERE NOT p.ist_optional)                    AS anzahl_pflicht,
+         count(p.id) FILTER (WHERE p.ek_einzel IS NULL)                    AS anzahl_ohne_ek,
+         coalesce(sum(p.vk_gesamt) FILTER (WHERE p.ist_optional), 0)     AS vk_optional,
+         min(CASE WHEN p.vk_gesamt > 0 THEN (p.vk_gesamt - p.ek_gesamt) / p.vk_gesamt * 100
+                  WHEN p.ek_gesamt > 0 THEN -100 END) FILTER (WHERE p.ist_optional) AS min_marge_pct_optional
+  FROM angebot a
+  LEFT JOIN angebot_position p ON p.angebot_id = a.id
+  GROUP BY a.id
+)
+SELECT k.*, k.vk_netto - k.ek_netto AS marge_eur,
+       CASE WHEN k.vk_netto > 0 THEN round((k.vk_netto - k.ek_netto) / k.vk_netto * 100, 2) END AS marge_pct,
+       (SELECT pct FROM m) AS mindestmarge_pct,
+       array_remove(ARRAY[
+         CASE WHEN (SELECT pct FROM m) IS NULL THEN 'mindestmarge_fehlt' END,
+         CASE WHEN k.anzahl_ohne_ek > 0 THEN 'ek_fehlt' END,
+         CASE WHEN k.anzahl_pflicht = 0 OR k.vk_netto <= 0 THEN 'keine_positionen' END,
+         CASE WHEN k.vk_netto > 0 AND (k.vk_netto - k.ek_netto) / k.vk_netto * 100 < (SELECT pct FROM m) THEN 'marge_zu_niedrig' END,
+         CASE WHEN k.min_marge_pct_optional < (SELECT pct FROM m) THEN 'option_unter_mindestmarge' END
+       ], NULL) AS gruende
+FROM k;
+-- unter_mindestmarge = cardinality(gruende) > 0 (in der API bzw. in angebot_marge_ok)
+COMMENT ON VIEW v_angebot_kalkulation IS
+  'Marge des Pflichtteils, optionale Positionen einzeln, Gründe für Freigabepflicht; fail closed ohne mindestmarge_pct oder EK. [A-03]';
+
+CREATE FUNCTION angebot_marge_ok(p_angebot_id bigint) RETURNS boolean
+LANGUAGE sql STABLE AS $$
+  SELECT cardinality(k.gruende) = 0
+      OR EXISTS (SELECT 1 FROM freigabe f
+                 WHERE f.typ = 'mindestmarge' AND f.status = 'freigegeben'
+                   AND f.bezug_tabelle = 'angebot' AND f.bezug_id = p_angebot_id
+                   AND f.daten ->> 'stand' = angebot_pruefsumme(p_angebot_id))
+  FROM v_angebot_kalkulation k WHERE k.angebot_id = p_angebot_id
+$$;
+
+-- 5. Freigabe aufheben bei Änderung (nur offene zurückziehen, entschiedene bleiben als Nachweis) [A-03] (12.5)
+CREATE FUNCTION angebot_freigabe_aufheben(p_angebot_id bigint) RETURNS void
+LANGUAGE sql AS $$
+  UPDATE freigabe SET status = 'zurueckgezogen',
+         kommentar = concat_ws(' – ', kommentar, 'Angebot nach Antrag geändert')
+   WHERE typ = 'mindestmarge' AND status = 'offen' AND bezug_tabelle = 'angebot' AND bezug_id = p_angebot_id;
+  UPDATE angebot SET status = 'entwurf'
+   WHERE id = p_angebot_id AND status IN ('freigabe_noetig', 'freigegeben');
+$$;
+
+-- 6. Positionen: Sperre + Rücksetzen [A-01] [A-03] (12.6)
+CREATE FUNCTION angebot_position_regeln() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_id bigint := CASE WHEN TG_OP = 'DELETE' THEN OLD.angebot_id ELSE NEW.angebot_id END;
+  v_status text; v_export timestamptz;
+BEGIN
+  IF TG_WHEN = 'BEFORE' THEN
+    SELECT status, exportiert_am INTO v_status, v_export FROM angebot WHERE id = v_id;
+    IF FOUND AND (v_status NOT IN ('entwurf', 'freigabe_noetig', 'freigegeben') OR v_export IS NOT NULL)
+       AND NOT (TG_OP = 'INSERT' AND coalesce(current_setting('app.kanal', true), '') = 'import') THEN   -- 12.15
+      RAISE EXCEPTION 'Positionen des Angebots % sind gesperrt (Status %, exportiert %) [A-01] [A-03]', v_id, v_status, v_export
+        USING ERRCODE = 'check_violation';
+    END IF;   -- NOT FOUND = Kaskade beim Löschen des Angebots
+    IF TG_OP = 'UPDATE' AND NEW.angebot_id <> OLD.angebot_id THEN
+      RAISE EXCEPTION 'Positionen wechseln nicht das Angebot' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  PERFORM angebot_freigabe_aufheben(v_id);
+  RETURN NULL;
+END $$;
+CREATE TRIGGER angebot_position_regeln_trg BEFORE INSERT OR UPDATE OR DELETE ON angebot_position
+  FOR EACH ROW EXECUTE FUNCTION angebot_position_regeln();
+CREATE TRIGGER angebot_position_stand_trg AFTER INSERT OR UPDATE OR DELETE ON angebot_position
+  FOR EACH ROW EXECUTE FUNCTION angebot_position_regeln();
+
+-- 7. Angebot: Statusübergänge, Sperren, Marge bei Versand/Export, Annahme, Nachfass [A-01] [A-03] [A-08] (12.6)
+CREATE FUNCTION angebot_regeln() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_heute date := (now() AT TIME ZONE 'Europe/Vienna')::date;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.status <> 'entwurf' OR OLD.exportiert_am IS NOT NULL THEN
+      RAISE EXCEPTION 'Angebot % kann nicht gelöscht werden, nur storniert [A-01]', OLD.nummer USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF coalesce(current_setting('app.kanal', true), '') = 'import' THEN
+      -- Historische Angebote aus Lexware (Phase 5, 12.15): kein CRM-Workflow, keine Margenprüfung
+      IF NEW.status IN ('freigabe_noetig', 'freigegeben') THEN
+        RAISE EXCEPTION 'Import: Status % ist für historische Angebote nicht erlaubt [Z-01]', NEW.status USING ERRCODE = 'check_violation';
+      END IF;
+      NEW.naechstes_nachfassen_am := NULL;
+    ELSIF NEW.status <> 'entwurf' OR NEW.exportiert_am IS NOT NULL OR NEW.angenommen_am IS NOT NULL
+          OR NEW.annahme_token IS NOT NULL OR NEW.naechstes_nachfassen_am IS NOT NULL OR NEW.nachfass_stufe <> 0 THEN
+      RAISE EXCEPTION 'Neue Angebote beginnen als leerer Entwurf [A-03] [A-08]' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.status <> OLD.status
+     AND (NEW.firma_id <> OLD.firma_id OR NEW.vertriebsweg_id <> OLD.vertriebsweg_id) THEN
+    RAISE EXCEPTION 'Status und Firma/Vertriebsweg nicht in derselben Änderung [A-03]' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status <> OLD.status AND NOT (OLD.status, NEW.status) IN (
+       ('entwurf', 'freigabe_noetig'), ('entwurf', 'versendet'), ('entwurf', 'storniert'),
+       ('freigabe_noetig', 'entwurf'), ('freigabe_noetig', 'freigegeben'), ('freigabe_noetig', 'storniert'),
+       ('freigegeben', 'entwurf'), ('freigegeben', 'versendet'), ('freigegeben', 'storniert'),
+       ('versendet', 'angenommen'), ('versendet', 'abgelehnt'), ('versendet', 'storniert')) THEN
+    RAISE EXCEPTION 'Statuswechsel % -> % ist nicht erlaubt [A-03] [A-08]', OLD.status, NEW.status USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.exportiert_am IS NOT NULL AND NEW.exportiert_am IS DISTINCT FROM OLD.exportiert_am THEN
+    RAISE EXCEPTION 'exportiert_am wird nicht zurückgesetzt [A-01]' USING ERRCODE = 'check_violation';
+  END IF;
+  IF (OLD.status IN ('versendet', 'angenommen', 'abgelehnt', 'storniert') OR OLD.exportiert_am IS NOT NULL)
+     AND (NEW.firma_id <> OLD.firma_id OR NEW.vertriebsweg_id <> OLD.vertriebsweg_id) THEN
+    RAISE EXCEPTION 'Firma und Vertriebsweg sind nach Versand/Export gesperrt [A-01]' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.status IN ('versendet', 'angenommen', 'abgelehnt', 'storniert')
+     AND (NEW.einleitung IS DISTINCT FROM OLD.einleitung OR NEW.schlusstext IS DISTINCT FROM OLD.schlusstext) THEN
+    RAISE EXCEPTION 'Texte sind nach dem Versand gesperrt [A-07]' USING ERRCODE = 'check_violation';
+  END IF;
+  IF (NEW.status = 'versendet' AND OLD.status <> 'versendet')
+     OR (NEW.exportiert_am IS NOT NULL AND OLD.exportiert_am IS NULL) THEN
+    IF NOT angebot_marge_ok(NEW.id) THEN
+      RAISE EXCEPTION 'Angebot % liegt unter der Mindestmarge und hat keine gültige Freigabe [A-03]', NEW.nummer
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF NEW.status = 'angenommen' AND OLD.status <> 'angenommen' AND NEW.gueltig_bis < v_heute THEN
+    RAISE EXCEPTION 'Angebot % ist seit % nicht mehr gültig [A-08]', NEW.nummer, NEW.gueltig_bis USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status <> 'versendet' THEN
+    NEW.naechstes_nachfassen_am := NULL;     -- Nachfass stoppt [A-08]
+  END IF;
+  IF OLD.status IN ('freigabe_noetig', 'freigegeben') AND NEW.status = OLD.status
+     AND (NEW.firma_id <> OLD.firma_id OR NEW.vertriebsweg_id <> OLD.vertriebsweg_id) THEN
+    NEW.status := 'entwurf';
+    UPDATE freigabe SET status = 'zurueckgezogen', kommentar = concat_ws(' – ', kommentar, 'Angebot nach Antrag geändert')
+     WHERE typ = 'mindestmarge' AND status = 'offen' AND bezug_tabelle = 'angebot' AND bezug_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER angebot_regeln_trg BEFORE INSERT OR UPDATE OR DELETE ON angebot
+  FOR EACH ROW EXECUTE FUNCTION angebot_regeln();
+-- Hinweis: angebot_marge_ok liest im BEFORE-Trigger den gespeicherten Kopf (firma_id/vertriebsweg_id alt).
+-- Deshalb verbietet der Trigger, Status und Firma/Vertriebsweg in derselben Änderung zu wechseln.
+-- Das Setzen von exportiert_am zusammen mit Firma/Vertriebsweg verhindert die Sperre "nach Export".
+-- Reihenfolge der BEFORE-Trigger (alphabetisch): angebot_auswahl_trg, angebot_nummer_trg, angebot_regeln_trg, angebot_zeitstempel_trg.
+
+-- 8. Artikel ohne Doppeleinträge [A-04] [A-06] (12.9)
+ALTER TABLE artikel DROP CONSTRAINT artikel_lieferant_firma_id_artikelnummer_key;   -- Name vorher prüfen
+ALTER TABLE artikel ADD CONSTRAINT artikel_nummer_ck
+  CHECK (artikelnummer IS NULL OR (artikelnummer = btrim(artikelnummer) AND artikelnummer <> ''));
+CREATE UNIQUE INDEX artikel_nummer_uk ON artikel (lieferant_firma_id, upper(artikelnummer))
+  WHERE lieferant_firma_id IS NOT NULL AND artikelnummer IS NOT NULL;
+CREATE UNIQUE INDEX artikel_nummer_ohne_lieferant_uk ON artikel (upper(artikelnummer))
+  WHERE lieferant_firma_id IS NULL AND artikelnummer IS NOT NULL;
+CREATE UNIQUE INDEX artikel_ohne_nummer_uk ON artikel (coalesce(lieferant_firma_id, 0), lower(btrim(bezeichnung)))
+  WHERE artikelnummer IS NULL;
+
+-- 9. Freigaben je Angebot [A-03] [A-06] (12.5, 12.8)
+ALTER TABLE freigabe ADD CONSTRAINT freigabe_angebot_ck CHECK (
+  typ NOT IN ('mindestmarge', 'ki_angebot') OR (bezug_tabelle = 'angebot' AND bezug_id IS NOT NULL));
+ALTER TABLE freigabe ADD CONSTRAINT freigabe_stand_ck CHECK (typ <> 'mindestmarge' OR daten ? 'stand');
+CREATE UNIQUE INDEX freigabe_mindestmarge_offen_uk ON freigabe (bezug_id)
+  WHERE typ = 'mindestmarge' AND status = 'offen';
+CREATE UNIQUE INDEX freigabe_ki_angebot_offen_uk ON freigabe ((daten ->> 'dokument_id'))
+  WHERE typ = 'ki_angebot' AND status = 'offen';
+CREATE INDEX freigabe_bezug_idx ON freigabe (bezug_tabelle, bezug_id);
+
+-- 10. Kanal und Quelle "kunde" (öffentliche Annahme, Öffnungspixel) [T-06] [A-08] (10.2, 12.12)
+ALTER TABLE aenderungsprotokoll DROP CONSTRAINT aenderungsprotokoll_kanal_ck;
+ALTER TABLE aenderungsprotokoll ADD CONSTRAINT aenderungsprotokoll_kanal_ck CHECK (kanal IS NULL OR kanal IN (
+  'web', 'api', 'mcp', 'job', 'import', 'integration', 'abmeldung', 'kunde'));
+COMMENT ON COLUMN aenderungsprotokoll.kanal IS
+  'web = Oberfläche, api = REST mit Token, mcp = MCP-Server, job = Worker/Migration, import = Excel-Import, integration = Telefonanlage/Website ohne Login, abmeldung = Person über Abmelde-Link, kunde = Kunde über Annahmeseite/Öffnungspixel; NULL = ohne Kontext. [T-06]';
+ALTER TABLE verlaufseintrag DROP CONSTRAINT verlaufseintrag_quelle_check;            -- Name vorher prüfen
+ALTER TABLE verlaufseintrag ADD CONSTRAINT verlaufseintrag_quelle_check CHECK (quelle IN (
+  'manuell', 'import', 'outlook', 'telefonanlage', 'website', 'sprachnotiz', 'mcp', 'kunde'));
+
+-- 11. Einstellungen [A-03] [A-08] (12.4, 12.6, 12.12) – nur, wo noch kein Wert steht
+UPDATE einstellung SET wert = '20' WHERE schluessel = 'mindestmarge_pct' AND wert IS NULL;
+UPDATE einstellung SET wert = jsonb_build_array(wert)
+ WHERE schluessel = 'nachfass_tage' AND jsonb_typeof(wert) = 'number';
+UPDATE einstellung SET wert = '[7, 14]' WHERE schluessel = 'nachfass_tage' AND wert IS NULL;
+UPDATE einstellung SET beschreibung = 'Nachfass-Mails so viele Tage nach dem Versand (Liste = Stufen)'
+ WHERE schluessel = 'nachfass_tage';
+INSERT INTO einstellung (schluessel, wert, beschreibung, kennungen) VALUES
+  ('angebot_gueltig_tage',       '30',   'Gültigkeit neuer Angebote in Tagen ab Angebotsdatum', 'A-08'),
+  ('angebot_oeffnung_verfolgen', 'true', 'Öffnung von Angebots- und Nachfass-Mails per Pixel verfolgen (nur Zeitpunkt und Zähler)', 'A-08')
+ON CONFLICT (schluessel) DO NOTHING;
+
+-- 12. Recht textvorlagen.verwalten [A-07] [R-01] (12.1) – niemand verliert ein Recht
+INSERT INTO recht (code, bezeichnung, kennungen) VALUES
+  ('textvorlagen.verwalten', 'E-Mail-Vorlagen, Nachfass-Vorlagen und Textbausteine anlegen und ändern', 'A-07, A-08, K-19');
+INSERT INTO rollenvorlage_recht (rollenvorlage_id, recht_code)
+SELECT rollenvorlage_id, 'textvorlagen.verwalten' FROM rollenvorlage_recht WHERE recht_code = 'mailing.versenden'
+ON CONFLICT DO NOTHING;
+INSERT INTO benutzer_recht (benutzer_id, recht_code, erlaubt)
+SELECT benutzer_id, 'textvorlagen.verwalten', erlaubt FROM benutzer_recht WHERE recht_code = 'mailing.versenden'
+ON CONFLICT DO NOTHING;   -- auch Entzüge (erlaubt = false) werden übertragen
+
+-- 13. Dokumentkategorie für das Lexware-PDF [A-08] (12.12)
+INSERT INTO auswahlwert (liste, code, bezeichnung, sortierung, system, merkmale) VALUES
+  ('dokumentkategorie', 'angebot_pdf', 'Angebot (PDF aus Lexware)', 55, true, '{}')
+ON CONFLICT (liste, code) DO NOTHING;
+
+-- 14. Beispiel-Exportprofil [A-01] (12.11)
+INSERT INTO lexware_exportprofil (name, format, trennzeichen, dezimaltrenner, zeichensatz, kopfzeile, spalten, ist_standard)
+SELECT 'Lexware Standard (Annahme)', 'csv', ';', ',', 'windows-1252', true, '[
+  {"ueberschrift": "Pos",               "quelle": "position.pos_nr"},
+  {"ueberschrift": "Artikelnummer",     "quelle": "artikel.artikelnummer"},
+  {"ueberschrift": "Bezeichnung",       "quelle": "position.text"},
+  {"ueberschrift": "Menge",             "quelle": "position.menge",      "format": "zahl:3"},
+  {"ueberschrift": "Einheit",           "quelle": "position.einheit"},
+  {"ueberschrift": "Einzelpreis netto", "quelle": "position.vk_einzel",   "format": "zahl:2"},
+  {"ueberschrift": "Rabatt %",          "quelle": "position.rabatt_pct",  "format": "zahl:2"},
+  {"ueberschrift": "Gesamtpreis netto", "quelle": "position.vk_gesamt",   "format": "zahl:2"},
+  {"ueberschrift": "Optional",          "quelle": "position.ist_optional", "format": "ja_nein"}]'::jsonb,
+  NOT EXISTS (SELECT 1 FROM lexware_exportprofil WHERE ist_standard)
+ON CONFLICT (name) DO NOTHING;
+
+-- 15. Startvorlagen [A-07] [A-08] (12.12) – Standard nur, wenn es noch keinen gibt
+INSERT INTO textvorlage (art, name, betreff, inhalt, sprache, aktiv, ist_standard)
+SELECT 'email', 'Angebot', 'Ihr Angebot {{angebot.nummer}}',
+       E'{{briefanrede}},\n\nvielen Dank für Ihre Anfrage. Ihr Angebot {{angebot.nummer}} finden Sie hier:\n{{angebot.annahme_link}}\n\nDas Angebot ist gültig bis {{angebot.gueltig_bis}}. Dort können Sie es auch direkt annehmen.\n\nMit freundlichen Grüßen\n{{verkaeufer.name}}',
+       'de', true, NOT EXISTS (SELECT 1 FROM textvorlage WHERE art = 'email' AND sprache = 'de' AND ist_standard)
+ON CONFLICT (art, name, sprache) DO NOTHING;
+INSERT INTO textvorlage (art, name, betreff, inhalt, sprache, aktiv, ist_standard)
+SELECT 'nachfass', 'Nachfass', 'Ihr Angebot {{angebot.nummer}}',
+       E'{{briefanrede}},\n\nwir möchten nachfragen, ob Sie Fragen zu unserem Angebot {{angebot.nummer}} haben. Sie können es bis {{angebot.gueltig_bis}} hier annehmen:\n{{angebot.annahme_link}}\n\nMit freundlichen Grüßen\n{{verkaeufer.name}}',
+       'de', true, NOT EXISTS (SELECT 1 FROM textvorlage WHERE art = 'nachfass' AND sprache = 'de' AND ist_standard)
+ON CONFLICT (art, name, sprache) DO NOTHING;
+
+-- 16. Indizes für Nachfass, Mails und Dokumente je Angebot [A-08]
+CREATE INDEX angebot_nachfass_idx ON angebot (naechstes_nachfassen_am) WHERE status = 'versendet';
+CREATE INDEX email_angebot_idx ON email_nachricht (angebot_id) WHERE angebot_id IS NOT NULL;
+CREATE INDEX dokument_angebot_idx ON dokument (angebot_id) WHERE angebot_id IS NOT NULL;
+```
+
+**Keine neue Tabelle.** Der Protokoll-Trigger deckt `angebot`, `angebot_position`, `artikel`, `produktgruppe`, `aufschlagsfaktor`, `projekt_faktor`, `lexware_exportprofil`, `textvorlage`, `freigabe` und `email_nachricht` schon ab. `lexware_export` bleibt bewusst ohne Trigger (10.1). Neu protokolliert werden die Spalten `faktor_quelle`, `annahme_bemerkung` und `ist_standard`.
+
+**Downgrade** (vollständig umkehrbar):
+- In umgekehrter Reihenfolge entfernen:
+  - die Indizes aus 16;
+  - die Startvorlagen und das Beispielprofil, nur wenn sie unbenutzt und unverändert sind (`geaendert_von IS NULL`, kein `lexware_export`, keine `email_nachricht`), sonst bleiben sie;
+  - den Auswahlwert `angebot_pdf`, nur wenn er unbenutzt ist, sonst Abbruch;
+  - Recht `textvorlagen.verwalten` mit seinen `rollenvorlage_recht`- und `benutzer_recht`-Zeilen.
+- Einstellungen:
+  - `angebot_gueltig_tage` und `angebot_oeffnung_verfolgen` löschen;
+  - `nachfass_tage` auf das erste Element der Liste zurücksetzen (Code-Stand 0004 erwartet eine Zahl);
+  - `mindestmarge_pct` auf NULL, nur wenn `geaendert_von IS NULL`.
+- Kanal- und Quellen-CHECK auf den Stand von 0002/0001 zurücksetzen. Abbruch, wenn Zeilen mit `kanal = 'kunde'` bzw. `quelle = 'kunde'` existieren.
+- Freigabe-CHECKs und -Indizes löschen. Artikel-Indizes und `artikel_nummer_ck` löschen, die alte UNIQUE-Bedingung wieder anlegen.
+- Trigger `angebot_regeln_trg`, `angebot_position_regeln_trg`, `angebot_position_stand_trg` und `angebot_nummer_trg` sowie die Funktionen `angebot_regeln`, `angebot_position_regeln`, `angebot_freigabe_aufheben`, `angebot_marge_ok`, die Sicht `v_angebot_kalkulation` und `angebot_pruefsumme`, `angebotsnummer_vergeben` löschen. `COMMENT ON COLUMN angebot.nummer IS NULL`.
+- CHECKs an `angebot` und `angebot_position` löschen. Spalten `ist_standard` (mit Index), `faktor_quelle` und `annahme_bemerkung` löschen.
+- Vergebene `A-…`-Nummern bleiben als Text gültig.
+
+**Code-Anpassungen, die zur Migration gehören (backend):**
+- `modelle.py`:
+  - `Angebot.nummer` vom Server vergeben (`FetchedValue`), `Angebot.annahme_bemerkung`;
+  - `AngebotPosition.faktor_quelle`, `Textvorlage.ist_standard`.
+- `protokoll.py`: `KANAELE` um `kunde`. Die öffentlichen Routen setzen `app.kanal = 'kunde'`.
+- `rechte.py`: Konstante `textvorlagen.verwalten`.
+- **`einstellungen.py`:**
+  - `mindestmarge_pct`: Zahl 0 … 100, **nicht null**;
+  - `nachfass_tage`: `liste_ganzzahl` 1 … 365, nicht leer, aufsteigend;
+  - `angebot_gueltig_tage`: ganze Zahl 1 … 365;
+  - `angebot_oeffnung_verfolgen`: true/false.
+- `mailing_dienst.py`: `platzhalter_pruefen(*texte, verwendung=…)` mit Mengen je Verwendung (12.12). Die Mailing-Router übergeben `verwendung="mailing"`.
+- `routers/mailings.py`:
+  - `GET /textvorlagen` für `angebot.bearbeiten`, `mailing.versenden` oder `textvorlagen.verwalten`;
+  - `POST` und neu `PATCH /textvorlagen/{id}` nur mit `textvorlagen.verwalten`.
+  - Die K-19-Tests bleiben grün, weil die Rollen mit `mailing.versenden` das neue Recht bekommen. Tests, die `mailing.versenden` per `benutzer_recht` vergeben, bekommen auch `textvorlagen.verwalten`.
+- `integrationen/mailversand.py`: `Nachricht.html`, `Nachricht.anhaenge`, `Reply-To` über `kopfzeilen`.
+- `integrationen/ki/`: `pdf_auslesen`, `texte_glaetten` (12.13), `KI_DOKUMENTE_EXTERN` in `config.py`.
+- `routers/freigaben.py`:
+  - `_sichtbar` um den Firmenfilter für `bezug_tabelle = 'angebot'`;
+  - `freigabe_ausgeben` mit Feldfilter R-02;
+  - Entscheidung für `mindestmarge` (Stand prüfen, Status setzen) und `ki_angebot` (Positionen, Artikel).
+- Neu:
+  - `app/angebot_dienst.py`: Faktor, Kalkulation über die Sicht, Duplizieren, Versand, Annahme;
+  - `app/lexware_export.py`;
+  - `routers/angebote.py`, `routers/artikel.py`, `routers/produktgruppen.py`, `routers/annahme.py` (öffentlich);
+  - Worker-Job `nachfass` statt Platzhalter (`worker/jobs.py`).
+- MCP: lesende Werkzeuge `angebote_suchen(firma, status)` und `angebot_lesen(id)` über die REST-API, mit R-02-Filter. Schreiben gibt es über MCP nicht (T-08).
+- **Tests mit Kennung** (Auswahl, je Kennung mindestens einer):
+  - `[A-01]`:
+    - CSV im Beispielprofil hat `windows-1252`, `;` und Dezimalkomma;
+    - Text `=SUMME(A1)` wird `'=SUMME(A1)`, eine Zahlenzelle bleibt unverändert;
+    - „≥“ ergibt 422;
+    - ein zweiter Export ohne `erneut` ergibt 409;
+    - nach dem Export ergibt eine Positionsänderung einen Fehler (DB-Trigger);
+    - ein Profil mit EK-Spalte ergibt ohne `preise.ek_sehen` 403;
+    - die Nummer ist `A-2627-001`, `A-2627-002`, und eine Nummer im Format `A-…` von außen scheitert.
+  - `[A-02]`:
+    - Reihenfolge manuell > Projekt (gleicher Vertriebsweg) > Standard > keiner (422 `preis_fehlt`);
+    - ein Projektfaktor gilt nicht bei anderem Vertriebsweg;
+    - CHECK `vk = round(ek × faktor, 2)`;
+    - `faktoren-anwenden` lässt manuelle Werte stehen.
+  - `[A-03]`:
+    - unter 20 % ergibt 409 bei Versand;
+    - fehlender EK ergibt Freigabe nötig;
+    - leere Mindestmarge ergibt Freigabe nötig, und PATCH auf `null` ergibt 422;
+    - eine Option mit Verlust ergibt Freigabe nötig;
+    - nach der Freigabe ist der Versand ok;
+    - eine Änderung danach setzt den Status auf `entwurf`, die alte Freigabe ist wirkungslos, und der Versand ergibt 409;
+    - eine offene Freigabe wird `zurueckgezogen`;
+    - ein direktes `UPDATE angebot SET status = 'versendet'` in SQL scheitert ohne Freigabe.
+  - `[A-04]`:
+    - gleiche Artikel zuerst;
+    - Positionen von nicht sichtbaren Firmen fehlen;
+    - ohne `preise.ek_sehen` gibt es kein `ek_einzel`, `faktor` oder `marge_pct`.
+  - `[A-05]`:
+    - neue Nummer, `vorlage_angebot_id` gesetzt;
+    - Token, Lexware-Nummer, Status und Nachfass werden nicht übernommen;
+    - Mengenfaktor 2 und Einzelmenge 0 lassen die Position weg;
+    - Duplizieren auf eine andere sichtbare Firma geht, auf eine nicht sichtbare ergibt 404.
+  - `[A-06]`:
+    - Beispiel-PDF ergibt eine Freigabe mit Positionen, Faktor und geglättetem Text;
+    - vor der Freigabe gibt es keine Position;
+    - nach der Freigabe sind die Positionen angehängt;
+    - ein Artikel mit gleicher Nummer wird verknüpft und nicht doppelt angelegt;
+    - ein Artikel ohne Nummer und mit gleicher Bezeichnung ergibt 409;
+    - ohne `preise.ek_sehen` ergibt der Upload 403;
+    - die KI-Freigabe einer nicht sichtbaren Firma erscheint nicht in `/freigaben`;
+    - `anthropic` ohne `KI_DOKUMENTE_EXTERN` ergibt 503.
+  - `[A-07]`:
+    - Vorlage mit `{{angebot.nummer}}` wird ersetzt;
+    - dieselbe Vorlage im Mailing ergibt 422;
+    - der Annahme-Link wird angehängt;
+    - ohne `textvorlagen.verwalten` ergibt `POST /textvorlagen` 403;
+    - ein Textbaustein wird eingefügt.
+  - `[A-08]`:
+    - das Pixel erhöht `oeffnungen` ohne Protokolleintrag und antwortet bei unbekanntem Token gleich;
+    - die Annahme geht genau einmal, nicht nach `gueltig_bis`, nicht aus `storniert`;
+    - die Annahmeseite enthält keine EK-Felder;
+    - der Nachfass sendet Stufe 1 an Tag 7 und Stufe 2 an Tag 14 und danach nichts mehr;
+    - ein zweiter Job-Lauf am selben Tag sendet nichts doppelt;
+    - nach der Annahme ist `naechstes_nachfassen_am` NULL;
+    - das Protokoll der Annahme hat `kanal = 'kunde'`.
+  - `[T-06]`: Trigger-Abdeckung unverändert grün. `upgrade → downgrade → upgrade` läuft fehlerfrei.
+  - `[A-03]` zusätzlich:
+    - `INSERT` eines Angebots mit `status = 'versendet'` außerhalb des Imports scheitert;
+    - ein `UPDATE`, das Status und Firma gleichzeitig ändert, scheitert;
+    - `freigabe-anfordern` ohne `preise.ek_sehen` antwortet nie `keine_freigabe_noetig`.
+  - `[A-02]` zusätzlich: 84,5 × 1,45 ergibt einen VK von 122,53 (kaufmännisch gerundet), kein CHECK-Fehler.
+
+**Rundung (wichtig für den CHECK `angebot_position_faktor_ck`):**
+- PostgreSQL `round(numeric, 2)` rundet kaufmännisch, also halb weg von null. Pythons `round()` rundet dagegen zur geraden Ziffer.
+- Beispiel: 84,5 × 1,45 = 122,525. Python ergibt 122,52, PostgreSQL 122,53, und der CHECK scheitert.
+- Das backend rechnet deshalb **nur** mit `Decimal(...).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)`. Das gilt für den VK und genauso für die Mengenrundung beim Duplizieren (12.7, `Decimal('1')` bzw. `Decimal('0.001')`).
+- Ein Test mit dem Beispielwert ist Pflicht.
+
+### 12.15 Historische Angebote aus dem Import [Z-01] [A-01] – Vorgabe für Phase 5
+
+Gilt nur, wenn Datenanalyse-Frage 5 bestätigt, dass `AG…`-Nummern als Angebote angelegt werden. Sonst gibt es keine Angebotszeilen aus dem Import.
+
+**Kennzeichen:** Die Zeilen entstehen mit `app.kanal = 'import'`. Sie sind Angebote, die in Lexware erstellt und versendet wurden. Das CRM hat sie weder kalkuliert noch freigegeben.
+
+**Regeln im Trigger `angebot_regeln`:**
+- Nur beim INSERT mit Kanal `import`: Jeder Status außer `freigabe_noetig` und `freigegeben` ist erlaubt.
+- Es gibt keine Margenprüfung.
+- `naechstes_nachfassen_am` bleibt NULL. Historische Angebote bekommen **keinen** automatischen Nachfass.
+- Positionen dürfen beim Import auch an ein gesperrtes Angebot angehängt werden (`angebot_position_regeln`, nur INSERT mit Kanal `import`).
+- Danach gelten alle Sperren wie bei jedem anderen Angebot.
+
+**Was der Import setzt, damit die CHECKs erfüllt sind:**
+- `nummer`: leer lassen. Der Trigger vergibt `A-…` aus `datum`.
+- `lexware_nummer = 'AG…'`.
+- `exportiert_am`: Zeitpunkt des Imports. Das Angebot liegt in Lexware, also sind die Positionen gesperrt.
+- `gueltig_bis = coalesce(<aus der Liste>, datum + angebot_gueltig_tage)`.
+- Bei Status `versendet`, `angenommen` oder `abgelehnt`:
+  - `annahme_token = gen_random_uuid()`. Der Link wird nie verschickt, die öffentliche Seite ist also praktisch nicht erreichbar.
+  - Eine digitale Annahme ist zusätzlich ausgeschlossen, sobald `gueltig_bis` vorbei ist.
+- Bei `angenommen`:
+  - `angenommen_am = datum` (bzw. das bekannte Datum);
+  - `angenommen_name = 'laut Import (Liste 1)'`.
+- Status unklar: Prüfliste (`wert_unklar`, Z-02). Es wird nicht geraten.
+- `vertriebsweg_id` ist NOT NULL. Er kommt aus dem Projekt. Ohne Projekt geht die Zeile auf die Prüfliste (`pflichtfeld_fehlt`). Es gibt keinen erfundenen Standard.
+- `ersteller_id`: Nutzer zum Kürzel. Unbekanntes Kürzel: Prüfliste (`kuerzel_unbekannt`), wie 3.3.

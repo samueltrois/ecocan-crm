@@ -96,6 +96,8 @@ export const AUSWAHLLISTEN = [
   ['vertriebsweg', [['direkt', 'direkt fakturiert'], ['elektriker', 'über Elektriker']]],
   ['verlustgrund', [['preis', 'Preis zu hoch'], ['technik', 'Technik/Produkt passt nicht'], ['termin', 'Liefer- oder Umsetzungstermin'], ['kein_bedarf', 'Projekt gestoppt / kein Bedarf'], ['beziehung_mitbewerber', 'Beziehung zum Mitbewerber'], ['sonstiges', 'Sonstiges']]],
   ['mitbewerber', [['licht_beispiel', 'Licht Beispiel AG']]],
+  // Block P, Scheibe C [P-17] (angehängt, damit die IDs der übrigen Listen gleich bleiben)
+  ['foerderprogramm', [['sonstiges', 'Sonstiges'], ['beispielprogramm', 'Beispielprogramm Licht']]],
 ].map(([code, werte], i) => ({
   code,
   bezeichnung: code,

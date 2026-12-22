@@ -10,6 +10,9 @@ import type {
   AusschreibungNeu,
   DokumentAusgabe,
   Einstellung,
+  Foerderung,
+  FoerderungAenderung,
+  FoerderungNeu,
   KalenderAbgleich,
   Referenzliste,
   Nachkalkulation,
@@ -117,4 +120,17 @@ export function projektDokumenteLaden(projektId: number, parameter: Parameter, s
 // Referenzliste [P-16] (Datei-Download über apiAdresse('/referenzliste?format=pdf|xlsx'))
 export function referenzlisteLaden(signal?: AbortSignal): Promise<Referenzliste> {
   return apiAnfrage(mitParametern('/referenzliste', { format: 'json' }), { signal });
+}
+
+// Förderungen [P-17]
+export function foerderungenLaden(parameter: Parameter, signal?: AbortSignal): Promise<Seite<Foerderung>> {
+  return apiAnfrage(mitParametern('/foerderungen', parameter), { signal });
+}
+
+export function foerderungAnlegen(daten: FoerderungNeu): Promise<Foerderung> {
+  return apiAnfrage('/foerderungen', { methode: 'POST', body: daten });
+}
+
+export function foerderungAendern(id: number, daten: FoerderungAenderung): Promise<Foerderung> {
+  return apiAnfrage(`/foerderungen/${id}`, { methode: 'PATCH', body: daten });
 }

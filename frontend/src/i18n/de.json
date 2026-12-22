@@ -1093,7 +1093,8 @@
       "aufgaben": "Aufgaben und Termine",
       "rechnungen": "Rechnungen und Nachkalkulation",
       "ausschreibungen": "Ausschreibungen",
-      "dokumente": "Dokumente"
+      "dokumente": "Dokumente",
+      "foerderungen": "Förderungen"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -1453,5 +1454,44 @@
       "kwh": "Einsparung kWh/Jahr",
       "co2": "CO₂ kg/Jahr"
     }
+  },
+  "foerderungen": {
+    "anlegen": "Förderung erfassen",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenFuer": "Förderung „{{programm}}“ bearbeiten",
+    "bearbeitenTitel": "Förderung bearbeiten",
+    "speichern": "Speichern",
+    "leer": "Für dieses Projekt sind keine Förderungen erfasst.",
+    "felder": {
+      "programm": "Förderprogramm",
+      "status": "Status",
+      "fristAntrag": "Antragsfrist",
+      "fristNachweis": "Nachweisfrist",
+      "betragBeantragt": "Betrag beantragt (€)",
+      "betragBewilligt": "Betrag bewilligt (€)",
+      "notiz": "Notiz"
+    },
+    "notizHinweis": "Steht das Programm nicht in der Liste, „Sonstiges“ wählen und den Namen hier eintragen.",
+    "fristHinweis": "Erinnert wird an die Antragsfrist, solange der Status „geplant“ ist, und an die Nachweisfrist bei „beantragt“ oder „bewilligt“.",
+    "pflicht": {
+      "programm": "Bitte ein Förderprogramm wählen.",
+      "betrag": "Bitte einen Betrag ab 0 mit höchstens 2 Nachkommastellen eingeben."
+    },
+    "status": {
+      "geplant": "Geplant",
+      "beantragt": "Beantragt",
+      "bewilligt": "Bewilligt",
+      "abgelehnt": "Abgelehnt",
+      "ausbezahlt": "Ausbezahlt"
+    },
+    "fristArt": {
+      "antrag": "Antragsfrist",
+      "nachweis": "Nachweisfrist"
+    },
+    "fristIn": "{{art}} in {{tage}} Tagen",
+    "fristHeute": "{{art}} heute",
+    "fristUeberfaellig": "{{art}} seit {{tage}} Tagen überfällig",
+    "fristen": "Antragsfrist {{antrag}} · Nachweisfrist {{nachweis}}",
+    "betraege": "Beantragt {{beantragt}} · Bewilligt {{bewilligt}}"
   }
 }

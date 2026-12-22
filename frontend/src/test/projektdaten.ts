@@ -1,5 +1,5 @@
 // Synthetische Projekt-Testdaten nach API-Vertrag Block P, Scheibe A.
-import type { Aufgabe, Ausschreibung, Rechnung, ProjektAusgabe, WiedervorlageEintrag } from '../api/typen';
+import type { Aufgabe, Ausschreibung, Foerderung, Rechnung, ProjektAusgabe, Reklamation, WiedervorlageEintrag } from '../api/typen';
 
 export function testProjekt(id: number, name: string, extra: Partial<ProjektAusgabe> = {}): ProjektAusgabe {
   return {
@@ -133,6 +133,46 @@ export function testAusschreibung(id: number, bezeichnung: string, extra: Partia
     status: 'offen',
     erstellt_am: '2026-12-01T09:00:00Z',
     geaendert_am: '2026-12-01T09:00:00Z',
+    ...extra,
+  };
+}
+
+// Block P, Scheibe C (synthetisch) [P-17] [P-18]
+export function testFoerderung(id: number, extra: Partial<Foerderung> = {}): Foerderung {
+  return {
+    id,
+    projekt: { id: 7, nummer: 'P-2627-007', name: 'Hallenbeleuchtung Nord' },
+    programm: { code: 'beispielprogramm', bezeichnung: 'Beispielprogramm Licht' },
+    status: 'geplant',
+    frist_antrag: '2027-02-01',
+    frist_nachweis: null,
+    betrag_beantragt: 12000,
+    betrag_bewilligt: null,
+    notiz: null,
+    naechste_frist: { art: 'antrag', datum: '2027-02-01', tage: 41 },
+    erstellt_am: '2026-12-01T09:00:00Z',
+    geaendert_am: '2026-12-01T09:00:00Z',
+    ...extra,
+  };
+}
+
+export function testReklamation(id: number, extra: Partial<Reklamation> = {}): Reklamation {
+  return {
+    id,
+    art: 'reklamation',
+    firma: { id: 5, name: 'Testbau Nord GmbH' },
+    projekt: { id: 7, nummer: 'P-2627-007', name: 'Hallenbeleuchtung Nord' },
+    lieferung_id: null,
+    lieferant: null,
+    gemeldet_am: '2026-12-20',
+    beschreibung: 'Zwei Leuchten flackern',
+    status: 'offen',
+    offen: true,
+    erledigt_am: null,
+    verantwortlich: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' },
+    dokumente: 0,
+    erstellt_am: '2026-12-20T09:00:00Z',
+    geaendert_am: '2026-12-20T09:00:00Z',
     ...extra,
   };
 }

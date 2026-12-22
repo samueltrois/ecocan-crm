@@ -297,3 +297,48 @@ def test_t06_rechnung_ausschreibung_aufgabe_ueber_die_api_im_protokoll(client, t
     assert all(z[2] == "web" and z[3] == benutzer_id("TID") for z in zeilen)
     assert zeilen[2][4]["nummer"] == "PR-1" and float(zeilen[2][4]["betrag_netto"]) == 120.0  # gelöschte Rechnung bleibt nachvollziehbar
     assert zeilen[7][4]["erledigt_am"] is None and zeilen[7][5]["erledigt_am"] is not None
+
+
+# ---------------------------------------------------------------- Block P, Scheibe C: Förderung, Reklamation, Aufgabe löschen [P-14] [P-17] [P-18]
+
+
+def test_t06_foerderung_reklamation_haben_protokoll_trigger():
+    trigger = _protokoll_trigger()
+    assert trigger.get("foerderung") == [] and trigger.get("reklamation") == []
+
+
+def test_t06_foerderung_reklamation_und_aufgabe_loeschen_ueber_die_api_im_protokoll(client, testnutzer):
+    """POST/PATCH /foerderungen, POST/PATCH /reklamationen, DELETE /aufgaben: je Änderung ein Eintrag mit Kanal web
+    und Benutzer; unverändert gesendete Werte erzeugen keinen Eintrag; die gelöschte Aufgabe bleibt nachvollziehbar."""
+    from tests.hilfen import API, als, benutzer_id, firma_anlegen, projekt_anlegen_api
+
+    f = firma_anlegen(client, "Protokoll Scheibe C GmbH")
+    p = projekt_anlegen_api(client, "Protokoll Scheibe C")
+    als(client, "TID")
+    fid = client.post(f"{API}/foerderungen", json={"projekt_id": p["id"], "programm": "sonstiges", "frist_antrag": "2027-03-01"}).json()["id"]
+    client.patch(f"{API}/foerderungen/{fid}", json={"status": "beantragt"})
+    client.patch(f"{API}/foerderungen/{fid}", json={"status": "beantragt"})  # unverändert
+    rid = client.post(f"{API}/reklamationen", json={"art": "garantiefall", "firma_id": f["id"], "projekt_id": p["id"], "beschreibung": "Flackern"}).json()["id"]
+    client.patch(f"{API}/reklamationen/{rid}", json={"status": "erledigt"})
+    client.patch(f"{API}/reklamationen/{rid}", json={"status": "erledigt"})  # unverändert
+    gid = client.post(f"{API}/aufgaben", json={"titel": "Wird gelöscht", "projekt_id": p["id"]}).json()["id"]
+    assert client.delete(f"{API}/aufgaben/{gid}").status_code == 204
+    with neue_sitzung() as s:
+        zeilen = s.execute(
+            text(
+                "SELECT tabelle, aktion, kanal, benutzer_id, alt, neu FROM aenderungsprotokoll "
+                "WHERE tabelle IN ('foerderung', 'reklamation', 'aufgabe') ORDER BY id"
+            )
+        ).all()
+    assert [(z[0], z[1]) for z in zeilen] == [
+        ("foerderung", "INSERT"),
+        ("foerderung", "UPDATE"),
+        ("reklamation", "INSERT"),
+        ("reklamation", "UPDATE"),
+        ("aufgabe", "INSERT"),
+        ("aufgabe", "DELETE"),
+    ]
+    assert all(z[2] == "web" and z[3] == benutzer_id("TID") for z in zeilen)
+    assert zeilen[1][4]["status"] == "geplant" and zeilen[1][5]["status"] == "beantragt"
+    assert zeilen[3][5]["status"] == "erledigt" and zeilen[3][5]["erledigt_am"] is not None
+    assert zeilen[5][4]["titel"] == "Wird gelöscht"

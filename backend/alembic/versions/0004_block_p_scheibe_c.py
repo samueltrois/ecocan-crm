@@ -5,6 +5,7 @@
 3. benutzer_verbindung_protokoll_trg blendet die neue Spalte aus (Punkt 2) [T-06]
 4. Teilindex auf aenderungsprotokoll für das Nachholen [P-15]
 5. Einstellungen foerderung_erinnerung_tage [7, 2] und garantie_erinnerung_tage 30 (Punkt 4) [P-17] [P-18]
+6. Startwert wiedervorlage_warnung_tage 3 -> 0, nur wenn unbestätigt (11.2, Befund B-1 Abnahme Block P) [P-08]
 
 Alles in einer Transaktion, Kontext app.kanal = 'job', ohne app.benutzer_id (Startwerte gelten als
 „noch nicht bestätigt“, 11.2). Ausgeführt über den rohen psycopg-Cursor ohne Parameter (wie 0001–0003).
@@ -53,9 +54,18 @@ INSERT INTO einstellung (schluessel, wert, beschreibung, kennungen) VALUES
   ('foerderung_erinnerung_tage', '[7, 2]', 'Erinnerung an Förderfristen so viele Tage vorher (Liste)', 'P-17'),
   ('garantie_erinnerung_tage',   '30',     'Erinnerung vor Ablauf der Garantie einer Lieferung so viele Tage vorher', 'P-18')
 ON CONFLICT (schluessel) DO NOTHING;
+
+-- 6. Warnung an die Geschäftsführung ab dem 1. überfälligen Tag [P-08] (11.2, Befund B-1 Abnahme Block P);
+--    nur der unbestätigte Startwert aus 0003 wird geändert
+UPDATE einstellung SET wert = '0'
+ WHERE schluessel = 'wiedervorlage_warnung_tage' AND wert = '3'::jsonb AND geaendert_von IS NULL;
 """
 
 DOWNGRADE = r"""
+-- 6. Startwert wiedervorlage_warnung_tage zurück auf 3, nur wenn unbestätigt
+UPDATE einstellung SET wert = '3'
+ WHERE schluessel = 'wiedervorlage_warnung_tage' AND wert = '0'::jsonb AND geaendert_von IS NULL;
+
 -- 5. Einstellungen (der Code-Stand von 0003 liest sie nicht)
 DELETE FROM einstellung WHERE schluessel IN ('foerderung_erinnerung_tage', 'garantie_erinnerung_tage');
 

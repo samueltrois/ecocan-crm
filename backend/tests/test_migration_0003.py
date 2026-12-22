@@ -76,7 +76,7 @@ def test_p09_p19_startwerte_der_einstellungen_unbestaetigt():
             s.execute(text("SELECT schluessel FROM einstellung WHERE wert IS NOT NULL AND geaendert_von IS NULL")).scalars()
         )
     assert werte["ampel_rot_ab_ueberfaellig"] == 3
-    assert werte["wiedervorlage_warnung_tage"] == 3
+    assert werte["wiedervorlage_warnung_tage"] == 0  # 0003: 3, ab 0004: 0 (Befund B-1 Abnahme Block P)
     assert werte["garantie_monate_standard"] == 24
     assert werte["ki_bewertung_nachts"] is True
     assert werte["co2_faktor_g_kwh_standard"] is None  # Frage 19, kein erfundener Wert

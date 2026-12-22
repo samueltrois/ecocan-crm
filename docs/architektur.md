@@ -823,7 +823,7 @@ Grundsatz: Die Projekttabellen und Sichten aus 0001 bleiben. Es gibt **keine neu
 | Schlüssel | Startwert | Bedeutung | Status |
 |---|---|---|---|
 | `ampel_rot_ab_ueberfaellig` | `3` | Ampel eines Verkäufers ist rot, wenn er **3 oder mehr** überfällige Wiedervorlagen hat (`>=` wie in `v_pipeline_ampel`) | bitte bestätigen |
-| `wiedervorlage_warnung_tage` | `3` | Warnung an alle mit `bericht.empfangen`, wenn `current_date - wiedervorlage_am > 3` ist, also mehr als 3 Tage überfällig (überbrückt ein Wochenende). `0` = Warnung am ersten Tag der Überfälligkeit | bitte bestätigen |
+| `wiedervorlage_warnung_tage` | `0` (ab 0004; 0003 setzte `3`, Befund B-1 Abnahme Block P) | Warnung an alle mit `bericht.empfangen`, wenn `current_date - wiedervorlage_am > 0` ist, also ab dem ersten Tag der Überfälligkeit. Ein höherer Wert verschiebt die Warnung (z. B. `3` = mehr als 3 Tage überfällig) | bitte bestätigen |
 | `garantie_monate_standard` | `24` | Vorschlag für `lieferung.garantie_monate` bei neuen Lieferungen (wirksam ab Block B, 11.5) | bitte bestätigen |
 | `co2_faktor_g_kwh_standard` | **bleibt NULL** | kein erfundener Wert, Frage 19 | offen |
 | `ki_bewertung_nachts` (neu) | `true` | nächtliche KI-Bewertung an/aus (11.8) | bitte bestätigen |

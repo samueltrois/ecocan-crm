@@ -70,7 +70,11 @@ def test_p15_migration_0004_hin_zurueck_hin_mit_merker_und_verbindungen():
         vorher = _wert(FAELLIG_0003)
         assert vorher == 2  # geändert nach Löschung + neue Aufgabe
 
+        with neue_sitzung(kanal="job") as s:  # unbestätigter Startwert aus 0003
+            s.execute(text("UPDATE einstellung SET wert = '3'::jsonb WHERE schluessel = 'wiedervorlage_warnung_tage'"))
+            s.commit()
         command.upgrade(cfg, "0004")
+        assert _wert("SELECT wert::text FROM einstellung WHERE schluessel = 'wiedervorlage_warnung_tage'") == "0"  # [P-08] B-1
         assert _wert("SELECT count(*) FROM aufgabe WHERE outlook_aenderung = 'in_outlook_geloescht'") == 0
         assert _wert(FAELLIG_0004) == vorher
         assert _wert("SELECT kalender_nachgeholt_bis IS NULL FROM benutzer_verbindung") is True
@@ -79,6 +83,7 @@ def test_p15_migration_0004_hin_zurueck_hin_mit_merker_und_verbindungen():
         assert _wert("SELECT count(*) FROM pg_indexes WHERE indexname = 'aenderungsprotokoll_aufgabe_outlook_idx'") == 1
 
         command.downgrade(cfg, "0003")
+        assert _wert("SELECT wert::text FROM einstellung WHERE schluessel = 'wiedervorlage_warnung_tage'") == "3"
         assert _wert(FAELLIG_0003) == vorher
         assert _wert("SELECT count(*) FROM aufgabe WHERE outlook_aenderung = 'in_outlook_geloescht'") == 1
         assert _wert("SELECT count(*) FROM einstellung WHERE schluessel IN ('foerderung_erinnerung_tage', 'garantie_erinnerung_tage')") == 0
@@ -88,3 +93,25 @@ def test_p15_migration_0004_hin_zurueck_hin_mit_merker_und_verbindungen():
         command.upgrade(cfg, "head")
     assert _wert(FAELLIG_0004) == 2
     assert _wert("SELECT count(*) FROM benutzer_verbindung") == 1
+
+
+@pytest.mark.anforderung("P-08")
+def test_p08_migration_0004_bestaetigter_warnwert_bleibt():
+    """Ein bestätigter Wert (geaendert_von gesetzt) bleibt bei 0004 und beim Downgrade unverändert."""
+    cfg = _cfg()
+    command.downgrade(cfg, "0003")
+    try:
+        with neue_sitzung(kanal="job") as s:
+            b = s.execute(text(
+                "INSERT INTO benutzer (kuerzel, vorname, nachname, rollenvorlage_id) VALUES "
+                "('MGW', 'Mig', 'Warn', (SELECT id FROM rollenvorlage WHERE code = 'verkauf')) RETURNING id"
+            )).scalar_one()
+            s.commit()
+        with neue_sitzung(kanal="web", benutzer_id=b) as s:  # bestätigt: der Zeitstempel-Trigger setzt geaendert_von
+            s.execute(text("UPDATE einstellung SET wert = '3'::jsonb WHERE schluessel = 'wiedervorlage_warnung_tage'"))
+            s.commit()
+        assert _wert("SELECT geaendert_von IS NOT NULL FROM einstellung WHERE schluessel = 'wiedervorlage_warnung_tage'") is True
+        command.upgrade(cfg, "0004")
+        assert _wert("SELECT wert::text FROM einstellung WHERE schluessel = 'wiedervorlage_warnung_tage'") == "3"
+    finally:
+        command.upgrade(cfg, "head")

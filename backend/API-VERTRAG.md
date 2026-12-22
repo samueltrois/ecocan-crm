@@ -1282,7 +1282,7 @@ Tägliche Liste je Verkäufer aus der Sicht `v_wiedervorlage` (nur **offene** Pr
   `art: wiedervorlage_faellig`, Titel „N Wiedervorlagen fällig“, `bezug_tabelle: null`,
   Schlüssel `wv_faellig:{benutzer_id}:{stichtag}`.
 - **Warnung an alle aktiven Personen mit `bericht.empfangen`** (Startwert: Geschäftsführung), wenn
-  `Stichtag − wiedervorlage_am > einstellung.wiedervorlage_warnung_tage` (Startwert 3, also ab dem 4. Tag):
+  `Stichtag − wiedervorlage_am > einstellung.wiedervorlage_warnung_tage` (Startwert 0 ab Migration 0004, also ab dem 1. überfälligen Tag; vorher 3, Befund B-1 Abnahme Block P):
   `art: wiedervorlage_ueberfaellig`, `bezug_tabelle: projekt`, `bezug_id`, Schlüssel
   `wv_warnung:{projekt_id}:{wiedervorlage_am}:{empfaenger_id}` (§11.2). Je Wiedervorlage-Datum und Empfänger genau
   einmal; wird die Wiedervorlage verschoben und ist wieder überfällig, kommt eine neue Warnung. Ist die Einstellung leer,

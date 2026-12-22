@@ -80,9 +80,9 @@ def test_p08_auftraggeber_in_der_liste(client, testnutzer):
 
 
 def test_p08_job_benachrichtigt_je_verkaeufer_und_warnt_gf_genau_einmal(client, testnutzer):
-    # fester Stichtag: 14.11.2026; Warnung ab mehr als 3 Tagen Überfälligkeit (Startwert 11.2)
-    p3 = projekt_anlegen_api(client, "WV drei Tage", wiedervorlage_am="2026-11-11")   # genau 3 Tage -> keine Warnung
-    p4 = projekt_anlegen_api(client, "WV vier Tage", wiedervorlage_am="2026-11-10")   # 4 Tage -> Warnung
+    # fester Stichtag: 14.11.2026; Warnung ab dem 1. überfälligen Tag (Startwert 0, 11.2, Befund B-1 Abnahme Block P)
+    p3 = projekt_anlegen_api(client, "WV heute", wiedervorlage_am="2026-11-14")       # fällig, nicht überfällig -> keine Warnung
+    p4 = projekt_anlegen_api(client, "WV ein Tag", wiedervorlage_am="2026-11-13")     # 1 Tag überfällig -> Warnung
     projekt_anlegen_api(client, "WV spaeter", wiedervorlage_am="2026-11-20")
     projekt_anlegen_api(client, "WV TID", kuerzel="TID", verantwortlich_kuerzel="TID", wiedervorlage_am="2026-11-14")
     stichtag = date(2026, 11, 14)
@@ -100,10 +100,10 @@ def test_p08_job_benachrichtigt_je_verkaeufer_und_warnt_gf_genau_einmal(client, 
     assert benutzer_id("TGF") in empfaenger
     assert {x["benutzer_id"] for x in warnungen} == empfaenger
     assert {x["bezug_id"] for x in warnungen} == {p4["id"]} and all(x["bezug_tabelle"] == "projekt" for x in warnungen)
-    assert f"wv_warnung:{p4['id']}:2026-11-10:{benutzer_id('TGF')}" in {x["schluessel"] for x in warnungen}
+    assert f"wv_warnung:{p4['id']}:2026-11-13:{benutzer_id('TGF')}" in {x["schluessel"] for x in warnungen}
     assert p3["id"] not in {x["bezug_id"] for x in warnungen}
     assert erg1["warnungen"] == len(warnungen) and erg1["faellig"] == 2
-    # am nächsten Tag: p3 jetzt 4 Tage -> neue Warnung, p4 nicht noch einmal
+    # am nächsten Tag: p3 jetzt 1 Tag überfällig -> neue Warnung, p4 nicht noch einmal
     wiedervorlagen_benachrichtigen(date(2026, 11, 15))
     warnungen = _benachrichtigungen("wiedervorlage_ueberfaellig")
     je_projekt = {}
@@ -118,16 +118,22 @@ def test_p08_verschobene_wiedervorlage_ergibt_neue_warnung(client, testnutzer):
     vorher = len(_benachrichtigungen("wiedervorlage_ueberfaellig"))
     assert vorher >= 1
     als(client, "TVK")
-    assert client.patch(f"{API}/projekte/{p['id']}", json={"wiedervorlage_am": "2026-11-12"}).status_code == 200
-    wiedervorlagen_benachrichtigen(date(2026, 11, 14))  # 2 Tage -> noch keine
+    assert client.patch(f"{API}/projekte/{p['id']}", json={"wiedervorlage_am": "2026-11-14"}).status_code == 200
+    wiedervorlagen_benachrichtigen(date(2026, 11, 14))  # fällig, nicht überfällig -> noch keine
     assert len(_benachrichtigungen("wiedervorlage_ueberfaellig")) == vorher
-    wiedervorlagen_benachrichtigen(date(2026, 11, 16))  # 4 Tage -> neue Warnung
+    wiedervorlagen_benachrichtigen(date(2026, 11, 15))  # 1 Tag überfällig -> neue Warnung
     assert len(_benachrichtigungen("wiedervorlage_ueberfaellig")) == 2 * vorher
 
 
 def test_p08_warnfrist_aus_einstellung_null_keine_warnung(client, testnutzer):
     projekt_anlegen_api(client, "WV Einstellung", wiedervorlage_am="2026-11-10")
     with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE einstellung SET wert = '3'::jsonb WHERE schluessel = 'wiedervorlage_warnung_tage'"))
+        s.commit()
+    wiedervorlagen_benachrichtigen(date(2026, 11, 13))  # 3 Tage, nicht > 3 -> keine Warnung
+    assert _benachrichtigungen("wiedervorlage_ueberfaellig") == []
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("TRUNCATE benachrichtigung"))
         s.execute(text("UPDATE einstellung SET wert = '0'::jsonb WHERE schluessel = 'wiedervorlage_warnung_tage'"))
         s.commit()
     wiedervorlagen_benachrichtigen(date(2026, 11, 11))  # 1 Tag > 0 -> Warnung

@@ -57,7 +57,7 @@ def sauber(datenbank):
         s.execute(
             text(
                 "UPDATE einstellung e SET wert = v.wert, geaendert_von = NULL FROM (VALUES "
-                "('ampel_rot_ab_ueberfaellig', '3'::jsonb), ('wiedervorlage_warnung_tage', '3'::jsonb), "
+                "('ampel_rot_ab_ueberfaellig', '3'::jsonb), ('wiedervorlage_warnung_tage', '0'::jsonb), "
                 "('garantie_monate_standard', '24'::jsonb), ('ki_bewertung_nachts', 'true'::jsonb), "
                 "('mindestmarge_pct', NULL), ('co2_faktor_g_kwh_standard', NULL), ('nachfass_tage', NULL), "
                 "('backup_aufbewahrung_tage', NULL), ('foerderung_erinnerung_tage', '[7, 2]'::jsonb), "

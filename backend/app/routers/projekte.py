@@ -319,6 +319,24 @@ def patch_projekt(
     return projekt_ausgeben(sitzung, projekt)
 
 
+@router.post(
+    "/projekte/{projekt_id}/ki-bewertung",
+    response_model=ProjektAusgabe,
+    summary="KI-Bewertung der Abschlusschance jetzt erstellen",
+    responses={**FEHLER, **FEHLER_404, 403: {"model": Fehler, "description": "Recht fehlt"}, 503: {"model": Fehler, "description": "ki_nicht_konfiguriert"}},
+)
+def post_ki_bewertung(projekt_id: int, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
+    """[P-19] Setzt ki_wahrscheinlichkeit_pct, ki_begruendung und ki_bewertet_am. Die Schätzung des Verkäufers
+    (wahrscheinlichkeit_pct) bleibt unverändert; beide Werte stehen nebeneinander."""
+    from app.ki_bewertung import bewerten
+
+    projekt = projekt_holen(sitzung, angemeldet, projekt_id, sperren=True)
+    bewerten(sitzung, projekt.id)
+    sitzung.commit()
+    sitzung.refresh(projekt)
+    return projekt_ausgeben(sitzung, projekt)
+
+
 # ---------------------------------------------------------------- Beteiligte [P-01] [P-02] [P-04]
 
 

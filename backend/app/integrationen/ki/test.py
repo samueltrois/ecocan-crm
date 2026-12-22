@@ -12,7 +12,7 @@ Die Notiz ist der (bereits datenschutzbereinigte) Text.
 
 import re
 
-from app.integrationen.ki import Auswertung, KiKontext, PersonAngabe, TippAngabe
+from app.integrationen.ki import Abschlusschance, Auswertung, KiKontext, PersonAngabe, ProjektKennzahlen, TippAngabe
 from app.datenschutz import satzteile
 from app.integrationen.ki.datum import datum_finden
 
@@ -198,6 +198,10 @@ class TestAdapter:
             a.hinweise.append("Im Text wurde keine Firma genannt.")
         return a
 
+    def abschlusschance(self, kennzahlen: ProjektKennzahlen, kontext: KiKontext) -> Abschlusschance:
+        """[P-19] Regelbasiert und deterministisch (siehe abschlusschance_regeln)."""
+        return abschlusschance_regeln(kennzahlen)
+
     def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
         """[K-15] Deterministische Kurzfassung: erster Satz (gekürzt) plus erkannte Fakten
         (Ansprechpartner, Tipps, nächster Kontakt) aus denselben Regeln wie die Sprachnotiz."""
@@ -226,3 +230,42 @@ class TestAdapter:
 
 
 MAX_KERN = 200
+
+
+# [P-19] Grundwert je Phase (regelbasiert, deterministisch; kein echtes Modell)
+GRUNDWERT_PHASE = {"anfrage": 15, "lichtplanung": 30, "angebot": 45, "verhandlung": 65, "auftrag": 90, "lieferung": 95, "abgeschlossen": 100, "verloren": 0}
+
+
+def abschlusschance_regeln(k: ProjektKennzahlen) -> Abschlusschance:
+    """[P-19] Feste Regeln: Grundwert je Phase, Zu- und Abschläge für Kontakt, Wiedervorlage, Dauer in
+    der Phase, Budget und Ausschreibung. Offene Projekte bleiben zwischen 1 und 99 %."""
+    pct = GRUNDWERT_PHASE.get(k.phase, 20)
+    gruende = [f"Phase {k.phase}: Grundwert {pct} %"]
+    if k.phase in ("abgeschlossen", "verloren"):
+        return Abschlusschance(pct, "; ".join(gruende) + ".")
+    if k.tage_seit_letztem_kontakt is None:
+        pct -= 10
+        gruende.append("noch kein Kontakt im Verlauf (-10)")
+    elif k.tage_seit_letztem_kontakt <= 14:
+        pct += 10
+        gruende.append(f"Kontakt vor {k.tage_seit_letztem_kontakt} Tagen (+10)")
+    elif k.tage_seit_letztem_kontakt > 60:
+        pct -= 15
+        gruende.append(f"seit {k.tage_seit_letztem_kontakt} Tagen kein Kontakt (-15)")
+    if k.kontakte_90_tage >= 3:
+        pct += 5
+        gruende.append(f"{k.kontakte_90_tage} Kontakte in 90 Tagen (+5)")
+    if k.wiedervorlage_ueberfaellig_tage > 14:
+        pct -= 10
+        gruende.append(f"Wiedervorlage seit {k.wiedervorlage_ueberfaellig_tage} Tagen überfällig (-10)")
+    if k.tage_in_phase > 120:
+        pct -= 10
+        gruende.append(f"seit {k.tage_in_phase} Tagen in derselben Phase (-10)")
+    if not k.budget_vorhanden:
+        pct -= 5
+        gruende.append("kein Budget erfasst (-5)")
+    if k.offene_ausschreibung:
+        pct -= 5
+        gruende.append("offene Ausschreibung, Wettbewerb (-5)")
+    pct = max(1, min(99, pct))
+    return Abschlusschance(pct, "; ".join(gruende) + f". Ergebnis {pct} % (Testmodus, regelbasiert).")

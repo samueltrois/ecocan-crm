@@ -136,6 +136,20 @@ def geocoding_ausfuehren(grenze: int = 500) -> dict:
     return {"ergaenzt": n, "nicht_gefunden": fehlt}
 
 
+# --------------------------------------------------------------------------- KI-Abschlusschance [P-19]
+
+
+def ki_abschlusschance_bewerten() -> dict:
+    """[P-19] Nachts: Pipeline-Projekte, die nie bewertet oder seitdem geändert wurden, mit dem KI-Adapter
+    bewerten (abschaltbar über einstellung.ki_bewertung_nachts). Die Schätzung des Verkäufers bleibt."""
+    from app.ki_bewertung import nachts_bewerten
+
+    with neue_sitzung(kanal="job") as s:
+        ergebnis = nachts_bewerten(s)
+    log.info("KI-Abschlusschance: %s", ergebnis)
+    return ergebnis
+
+
 # --------------------------------------------------------------------------- Platzhalter
 
 
@@ -173,8 +187,8 @@ JOBS: list[JobDefinition] = [
                   "cron", {"hour": 7, "minute": 0}, "A-08", "Nachfass-Mails", True),
     JobDefinition("mailing_versand", mailings_versenden,
                   "interval", {"minutes": 5}, "K-19", "Mailing-Versand (geplante Mailings)", False),
-    JobDefinition("ki_abschlusschance", _platzhalter("P-19", "KI-Abschlusschance offener Projekte"),
-                  "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung nachts", True),
+    JobDefinition("ki_abschlusschance", ki_abschlusschance_bewerten,
+                  "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung der Abschlusschance nachts (nur geänderte Pipeline-Projekte)", False),
     JobDefinition("monatsbericht", _platzhalter("W-05", "Monatsbericht mit KI-Hinweisen"),
                   "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht am 1. des Monats", True),
     JobDefinition("loeschfristen_entwuerfe", _platzhalter("T-06, T-08", "Löschfristen anwenden, abgelaufene Entwürfe schließen"),

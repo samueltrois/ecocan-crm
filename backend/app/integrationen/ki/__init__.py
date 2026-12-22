@@ -62,6 +62,25 @@ class KiKontext:
     heute: date
 
 
+@dataclass
+class ProjektKennzahlen:
+    """[P-19] Kennzahlen eines Projekts für die Abschlusschance, bewusst ohne Namen (Datenschutz, 11.8)."""
+
+    phase: str                                  # Code der Projektphase
+    tage_in_phase: int
+    tage_seit_letztem_kontakt: int | None       # None = noch kein Verlaufseintrag
+    kontakte_90_tage: int
+    wiedervorlage_ueberfaellig_tage: int        # 0 = nicht überfällig
+    budget_vorhanden: bool
+    offene_ausschreibung: bool
+
+
+@dataclass
+class Abschlusschance:
+    pct: int
+    begruendung: str
+
+
 class KiAdapter(Protocol):
     name: str
 
@@ -69,6 +88,10 @@ class KiAdapter(Protocol):
 
     def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
         """[K-15] Kurzfassung eines Gesprächs bzw. einer Notiz (Text ohne sensible Angaben)."""
+        ...
+
+    def abschlusschance(self, kennzahlen: ProjektKennzahlen, kontext: KiKontext) -> Abschlusschance:
+        """[P-19] Abschlusschance in Prozent mit kurzer Begründung (zusätzlich zur Schätzung des Verkäufers)."""
         ...
 
 
@@ -80,6 +103,9 @@ class _NichtKonfiguriert:
         self._fehlt()
 
     def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
+        self._fehlt()
+
+    def abschlusschance(self, kennzahlen: ProjektKennzahlen, kontext: KiKontext) -> Abschlusschance:
         self._fehlt()
 
     def _fehlt(self):

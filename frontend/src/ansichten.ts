@@ -124,7 +124,7 @@ export const ANSICHTEN: readonly Ansicht[] = [
     rechte: [],
     nav: 'keine',
     icon: IconBuilding,
-    kennungen: ['K-01', 'K-05', 'K-06', 'K-07', 'K-08', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-17', 'P-02', 'P-14'],
+    kennungen: ['K-01', 'K-05', 'K-06', 'K-07', 'K-08', 'K-10', 'K-11', 'K-12', 'K-13', 'K-14', 'K-17', 'P-02', 'P-14', 'P-15', 'P-18'],
   },
   {
     code: 'personDetail',

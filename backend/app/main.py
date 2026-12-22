@@ -38,6 +38,7 @@ from app.routers import (
     reklamationen,
     system,
     telefon,
+    textvorlagen,
     verlauf,
     website,
     wiedervorlagen,
@@ -103,6 +104,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(reklamationen.router)
     api.include_router(angebote.router)  # [A-01] bis [A-05]
     api.include_router(produktgruppen.router)  # [A-02]
+    api.include_router(textvorlagen.router)  # [A-07] [K-19]
     app.include_router(api)
     return app
 

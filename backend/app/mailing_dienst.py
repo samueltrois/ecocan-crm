@@ -50,6 +50,27 @@ ERLAUBTE_PLATZHALTER = {
     "firma.ort": "Wien",
     "abmelde_link": "Link zum Abmelden (wird sonst automatisch angehängt)",
 }
+# [A-07] [A-08] (12.12) Platzhalter der Verwendung "angebot" (Versand, Nachfass, Textbaustein, Einleitung/Schlusstext)
+ANGEBOT_PLATZHALTER = {
+    **{k: v for k, v in ERLAUBTE_PLATZHALTER.items() if k != "abmelde_link"},
+    "angebot.nummer": "A-2627-001",
+    "angebot.lexware_nummer": "AG3459",
+    "angebot.datum": "22.12.2026",
+    "angebot.gueltig_bis": "21.01.2027",
+    "angebot.summe_netto": "1.548,00 €",
+    "angebot.annahme_link": "Link zur Annahmeseite (wird sonst automatisch angehängt)",
+    "projekt.name": "Halle Beispiel",
+    "verkaeufer.name": "Vera Verkauf",
+    "verkaeufer.email": "verkauf@ecocan.example",
+}
+# [A-07] POST /emails ohne Angebot: nur Anrede, Person und Firma
+ALLGEMEIN_PLATZHALTER = {k: v for k, v in ERLAUBTE_PLATZHALTER.items() if k != "abmelde_link"}
+PLATZHALTER_JE_VERWENDUNG = {
+    "mailing": ERLAUBTE_PLATZHALTER,
+    "angebot": ANGEBOT_PLATZHALTER,
+    "allgemein": ALLGEMEIN_PLATZHALTER,
+    "vorlage_email": {**ERLAUBTE_PLATZHALTER, **ANGEBOT_PLATZHALTER},   # Speichern einer E-Mail-Vorlage: Vereinigung
+}
 
 
 class Zielgruppe(BaseModel):
@@ -74,13 +95,37 @@ def zielgruppe_pruefen(sitzung: Session, z: Zielgruppe) -> None:
     werte_ids(sitzung, "klassifizierung", z.klassifizierung, "zielgruppe.klassifizierung")
 
 
-def platzhalter_pruefen(*texte: str | None) -> None:
-    unbekannt = sorted({p for t in texte if t for p in PLATZHALTER.findall(t)} - set(ERLAUBTE_PLATZHALTER))
+def platzhalter_pruefen(*texte: str | None, verwendung: str = "mailing") -> None:
+    """[K-19] [A-07] Unbekannte Platzhalter -> 422 platzhalter_unbekannt. `verwendung` (12.12): mailing (Standard),
+    angebot, allgemein, vorlage_email (Vereinigung beim Speichern einer E-Mail-Vorlage). Beim Verwenden wird streng
+    je Verwendung geprüft, damit ein Platzhalter nie leer bleibt."""
+    erlaubt = PLATZHALTER_JE_VERWENDUNG[verwendung]
+    unbekannt = sorted({p for t in texte if t for p in PLATZHALTER.findall(t)} - set(erlaubt))
     if unbekannt:
         raise ApiFehler(
             422, "platzhalter_unbekannt", "Die Vorlage enthält unbekannte Platzhalter.",
-            {"platzhalter": unbekannt, "erlaubt": sorted(ERLAUBTE_PLATZHALTER)},
+            {"platzhalter": unbekannt, "erlaubt": sorted(erlaubt), "verwendung": verwendung},
         )
+
+
+def platzhalter_ersetzen(text: str, werte: dict[str, str]) -> str:
+    """[K-19] [A-07] {{name}} durch Werte ersetzen; doppelte Leerzeichen aus leeren Werten entfernen."""
+    return re.sub(r"[ \t]{2,}", " ", PLATZHALTER.sub(lambda m: werte.get(m.group(1), ""), text))
+
+
+def person_werte(p: Person, b: Beschaeftigung, f: Firma) -> dict[str, str]:
+    """[K-19] [A-07] Werte für briefanrede, person.* und firma.*."""
+    return {
+        "briefanrede": briefanrede(p),
+        "person.anrede": p.anrede or "",
+        "person.titel": p.titel or "",
+        "person.vorname": p.vorname or "",
+        "person.nachname": p.nachname,
+        "person.name": personenname((p.titel, p.vorname, p.nachname)),
+        "person.funktion": b.funktion or "",
+        "firma.name": f.name,
+        "firma.ort": f.ort or "",
+    }
 
 
 # ---------------------------------------------------------------- Empfänger
@@ -166,20 +211,8 @@ def briefanrede(p: Person) -> str:
 
 
 def ersetzen(text: str, k: Kandidat) -> str:
-    p = k.person
-    werte = {
-        "briefanrede": briefanrede(p),
-        "person.anrede": p.anrede or "",
-        "person.titel": p.titel or "",
-        "person.vorname": p.vorname or "",
-        "person.nachname": p.nachname,
-        "person.name": personenname((p.titel, p.vorname, p.nachname)),
-        "person.funktion": k.beschaeftigung.funktion or "",
-        "firma.name": k.firma.name,
-        "firma.ort": k.firma.ort or "",
-        "abmelde_link": abmelde_link(p),
-    }
-    return re.sub(r"[ \t]{2,}", " ", PLATZHALTER.sub(lambda m: werte.get(m.group(1), ""), text))
+    werte = {**person_werte(k.person, k.beschaeftigung, k.firma), "abmelde_link": abmelde_link(k.person)}
+    return platzhalter_ersetzen(text, werte)
 
 
 def nachricht_bauen(m: Mailing, k: Kandidat) -> tuple[str, str]:

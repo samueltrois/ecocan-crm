@@ -102,25 +102,6 @@ class Vorschau(BaseModel):
     beispiel: Beispiel | None
 
 
-class TextvorlageNeu(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    art: Literal["email", "textbaustein", "nachfass"] = "email"
-    name: str = Field(min_length=1)
-    betreff: str | None = None
-    inhalt: str = Field(min_length=1)
-    sprache: Literal["de", "it"] = "de"
-
-
-class TextvorlageAusgabe(BaseModel):
-    id: int
-    art: str
-    name: str
-    betreff: str | None
-    inhalt: str
-    sprache: str
-    aktiv: bool
-
-
 # ---------------------------------------------------------------- Hilfen
 
 
@@ -130,10 +111,6 @@ def _aus(sitzung: Session, m: Mailing) -> MailingAusgabe:
         status=m.status, geplant_fuer=m.geplant_fuer, versendet_am=m.versendet_am, erstellt_von=benutzer_kurz(sitzung, m.erstellt_von),
         erstellt_am=m.erstellt_am, geaendert_am=m.geaendert_am, zaehler=zaehler(sitzung, m.id),
     )
-
-
-def _vorlage_aus(t: Textvorlage) -> TextvorlageAusgabe:
-    return TextvorlageAusgabe(id=t.id, art=t.art, name=t.name, betreff=t.betreff, inhalt=t.inhalt, sprache=t.sprache, aktiv=t.aktiv)
 
 
 def _holen(sitzung: Session, mailing_id: int, sperren: bool = False) -> Mailing:
@@ -149,29 +126,6 @@ def _holen(sitzung: Session, mailing_id: int, sperren: bool = False) -> Mailing:
 def _bearbeitbar(m: Mailing) -> None:
     if m.status not in ("entwurf", "geplant"):
         raise ApiFehler(409, "mailing_nicht_offen", "Dieses Mailing wurde bereits versendet oder abgebrochen.", {"status": m.status})
-
-
-# ---------------------------------------------------------------- Textvorlagen
-
-
-@router.get("/textvorlagen", response_model=list[TextvorlageAusgabe], summary="Textvorlagen", responses=FEHLER)
-def get_textvorlagen(art: str | None = None, _: Angemeldet = Depends(versenden_recht), sitzung: Session = Depends(db_sitzung)):
-    """[K-19] Vorlagen für Mailings (Platzhalter siehe /mailings/platzhalter)."""
-    q = select(Textvorlage).where(Textvorlage.aktiv.is_(True)).order_by(Textvorlage.art, Textvorlage.name)
-    if art:
-        q = q.where(Textvorlage.art == art)
-    return [_vorlage_aus(t) for t in sitzung.scalars(q)]
-
-
-@router.post("/textvorlagen", response_model=TextvorlageAusgabe, status_code=status.HTTP_201_CREATED, summary="Textvorlage anlegen",
-             responses={**FEHLER, 409: {"model": Fehler}, 422: {"model": Fehler, "description": "platzhalter_unbekannt"}})
-def post_textvorlage(eingabe: TextvorlageNeu, _: Angemeldet = Depends(versenden_recht), sitzung: Session = Depends(db_sitzung)):
-    """[K-19] Name je Art und Sprache eindeutig."""
-    platzhalter_pruefen(eingabe.betreff, eingabe.inhalt)
-    t = Textvorlage(**eingabe.model_dump(), aktiv=True)
-    sitzung.add(t)
-    sitzung.commit()
-    return _vorlage_aus(t)
 
 
 # ---------------------------------------------------------------- Mailings

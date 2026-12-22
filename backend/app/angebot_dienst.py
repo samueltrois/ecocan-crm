@@ -22,6 +22,7 @@ from app.ausgabe import benutzer_kurz, personenname
 from app.auswahl import wert_id, wert_kurz
 from app.config import einstellungen as app_einstellungen
 from app.fehler import ApiFehler
+from app.mailing_dienst import platzhalter_pruefen
 from app.modelle import (
     Angebot,
     AngebotPosition,
@@ -629,6 +630,7 @@ def angebot_anlegen(sitzung: Session, angemeldet: Angemeldet, e) -> Angebot:
     ansprechpartner_pruefen(sitzung, e.firma_id, e.ansprechpartner_id)
     projekt = projekt_sichtbar_holen(sitzung, angemeldet, e.projekt_id) if e.projekt_id is not None else None
     vw = vertriebsweg_bestimmen(sitzung, e.vertriebsweg, projekt)
+    platzhalter_pruefen(e.einleitung, e.schlusstext, verwendung="angebot")   # [A-07] (12.12)
     datum = e.datum or heute(sitzung)
     gueltig_bis = e.gueltig_bis or gueltig_bis_standard(sitzung, datum)
     if gueltig_bis is not None and gueltig_bis < datum:
@@ -686,6 +688,7 @@ def angebot_aendern(sitzung: Session, angemeldet: Angemeldet, a: Angebot, daten:
         if feld in daten and daten[feld] != getattr(a, feld):
             if versendet_oder_danach:
                 raise _gesperrt(feld, a)
+            platzhalter_pruefen(daten[feld], verwendung="angebot")   # [A-07] (12.12)
             setattr(a, feld, daten[feld])
     if "ansprechpartner_id" in daten and daten["ansprechpartner_id"] != a.ansprechpartner_id:
         if versendet_oder_danach:

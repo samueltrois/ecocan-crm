@@ -6,6 +6,7 @@ Andere DB per TEST_DATABASE_URL. Das Schema wird je Testlauf neu aufgesetzt
 Ausgangsstand zurückgesetzt (Benutzer, Token, Protokoll).
 """
 
+import json
 import os
 
 TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://ecocan@localhost:54329/ecocan_test")
@@ -44,8 +45,26 @@ def datenbank():
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     cfg.attributes["logging"] = False
     command.upgrade(cfg, "head")
+    # [A-01] [A-07] Startstand aus 0005 merken: Beispiel-Exportprofil (wird je Test wiederhergestellt) und
+    # Startvorlagen (textvorlage wird je Test geleert; Fixture startvorlagen legt sie wieder an)
+    with neue_sitzung(kanal="job") as s:
+        for tabelle in ("lexware_exportprofil", "textvorlage"):
+            STARTSTAND[tabelle] = s.execute(text(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id), '[]') FROM {tabelle} t")).scalar_one()
     yield
     engine_schliessen()
+
+
+STARTSTAND: dict[str, list] = {}
+
+
+def startstand_einspielen(s, tabelle: str) -> None:
+    """Zeilen aus dem Startstand (gleiche ids) einfügen, ohne Protokolleinträge zu hinterlassen [A-01] [A-07]."""
+    s.execute(
+        text(f"INSERT INTO {tabelle} SELECT * FROM jsonb_populate_recordset(NULL::{tabelle}, CAST(:z AS jsonb))"),
+        {"z": json.dumps(STARTSTAND[tabelle])},
+    )
+    s.execute(text(f"SELECT setval(pg_get_serial_sequence('{tabelle}', 'id'), greatest((SELECT max(id) FROM {tabelle}), 1))"))
+    s.execute(text("DELETE FROM aenderungsprotokoll WHERE tabelle = :t"), {"t": tabelle})
 
 
 @pytest.fixture(autouse=True)
@@ -76,10 +95,24 @@ def sauber(datenbank):
                 "projekt_provision, projekt_beteiligung, projekt, nummernkreis, produktgruppe RESTART IDENTITY CASCADE"
             )
         )
+        # [A-01] Exportprofile auf den Startstand aus 0005 (lexware_export ist durch das TRUNCATE schon leer)
+        jetzt = s.execute(text("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id), '[]') FROM lexware_exportprofil t")).scalar_one()
+        if jetzt != STARTSTAND["lexware_exportprofil"]:
+            s.execute(text("DELETE FROM lexware_exportprofil"))
+            startstand_einspielen(s, "lexware_exportprofil")
         # [P-07] [R-03] im Test angelegte Mitbewerber entfernen (Liste startet leer, 11.3)
         s.execute(text("DELETE FROM auswahlwert WHERE liste = 'mitbewerber'"))
         s.commit()
     yield
+
+
+@pytest.fixture
+def startvorlagen():
+    """[A-07] [A-08] Startvorlagen aus 0005 („Angebot“ art email, „Nachfass“ art nachfass, je Standard) wieder anlegen."""
+    with neue_sitzung(kanal="job") as s:
+        startstand_einspielen(s, "textvorlage")
+        s.commit()
+        return {z["art"]: z["id"] for z in STARTSTAND["textvorlage"]}
 
 
 @pytest.fixture

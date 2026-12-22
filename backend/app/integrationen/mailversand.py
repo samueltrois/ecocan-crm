@@ -29,6 +29,9 @@ class Nachricht:
     message_id: str            # <…@…>, wird internet_message_id
     an_name: str | None = None
     kopfzeilen: dict[str, str] = field(default_factory=dict)
+    html: str | None = None    # [A-07] [A-08] HTML-Teil (multipart/alternative), nötig für das Öffnungspixel (12.12)
+    anhaenge: list[tuple[str, str, bytes]] = field(default_factory=list)   # (dateiname, mime, inhalt) -> multipart/mixed
+    antwort_an: str | None = None   # Reply-To, z. B. Ersteller des Angebots (12.12)
 
 
 def absender() -> str:
@@ -42,9 +45,16 @@ def als_email(n: Nachricht) -> EmailMessage:
     m["Subject"] = n.betreff
     m["Message-ID"] = n.message_id
     m["Date"] = format_datetime(datetime.now(UTC))
+    if n.antwort_an:
+        m["Reply-To"] = n.antwort_an
     for k, v in n.kopfzeilen.items():
         m[k] = v
     m.set_content(n.text)
+    if n.html is not None:
+        m.add_alternative(n.html, subtype="html")
+    for dateiname, mime, inhalt in n.anhaenge:
+        haupt, _, unter = (mime or "application/octet-stream").partition("/")
+        m.add_attachment(inhalt, maintype=haupt or "application", subtype=unter or "octet-stream", filename=dateiname)
     return m
 
 

@@ -559,3 +559,40 @@ def test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort(client, testnu
     als(client, "TGF")
     ps = lesen(client, gut["id"])["positionen"]
     assert ps[0]["ek_einzel"] == 73.1234 and ps[0]["menge"] == 11 and ps[1]["ek_einzel"] == 61.4321
+
+
+def test_abnahme_r02_mcp_token_block_a_lesen_ohne_ek_schreiben_gesperrt(client, testnutzer):
+    """[R-02] [T-08] Mit MCP-Token (Rechte der Person ohne preise.ek_sehen) kein EK beim Lesen; Block A schreibt nicht direkt."""
+    gruppe(client, "leuchten", "Leuchten", 1.437, 1.3)
+    f, b = kunde(client, "Kunde Mcp Geheim GmbH")
+    a = angebot(client, f["id"], ansprechpartner_id=b)
+    positionen(client, a["id"], [pos("Geheimleuchte", menge=3, ek=73.1234, gruppe_code="leuchten")])
+    rechte_setzen(client, "TVK", {"preise.ek_sehen": False})
+    als(client, "TVK")
+    r = client.post(f"{API}/auth/token", json={"name": "Abnahme Block A", "art": "mcp", "gueltig_tage": 1})
+    assert r.status_code == 201, r.text
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    client.cookies.clear()
+    _ohne_ek(client.get(f"{API}/angebote/{a['id']}", headers=h), "MCP Angebot")
+    _ohne_ek(client.get(f"{API}/angebote", headers=h), "MCP Liste")
+    for methode, pfad, body in (("POST", f"{API}/angebote", {"firma_id": f["id"], "vertriebsweg": "direkt"}),
+                                ("PUT", f"{API}/angebote/{a['id']}/positionen", {"positionen": []}),
+                                ("POST", f"{API}/angebote/{a['id']}/versenden", {}),
+                                ("POST", f"{API}/angebote/{a['id']}/export", {})):
+        r = client.request(methode, pfad, json=body, headers=h)
+        assert r.status_code == 403 and code(r) == "mcp_nur_ueber_entwurf", (pfad, r.text)
+
+
+@pytest.mark.xfail(strict=True, reason="Befund B-A3: Nachfass-Mail erscheint weder im Kontaktverlauf noch in den Mails der Firma")
+def test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar(client, testnutzer, startvorlagen):
+    """[A-08] [K-10] [K-14] Erwartung: Eine automatisch versendete Nachfass-Mail ist an der Firma nachvollziehbar
+    (Verlauf oder Mails der Firma), nicht nur im Angebot. Strikt als xfail markiert, solange Frage offen ist."""
+    gesendet_leeren()
+    a, f = _versandfertig(client, "Nachvollzug Kunde GmbH")
+    als(client, "TVK")
+    versenden(client, a["id"])
+    nachfass_versenden(_stichtag(7))
+    assert len(gesendet()) == 2
+    mails = client.get(f"{API}/emails", params={"firma_id": f["id"]}).json()["eintraege"]
+    verlauf = client.get(f"{API}/firmen/{f['id']}/verlauf").json()["eintraege"]
+    assert len(mails) == 2 or len(verlauf) == 2

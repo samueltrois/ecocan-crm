@@ -2056,7 +2056,8 @@
         "faktor_fehlt": "Kein Faktor für diese Produktgruppe: bitte Faktor oder VK eintragen.",
         "glaettung_verworfen": "Geglätteter Text verworfen (Zahlen hätten sich geändert): Originaltext bleibt.",
         "menge_unklar": "Menge unklar: bitte prüfen."
-      }
+      },
+      "externNichtErlaubt": "Eingestellt ist ein externer KI-Dienst. Lieferanten-PDFs dürfen aus Datenschutzgründen nicht an externe Dienste gehen (KI_DOKUMENTE_EXTERN ist nicht erlaubt). Das Auslesen ist daher derzeit nicht möglich. Bitte die Verwaltung fragen."
     }
   },
   "exportprofile": {

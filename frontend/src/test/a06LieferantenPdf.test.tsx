@@ -79,6 +79,39 @@ describe('a06: Lieferanten-PDF im Angebot-Editor', () => {
     expect(await bereich.findByTestId('ki-gesperrt')).toHaveTextContent('KI_DOKUMENTE_EXTERN');
   });
 
+  it('[A-06] Hinweis vorab, wenn ein externer KI-Dienst eingestellt und KI_DOKUMENTE_EXTERN nicht erlaubt ist (dokumente_extern=false)', async () => {
+    bildschirmSetzen('pc');
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: angebotRouten([], [testAngebot(5)], {
+        eigene: (x) => {
+          if (x.pfad === '/system/adapter') return [200, { adapter: [{ dienst: 'ki', bezeichnung: 'KI', adapter: 'anthropic', testmodus: false, bereit: true, kennungen: 'A-06', dokumente_extern: false }] }];
+          if (x.pfad === '/freigaben') return [200, seite([])];
+          return undefined;
+        },
+      }),
+    });
+    appRendern('/angebote/5');
+    expect(await screen.findByTestId('ki-extern-gesperrt')).toHaveTextContent('KI_DOKUMENTE_EXTERN');
+  });
+
+  it('[A-06] lokaler KI-Dienst (ollama): kein Datenschutz-Sperrhinweis', async () => {
+    bildschirmSetzen('pc');
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: angebotRouten([], [testAngebot(5)], {
+        eigene: (x) => {
+          if (x.pfad === '/system/adapter') return [200, { adapter: [{ dienst: 'ki', bezeichnung: 'KI', adapter: 'ollama', testmodus: false, bereit: true, kennungen: 'A-06', dokumente_extern: false }] }];
+          if (x.pfad === '/freigaben') return [200, seite([])];
+          return undefined;
+        },
+      }),
+    });
+    appRendern('/angebote/5');
+    expect(await screen.findByTestId('lieferanten-pdf')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('ki-extern-gesperrt')).not.toBeInTheDocument());
+  });
+
   it('[A-06] 409 pdf_vorhanden: Hinweis mit Link zur offenen Freigabe', async () => {
     bildschirmSetzen('pc');
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], { hochladen: () => [409, { code: 'pdf_vorhanden', meldung: 'x', details: { freigabe_id: 90 } }] }) });

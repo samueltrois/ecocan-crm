@@ -1096,6 +1096,11 @@ export interface AdapterEintrag {
   testmodus: boolean;
   bereit: boolean;
   kennungen: string | null;
+  /**
+   * [A-06] nur bei dienst=ki: Dürfen Lieferanten-PDFs an einen externen KI-Dienst (KI_DOKUMENTE_EXTERN)?
+   * Noch nicht im Vertrag (Backend ergänzt es gerade); fehlt es, entscheidet erst die 503-Antwort.
+   */
+  dokumente_extern?: boolean;
 }
 
 export interface AdapterStatus {

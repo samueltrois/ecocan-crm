@@ -18,6 +18,8 @@ import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 
 const MAX_MB = 20;
+/** Lokale KI-Adapter (§12.8): für sie gilt die Sperre KI_DOKUMENTE_EXTERN nicht. */
+const LOKALE_KI = ['test', 'ollama'];
 export const KI_FREIGABEN_PFAD = '/freigaben?typ=ki_angebot';
 
 /** Hinweise der KI (Codes) als Text; unbekannte Hinweise unverändert (z. B. „Seite 3 nicht lesbar“ vom Adapter). */
@@ -40,6 +42,7 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
   const [pruef, setPruef] = useState<string | null>(null);
   const adapter = useAdapterStatus();
   const ki = adapter.daten?.adapter.find((x) => x.dienst === 'ki') ?? null;
+  const externGesperrt = ki !== null && ki.dokumente_extern === false && !LOKALE_KI.includes(ki.adapter);
   const offene = useAnfrage(`ki-freigaben|${a.id}|${ergebnis?.id ?? ''}`, (signal) =>
     freigabenLaden({ typ: 'ki_angebot', status: 'offen', pro_seite: 200 }, signal),
   );
@@ -85,7 +88,12 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
         <Text size="xs" c="dimmed" data-testid="ki-datenschutz">
           {t('angebote.ki.datenschutz')}
         </Text>
-        {ki && !ki.bereit && (
+        {externGesperrt && (
+          <Alert color="orange" variant="light" role="note" data-testid="ki-extern-gesperrt">
+            {t('angebote.ki.externNichtErlaubt')}
+          </Alert>
+        )}
+        {ki && !ki.bereit && !externGesperrt && (
           <Alert color="orange" variant="light" role="note" data-testid="ki-nicht-bereit">
             {t('angebote.ki.nichtBereit')}
           </Alert>

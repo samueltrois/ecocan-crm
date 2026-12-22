@@ -26,7 +26,7 @@ from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import auswahlwerte_je_id
 from app.modelle import Dokument, Reklamation
-from app.rechte import RECHT_PROJEKT_BEARBEITEN, Angemeldet
+from app.rechte import RECHT_ANGEBOT_BEARBEITEN, RECHT_PROJEKT_BEARBEITEN, Angemeldet
 from app.schemas import Fehler
 from app.schemas_firmen import Seite, WertKurz
 from app.schemas_personen import DokumentAusgabe
@@ -78,6 +78,7 @@ def _ausgaben(sitzung: Session, dokumente: list[Dokument]) -> list[DokumentAusga
                 firma_id=d.firma_id,
                 projekt_id=d.projekt_id,
                 reklamation_id=d.reklamation_id,
+                angebot_id=d.angebot_id,
                 hochgeladen_von=benutzer_kurz(sitzung, d.hochgeladen_von),
                 hochgeladen_am=d.hochgeladen_am,
             )
@@ -111,6 +112,7 @@ def post_dokument(
     firma_id: int | None = Form(default=None, description="[K-13] Firma"),
     projekt_id: int | None = Form(default=None, description="[P-13] Projekt (optional zusätzlich)"),
     reklamation_id: int | None = Form(default=None, description="[P-18] Reklamation/Garantiefall (optional zusätzlich)"),
+    angebot_id: int | None = Form(default=None, description="[A-07] Angebot (z. B. Kategorie angebot_pdf); Firma = Firma des Angebots"),
     kategorie: str | None = Form(default=None, description="Code der Liste dokumentkategorie"),
     beschreibung: str | None = Form(default=None),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
@@ -119,9 +121,21 @@ def post_dokument(
     """[K-13] [P-13] Multipart-Upload (`datei`, `firma_id`, `projekt_id` und/oder `reklamation_id`, `kategorie`,
     `beschreibung`). Recht: firma.bearbeiten mit Firma, projekt.bearbeiten bei reinen Projektdokumenten
     (docs/architektur.md 11.9). Größenlimit: DOKUMENT_MAX_BYTES (Standard 25 MB) -> 413."""
+    if angebot_id is not None:
+        # [A-07] Dokument eines Angebots: Recht angebot.bearbeiten, Firma des Angebots (sichtbar nach R-02)
+        from app.angebot_dienst import angebot_holen
+
+        angebot = angebot_holen(sitzung, angemeldet, angebot_id)
+        if firma_id is not None and firma_id != angebot.firma_id:
+            raise ApiFehler(422, "validierung", "Die Firma passt nicht zum Angebot.",
+                            [{"feld": "firma_id", "fehler": "falsche_firma", "hinweis": "Firma weglassen oder die des Angebots angeben."}])
+        firma_id = angebot.firma_id
     if firma_id is None and projekt_id is None and reklamation_id is None:
         raise ApiFehler(422, "bezug_fehlt", "Bitte eine Firma oder ein Projekt angeben.", {"feld": "firma_id"})
-    recht = RECHT_FIRMA_BEARBEITEN if firma_id is not None else RECHT_PROJEKT_BEARBEITEN
+    if angebot_id is not None:
+        recht = RECHT_ANGEBOT_BEARBEITEN
+    else:
+        recht = RECHT_FIRMA_BEARBEITEN if firma_id is not None else RECHT_PROJEKT_BEARBEITEN
     if not angemeldet.hat(recht):
         raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": recht})
     if firma_id is not None:
@@ -164,6 +178,7 @@ def post_dokument(
                 Dokument.firma_id.is_not_distinct_from(firma_id),
                 Dokument.projekt_id.is_not_distinct_from(projekt_id),
                 Dokument.reklamation_id.is_not_distinct_from(reklamation_id),
+                Dokument.angebot_id.is_not_distinct_from(angebot_id),
             )
         ).first()
         if doppelt is not None:
@@ -191,6 +206,7 @@ def post_dokument(
         firma_id=firma_id,
         projekt_id=projekt_id,
         reklamation_id=reklamation_id,
+        angebot_id=angebot_id,
         hochgeladen_von=angemeldet.benutzer.id,
     )
     try:
@@ -208,6 +224,7 @@ def get_dokumente(
     firma_id: int | None = None,
     projekt_id: int | None = None,
     reklamation_id: int | None = Query(default=None, description="[P-18] Dokumente einer Reklamation"),
+    angebot_id: int | None = Query(default=None, description="[A-07] Dokumente eines Angebots"),
     seite: int = Query(default=1, ge=1),
     pro_seite: int = Query(default=50, ge=1, le=200),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
@@ -226,6 +243,11 @@ def get_dokumente(
 
         reklamation_holen(sitzung, angemeldet, reklamation_id)
         q = q.where(Dokument.reklamation_id == reklamation_id)
+    if angebot_id is not None:
+        from app.angebot_dienst import angebot_holen
+
+        angebot_holen(sitzung, angemeldet, angebot_id)
+        q = q.where(Dokument.angebot_id == angebot_id)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     dokumente = sitzung.scalars(
         q.order_by(Dokument.hochgeladen_am.desc(), Dokument.id.desc()).offset((seite - 1) * pro_seite).limit(pro_seite)

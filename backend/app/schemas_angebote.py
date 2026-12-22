@@ -336,3 +336,22 @@ class ProjektFaktorEintrag(_Streng):
 class ProjektFaktorAusgabe(BaseModel):
     produktgruppe: ProduktgruppeKurz
     faktor: Zahl | None = None
+
+
+# ---------------------------------------------------------------- Versand [A-07] [A-08] (12.12)
+
+
+class VersandEingabe(_Streng):
+    textvorlage_id: int | None = Field(default=None, description="null = Standardvorlage art=email; betreff/inhalt überschreiben die Vorlage")
+    betreff: str | None = None
+    inhalt: str | None = None
+    an_beschaeftigung_id: int | None = Field(default=None, description="null = Ansprechpartner des Angebots")
+    anhaenge: list[int] = Field(default_factory=list, description="dokument_ids dieses Angebots (z. B. Kategorie angebot_pdf)")
+    erneut: bool = Field(default=False, description="aus versendet nur mit true; Token und Nachfass-Plan bleiben")
+
+
+class VersandVorschau(BaseModel):
+    an: str
+    betreff: str
+    text: str
+    html: str

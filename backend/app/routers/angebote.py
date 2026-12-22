@@ -42,6 +42,8 @@ from app.schemas_angebote import (
     DuplizierenEingabe,
     FreigabeAnfordern,
     PositionenEingabe,
+    VersandEingabe,
+    VersandVorschau,
 )
 from app.schemas_firmen import FreigabeAusgabe, Seite
 from app.sichtbarkeit import firma_sichtbar
@@ -222,3 +224,36 @@ def post_freigabe_anfordern(angebot_id: int, eingabe: FreigabeAnfordern, angemel
     speichern(sitzung)
     sitzung.refresh(f)
     return freigabe_ausgeben(sitzung, f, angemeldet)
+
+
+@router.get(
+    "/angebote/{angebot_id}/versand-vorschau", response_model=VersandVorschau, summary="Vorschau der Versandmail",
+    responses={**FEHLER_SCHREIBEN, 422: {"model": Fehler, "description": "empfaenger_fehlt, ansprechpartner_falsche_firma, platzhalter_unbekannt"}},
+)
+def get_versand_vorschau(angebot_id: int, textvorlage_id: int | None = None, an_beschaeftigung_id: int | None = None,
+                         angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
+    """[A-07] Betreff und Text mit ersetzten Platzhaltern, wie sie beim Versand entstehen (ohne Öffnungspixel).
+    Vor dem ersten Versand steht statt des Annahme-Links ein Hinweistext."""
+    from app.angebot_versand import vorschau
+
+    return vorschau(sitzung, angebot_holen(sitzung, angemeldet, angebot_id), textvorlage_id, an_beschaeftigung_id)
+
+
+@router.post(
+    "/angebote/{angebot_id}/versenden", response_model=AngebotAusgabe, response_model_exclude_unset=True, summary="Angebot versenden",
+    responses={**FEHLER_SCHREIBEN,
+               409: {"model": Fehler, "description": "mindestmarge_freigabe_noetig, angebot_status, bereits_versendet, abgelaufen"},
+               422: {"model": Fehler, "description": "empfaenger_fehlt, ansprechpartner_falsche_firma, keine_positionen, "
+                                                    "platzhalter_unbekannt, anhang_unbekannt, validierung (gueltig_bis fehlt)"},
+               503: {"model": Fehler, "description": "mailversand_nicht_konfiguriert, mailversand_fehlgeschlagen (nichts gespeichert)"}},
+)
+def post_versenden(angebot_id: int, eingabe: VersandEingabe, angemeldet: Angemeldet = Depends(bearbeiten),
+                   sitzung: Session = Depends(db_sitzung)):
+    """[A-07] [A-08] [A-03] Mail aus Vorlage über den Mail-Adapter mit Link zur Annahmeseite. Setzt annahme_token,
+    Status versendet und den Nachfass-Plan (erster Versand), legt email_nachricht und Verlaufseintrag an."""
+    from app.angebot_versand import versenden
+
+    a = angebot_holen(sitzung, angemeldet, angebot_id, sperren=True)
+    versenden(sitzung, angemeldet, a, eingabe)
+    speichern(sitzung)
+    return _antwort(sitzung, angemeldet, a)

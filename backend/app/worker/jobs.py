@@ -106,6 +106,16 @@ def mailings_versenden() -> int:
     return n
 
 
+# --------------------------------------------------------------------------- Nachfass [A-08]
+
+
+def nachfass_versenden(stichtag: date | None = None) -> dict:
+    """[A-08] Nachfass-Mails zu fälligen Angeboten (Standardvorlage art=nachfass, je Stufe genau eine Mail)."""
+    from app.nachfass_dienst import nachfass_ausfuehren
+
+    return nachfass_ausfuehren(stichtag)
+
+
 # --------------------------------------------------------------------------- Outlook [K-14]
 
 
@@ -188,8 +198,8 @@ JOBS: list[JobDefinition] = [
                   "Fristerinnerungen: Ausschreibungen (P-12), Förderungen (P-17), Garantieablauf (P-18 vorbereitet, Lieferungen offen bis Block B)", False),
     JobDefinition("outlook_abgleich", outlook_abgleichen,
                   "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail und Kalender", False),
-    JobDefinition("nachfass", _platzhalter("A-08", "Nachfass-Mails zu Angeboten"),
-                  "cron", {"hour": 7, "minute": 0}, "A-08", "Nachfass-Mails", True),
+    JobDefinition("nachfass", nachfass_versenden,
+                  "cron", {"hour": 8, "minute": 0}, "A-08", "Nachfass-Mails zu versendeten Angeboten (täglich 08:00)", False),
     JobDefinition("mailing_versand", mailings_versenden,
                   "interval", {"minutes": 5}, "K-19", "Mailing-Versand (geplante Mailings)", False),
     JobDefinition("ki_abschlusschance", ki_abschlusschance_bewerten,

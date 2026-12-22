@@ -257,3 +257,33 @@ def post_versenden(angebot_id: int, eingabe: VersandEingabe, angemeldet: Angemel
     versenden(sitzung, angemeldet, a, eingabe)
     speichern(sitzung)
     return _antwort(sitzung, angemeldet, a)
+
+
+@router.post(
+    "/angebote/{angebot_id}/nachfass-stoppen", response_model=AngebotAusgabe, response_model_exclude_unset=True,
+    summary="Automatischen Nachfass stoppen",
+    responses={**FEHLER_SCHREIBEN, 409: {"model": Fehler, "description": "angebot_status (nicht versendet)"}},
+)
+def post_nachfass_stoppen(angebot_id: int, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
+    """[A-08] Kein weiterer Nachfass (naechstes_nachfassen_am = NULL); ein Verlaufseintrag hält es fest."""
+    from app.nachfass_dienst import nachfass_stoppen
+
+    a = angebot_holen(sitzung, angemeldet, angebot_id, sperren=True)
+    nachfass_stoppen(sitzung, angemeldet, a)
+    speichern(sitzung)
+    return _antwort(sitzung, angemeldet, a)
+
+
+@router.post(
+    "/angebote/{angebot_id}/nachfass-fortsetzen", response_model=AngebotAusgabe, response_model_exclude_unset=True,
+    summary="Automatischen Nachfass fortsetzen",
+    responses={**FEHLER_SCHREIBEN, 409: {"model": Fehler, "description": "angebot_status, nachfass_ende, abgelaufen"}},
+)
+def post_nachfass_fortsetzen(angebot_id: int, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
+    """[A-08] Plant die nächste offene Stufe ab heute + (Abstand zur vorigen Stufe)."""
+    from app.nachfass_dienst import nachfass_fortsetzen
+
+    a = angebot_holen(sitzung, angemeldet, angebot_id, sperren=True)
+    nachfass_fortsetzen(sitzung, angemeldet, a)
+    speichern(sitzung)
+    return _antwort(sitzung, angemeldet, a)

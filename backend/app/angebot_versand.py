@@ -6,8 +6,8 @@
 * Ablauf in EINER Transaktion: annahme_token (wenn leer), status versendet, Nachfass-Plan (nur beim ersten Versand),
   email_nachricht (angebot_id, textvorlage_id, tracking_token), Verlaufseintrag (Art email, Firma und Projekt),
   dann der Versand über den Mail-Adapter. Scheitert er, wird alles zurückgerollt (503).
-* Mail mit Text- und HTML-Teil; das Öffnungspixel steht im HTML-Teil, wenn angebot_oeffnung_verfolgen = true
-  (die Route /t/{token}.gif folgt in Scheibe C). Reply-To = E-Mail des Erstellers.
+* Mail mit Text- und HTML-Teil; das Öffnungspixel (GET /t/{token}.gif, app/routers/oeffentlich.py) steht im
+  HTML-Teil, wenn angebot_oeffnung_verfolgen = true. Reply-To = E-Mail des Erstellers.
 * Kein PDF aus dem CRM (Frage 27): optional hängen Dokumente des Angebots an (z. B. Kategorie angebot_pdf).
 """
 
@@ -142,16 +142,17 @@ def pixel_url(tracking_token: str) -> str:
 
 
 def mail_entwerfen(sitzung: Session, a: Angebot, *, textvorlage_id: int | None, betreff: str | None, inhalt: str | None,
-                   an_beschaeftigung_id: int | None, link: str | None, tracking_token: str | None) -> Entwurf:
-    """Betreff und Text aus Vorlage bzw. Eingabe; Platzhalter streng (Verwendung angebot), Link anhängen, wenn er fehlt."""
+                   an_beschaeftigung_id: int | None, link: str | None, tracking_token: str | None, art: str = "email") -> Entwurf:
+    """Betreff und Text aus Vorlage bzw. Eingabe; Platzhalter streng (Verwendung angebot), Link anhängen, wenn er fehlt.
+    `art`: Standardvorlage, wenn keine textvorlage_id kommt (email beim Versand, nachfass im Nachfass-Job)."""
     e = empfaenger_holen(sitzung, a, an_beschaeftigung_id)
-    t = vorlage_holen(sitzung, textvorlage_id)
+    t = vorlage_holen(sitzung, textvorlage_id, art)
     aus_vorlage = t is not None and (betreff is None or inhalt is None)   # textvorlage_id nur, wenn Text aus der Vorlage stammt
     betreff = betreff if betreff is not None else (t.betreff if t else None)
     inhalt = inhalt if inhalt is not None else (t.inhalt if t else None)
     if not (betreff or "").strip() or not (inhalt or "").strip():
         raise ApiFehler(422, "validierung", "Bitte Betreff und Text angeben (oder eine Vorlage wählen).",
-                        [{"feld": "inhalt", "fehler": "pflicht", "hinweis": "Keine Standardvorlage art=email vorhanden."}])
+                        [{"feld": "inhalt", "fehler": "pflicht", "hinweis": f"Keine Standardvorlage art={art} vorhanden."}])
     platzhalter_pruefen(betreff, inhalt, verwendung="angebot")
     werte = angebot_werte(sitzung, a, e, link)
     b = platzhalter_ersetzen(betreff, werte).strip()

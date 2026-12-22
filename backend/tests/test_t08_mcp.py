@@ -67,7 +67,7 @@ def test_t08_mcp_werkzeuge_aufgelistet_mit_hinweisen(mcp):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
     )
     tools = {t["name"]: t for t in _antwort(r)["result"]["tools"]}
-    lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden", "projekt_suchen", "meine_wiedervorlagen"}  # P-08, P-03 ab Block P
+    lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden", "projekt_suchen", "meine_wiedervorlagen", "projekt_details"}  # P-08, P-03, P-19 ab Block P
     schreibend = {
         "notiz_anlegen", "ansprechpartner_vorschlagen", "lead_anlegen", "naechsten_kontakt_setzen", "besuch_erfassen",
         "entwurf_bestaetigen", "entwurf_verwerfen", "entwurf_korrigieren",
@@ -223,3 +223,27 @@ def test_t08_p08_mcp_projekt_suchen_und_meine_wiedervorlagen_mit_rechten_des_nut
     # ohne Token kein Zugriff
     fehler, text_ = werkzeug(mcp, None, "meine_wiedervorlagen", {})
     assert fehler and "Nicht angemeldet" in text_
+
+
+@pytest.mark.anforderung("P-19")
+@pytest.mark.anforderung("P-06")
+def test_t08_p19_mcp_projekt_details_mit_forecast_und_ki_schaetzung(client, testnutzer, mcp):
+    from tests.hilfen import API, als, firma_anlegen, projekt_anlegen_api
+
+    f = firma_anlegen(client, "MCP Details GmbH")
+    p = projekt_anlegen_api(client, "MCP Details", phase="angebot", budgetpreis=100000, wahrscheinlichkeit_pct=40, marge_pct=20,
+                            firma_id=f["id"], verbrauch_alt_kwh_jahr=1000, verbrauch_neu_kwh_jahr=400)
+    als(client, "TVK")
+    assert client.post(f"{API}/projekte/{p['id']}/ki-bewertung").status_code == 200
+    fremd = projekt_anlegen_api(client, "MCP Details Fremd", kuerzel="TID", verantwortlich_kuerzel="TID")
+    token = mcp_token(client, "TVK")
+    fehler, d = werkzeug(mcp, token, "projekt_details", {"projekt_id": p["id"]})
+    assert not fehler, d
+    assert d["nummer"] == p["nummer"] and d["phase"] == "Angebot" and d["verantwortlich"] == "TVK"
+    assert d["wahrscheinlichkeit_pct"] == 40 and d["gewichteter_umsatz"] == 40000.0 and d["erwartete_marge"] == 20000.0
+    assert d["ki_wahrscheinlichkeit_pct"] is not None and d["ki_begruendung"] and d["ki_wahrscheinlichkeit_pct"] != 40
+    assert d["beteiligte"] == [{"firma": "MCP Details GmbH", "rolle": "Auftraggeber"}] and d["einsparung_kwh_jahr"] == 600.0
+    recht_entziehen(client, "TVK", "firma.lesen_alle")
+    token = mcp_token(client, "TVK")
+    fehler, _ = werkzeug(mcp, token, "projekt_details", {"projekt_id": fremd["id"]})
+    assert fehler  # R-02: nicht sichtbar

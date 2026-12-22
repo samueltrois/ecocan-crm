@@ -172,6 +172,26 @@ async def projekt_suchen(text: str, ctx: Context) -> dict:
 
 
 @server.tool(annotations=LESEN)
+async def projekt_details(projekt_id: int, ctx: Context) -> dict:
+    """[T-08] [P-06] [P-19] [P-16] Details eines Projekts: Phase, Verantwortlicher, Forecast (Budget,
+    Wahrscheinlichkeit des Verkäufers, gewichteter Umsatz, Marge), KI-Schätzung der Abschlusschance mit
+    Begründung (zusätzlich, nie statt der Schätzung des Verkäufers), Wiedervorlage, Beteiligte und Einsparung.
+    Nur sichtbare Projekte (R-02)."""
+    p = await _api(ctx, "GET", f"/projekte/{projekt_id}")
+    return {
+        "id": p["id"], "nummer": p["nummer"], "name": p["name"], "phase": p["phase"]["bezeichnung"],
+        "verantwortlich": (p.get("verantwortlich") or {}).get("kuerzel"),
+        "budgetpreis": p.get("budgetpreis"), "wahrscheinlichkeit_pct": p.get("wahrscheinlichkeit_pct"),
+        "gewichteter_umsatz": p.get("gewichteter_umsatz"), "erwartete_marge": p.get("erwartete_marge"),
+        "erwartete_marge_gewichtet": p.get("erwartete_marge_gewichtet"),
+        "ki_wahrscheinlichkeit_pct": p.get("ki_wahrscheinlichkeit_pct"), "ki_begruendung": p.get("ki_begruendung"),
+        "ki_bewertet_am": p.get("ki_bewertet_am"), "wiedervorlage_am": p.get("wiedervorlage_am"),
+        "beteiligte": [{"firma": b["firma"]["name"], "rolle": b["rolle"]["bezeichnung"]} for b in p.get("beteiligte") or []],
+        "einsparung_kwh_jahr": p.get("einsparung_kwh_jahr"), "einsparung_co2_kg_jahr": p.get("einsparung_co2_kg_jahr"),
+    }
+
+
+@server.tool(annotations=LESEN)
 async def meine_wiedervorlagen(ctx: Context, datum: str | None = None) -> dict:
     """[T-08] [P-08] Eigene Wiedervorlagen offener Projekte, fällig bis heute (überfällige zuerst).
     Optional `datum` (JJJJ-MM-TT): fällig bis zu diesem Tag."""

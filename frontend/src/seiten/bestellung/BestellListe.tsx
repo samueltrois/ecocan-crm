@@ -16,7 +16,7 @@ import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { datumAnzeigen } from '../../werkzeuge/datum';
-import { DATUM_MAX, DATUM_MIN, datumImBereich, GJ_MAX, GJ_MIN, geschaeftsjahrKurz, geschaeftsjahrVon } from '../../werkzeuge/geschaeftsjahr';
+import { DATUM_MAX, DATUM_MIN, datumImBereich, geschaeftsjahrAuswahl, geschaeftsjahrBegrenzt, geschaeftsjahrKurz, geschaeftsjahrVon } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen } from '../projekt/werkzeug';
 import { EkBetrag, LieferantName, LieferstatusBadge, LIEFERSTATUS_SCHLUESSEL, margeText } from './teile';
@@ -195,16 +195,9 @@ function BestellTabelle({
   );
 }
 
-/** Auswahl der Geschäftsjahre: laufendes GJ und neun davor; '' = alle. */
+/** Auswahl der Geschäftsjahre (laufendes GJ und neun davor, in den Grenzen der API); '' = alle. */
 function gjOptionen(alleText: string): { value: string; label: string }[] {
-  const aktuell = geschaeftsjahrVon(new Date());
-  return [
-    { value: '', label: alleText },
-    // Grenzen der API: 2000 bis 2098 (sonst 422 validierung)
-    ...Array.from({ length: 10 }, (_, i) => aktuell - i)
-      .filter((gj) => gj >= GJ_MIN && gj <= GJ_MAX)
-      .map((gj) => ({ value: String(gj), label: geschaeftsjahrKurz(gj) })),
-  ];
+  return [{ value: '', label: alleText }, ...geschaeftsjahrAuswahl(new Date()).map((gj) => ({ value: String(gj), label: geschaeftsjahrKurz(gj) }))];
 }
 
 interface BestellListeProps {
@@ -225,7 +218,7 @@ export function BestellListe({ bezug, hauptseite = false, aktionen, zusatz, stan
   const ekSehen = hatEinesDerRechte(['preise.ek_sehen']);
   const lieferantenAuswahl = hatEinesDerRechte(['bestellung.bearbeiten', 'angebot.bearbeiten']);
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
-  const [gj, setGj] = useState(hauptseite ? String(geschaeftsjahrVon(new Date())) : '');
+  const [gj, setGj] = useState(hauptseite ? String(geschaeftsjahrBegrenzt(geschaeftsjahrVon(new Date()))) : '');
   const [kunde, setKunde] = useState<FirmaKurz | null>(null);
   const [lieferant, setLieferant] = useState<WahlEintrag | null>(null);
   const [lieferantFirma, setLieferantFirma] = useState<FirmaKurz | null>(null);

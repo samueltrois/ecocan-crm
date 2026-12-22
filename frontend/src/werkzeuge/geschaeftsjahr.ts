@@ -55,3 +55,14 @@ export const BESTELLDATUM_MAX = '2099-06-30';
 export function datumImBereich(wert: string, min: string = DATUM_MIN, max: string = DATUM_MAX): boolean {
   return DATUM.test(wert) && wert >= min && wert <= max;
 }
+
+/** Geschäftsjahr auf die Grenzen der API (2000–2098) begrenzt. */
+export function geschaeftsjahrBegrenzt(gj: number): number {
+  return Math.min(Math.max(gj, GJ_MIN), GJ_MAX);
+}
+
+/** Auswahl: laufendes GJ und neun davor, nur innerhalb 2000–2098. */
+export function geschaeftsjahrAuswahl(heute: Date, anzahl = 10): number[] {
+  const aktuell = geschaeftsjahrBegrenzt(geschaeftsjahrVon(heute));
+  return Array.from({ length: anzahl }, (_, i) => aktuell - i).filter((gj) => gj >= GJ_MIN && gj <= GJ_MAX);
+}

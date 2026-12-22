@@ -237,7 +237,7 @@ describe('b02 p18: Lieferungen', () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_VERKAUF),
-      routen: routen(protokoll, { antworten: { 'POST /bestellungen/3/lieferungen': [422, { code: 'validierung', meldung: 'x', details: [{ feld: 'lieferdatum', fehler: 'greater_than_equal', hinweis: 'x' }] }] } }),
+      routen: routen(protokoll, { antworten: { 'POST /bestellungen/3/lieferungen': [422, { code: 'validierung', meldung: 'x', details: [{ feld: 'lieferdatum', fehler: 'greater_than_equal', hinweis: 'Der Wert ist zu klein.' }] }] } }),
     });
     const user = userEvent.setup();
     appRendern('/bestellungen/3');
@@ -253,7 +253,9 @@ describe('b02 p18: Lieferungen', () => {
     await user.clear(datum);
     await user.type(datum, '2027-01-10');
     await user.click(dialog.getByRole('button', { name: de.lieferungen.anlegen }));
-    expect(await dialog.findByText(de.fehler.grenzen.lieferdatum)).toBeInTheDocument();
+    expect(await dialog.findAllByText(de.fehler.grenzen.lieferdatum)).not.toHaveLength(0);
+    expect(datum).toHaveAccessibleDescription(de.fehler.grenzen.lieferdatum);
+    expect(dialog.queryByText('Der Wert ist zu klein.')).not.toBeInTheDocument();
     expect(anfragen(protokoll, 'POST', '/bestellungen/3/lieferungen')).toHaveLength(1);
   });
 });

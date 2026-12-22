@@ -185,6 +185,29 @@ describe('b01: Bestellung anlegen', () => {
     expect(await dialog.findByText(de.fehler.grenzen.bestelldatum)).toBeInTheDocument();
     expect(posts(protokoll, '/bestellungen')).toHaveLength(0);
   });
+
+  it('b01: 422 validierung am Bestelldatum vom Server zeigt am Feld die Grenzen statt „Der Wert ist zu groß.“', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, {
+        antworten: { 'POST /bestellungen': [422, { code: 'validierung', meldung: 'x', details: [{ feld: 'bestelldatum', fehler: 'less_than_equal', hinweis: 'Der Wert ist zu groß.' }] }] },
+      }),
+    });
+    const user = userEvent.setup();
+    const dialog = await dialogOeffnen(user);
+    await user.type(dialog.getByLabelText(de.bestellungen.felder.kunde), 'Test');
+    await user.click(await dialog.findByRole('listitem', { name: de.sprachnotiz.firmaWaehlen.replace('{{name}}', KUNDE.name) }));
+    await user.type(dialog.getByLabelText(de.bestellungen.felder.lieferant, { exact: false }), 'Leu');
+    await user.click(await dialog.findByRole('listitem', { name: waehlen('Leuchten Beispiel AG') }));
+    await user.type(dialog.getByLabelText(de.bestellungen.felder.vk, { exact: false }), '900');
+    await user.click(dialog.getByRole('button', { name: de.bestellungen.anlegen }));
+    const datum = dialog.getByLabelText(de.bestellungen.felder.bestelldatum, { exact: false });
+    await waitFor(() => expect(datum).toHaveAccessibleDescription(expect.stringContaining(de.fehler.grenzen.bestelldatum)));
+    expect(dialog.queryByText('Der Wert ist zu groß.')).not.toBeInTheDocument();
+    expect(posts(protokoll, '/bestellungen')).toHaveLength(1);
+  });
 });
 
 describe('b01: Bestellung-Detail', () => {

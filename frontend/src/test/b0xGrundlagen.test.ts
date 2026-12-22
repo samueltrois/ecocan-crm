@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { ApiFehler } from '../api/client';
 import i18n from '../i18n';
-import { fehlerText } from '../werkzeuge/fehler';
-import { BESTELLDATUM_MAX, BESTELLDATUM_MIN, datumImBereich, garantieBisVorschau, geschaeftsjahrAusText, geschaeftsjahrGrenzen, geschaeftsjahrKurz, geschaeftsjahrVon } from '../werkzeuge/geschaeftsjahr';
+import { feldFehler, fehlerText } from '../werkzeuge/fehler';
+import { BESTELLDATUM_MAX, BESTELLDATUM_MIN, datumImBereich, geschaeftsjahrAuswahl, geschaeftsjahrBegrenzt, garantieBisVorschau, geschaeftsjahrAusText, geschaeftsjahrGrenzen, geschaeftsjahrKurz, geschaeftsjahrVon } from '../werkzeuge/geschaeftsjahr';
 
 describe('b03: Geschäftsjahr 1.7. bis 30.6.', () => {
   it('b03: 30.6. gehört zum alten, 1.7. zum neuen Geschäftsjahr (lokales Datum)', () => {
@@ -63,6 +63,15 @@ describe('b01 b02: Fehlertexte Block B', () => {
 
 describe('b01 b02 b03: Jahresgrenzen der API', () => {
   const t = i18n.getFixedT('de');
+  it('b03: Geschäftsjahr-Auswahl bietet nur 2000 bis 2098 an, auch an den Rändern', () => {
+    expect(geschaeftsjahrAuswahl(new Date(2026, 11, 22))).toEqual([2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017]);
+    expect(geschaeftsjahrAuswahl(new Date(2004, 0, 15))).toEqual([2003, 2002, 2001, 2000]);
+    expect(geschaeftsjahrAuswahl(new Date(2099, 8, 1))[0]).toBe(2098);
+    expect(geschaeftsjahrAuswahl(new Date(2099, 8, 1)).every((j) => j >= 2000 && j <= 2098)).toBe(true);
+    expect(geschaeftsjahrBegrenzt(1999)).toBe(2000);
+    expect(geschaeftsjahrBegrenzt(2099)).toBe(2098);
+  });
+
   it('b03: Datum im Bereich 2000-01-01 bis 2099-12-31, Bestelldatum 2000-07-01 bis 2099-06-30', () => {
     expect(datumImBereich('2000-01-01')).toBe(true);
     expect(datumImBereich('2099-12-31')).toBe(true);
@@ -83,5 +92,22 @@ describe('b01 b02 b03: Jahresgrenzen der API', () => {
     expect(fall('lieferdatum')).toBe(i18n.t('fehler.grenzen.lieferdatum', { lng: 'de' }));
     expect(fall('query.datum_von')).toBe(i18n.t('fehler.grenzen.datumFilter', { lng: 'de' }));
     expect(fall('nummer')).toBe(i18n.t('fehler.api.validierung', { lng: 'de' }));
+  });
+
+  it('b01 b02: feldFehler ersetzt den allgemeinen Hinweis an Bestell- und Lieferdatum durch die Grenzen', () => {
+    const f = new ApiFehler(422, {
+      code: 'validierung',
+      meldung: 'x',
+      details: [
+        { feld: 'bestelldatum', fehler: 'less_than_equal', hinweis: 'Der Wert ist zu groß.' },
+        { feld: 'lieferdatum', fehler: 'greater_than_equal', hinweis: 'Der Wert ist zu klein.' },
+        { feld: 'nummer', fehler: 'string_too_long', hinweis: 'Zu lang.' },
+      ],
+    });
+    expect(feldFehler(f)).toEqual({
+      bestelldatum: i18n.t('fehler.grenzen.bestelldatum', { lng: 'de' }),
+      lieferdatum: i18n.t('fehler.grenzen.lieferdatum', { lng: 'de' }),
+      nummer: 'Zu lang.',
+    });
   });
 });

@@ -293,7 +293,12 @@ export function feldFehler(fehler: unknown): Record<string, string> {
     if (eintrag && typeof eintrag === 'object' && 'feld' in eintrag) {
       const e = eintrag as { feld: unknown; hinweis?: unknown; fehler?: unknown };
       const feld = String(e.feld).split('.').pop() ?? String(e.feld);
-      ergebnis[feld] = String(e.hinweis ?? e.fehler ?? '');
+      const grenze = JAHR_GRENZEN[feld];
+      // [B-01] [B-02] [B-03] Jahresgrenze: konkrete Grenzen statt allgemeinem „Der Wert ist zu klein/groß.“
+      ergebnis[feld] =
+        grenze && (e.fehler === 'greater_than_equal' || e.fehler === 'less_than_equal')
+          ? i18next.t(grenze)
+          : String(e.hinweis ?? e.fehler ?? '');
     }
   }
   return ergebnis;

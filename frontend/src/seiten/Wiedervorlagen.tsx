@@ -270,6 +270,8 @@ export function Wiedervorlagen() {
         schliessen={() => setOffen(null)}
         erledigt={(e, datum) => {
           setOffen(null);
+          // neu laden, damit ein Eintrag, der im Zeitraum bleibt, Datum und Notiz aktuell zeigt
+          liste.neuLaden();
           setVerschoben((alt) => ({
             neu: { ...alt.neu, [e.projekt_id]: datum },
             meldung: t('wiedervorlagen.verschobenAuf', { name: e.name, datum: datumAnzeigen(datum, i18n.language) }),

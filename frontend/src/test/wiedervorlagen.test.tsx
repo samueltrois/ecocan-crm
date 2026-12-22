@@ -119,6 +119,21 @@ describe('p08: Meine Wiedervorlagen', () => {
     expect(screen.getByRole('button', { name: de.sprachnotiz.knopf })).toBeInTheDocument();
   });
 
+  it('p08: im Zeitraum „Nächste 7 Tage“ bleibt ein auf morgen verschobener Eintrag und wird neu geladen', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/wiedervorlagen');
+    await screen.findAllByTestId('wiedervorlage');
+    await user.click(screen.getByText(de.wiedervorlagen.naechsteWoche));
+    await waitFor(() => expect(anfragen(protokoll, 'GET', '/wiedervorlagen').at(-1)?.parameter.get('faellig_bis')).toBe(lokalesDatum(7)));
+    const vorher = anfragen(protokoll, 'GET', '/wiedervorlagen').length;
+    await user.click(screen.getByRole('button', { name: de.wiedervorlagen.verschiebenFuer.replace('{{name}}', 'Hallenbeleuchtung Nord') }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: de.heute.morgen }));
+    await waitFor(() => expect(anfragen(protokoll, 'GET', '/wiedervorlagen').length).toBeGreaterThan(vorher));
+    expect(screen.getAllByTestId('wiedervorlage')).toHaveLength(2);
+  });
+
   it('p08: leere Liste', async () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], []) });
     appRendern('/wiedervorlagen');

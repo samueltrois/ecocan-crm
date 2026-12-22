@@ -13,7 +13,7 @@ import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { datumAnzeigen, lokalesDatum } from '../../werkzeuge/datum';
-import { fehlerCode, feldFehler } from '../../werkzeuge/fehler';
+import { fehlerCode, fehlerDetails, feldFehler } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen, zahlAnzeigen, zahlFuerEingabe, zahlLesen } from './werkzeug';
 
@@ -42,12 +42,15 @@ function Formular({
   p,
   rechnung,
   ekSehen,
+  vorhandene,
   fertig,
   abbrechen,
 }: {
   p: ProjektAusgabe;
   rechnung: Rechnung | null;
   ekSehen: boolean;
+  /** ids der Rechnungen dieses Projekts (für den Hinweis bei rechnung_doppelt) */
+  vorhandene: readonly number[];
   fertig: () => void;
   abbrechen: () => void;
 }) {
@@ -150,7 +153,11 @@ function Formular({
           </Text>
         )}
         <Fehlerhinweis fehler={fehler}>
-          {code === 'rechnung_doppelt' && <Text size="sm">{t('rechnungen.doppeltHinweis')}</Text>}
+          {code === 'rechnung_doppelt' && (
+            <Text size="sm">
+              {vorhandene.includes(Number(fehlerDetails(fehler).rechnung_id)) ? t('rechnungen.doppeltHinweis') : t('rechnungen.doppeltAnderswo')}
+            </Text>
+          )}
         </Fehlerhinweis>
         <Group justify="flex-end">
           <Button variant="default" onClick={abbrechen}>
@@ -362,6 +369,7 @@ export function Rechnungen({ p }: { p: ProjektAusgabe }) {
             p={p}
             rechnung={dialog.rechnung}
             ekSehen={ekSehen}
+            vorhandene={n?.rechnungen.map((r) => r.id) ?? []}
             abbrechen={() => setDialog(null)}
             fertig={() => {
               setDialog(null);

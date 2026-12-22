@@ -140,5 +140,13 @@ describe('p08 p09: Einstellungen', () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
     appRendern('/verwaltung/einstellungen');
     expect(await screen.findByRole('heading', { name: de.fehler.keineBerechtigung.titel })).toBeInTheDocument();
+    expect(within(screen.getByTestId('seitenleiste')).queryByRole('link', { name: de.ansichten.einstellungen.titel })).not.toBeInTheDocument();
+  });
+
+  it('p08 p09 r01: mit einstellungen.verwalten erscheint der Menüpunkt Einstellungen', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(['einstellungen.verwalten']), routen: routen([]) });
+    appRendern('/');
+    const leiste = within(await screen.findByTestId('seitenleiste'));
+    expect(leiste.getByRole('link', { name: de.ansichten.einstellungen.titel })).toHaveAttribute('href', '/verwaltung/einstellungen');
   });
 });

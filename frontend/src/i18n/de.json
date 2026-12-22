@@ -1292,7 +1292,8 @@
     "kundenrechnungen": "Kundenrechnungen",
     "lieferantenrechnungen": "Lieferantenrechnungen",
     "leer": "Noch keine Rechnungen erfasst.",
-    "geschaeftsjahr": "Geschäftsjahr {{von}}/{{bis}}"
+    "geschaeftsjahr": "Geschäftsjahr {{von}}/{{bis}}",
+    "doppeltAnderswo": "Diese Rechnung ist bei dieser Firma schon erfasst, aber bei einem anderen oder ohne Projekt. Bitte die Nummer prüfen."
   },
   "ausschreibungen": {
     "anlegen": "Ausschreibung anlegen",

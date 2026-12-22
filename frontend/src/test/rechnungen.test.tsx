@@ -141,6 +141,7 @@ describe('p10 p11: Rechnungen und Nachkalkulation', () => {
     await user.type(dialog.getByLabelText(new RegExp(de.rechnungen.betrag.replace(/[()€]/g, '.'))), '14000');
     await user.click(dialog.getByRole('button', { name: de.rechnungen.speichern }));
     expect(await dialog.findByText(de.fehler.api.rechnung_doppelt)).toBeInTheDocument();
+    expect(dialog.getByText(de.rechnungen.doppeltHinweis)).toBeInTheDocument();
     expect(anfragen(protokoll, 'POST', '/rechnungen')[0]?.body).toMatchObject({ art: 'eingang', firma_id: 20, betrag_netto: 14000 });
   });
 
@@ -162,5 +163,21 @@ describe('p10 p11: Rechnungen und Nachkalkulation', () => {
     const frage = within(await screen.findByRole('dialog', { name: de.rechnungen.loeschenTitel }));
     await user.click(frage.getByRole('button', { name: de.rechnungen.loeschen }));
     await waitFor(() => expect(anfragen(protokoll, 'DELETE', '/rechnungen/2')).toHaveLength(1));
+  });
+
+  it('p10: rechnung_doppelt mit einer Rechnung außerhalb dieses Projekts nennt das statt „in der Liste bearbeiten“', async () => {
+    apiAttrappe({
+      angemeldet: testBenutzer(MIT_RECHNUNG),
+      routen: routen([], NK_EK, { post: [409, { code: 'rechnung_doppelt', meldung: 'x', details: { rechnung_id: 99 } }] }),
+    });
+    const user = userEvent.setup();
+    appRendern('/projekte/7?abschnitt=rechnungen');
+    await user.click(await screen.findByRole('button', { name: de.rechnungen.erfassen }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText(new RegExp(de.rechnungen.nummer)), 'RE-2026-0099');
+    await user.type(dialog.getByLabelText(new RegExp(de.rechnungen.betrag.replace(/[()€]/g, '.'))), '500');
+    await user.click(dialog.getByRole('button', { name: de.rechnungen.speichern }));
+    expect(await dialog.findByText(de.rechnungen.doppeltAnderswo)).toBeInTheDocument();
+    expect(dialog.queryByText(de.rechnungen.doppeltHinweis)).not.toBeInTheDocument();
   });
 });

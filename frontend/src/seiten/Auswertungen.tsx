@@ -34,6 +34,7 @@ function Ampelkarte({ z }: { z: AmpelZeile }) {
             {t(z.rot ? 'ampel.rot' : 'ampel.gruen')}
           </Badge>
         </Group>
+        <Table.ScrollContainer minWidth={300}>
         <Table withRowBorders={false} verticalSpacing={2} fz="sm">
           <Table.Thead>
             <Table.Tr>
@@ -64,6 +65,7 @@ function Ampelkarte({ z }: { z: AmpelZeile }) {
             </Table.Tr>
           </Table.Tbody>
         </Table>
+        </Table.ScrollContainer>
         <Text size="sm" c={z.rot ? 'red.7' : undefined} fw={z.rot ? 600 : undefined} data-testid="ampel-ueberfaellig">
           {t('ampel.ueberfaellig', { anzahl: z.anzahl_ueberfaellig })}
         </Text>

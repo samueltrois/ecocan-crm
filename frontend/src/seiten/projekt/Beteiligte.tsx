@@ -200,9 +200,6 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
       >
         {t('projekte.beteiligte.hinzufuegen')}
       </Button>
-      <Text size="xs" c="dimmed">
-        {t('projekte.beteiligte.neueRolle')}
-      </Text>
       <Fehlerhinweis fehler={fehler} />
       <Group justify="flex-end">
         <Button variant="default" onClick={abbrechen}>

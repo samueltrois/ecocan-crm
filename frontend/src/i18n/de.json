@@ -1165,8 +1165,7 @@
       "entfernen": "Entfernen",
       "bearbeiten": "Beteiligte bearbeiten",
       "doppelt": "Diese Firma ist in dieser Rolle schon eingetragen.",
-      "firmaFehlt": "Bitte eine Firma wählen.",
-      "neueRolle": "Fehlt eine Rolle? Neue Rollen legt die Verwaltung an (Recht „Auswahllisten verwalten“)."
+      "firmaFehlt": "Bitte eine Firma wählen."
     },
     "provisionen": {
       "leer": "Keine Aufteilung. Die Marge zählt zu 100 % für den Verantwortlichen.",

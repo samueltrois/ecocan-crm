@@ -261,6 +261,11 @@ def mitbewerber_vorschlagen(sitzung: Session, angemeldet: Angemeldet, projekt: P
     sonst Freigabe auswahlwert_anlage (je Liste und Name nur eine offene, weitere Projekte in weitere_bezuege)."""
     liste, spalte = "mitbewerber", "mitbewerber_id"
     name = " ".join(name.split())
+    # Gleichzeitige Vorschläge desselben Namens nacheinander abarbeiten (bis zum Ende der Transaktion),
+    # damit auch parallel keine zweite Freigabe oder kein zweiter Wert entsteht
+    sitzung.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext(func.concat("auswahlwert:", liste, ":", _norm_sql(name)))))
+    )
     vorhanden = wert_gleichen_namens(sitzung, liste, name)
     if vorhanden is not None:
         projekt.mitbewerber_id = vorhanden.id

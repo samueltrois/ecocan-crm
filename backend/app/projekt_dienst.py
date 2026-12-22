@@ -294,6 +294,36 @@ def mitbewerber_vorschlagen(sitzung: Session, angemeldet: Angemeldet, projekt: P
     return f
 
 
+def wert_vorschlagen(sitzung: Session, angemeldet: Angemeldet, liste: str, name: str) -> tuple[str, Auswahlwert | None, Freigabe | None]:
+    """[R-03] [P-01] (11.3, Punkt 5) Allgemeiner Vorschlag für eine erweiterbare Liste, ohne Projektbezug.
+    Ergebnis: ("vorhanden", wert, None) | ("angelegt", wert, None) mit felder.verwalten | ("freigabe", None, freigabe)."""
+    name = " ".join(name.split())
+    sitzung.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext(func.concat("auswahlwert:", liste, ":", _norm_sql(name)))))
+    )
+    vorhanden = wert_gleichen_namens(sitzung, liste, name)
+    if vorhanden is not None:
+        return "vorhanden", vorhanden, None
+    if angemeldet.hat(RECHT_FELDER_VERWALTEN):
+        return "angelegt", auswahlwert_anlegen(sitzung, liste, name), None
+    f = _offene_wert_freigabe(sitzung, liste, name)
+    if f is not None:
+        return "freigabe", None, f
+    f = Freigabe(
+        typ="auswahlwert_anlage",
+        status="offen",
+        erforderliches_recht=RECHT_FELDER_VERWALTEN,
+        daten={"liste": liste, "bezeichnung": name, "ziel_spalte": None, "weitere_bezuege": []},
+        bezug_tabelle=None,
+        bezug_id=None,
+        beantragt_von=angemeldet.benutzer.id,
+    )
+    sitzung.add(f)
+    sitzung.flush()
+    wert_freigabe_benachrichtigen(sitzung, f, angemeldet)
+    return "freigabe", None, f
+
+
 def wert_freigabe_benachrichtigen(sitzung: Session, f: Freigabe, angemeldet: Angemeldet) -> None:
     """Hinweis an alle mit felder.verwalten; hat niemand das Recht, an alle mit benutzer.verwalten (11.3, Punkt 6)."""
     from app.routers.freigaben import _benachrichtigen, entscheider_benachrichtigen
@@ -331,7 +361,10 @@ def auswahlwert_freigeben(sitzung: Session, f: Freigabe, auswahlwert_id: int | N
     Zielspalte in allen bezogenen Projekten setzen, sofern dort noch leer (11.3, Punkt 4)."""
     liste = f.daten.get("liste")
     ziel = f.daten.get("ziel_spalte")
-    if ziel not in ZIEL_SPALTEN or ZIEL_SPALTEN[ziel][0] != liste:
+    if ziel is None:  # allgemeiner Vorschlag ohne Zielspalte (11.3, Punkt 5)
+        if not liste or sitzung.get(Auswahlliste, liste) is None:
+            raise ApiFehler(422, "vorschlag_ungueltig", "Der Vorschlag ist unvollständig oder ungültig.", {"liste": liste})
+    elif ziel not in ZIEL_SPALTEN or ZIEL_SPALTEN[ziel][0] != liste:
         raise ApiFehler(422, "vorschlag_ungueltig", "Der Vorschlag ist unvollständig oder ungültig.", {"ziel_spalte": ziel, "liste": liste})
     if auswahlwert_id is not None:
         wert = sitzung.get(Auswahlwert, auswahlwert_id)
@@ -345,7 +378,7 @@ def auswahlwert_freigeben(sitzung: Session, f: Freigabe, auswahlwert_id: int | N
             raise ApiFehler(422, "validierung", "Die Bezeichnung darf nicht leer sein.", {"feld": "bezeichnung"})
         wert = auswahlwert_anlegen(sitzung, liste, name)
     ids = [i for i in [f.bezug_id, *(f.daten.get("weitere_bezuege") or [])] if i is not None]
-    if ids and f.bezug_tabelle == "projekt":
+    if ziel is not None and ids and f.bezug_tabelle == "projekt":
         spalte = ZIEL_SPALTEN[ziel][1]
         sitzung.execute(
             update(Projekt).where(Projekt.id.in_(ids), spalte.is_(None)).values({spalte: wert.id}).execution_options(synchronize_session="fetch")

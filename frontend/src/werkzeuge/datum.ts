@@ -34,3 +34,47 @@ export function zeitpunktAnzeigen(wert: string | null | undefined, sprache: stri
   }
   return new Intl.DateTimeFormat(sprache, { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
+
+/**
+ * [P-12] [P-14] Lokales Datum (JJJJ-MM-TT) und Uhrzeit (HH:MM) als ISO-Zeitpunkt mit dem Versatz der lokalen
+ * Zeitzone an diesem Tag (Winter +01:00, Sommer +02:00 in Österreich). Nie über toISOString (UTC).
+ */
+export function zeitpunktAusLokal(datum: string, zeit: string): string | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum);
+  const z = /^(\d{2}):(\d{2})$/.exec(zeit);
+  if (!d || !z) {
+    return null;
+  }
+  const lokal = new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(z[1]), Number(z[2]));
+  const versatz = -lokal.getTimezoneOffset();
+  const vorzeichen = versatz >= 0 ? '+' : '-';
+  const betrag = Math.abs(versatz);
+  return `${datum}T${zeit}:00${vorzeichen}${zweistellig(Math.floor(betrag / 60))}:${zweistellig(betrag % 60)}`;
+}
+
+/** [P-12] [P-14] ISO-Zeitpunkt -> lokales Datum und Uhrzeit für zwei Eingabefelder. */
+export function lokalAusZeitpunkt(wert: string | null | undefined): { datum: string; zeit: string } {
+  if (!wert) {
+    return { datum: '', zeit: '' };
+  }
+  const d = new Date(wert);
+  if (Number.isNaN(d.getTime())) {
+    return { datum: '', zeit: '' };
+  }
+  return {
+    datum: lokalesDatum(0, 0, d),
+    zeit: `${zweistellig(d.getHours())}:${zweistellig(d.getMinutes())}`,
+  };
+}
+
+/** Uhrzeit (HH:MM) eines ISO-Zeitpunkts in der lokalen Zeitzone. */
+export function uhrzeitAnzeigen(wert: string | null | undefined, sprache: string): string {
+  if (!wert) {
+    return '';
+  }
+  const d = new Date(wert);
+  if (Number.isNaN(d.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(sprache, { hour: '2-digit', minute: '2-digit' }).format(d);
+}

@@ -82,6 +82,10 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   ansprechpartner_ungueltig: 'fehler.api.ansprechpartner_ungueltig',
   provision_summe_ungueltig: 'fehler.api.provision_summe_ungueltig',
   provision_doppelt: 'fehler.api.provision_doppelt',
+  // Block P, Scheibe B [P-10] [P-12] [P-14]
+  rechnung_doppelt: 'fehler.api.rechnung_doppelt',
+  projekt_unbekannt: 'fehler.api.projekt_unbekannt',
+  beginn_fehlt: 'fehler.api.beginn_fehlt',
 };
 
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */

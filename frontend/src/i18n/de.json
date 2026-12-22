@@ -215,7 +215,10 @@
       "ansprechpartner_ungueltig": "Der Ansprechpartner arbeitet nicht bei dieser Firma.",
       "provision_summe_ungueltig": "Die Provisionsanteile müssen zusammen genau 100 % ergeben. Es wurde nichts gespeichert.",
       "provision_summe_ungueltig_mit": "Die Provisionsanteile ergeben {{summe, number}} %, nötig sind genau 100 %. Es wurde nichts gespeichert.",
-      "provision_doppelt": "Ein Verkäufer oder eine Partnerfirma ist doppelt eingetragen."
+      "provision_doppelt": "Ein Verkäufer oder eine Partnerfirma ist doppelt eingetragen.",
+      "rechnung_doppelt": "Diese Rechnungsnummer ist für diese Firma schon erfasst.",
+      "projekt_unbekannt": "Das gewählte Projekt ist unbekannt oder für Sie nicht sichtbar.",
+      "beginn_fehlt": "Ein Termin braucht einen Beginn (Datum und Uhrzeit)."
     }
   },
   "ansichten": {

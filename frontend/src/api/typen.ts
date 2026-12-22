@@ -875,3 +875,179 @@ export interface AehnlicherWert {
   bezeichnung: string;
   aehnlichkeit: number;
 }
+
+// ---------------------------------------------------------------------------
+// Block P, Scheibe B: Wiedervorlagen, Ampel, Einstellungen, Rechnungen, Nachkalkulation, Ausschreibungen, Aufgaben
+// [P-08] [P-09] [P-10] [P-11] [P-12] [P-13] [P-14]
+
+/** GET /wiedervorlagen [P-08] */
+export interface WiedervorlageEintrag {
+  projekt_id: number;
+  nummer: string;
+  name: string;
+  phase: Wert;
+  verantwortlich: BenutzerKurz | null;
+  auftraggeber: { id: number; name: string } | null;
+  wiedervorlage_am: string;
+  wiedervorlage_notiz: string | null;
+  ueberfaellig: boolean;
+  /** heute − wiedervorlage_am (0 = heute fällig, negativ = später) */
+  ueberfaellig_tage: number;
+  budgetpreis: number | null;
+}
+
+/** GET /auswertungen/pipeline-ampel [P-09] */
+export interface AmpelZeile {
+  benutzer: BenutzerKurz;
+  anzahl_pipeline: number;
+  volumen_pipeline: number;
+  volumen_pipeline_gewichtet: number;
+  anzahl_offen: number;
+  volumen: number;
+  volumen_gewichtet: number;
+  anzahl_ueberfaellig: number;
+  rot: boolean;
+}
+
+export interface PipelineAmpel {
+  schwelle_rot: number | null;
+  verkaeufer: AmpelZeile[];
+}
+
+/** GET /einstellungen [P-08] [P-09] */
+export interface Einstellung {
+  schluessel: string;
+  wert: unknown;
+  beschreibung: string | null;
+  kennungen: string | null;
+  geaendert_am: string | null;
+  geaendert_von: BenutzerKurz | null;
+  startwert_unbestaetigt: boolean;
+}
+
+export type RechnungArt = 'ausgang' | 'eingang';
+
+/** GET /rechnungen [P-10] */
+export interface Rechnung {
+  id: number;
+  art: RechnungArt;
+  nummer: string;
+  firma: { id: number; name: string };
+  projekt: { id: number; nummer: string; name: string } | null;
+  rechnungsdatum: string;
+  betrag_netto: number;
+  ist_gutschrift: boolean;
+  geschaeftsjahr: number;
+  quelle: string;
+  erstellt_am: string;
+  geaendert_am: string;
+}
+
+export interface RechnungNeu {
+  art: RechnungArt;
+  nummer: string;
+  firma_id: number;
+  projekt_id: number | null;
+  rechnungsdatum: string;
+  betrag_netto: number;
+}
+
+/** PATCH /rechnungen/{id}: art ist fest */
+export type RechnungAenderung = Partial<Omit<RechnungNeu, 'art'>>;
+
+export interface NachkalkulationAnteil {
+  benutzer: BenutzerKurz | null;
+  partner_firma: { id: number; name: string } | null;
+  anteil_pct: number;
+  materialmarge_anteil: number | null;
+  zuordnung: 'provision' | 'verantwortlich';
+}
+
+/** GET /projekte/{id}/nachkalkulation [P-10] [P-11] */
+export interface Nachkalkulation {
+  projekt_id: number;
+  nummer: string;
+  kundenrechnungen: number;
+  lieferantenrechnungen: number | null;
+  materialmarge: number | null;
+  ek_sichtbar: boolean;
+  aufteilung: NachkalkulationAnteil[];
+  rechnungen: Rechnung[];
+}
+
+/** GET /ausschreibungen [P-12] */
+export interface Ausschreibung {
+  id: number;
+  projekt: { id: number; nummer: string; name: string };
+  bezeichnung: string;
+  ausschreibende_firma: { id: number; name: string } | null;
+  abgabefrist: string;
+  erinnerung_tage_vorher: number[];
+  abgegeben_am: string | null;
+  notiz: string | null;
+  tage_bis_frist: number;
+  status: 'offen' | 'abgegeben' | 'frist_abgelaufen';
+  erstellt_am: string;
+  geaendert_am: string;
+}
+
+export interface AusschreibungNeu {
+  projekt_id: number;
+  bezeichnung: string;
+  ausschreibende_firma_id: number | null;
+  abgabefrist: string;
+  erinnerung_tage_vorher?: number[];
+  notiz: string | null;
+}
+
+export interface AusschreibungAenderung {
+  bezeichnung?: string;
+  ausschreibende_firma_id?: number | null;
+  abgabefrist?: string;
+  erinnerung_tage_vorher?: number[];
+  abgegeben_am?: string | null;
+  notiz?: string | null;
+}
+
+export type AufgabeArt = 'aufgabe' | 'termin';
+
+/** GET /aufgaben [P-14] */
+export interface Aufgabe {
+  id: number;
+  art: AufgabeArt;
+  titel: string;
+  beschreibung: string | null;
+  faellig_am: string | null;
+  beginn: string | null;
+  ende: string | null;
+  ort: string | null;
+  faellig: string | null;
+  ueberfaellig: boolean;
+  verantwortlich: BenutzerKurz;
+  projekt: { id: number; nummer: string; name: string } | null;
+  firma: { id: number; name: string } | null;
+  person: { id: number; name: string } | null;
+  erledigt_am: string | null;
+  erledigt: boolean;
+  outlook_event_id: string | null;
+  outlook_sync_am: string | null;
+  erstellt_am: string;
+  erstellt_von: BenutzerKurz | null;
+  geaendert_am: string;
+}
+
+export interface AufgabeNeu {
+  art: AufgabeArt;
+  titel: string;
+  beschreibung: string | null;
+  faellig_am: string | null;
+  beginn: string | null;
+  ende: string | null;
+  ort: string | null;
+  verantwortlich_id: number | null;
+  projekt_id: number | null;
+  firma_id: number | null;
+  person_id: number | null;
+}
+
+export type AufgabeAenderung = Partial<AufgabeNeu> & { erledigt?: boolean };

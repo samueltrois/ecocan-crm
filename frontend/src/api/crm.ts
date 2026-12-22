@@ -154,13 +154,20 @@ export function dokumenteLaden(firmaId: number, parameter: Parameter, signal?: A
 
 export function dokumentHochladen(eingabe: {
   datei: File;
-  firma_id: number;
+  /** [K-13] mit Firma, [P-13] oder nur mit Projekt */
+  firma_id?: number | null;
+  projekt_id?: number | null;
   kategorie: string | null;
   beschreibung: string | null;
 }): Promise<DokumentAusgabe> {
   const formular = new FormData();
   formular.append('datei', eingabe.datei);
-  formular.append('firma_id', String(eingabe.firma_id));
+  if (eingabe.firma_id) {
+    formular.append('firma_id', String(eingabe.firma_id));
+  }
+  if (eingabe.projekt_id) {
+    formular.append('projekt_id', String(eingabe.projekt_id));
+  }
   if (eingabe.kategorie) {
     formular.append('kategorie', eingabe.kategorie);
   }

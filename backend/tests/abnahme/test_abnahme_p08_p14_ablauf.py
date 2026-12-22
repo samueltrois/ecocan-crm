@@ -99,18 +99,25 @@ def test_abnahme_p08_warnung_an_geschaeftsfuehrung_bei_ueberfaelligkeit(client, 
     assert benachrichtigungen(client, "TID", "wiedervorlage_ueberfaellig") == []
 
 
-def test_abnahme_p08_befund_warnung_im_startwert_erst_ab_dem_vierten_tag(client, testnutzer):
-    """Befund (Auslegung §11.2, Startwert 3): Ohne Bestätigung durch Samuel warnt das System erst ab dem 4. Tag.
-    Der Test dokumentiert das Ist-Verhalten; der Wortlaut 'bei Überfälligkeit' ist nur mit Warnfrist 0 erfüllt.
-    Befund-Nachweis, KEIN Erfüllungsnachweis für P-08 (docs/abnahme-block-p.md B-1); nach Samuels Entscheidung anpassen."""
+def test_abnahme_p08_warnung_am_ersten_tag_mit_ausgeliefertem_startwert(client, testnutzer):
+    """'Warnung an die Geschäftsführung bei Überfälligkeit' im Auslieferungszustand (ohne Einstellung zu ändern):
+    Warnung am 1. überfälligen Tag, nicht bei heute fälligen. Die Warnfrist bleibt einstellbar (Nachprüfung B-1)."""
     als(client, "TGF")
     e = client.get(f"{API}/einstellungen/wiedervorlage_warnung_tage").json()
-    assert e["wert"] == 3 and e["startwert_unbestaetigt"] is True
-    projekt_neu(client, "Abnahme WV 1 Tag", wiedervorlage_am=tag(-1))
-    vier = projekt_neu(client, "Abnahme WV 4 Tage", wiedervorlage_am=tag(-4))
+    assert e["wert"] == 0
+    eins = projekt_neu(client, "Abnahme WV 1 Tag", wiedervorlage_am=tag(-1))
+    projekt_neu(client, "Abnahme WV heute faellig", wiedervorlage_am=tag(0))
     wiedervorlagen_benachrichtigen(date.today())
     w = benachrichtigungen(client, "TGF", "wiedervorlage_ueberfaellig")
-    assert [x["bezug_id"] for x in w] == [vier["id"]]
+    assert [x["bezug_id"] for x in w] == [eins["id"]]
+    assert benachrichtigungen(client, "TVK", "wiedervorlage_ueberfaellig") == []
+    # einstellbar: Warnfrist 3 -> erst ab dem 4. Tag
+    einstellung(client, "wiedervorlage_warnung_tage", 3)
+    zwei = projekt_neu(client, "Abnahme WV 2 Tage", wiedervorlage_am=tag(-2))
+    vier = projekt_neu(client, "Abnahme WV 4 Tage", wiedervorlage_am=tag(-4))
+    wiedervorlagen_benachrichtigen(date.today())
+    ids = {x["bezug_id"] for x in benachrichtigungen(client, "TGF", "wiedervorlage_ueberfaellig")}
+    assert vier["id"] in ids and zwei["id"] not in ids
 
 
 # ---------------------------------------------------------------- P-09

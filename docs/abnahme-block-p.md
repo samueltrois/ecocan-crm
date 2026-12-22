@@ -29,10 +29,10 @@ aus dem Wortlaut. Die Fachlogik unter `backend/app` und die übrigen Entwicklert
 - Ausführung: `cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests/abnahme -q`.
   Das Schema wird je Lauf neu aus `alembic upgrade head` aufgebaut.
 - Ergebnis Block P: **41 Tests, alle grün.** Dazu ist der angepasste K-12-Test grün.
-- Achtung: Ein grüner Test belegt nicht immer, dass die Anforderung erfüllt ist. Der Test
-  `…p08_befund_warnung_im_startwert_erst_ab_dem_vierten_tag` belegt den Befund B-1 und nicht die Erfüllung von P-08.
-- Ergebnis gesamt `tests/abnahme`: 129 grün, 1 rot. Rot ist K-06 (Konzernumsatz, folgt mit W-02).
-- Gesamtlauf `backend/tests` (eigene Datenbank): 526 grün, 1 rot (dasselbe K-06). Der Arbeitsstand enthielt bereits die noch nicht committete Migration 0004 eines anderen Agenten.
+- Nachprüfung B-1 (22.12.2026): Migration 0004 (Commit `445a008`) setzt den Startwert der Warnfrist auf 0. Der Test
+  `…p08_warnung_am_ersten_tag_mit_ausgeliefertem_startwert` ersetzt den bisherigen Befund-Test und ist grün.
+- Ergebnis gesamt `tests/abnahme` (alembic head 0004): 129 grün, 1 rot. Rot ist K-06 (Konzernumsatz, folgt mit W-02).
+- Gesamtlauf `backend/tests` (eigene Datenbank, alembic head 0004, Nachprüfung B-1): 529 grün, 1 rot (dasselbe K-06).
 
 Abkürzungen der Testdateien:
 - `a` = `test_abnahme_p01_p07_projekte.py`
@@ -50,7 +50,7 @@ Abkürzungen der Testdateien:
 | P-05 | grün | – |
 | P-06 | API grün, Prüfschritt Frontend offen | Berechnung geprüft. Die getrennte Anzeige im Browser ist noch nicht geprüft |
 | P-07 | grün | – |
-| P-08 | **grün nur mit Warnfrist 0**; mit dem ausgelieferten Startwert 3 nicht wörtlich erfüllt. **Offen bis zur Entscheidung Samuels (B-1)** | Pflicht-Wiedervorlage und tägliche Liste grün. Die Warnung „bei Überfälligkeit“ kommt mit dem Startwert erst ab dem 4. Tag |
+| P-08 | grün | B-1 behoben: Mit dem ausgelieferten Startwert 0 warnt das System die Geschäftsführung am 1. überfälligen Tag. Die Warnfrist bleibt einstellbar |
 | P-09 | grün | Anzeige der Ampel ist ein Prüfschritt im Frontend |
 | P-10 | grün, **mit Befund B-2** | Zuordnung zum Verkäufer bei Projekten ohne Verantwortlichen offen, Frage 18 |
 | P-11 | grün | – |
@@ -87,7 +87,7 @@ Abkürzungen der Testdateien:
 | P-08 | Wiedervorlage Pflicht in allen 6 offenen Phasen (Anlage, Entfernen, Phasenwechsel, Wiedereröffnung); Verantwortlicher Pflicht; geschlossene ohne | b `test_abnahme_p08_pflicht_wiedervorlage_je_offenem_projekt` | grün | |
 | P-08 | Tägliche Liste je Verkäufer: nur eigene, nur fällige (bis heute), überfällige zuerst mit Tagen und Notiz, geschlossene nicht; Vorschau; Verschieben erledigt | b `test_abnahme_p08_taegliche_liste_je_verkaeufer` | grün | |
 | P-08 | Warnung an die Geschäftsführung bei Überfälligkeit (Warnfrist 0): GF bekommt genau eine Warnung mit Projektbezug, Verkauf und Innendienst nicht, zweiter Lauf ohne Doppelte; Verkäufer bekommt Hinweis „fällig“ | b `test_abnahme_p08_warnung_an_geschaeftsfuehrung_bei_ueberfaelligkeit` | grün | Warnfrist per Einstellung auf 0 |
-| P-08 | Startwert (3, unbestätigt): Warnung erst ab dem 4. Tag | b `test_abnahme_p08_befund_warnung_im_startwert_erst_ab_dem_vierten_tag` | grün = **Befund-Nachweis, kein Erfüllungsnachweis** | **Befund B-1**; Test anpassen, sobald Samuel entschieden hat |
+| P-08 | Auslieferungszustand ohne Änderung der Einstellung (Startwert 0): Warnung an die GF am 1. überfälligen Tag, keine bei heute fälliger Wiedervorlage, keine an Verkauf; einstellbar (3 → erst ab dem 4. Tag) | b `test_abnahme_p08_warnung_am_ersten_tag_mit_ausgeliefertem_startwert` | grün | B-1 behoben (Migration 0004) |
 | P-09 | Je Verkäufer Anzahl und Volumen (Pipeline und offen), Zahl überfälliger Wiedervorlagen; rot genau ab der eingestellten Zahl (2 → rot); Überfällige aus Auftrag/Lieferung zählen; Verkäufer sieht nur eigene Zeile | b `test_abnahme_p09_pipeline_ampel_je_verkaeufer` | grün | |
 | P-09 | Schwelle nur mit `einstellungen.verwalten` änderbar (Verkauf 403), ungültige Werte (0, Text) abgelehnt | b `test_abnahme_p09_schwelle_nur_mit_recht_und_gueltig` | grün | |
 | P-10 | Kundenrechnungen (mit Gutschrift) minus Lieferantenrechnungen (zwei Lieferanten) = Materialmarge, 100 % beim verantwortlichen Verkäufer; doppelte Rechnung 409; Betrag 0 abgelehnt | b `test_abnahme_p10_nachkalkulation_materialmarge_beim_verkaeufer` | grün | **Befund B-2** |
@@ -118,7 +118,12 @@ Test für K-12.
 
 ## Befunde (Auslegungen, die den Wortlaut abschwächen)
 
-**B-1 – P-08, Warnung erst ab dem 4. Tag (Startwert §11.2).**
+**B-1 – P-08, Warnung erst ab dem 4. Tag (Startwert §11.2). BEHOBEN am 22.12.2026.**
+- Behebung: Migration 0004 (Commit `445a008`) setzt den unbestätigten Startwert von 3 auf 0.
+- Nachprüfung: `test_abnahme_p08_warnung_am_ersten_tag_mit_ausgeliefertem_startwert` ist grün. Mit dem ausgelieferten
+  Startwert warnt das System am 1. überfälligen Tag, die Warnfrist bleibt einstellbar. P-08 ist grün.
+- Ob Samuel den Startwert 0 bestätigt (Frage 6), entscheidet nur noch über die Einstellung. Die Anforderung hängt nicht mehr davon ab.
+- Ursprünglicher Befund:
 - Wortlaut: „Warnung an die Geschäftsführung bei Überfälligkeit“.
 - Startwert: `wiedervorlage_warnung_tage = 3`. Damit warnt das System erst, wenn eine Wiedervorlage mehr als 3 Tage überfällig ist.
 - Der Test `…p08_warnung_im_startwert_erst_ab_dem_vierten_tag` zeigt das: Bei 1 Tag Überfälligkeit kommt keine Warnung, bei 4 Tagen schon.

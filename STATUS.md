@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P gebaut · Block A in Arbeit**
+Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A gebaut · als Nächstes Block B**
 
 ## Erledigt
 
@@ -47,6 +47,14 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
   - **Nur im Testmodus nachgewiesen:** P-15 (Outlook-Kalender, JSON-Testkalender), P-16 (Referenzliste ohne CO₂-Standardfaktor), P-17, P-19 (regelbasierter Test-KI-Adapter).
   - Befunde ohne Programmfehler, offen bis zu Samuels Antwort: Zuordnung der Marge ohne Verantwortlichen und Wechsel des Verantwortlichen ohne `provision.bearbeiten` (Frage 18), Outlook-Termine, die nur in Outlook entstehen (Frage 20).
 
+- **Phase 4, Block A (Angebote und Lexware)**
+  - Gebaut: A-01 bis A-08 im Backend (Vertrag `backend/API-VERTRAG.md`, Block A Scheiben A–C und Nachträge) und in der Oberfläche. Architektur `docs/architektur.md` §12. Migration 0005 (Angebotsnummer `A-JJJJ-NNN`, Margenprüfung und Sperren in der Datenbank, Freigabe an den Stand des Angebots gebunden, Artikel ohne Doppeleinträge, Startwerte, Recht `textvorlagen.verwalten`) und 0006 (Verlaufsquelle `system` für automatische Einträge).
+  - Dazu: öffentliche Annahmeseite und Öffnungs-Pixel ohne Login (keine IP gespeichert), Nachfass-Job täglich 08:00, Lieferanten-PDF mit KI-Vorschlag für Produktgruppe und Faktor, Textvorlagen der Mailings und Angebote zusammengeführt, MCP nur lesend für Angebote (Versand und Export über MCP gesperrt) [T-08].
+  - Tests: Backend gesamt 748, davon 747 grün, 1 rot (K-06, absichtlich bis W-02). Frontend 508 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 40 Prüfpunkte für Block A, alle grün (`docs/abnahme-block-a.md`). Befunde B-A1 (Faktor bei neuen Produkten erst nach Gruppenwahl, A-06) und B-A2 (Nachfass-Mail fehlte im Firmenverlauf, K-14) behoben und nachgeprüft.
+  - Im Browser geprüft (Handy und PC, echtes Backend, erfundene Daten): Verkäufer fordert am Handy Freigabe unter Mindestmarge mit Begründung an, Versand dabei gesperrt; Geschäftsführung sieht die Begründung und gibt frei; Versand mit Vorschau, danach Positionen gesperrt und Nachfass geplant; Kunde nimmt am Handy ohne Login an (nur VK sichtbar, zweite Annahme abgelehnt); Duplizieren mit geänderter Menge und weggelassener Position; ähnliche frühere Position mit Preis beim Tippen; Export-Dialog und CSV (windows-1252, Dezimalkomma, zweiter Export und Export ohne Freigabe abgelehnt); Textvorlagen-Verwaltung. Drei kleine Anzeigefehler gefunden und behoben.
+  - **Nur im Testmodus nachgewiesen:** A-06 (KI-Test-Adapter mit Stichwörtern), A-07/A-08 (Test-Mailadapter, kein echter Versand).
+  - Niedrige Befunde, offen bis zu Samuels Antwort: Projektfaktor gilt nur für den Vertriebsweg des Projekts (B-A3, Frage 24); ohne gepflegte Produktgruppen braucht jede Position einen direkten VK (B-A4, Frage 24).
+
 ## Entscheidungen von Samuel
 
 - 21.12.2026: Phase 1 zuerst nur mit Liste 1, auf Basis von `ergebnis_20261221_191411.jsonl`. Übersichtsliste und Bestellliste kommen dazu, sobald der Prototyp für Liste 1 läuft. Z-01 und Z-02 gelten erst als erfüllt, wenn alle drei Listen importiert sind.
@@ -58,10 +66,10 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
 - Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? KI-Angebots-Freigaben (A-06) und die Verwaltungsbereiche Faktoren, Exportprofile, Textvorlagen sind in architektur §12.1/§12.8 entschieden. Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
-- Blöcke A, B, R, W, Z (Phase 4)
+- Blöcke B, R, W, Z (Phase 4)
 - Aus Block P: Reklamationen lassen sich nicht nach Lieferant filtern (Tab einer Lieferantenfirma unvollständig); Outlook-Status je Aufgabe unterscheidet nicht „kommt beim nächsten Abgleich“ von „Person nicht verbunden“; Downloads der Referenzliste melden 401/403 nicht in der Oberfläche; Pipeline über 200 Projekte braucht einen Summen-Endpunkt je Phase; Sichtbarkeit verknüpfter Firma/Projekt in Aufgaben für Verantwortliche ohne Leserecht (architekt).
 - **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde. Seit Block P zeigt jede Seite ein Testmodus-Band mit allen betroffenen Anbindungen (`GET /system/adapter`); vor dem Echtbetrieb müssen alle Adapter umgestellt sein (Phase 6).
-- Oberfläche: Textvorlagen lassen sich weder bearbeiten noch deaktivieren.
+- Aus Block A: Rate-Limit für `/annahme/` und `/t/` am Reverse-Proxy vor dem Echtbetrieb (H-A7); `POST /verlauf` ignoriert `quelle` still statt 422 (H-A8); Positions-Tabelle bei 1024 px nur mit Querscrollen; Platzhalter „Mengenfaktor“ im Feld „Neue Menge“ des Duplizieren-Dialogs missverständlich; Migration 0006 und das Datenmodell nach der Freigabe von Phase 2 geändert (nur neuer Wert `system`, rücknehmbar).
 - Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 
 ## Fragen an Samuel
@@ -109,7 +117,9 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
     - Lieferanten-PDFs gehen nur an einen externen KI-Dienst, wenn das ausdrücklich eingeschaltet ist (Frage 29).
     - Textvorlagen pflegen: Geschäftsführung und Innendienst (Frage 30).
     - Lexware: Welche Version, und gibt es eine Beispiel-Importdatei? Bis dahin ein angenommenes Standardprofil (Frage 31).
-    - Eine Annahme durch den Kunden stellt das Projekt nicht automatisch auf „Auftrag“, der Verantwortliche bekommt eine Nachricht (Frage 32).
+    - Eine Annahme durch den Kunden stellt das Projekt nicht automatisch auf „Auftrag“, der Verantwortliche bekommt eine Nachricht mit dem Knopf „Projekt auf Auftrag setzen“ (Frage 32).
+    - Automatische Nachfass-Mails stehen im Firmenverlauf mit dem Kennzeichen „automatisch“ und zählen nicht als Kundenkontakt für die KI-Abschlusschance (architektur §12.16).
+    - KI-Vorschlag der Produktgruppe bei Lieferanten-PDFs: Reicht das, oder wollt ihr zusätzlich feste Stichwörter je Produktgruppe pflegen (ohne KI)? (Startwert: nur KI-Vorschlag, Mensch prüft in der Freigabe)
     - [A-02] „Faktoren neu anwenden“: Gibt es für eine Position inzwischen keinen Standard- bzw. Projektfaktor mehr, bleibt sie unverändert (alter Faktor und VK). Soll sie stattdessen „VK direkt“ werden oder ein Hinweis erscheinen? (Startwert: unverändert, backend Scheibe A)
     - [A-01] an den architekt: Die Vorgabe für Migration 0005 (§12.14) bricht ab, wenn Angebote mit `A-JJJJ-NNN` existieren, der Downgrade lässt diese Nummern aber stehen. Upgrade → Downgrade → Upgrade scheitert deshalb, sobald ein Angebot im CRM angelegt wurde. Soll die Vorprüfung nach einem Downgrade solche Nummern zulassen? (Bis dahin wie vorgegeben.)
 

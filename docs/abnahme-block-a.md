@@ -47,13 +47,13 @@ nicht gelesen.
   `cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests/abnahme -q`.
   Das Schema wird je Lauf neu aus `alembic upgrade head` aufgebaut.
 - Fremdsysteme laufen nur im Testmodus: `MAIL_ADAPTER=test` und `KI_ADAPTER=test` (pypdf und feste Glättungsregeln).
-- **Ergebnis Block A: 38 Tests. 37 grün, 1 als `xfail` (strict) markiert.** Der xfail-Test belegt Befund B-A2. Er wird rot,
-  sobald der Befund behoben ist, und muss dann zu einem normalen Test werden.
-- Gesamtlauf `backend/tests` auf `ecocan_tester`: 730 Tests, 728 grün, 1 rot (K-06, erwartet), 1 xfail (B-A2).
+- **Ergebnis Block A (Nachprüfung 22.12.2026, alembic head 0006): 40 Tests, alle grün.** Der frühere xfail-Test zu B-A2
+  ist jetzt ein normaler Abnahmetest. Der Test zu B-A1 prüft das neue Verhalten (Gruppenvorschlag), zwei Tests kamen dazu.
+- Gesamtlauf `backend/tests` auf `ecocan_tester`: siehe Abschnitt „Gesamtlauf“.
 
 Abkürzungen der Testdateien:
 - `a` = `test_abnahme_a01_a05_angebote.py` (22 Tests)
-- `b` = `test_abnahme_a06_a08_prio23.py` (16 Tests)
+- `b` = `test_abnahme_a06_a08_prio23.py` (18 Tests)
 - Hilfen: `_angebot_basis.py`
 
 ## Ergebnis je Kennung
@@ -65,9 +65,10 @@ Abkürzungen der Testdateien:
 | A-03 | grün | Alle Fallen geprüft: fehlender EK, Änderung nach Freigabe, Sperre von Versand und Export, Option mit Verlust, Rabatt, Grenze 20 % |
 | A-04 | API grün, Prüfschritt Frontend offen | Preise stammen aus früheren Angeboten, nicht aus dem Artikelstamm. Die Anzeige beim Erfassen ist ein Prüfschritt im Frontend |
 | A-05 | API grün, Prüfschritt Frontend offen | Stückzahl je Position und per Faktor, Preise bleiben, die Vorlage bleibt unverändert |
-| A-06 | **im Testmodus teilweise nachgewiesen, Befund B-A1** | Bei bekanntem Artikel wird der Faktor angewendet. Bei neuen Produkten erst, wenn der Mensch die Produktgruppe wählt. Ohne Freigabe gelangt nichts ins Angebot |
+| A-06 | **im Testmodus nachgewiesen** (B-A1 behoben) | Faktor auch bei neuen Produkten: Die KI schlägt die Produktgruppe vor, der Server wendet den Faktor an, der Mensch bestätigt oder korrigiert. Ohne passende Gruppe kein erfundener Preis. Ohne Freigabe gelangt nichts ins Angebot. Echte KI nur mit Zugangsdaten |
 | A-07 | API grün, Prüfschritt Frontend offen | Vorlagen (E-Mail, Nachfass) und Textbausteine gepflegt und verwendet. Das Einfügen eines Bausteins im Editor ist ein Prüfschritt im Frontend |
 | A-08 | **im Testmodus nachgewiesen** | Nachfass automatisch und nicht doppelt, Öffnung gezählt, Annahme ohne Login genau einmal und nur innerhalb der Gültigkeit |
+| K-14 (aus A-08) | grün (B-A2 behoben) | Nachfass-Mail steht in den Mails und im Verlauf der Firma und des Projekts, genau einmal je Stufe, Quelle `system` (nicht als manuelle Notiz) |
 | R-02 (Block A) | grün | Ohne `preise.ek_sehen` steht der EK in keiner der 22 geprüften Antworten (auch nicht über Faktor oder Marge), darunter Mail, Annahmeseite und zwei Abrufe mit MCP-Token |
 
 ## Kriterien und Tests
@@ -97,7 +98,9 @@ Abkürzungen der Testdateien:
 | A-05 | Aus einem freigegebenen, versendeten und exportierten Angebot: Das Duplikat ist ein Entwurf ohne Export, Lexware-Nummer, Link, Mails und Freigabe. **Die Freigabe der Vorlage gilt nicht** (Versand 409). Ungültig sind: negative Menge, fremde Positions-Id, Mengenfaktor 0, alle Positionen weggelassen. Andere Firma ohne Ansprechpartner, ein fremder Ansprechpartner ergibt 422 | a `test_abnahme_a05_duplizieren_aus_versendetem_angebot_und_grenzen` | grün | |
 | A-05 | Ohne `angebot.bearbeiten` kein Duplizieren (403) | a `test_abnahme_a05_duplizieren_nur_mit_recht` | grün | |
 | A-06 | Beispiel-PDF: 5 Zeilen ausgelesen (Nummer, Menge, Einheit, EK auch mit Tausenderpunkt 1.250,00). **Faktor angewendet** für den bekannten Artikel (Gruppe Leuchten, 1,45, VK 122,53). Alle Texte geglättet, alle Ziffernfolgen bleiben. **Ohne Freigabe nichts im Angebot.** Freigabe mit Korrekturen: Zeile 2 bekommt eine Gruppe, der Server rechnet 189,00 × 1,45 = 274,05. Drei Zeilen werden weggelassen, zwei Positionen angehängt | b `test_abnahme_a06_pdf_auslesen_faktor_anwenden_texte_glaetten` | grün (Testmodus) | |
-| A-06 | Ohne bekannten Artikel: alle Zeilen ohne Faktor und VK (`faktor_fehlt`), kein erfundener Preis. Freigabe ohne Preis ergibt 422, nichts gelangt ins Angebot | b `test_abnahme_a06_ohne_artikel_kein_faktor_ohne_zuordnung` | grün (Testmodus) | **Befund B-A1** |
+| A-06 | **Neue Produkte (kein Artikel im Stamm), nur Gruppe Leuchten:** Zeile 1 und 2 bekommen die vorgeschlagene Gruppe `leuchten` (`produktgruppe_quelle = vorschlag`, Hinweis `gruppe_vorgeschlagen`), Faktor 1,45, VK 122,53 bzw. 274,05. Zeilen 3–5 ohne passende Gruppe: kein Faktor, kein VK, `faktor_fehlt`. Ohne Freigabe nichts im Angebot. Freigabe mit Zeilen ohne Preis ergibt 422, die Freigabe bleibt offen. Bestätigung ohne Korrektur: zwei Positionen `standard`, 1,45 | b `test_abnahme_a06_neue_produkte_gruppe_vorgeschlagen_faktor_angewendet` | grün (Testmodus) | Nachprüfung B-A1 |
+| A-06 | **Drei Gruppen** (Leuchten, Lichtsteuerung, Zubehör): Zeile 5 „Lichtsteuerung DALI“ bekommt `lichtsteuerung`, 1,40, VK 1.750,00. Jede Zeile hat entweder Gruppe mit Faktor und VK oder `faktor_fehlt`. **Der Mensch korrigiert:** andere Gruppe bei unverändert mitgesendetem Faktor/VK → neu gerechnet (84,50 × 1,50 = 126,75); Gruppe entfernt mit direktem VK 250; Gruppe für Zeilen ohne Vorschlag gewählt (46,06 und 11,18). Neu angelegte Artikel bekommen die bestätigte Gruppe | b `test_abnahme_a06_vorschlag_mit_drei_gruppen_mensch_korrigiert` | grün (Testmodus) | Nachprüfung B-A1 |
+| A-06, A-02 | Vorgeschlagene Gruppe nutzt im Projekt den Projektfaktor (1,38, `projekt`, 116,61). Eine inaktive Gruppe wird nicht vorgeschlagen. Datenschutz-Sperre `KI_DOKUMENTE_EXTERN` gilt auch für den Vorschlag (503) | b `test_abnahme_a06_vorschlag_projektfaktor_inaktive_gruppe_und_datenschutz` | grün | Nachprüfung B-A1 |
 | A-06 | Keine PDF-Datei und falscher MIME-Typ ergeben 422. Dasselbe PDF zweimal ergibt 409. Ohne `preise.ek_sehen` weder Freigabe noch Upload (403), ohne `angebot.bearbeiten` kein Upload. Ablehnung durch einen Menschen: keine Positionen | b `test_abnahme_a06_ablehnung_rechte_und_grenzen` | grün | |
 | A-06 | Echte KI konfigurierbar: `anthropic` ohne `KI_DOKUMENTE_EXTERN=true` ergibt 503 mit Hinweis, es wird kein Dokument gespeichert. Mit der Freigabe, aber ohne Schlüssel: 503 | b `test_abnahme_a06_externe_ki_nur_mit_freigabe_datenschutz` | grün | echte KI nur mit Zugangsdaten |
 | A-07 | Textbaustein, E-Mail- und Nachfass-Vorlage anlegen (Innendienst) und ändern. Verkauf darf nicht anlegen (403), aber lesen. Doppelter Name 409, unbekannter Platzhalter 422, Mailing-Platzhalter im Baustein 422. Filter nach Art. Platzhalterliste für Angebote | b `test_abnahme_a07_vorlagen_und_textbausteine_pflegen` | grün | |
@@ -109,15 +112,27 @@ Abkürzungen der Testdateien:
 | A-08 | **Öffnung gezählt:** Pixel aus der Mail ohne Login, `image/gif`, `no-store`. Zwei Abrufe ergeben 2 Öffnungen (am Angebot und an der Mail). Die erste Öffnung erzeugt genau eine Benachrichtigung an den Ersteller. Ein unbekannter oder kaputter Token liefert dieselbe Antwort. Abschaltbar: ohne Verfolgung kein Pixel | b `test_abnahme_a08_oeffnung_wird_gezaehlt` | grün (Testmodus) | rechtliche Prüfung offen (Frage 28) |
 | A-08 | **Annahme ohne Login, genau einmal:** Link aus der Mail. Die Seite zeigt Nummer, Positionen und 1.548,00. Leerer Name, nur Leerzeichen, `bestaetigt` false oder fehlend und unbekannte Felder ergeben 422. Annahme: Name ohne Randleerzeichen. Eine zweite Annahme mit anderem Namen ergibt 409 `bereits_angenommen`, der erste Name bleibt. Das Angebot ist angenommen, mit Bemerkung. Je eine Benachrichtigung an den Ersteller und den Projektverantwortlichen, ein Verlaufseintrag mit Quelle `kunde`. Danach keine Statusänderung von Hand | b `test_abnahme_a08_digitale_annahme_ohne_login_genau_einmal` | grün | |
 | A-08 | **Nur innerhalb der Gültigkeit:** am letzten Tag (`gueltig_bis` = heute) möglich. Nach Ablauf zeigt die Seite `abgelaufen`, der POST ergibt 409 `abgelaufen`, auch die Annahme von Hand ergibt 409. Storniert: 409 `nicht_annehmbar`. Unbekannter und ungültiger Token: 404. Ein Entwurf hat keinen Link | b `test_abnahme_a08_annahme_nur_innerhalb_der_gueltigkeit` | grün | |
-| K-14 (aus A-08) | Erwartung: Eine automatische Nachfass-Mail ist an der Firma nachvollziehbar (Verlauf oder Mails der Firma) | b `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar` | **xfail (strict)** | **Befund B-A2** |
+| K-14, A-08, K-10 | **Nachfass-Mail der Firma zugeordnet:** ohne Mail-Adapter weder Mail noch Eintrag. Doppelter Joblauf: genau eine Mail und genau ein Eintrag je Stufe. `GET /emails?firma_id=` zeigt 2 Mails, der Firmenverlauf 2 Einträge. Der Nachfass-Eintrag: Art `email`, Quelle `system`, Betreff „Angebot … Nachfass (Stufe 1): …“, Person = Empfänger, „im Namen von“ dem Ersteller, verknüpft mit der Mail, auch im Projektverlauf. Eine von Hand erfasste Notiz hat Quelle `manuell`. `quelle: "system"` lässt sich über `POST /verlauf` nicht setzen (wird ignoriert, Eintrag `manuell`). Stufe 2 ergibt genau einen weiteren Eintrag | b `test_abnahme_k14_a08_nachfass_mail_der_firma_zugeordnet` | grün | Nachprüfung B-A2 |
 | R-02 | TVK ohne `preise.ek_sehen`, EK 73,1234, Faktor 1,437, Projektfaktor 1,389, Listen-EK 61,4321. Weder diese Werte noch einer der Schlüssel `ek_*`, `faktor*`, `marge_*`, `gruende`, `unter_mindestmarge`, `mindestmarge_pct`, `stand` erscheinen in: Angebot, Liste, Positionen speichern, Faktoren anwenden, ähnliche Positionen (Text und Artikel), Duplikat, Artikel, Projektfaktoren, Produktgruppen, Versandvorschau, 409 Versand, 409 Export, Freigabe anfordern, Freigabenliste, Freigabe, KI-Freigaben, Export (Standardprofil), versendete Mail (Text und HTML), Annahmeseite (auch keine Artikel- und Projektdaten). 403: EK- oder Faktor-Eingabe, Neuberechnung beim Duplizieren, Listen-EK, Faktormatrix, Projektfaktor setzen, Export mit EK-Profil, PDF-Upload. Jede Liste enthält das geprüfte Objekt (kein Grün durch leere Antworten), auch die KI-Freigabe ist für TVK ohne EK-Recht sichtbar. Der verborgene EK bleibt beim Speichern erhalten | b `test_abnahme_r02_block_a_kein_ek_ohne_recht_in_keiner_antwort` | grün | Hinweis H-A4 |
 | R-02, T-08 | MCP-Token einer Person ohne EK-Recht: Angebot und Liste ohne EK. Anlegen, Positionen, Versand und Export ergeben 403 `mcp_nur_ueber_entwurf` | b `test_abnahme_r02_mcp_token_block_a_lesen_ohne_ek_schreiben_gesperrt` | grün | |
 
-**Prüfpunkte:** 38 Kriterienzeilen (je Zeile ein Test, der jeden Teil des Kriteriums prüft): 37 grün, 1 xfail als Beleg für Befund B-A2.
+**Prüfpunkte:** 40 Kriterienzeilen (je Zeile ein Test, der jeden Teil des Kriteriums prüft), alle grün (Nachprüfung 22.12.2026).
 
 ## Befunde (Auslegungen, die den Wortlaut abschwächen)
 
-**B-A1 – A-06, Faktor nur bei bekannten Artikeln automatisch (mittel).**
+**B-A1 – A-06, Faktor nur bei bekannten Artikeln automatisch (mittel). BEHOBEN am 22.12.2026.**
+- Behebung: §12.16, Commits `f2c3268` (Backend) und `d9170c1` (Frontend), ohne Schemaänderung. Der KI-Adapter schlägt für
+  Zeilen ohne Artikel eine Produktgruppe vor (nur aktive Gruppen, nur Code und Name, hinter `KI_DOKUMENTE_EXTERN`). Der Server
+  wendet damit den Faktor nach §12.3 an. Herkunft und Hinweis `gruppe_vorgeschlagen` stehen in der Freigabe.
+- Nachprüfung (Tests `…a06_neue_produkte_…`, `…a06_vorschlag_mit_drei_gruppen_…`, `…a06_vorschlag_projektfaktor_…`, grün):
+  - Für neue Produkte wird der Faktor angewendet, **sobald es eine passende aktive Gruppe gibt** (auch der Projektfaktor).
+  - Passt keine Gruppe, gibt es wie bisher keinen Preis (`faktor_fehlt`). Es wird nichts erfunden.
+  - **Der Mensch muss nicht korrigieren, kann aber:** Eine bestätigte Freigabe übernimmt den Vorschlag. Jede vorgeschlagene
+    Gruppe lässt sich ändern oder entfernen, der Server rechnet dann neu. Zeilen ohne Vorschlag bekommen in der Freigabe eine
+    Gruppe. Die Vorrangregel Korrektur > Artikel > Vorschlag ist geprüft (Korrektur gegen Vorschlag).
+  - A-06 „wendet den Faktor an“ ist damit im Testmodus erfüllt. Wie gut die Gruppen im Echtbetrieb erkannt werden, hängt von
+    der echten KI und den echten Gruppen ab (Frage 24, Zugangsdaten). Der Test-Adapter arbeitet mit festen Stichwörtern.
+- Ursprünglicher Befund:
 - Wortlaut: „KI liest Lieferanten-PDF aus, **wendet den Faktor an**, glättet die Texte. Ein Mensch gibt frei.“
 - Nach §12.8 Schritt 4 kommt die Produktgruppe nur aus einem vorhandenen Artikel. Der KI-Adapter schlägt keine Gruppe vor.
 - Folge: Bei einem Lieferanten-PDF mit neuen Produkten, dem häufigen Fall, hat **keine** Zeile einen Faktor oder VK. Alle
@@ -129,7 +144,24 @@ Abkürzungen der Testdateien:
 - Stelle: `POST /api/v1/angebote/{id}/lieferanten-pdf`, `freigabe.daten.positionen[].produktgruppe`, `docs/architektur.md`
   §12.8 Schritt 4 und §12.13.
 
-**B-A2 – K-14 (aus A-08), Nachfass-Mail nicht der Firma zugeordnet (niedrig).**
+**B-A2 – K-14 (aus A-08), Nachfass-Mail nicht der Firma zugeordnet (niedrig). BEHOBEN am 22.12.2026.**
+- Behebung: §12.16, Migration 0006 (neue Quelle `system`, Nachtrag für vorhandene Nachfass-Mails), Commits `cb46223`
+  (Backend) und `e29a2de` (Frontend).
+- Nachprüfung (Test `test_abnahme_k14_a08_nachfass_mail_der_firma_zugeordnet`, vorher strict xfail, jetzt normal und grün):
+  Die Nachfass-Mail steht in `GET /emails?firma_id=` und im Verlauf von Firma und Projekt, genau einmal je Stufe, auch bei
+  doppeltem Lauf, und ohne Mail-Adapter gar nicht.
+- K-10 („Kontaktverlauf mit manuellen Notizen“): Der Eintrag hat Quelle `system` und zählt nicht als manuelle Notiz. Eine
+  Notiz von Hand bleibt `manuell`. `system` kann eine Person über die API nicht setzen. Der Nachtrag für alte Nachfass-Mails
+  aus 0006 ist nicht per Test belegt (Schema wird je Lauf neu aufgebaut, es gibt keine Altdaten).
+- Frontend (Code gelesen, Commit `e29a2de`, `Verlauf.tsx`): `system` zeigt „automatisch“ mit Symbol und „im Namen von
+  {Kürzel}“. Alle anderen nicht manuellen Quellen (`import`, `outlook`, `telefonanlage`, `website`, `sprachnotiz`, `mcp`,
+  `kunde`) bekommen ein graues Kennzeichen mit ihrer Herkunft. `manuell` bleibt ohne Kennzeichen. Kein Widerspruch zu K-10:
+  Es wird nichts ausgeblendet, manuelle Notizen sehen unverändert aus, und Bearbeiten hängt weiter nur an `firma.bearbeiten`.
+  Einträge aus Sprachnotiz und MCP hat ein Mensch bestätigt. Das Kennzeichen nennt nur den Erfassungsweg und macht sie nicht
+  zu „nicht manuellen“ Notizen (Hinweis H-A8).
+- Nicht unabhängig geprüft: dass `system`-Einträge bei der KI-Bewertung (P-19) nicht als Kontakt zählen. Das betrifft P-19,
+  nicht Block A.
+- Ursprünglicher Befund:
 - A-08 selbst ist erfüllt: Die Nachfass-Mails gehen automatisch hinaus (grün).
 - Der Job legt **keinen Verlaufseintrag** an (Vertrag Scheibe C: „offene Frage, siehe Bericht“). Die Nachfass-Mail fehlt
   außerdem in `GET /emails?firma_id=`. Sichtbar ist sie nur im Angebot unter `mails`.
@@ -140,7 +172,7 @@ Abkürzungen der Testdateien:
   Firma landen. Mit `EMAIL_ABLAGE=nur_crm` ist das aber offen. Daher nur „niedrig“.
 - K-10 („Kontaktverlauf mit manuellen Notizen“) verlangt keine automatischen Einträge und ist kein Bezug.
 - Folge: Wer den Kunden anruft und die Mails oder den Verlauf der Firma ansieht, erfährt nicht, dass EcoCan schon nachgefasst hat.
-- Beleg: `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar`, strikt als xfail markiert. Mit `--runxfail` schlägt
+- Beleg damals: `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar`, strikt als xfail markiert. Mit `--runxfail` schlug
   er an der letzten Zeile fehl (eine Mail bei der Firma, ein Verlaufseintrag; zwei Mails wurden versendet).
 - Entscheidung Samuel (offene Frage aus Scheibe C): Soll jede Nachfass-Mail wie der Erstversand der Firma zugeordnet werden
   und einen Verlaufseintrag (Art `email`) an Firma und Projekt bekommen?
@@ -193,6 +225,11 @@ Abkürzungen der Testdateien:
   und gleichen Antworten für unbekannte Tokens (geprüft). Vor dem Echtbetrieb im Internet sollte der Reverse-Proxy ein Limit
   setzen.
 
+- **H-A8 (K-10, Kennzeichen der Quelle):** `POST /verlauf` ignoriert ein mitgesendetes Feld `quelle` still und legt
+  `manuell` an. Das ist sicher. Für Klarheit wäre 422 bei unbekannten Feldern einheitlicher (wie bei `PATCH`). Die Kennzeichen
+  „aus einer Sprachnotiz“ und „über den KI-Assistenten (MCP)“ nennen nur den Erfassungsweg. Es sind trotzdem von einem
+  Menschen bestätigte Notizen im Sinne von K-10.
+
 ## Nur mit echter Anbindung prüfbar (fehlende Zugangsdaten und Daten)
 
 | Bereich | Was fehlt | Heute |
@@ -222,9 +259,8 @@ Abkürzungen der Testdateien:
 ## Gesamtlauf
 
 `cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests -q`
-(alembic head mit 0005, 22.12.2026):
 
-- **730 Tests: 728 grün, 1 rot, 1 xfail.**
+- Nachprüfung 22.12.2026 (alembic head 0006, Schema je Lauf neu aufgebaut): **748 Tests: 747 grün, 1 rot.**
 - Rot ist nur K-06 (`test_abnahme_k06_konzernumsatz_auswertbar`, Konzernumsatz, folgt mit W-02). Das ist erwartet.
-- xfail ist der Befund-Test B-A2 (strict).
-- Alle Abnahmetests der Blöcke K und P sind weiter grün.
+- Alle Abnahmetests der Blöcke K, P und A sind grün.
+- Vorher (alembic head 0005): 730 Tests, 728 grün, 1 rot (K-06), 1 xfail (B-A2).

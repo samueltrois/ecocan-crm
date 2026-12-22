@@ -8,6 +8,7 @@ import type {
   AngebotAenderung,
   AngebotKurz,
   AngebotNeu,
+  Artikel,
   DuplizierenEingabe,
   Exportprofil,
   ExportprofilEingabe,
@@ -145,4 +146,12 @@ export function versandVorschau(
 /** POST /angebote/{id}/versenden: Antwort ist das Angebot (status versendet, mails). */
 export function angebotVersenden(id: number, eingabe: VersandEingabe): Promise<Angebot> {
   return apiAnfrage(`/angebote/${id}/versenden`, { methode: 'POST', body: eingabe });
+}
+
+// Artikel [A-04] [A-06] (§12.9): GET /artikel (Recht angebot.bearbeiten)
+export function artikelSuchen(
+  parameter: { suche?: string; lieferant_id?: number; produktgruppe?: string; aktiv?: boolean; seite?: number; pro_seite?: number },
+  signal?: AbortSignal,
+): Promise<Seite<Artikel>> {
+  return apiAnfrage(mitParametern('/artikel', parameter), { signal });
 }

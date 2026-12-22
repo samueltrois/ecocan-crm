@@ -1,6 +1,6 @@
 // [A-02] [A-04] [R-02] Bearbeitungszustand der Angebotspositionen und Umwandlung in den Body von
 // PUT /angebote/{id}/positionen. Die Preisregel (welche Preisfelder gesendet werden) steht nur hier.
-import type { AehnlichePosition, AngebotPosition, PositionEingabe } from '../../api/typenAngebot';
+import type { AehnlichePosition, AngebotPosition, Artikel, PositionEingabe } from '../../api/typenAngebot';
 import { zahlFuerEingabe, zahlLesen } from '../projekt/werkzeug';
 
 /**
@@ -25,6 +25,8 @@ export interface Reihe {
   rabatt: string;
   optional: boolean;
   preisart: Preisart;
+  /** [A-04] Anzeige des verknüpften Artikels (aus der Position oder der Auswahl) */
+  artikelAnzeige?: { bezeichnung: string; artikelnummer: string | null } | null;
   /** Anzeigename der Produktgruppe, falls sie nicht (mehr) in der aktiven Liste steht */
   produktgruppeName?: string | null;
   /** gespeicherte Position (Anzeige von Herkunft, Gesamt, Marge) */
@@ -64,6 +66,7 @@ export function reiheAusPosition(p: AngebotPosition, ekSehen: boolean): Reihe {
     schluessel: naechster++,
     id: p.id,
     artikel_id: p.artikel?.id ?? null,
+    artikelAnzeige: p.artikel ? { bezeichnung: p.artikel.bezeichnung, artikelnummer: p.artikel.artikelnummer } : null,
     produktgruppe: p.produktgruppe?.code ?? '',
     text: p.text,
     menge: zahlFuerEingabe(p.menge),
@@ -103,6 +106,7 @@ export function aehnlicheUebernehmen(r: Reihe, a: AehnlichePosition, ekSehen: bo
   return {
     ...r,
     artikel_id: a.artikel_id ?? null,
+    artikelAnzeige: null,
     produktgruppe: a.produktgruppe?.code ?? '',
     produktgruppeName: a.produktgruppe?.name ?? null,
     text: a.text,
@@ -180,4 +184,26 @@ export function herkunftSchluessel(r: Reihe, unveraendert: boolean): string {
   if (r.preisart === 'manuell') return 'angebote.pos.herkunft.position';
   if (r.preisart === 'vk_direkt') return 'angebote.pos.herkunft.vkDirekt';
   return 'angebote.pos.herkunft.automatisch';
+}
+
+/**
+ * [A-04] Artikel aus dem Stamm wählen: verknüpft artikel_id und schlägt Text (wenn leer), Einheit und Produktgruppe vor.
+ * [R-02] Den Listen-EK übernimmt nur, wer preise.ek_sehen hat, und nur in ein leeres EK-Feld.
+ */
+export function artikelUebernehmen(r: Reihe, a: Artikel, ekSehen: boolean): Reihe {
+  return {
+    ...r,
+    artikel_id: a.id,
+    artikelAnzeige: { bezeichnung: a.bezeichnung, artikelnummer: a.artikelnummer },
+    text: r.text.trim() ? r.text : a.bezeichnung,
+    einheit: a.einheit || r.einheit,
+    produktgruppe: a.produktgruppe?.code ?? r.produktgruppe,
+    produktgruppeName: a.produktgruppe?.name ?? r.produktgruppeName ?? null,
+    ek: ekSehen && !r.ek.trim() && typeof a.ek_listenpreis === 'number' ? zahlFuerEingabe(a.ek_listenpreis) : r.ek,
+  };
+}
+
+/** [A-04] Verknüpfung mit dem Artikel lösen (Text, Preise bleiben). */
+export function artikelLoesen(r: Reihe): Reihe {
+  return { ...r, artikel_id: null, artikelAnzeige: null };
 }

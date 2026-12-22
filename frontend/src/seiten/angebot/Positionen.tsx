@@ -1,6 +1,6 @@
 // [A-02] Positionen eines Angebots: Faktor je Position mit Herkunft (Position / Projekt / Standard / VK direkt),
 // „Kein Faktor hinterlegt“ aus 422 preis_fehlt, „Faktoren neu anwenden“. [A-04] ähnliche frühere Positionen.
-// [A-03] Hinweis: Änderungen heben eine Freigabe auf. [T-01] PC Tabelle, Handy Karten.
+// [A-04] Artikel aus dem Stamm wählen (verknüpft artikel_id). [A-03] Hinweis: Änderungen heben eine Freigabe auf. [T-01] PC Tabelle, Handy Karten.
 // [R-02] Ohne preise.ek_sehen weder EK noch Faktor, Herkunft oder Marge – auch nicht, wenn die API sie liefert.
 import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, NativeSelect, SimpleGrid, Stack, Table, Text, TextInput, Textarea } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
@@ -16,8 +16,11 @@ import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
 import { fehlerCode, fehlerDetails, PREIS_FEHLT_GRUND } from '../../werkzeuge/fehler';
 import { betragAnzeigen, zahlAnzeigen } from '../projekt/werkzeug';
 import { AehnlichePositionen } from './AehnlichePositionen';
+import { ArtikelFeld } from './ArtikelWahl';
 import {
   aehnlicheUebernehmen,
+  artikelLoesen,
+  artikelUebernehmen,
   faktorEingeben,
   herkunftSchluessel,
   inhalt,
@@ -149,9 +152,9 @@ export function Positionen({ angebot, ekSehen, darf, produktgruppen, gespeichert
             <Text size="sm" style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
               {r.text}
             </Text>
-            {o?.produktgruppe && (
+            {(o?.produktgruppe || o?.artikel) && (
               <Text size="xs" c="dimmed">
-                {o.produktgruppe.name}
+                {[o.artikel?.artikelnummer, o.produktgruppe?.name].filter(Boolean).join(' · ')}
               </Text>
             )}
           </Stack>
@@ -185,6 +188,13 @@ export function Positionen({ angebot, ekSehen, darf, produktgruppen, gespeichert
               aendern(r.schluessel, (x) => ({ ...x, text: wert }));
             }}
             error={fehlerVon('text')}
+          />
+          <ArtikelFeld
+            pos={pos}
+            anzeige={r.artikelAnzeige}
+            ekSehen={ekSehen}
+            waehlen={(art) => aendern(r.schluessel, (x) => artikelUebernehmen(x, art, ekSehen))}
+            loesen={() => aendern(r.schluessel, artikelLoesen)}
           />
           {aktiv === r.schluessel && r.text !== (o?.text ?? '') && (
             <AehnlichePositionen

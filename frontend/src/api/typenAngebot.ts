@@ -277,3 +277,17 @@ export interface VersandEingabe {
   /** aus versendet nur mit true (sonst 409 bereits_versendet) */
   erneut: boolean;
 }
+
+// [A-04] [A-06] Artikelstamm (§12.9). Nur Auswahl in der Position, keine eigene Verwaltung (§12.1 nennt keine).
+export interface Artikel {
+  id: number;
+  lieferant: { id: number; name: string } | null;
+  artikelnummer: string | null;
+  hersteller: string | null;
+  bezeichnung: string;
+  produktgruppe: { code: string; name: string } | null;
+  einheit: string;
+  aktiv: boolean;
+  /** [R-02] nur mit preise.ek_sehen (fehlt sonst ganz) */
+  ek_listenpreis?: number | null;
+}

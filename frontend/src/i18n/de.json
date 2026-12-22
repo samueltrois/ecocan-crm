@@ -1935,6 +1935,19 @@
       "versendetAm": "Zuerst versendet am {{zeitpunkt}}",
       "ohneBetreff": "(ohne Betreff)",
       "zeile": "{{zeitpunkt}} an {{an}}"
+    },
+    "artikel": {
+      "waehlen": "Artikel wählen",
+      "waehlenVon": "Artikel wählen für Position {{pos}}",
+      "loesen": "lösen",
+      "loesenVon": "Artikel-Verknüpfung von Position {{pos}} lösen",
+      "titel": "Artikel für Position {{pos}}",
+      "suche": "Artikel suchen",
+      "sucheHinweis": "Bezeichnung, Artikelnummer oder Hersteller (mindestens 2 Zeichen)",
+      "keine": "Kein passender Artikel.",
+      "ekListe": "Listen-EK {{ek}}",
+      "uebernehmen": "Übernehmen",
+      "uebernehmenVon": "{{name}} übernehmen"
     }
   },
   "exportprofile": {

@@ -259,6 +259,11 @@
       "kurz": "Projekte",
       "beschreibung": "Projektliste und Pipeline nach Phase, mit Filter nach Verkäufer."
     },
+    "projektAnlegen": {
+      "titel": "Projekt anlegen",
+      "kurz": "Projekt anlegen",
+      "beschreibung": "Neues Projekt mit Phase, Verantwortlichem, Wiedervorlage und Forecast. Die Nummer vergibt das System."
+    },
     "projektDetail": {
       "titel": "Projekt",
       "kurz": "Projekt",
@@ -471,7 +476,8 @@
       "ansprechpartner": "Ansprechpartner",
       "verlauf": "Verlauf",
       "dokumente": "Dokumente",
-      "emails": "E-Mails"
+      "emails": "E-Mails",
+      "projekte": "Projekte"
     }
   },
   "ansprechpartner": {
@@ -559,7 +565,8 @@
     "typ": {
       "firma_anlage": "Firmen",
       "person_anlage": "Neue Ansprechpartner",
-      "person_aenderung": "Geänderte Ansprechpartner"
+      "person_aenderung": "Geänderte Ansprechpartner",
+      "auswahlwert_anlage": "Neue Auswahlwerte"
     },
     "zuDenAnsprechpartnern": "Zu den Ansprechpartnern der Firma",
     "personFreigegeben": "„{{name}}“ ist freigegeben und gespeichert.",
@@ -577,6 +584,24 @@
       "bis": "Tätigkeit endet am",
       "notiz": "Notiz zur Person (wird angehängt)",
       "wartet": "Wartet auf die Freigabe durch den Innendienst."
+    },
+    "hinweisAuswahlwert": "Neue Werte für Auswahllisten, z. B. Mitbewerber aus verlorenen Projekten. Gibt es den Wert schon, ordnen Sie den vorhandenen zu, damit es keine Doppeleinträge gibt.",
+    "auswahlwert": {
+      "liste": "Liste",
+      "listen": {
+        "mitbewerber": "Mitbewerber"
+      },
+      "projekte": "Betroffene Projekte: {{anzahl}}",
+      "zumProjekt": "Projekt öffnen",
+      "aehnliche": "Ähnliche vorhandene Werte",
+      "art": "Wie übernehmen?",
+      "neu": "Neu anlegen",
+      "vorhanden": "Vorhandenen zuordnen",
+      "bezeichnung": "Name (bei Bedarf korrigieren)",
+      "wert": "Vorhandener Wert",
+      "keineAehnlichen": "Keine ähnlichen Werte vorhanden.",
+      "wertFehlt": "Bitte einen vorhandenen Wert wählen.",
+      "freigegeben": "„{{name}}“ ist freigegeben."
     }
   },
   "konzerne": {
@@ -687,7 +712,8 @@
       "freigabe_offen": "Freigabe offen",
       "freigabe_entschieden": "Freigabe entschieden",
       "website_anfrage": "Website-Anfrage",
-      "sonstige": "Hinweis"
+      "sonstige": "Hinweis",
+      "recht_vergeben": "Recht vergeben"
     },
     "knopf": "Benachrichtigungen, {{anzahl}} ungelesen"
   },
@@ -703,7 +729,8 @@
       "person_aenderung": "Geänderter Ansprechpartner",
       "mindestmarge": "Mindestmarge",
       "ki_angebot": "KI-Angebot",
-      "sonstige": "Freigabe"
+      "sonstige": "Freigabe",
+      "auswahlwert_anlage": "Neuer Auswahlwert"
     }
   },
   "testmodus": {
@@ -949,5 +976,178 @@
       "ergaenzen": "Koordinaten ergänzen"
     },
     "geokodiert": "{{ergaenzt}} Firmen ergänzt, {{nichtGefunden}} nicht gefunden."
+  },
+  "projekte": {
+    "anlegen": "Projekt anlegen",
+    "suche": "Suche",
+    "sucheHinweis": "Name, Projektnummer oder Fremdreferenz",
+    "leer": "Keine Projekte in dieser Auswahl.",
+    "mehrAlsGeladen": "Es werden {{geladen}} von {{gesamt}} Projekten gezeigt. Bitte Filter eingrenzen.",
+    "darstellung": "Darstellung",
+    "liste": "Liste",
+    "kanban": "Pipeline",
+    "filter": {
+      "phase": "Phase",
+      "verantwortlich": "Verantwortlich",
+      "offen": "Offen oder abgeschlossen",
+      "alleOffen": "Alle",
+      "nurOffen": "Nur offene",
+      "nurGeschlossen": "Nur abgeschlossene und verlorene",
+      "ich": "Nur meine",
+      "sortierung": "Sortierung"
+    },
+    "sortierung": {
+      "neu": "Neueste zuerst",
+      "name": "Name",
+      "nummer": "Projektnummer",
+      "wiedervorlage": "Wiedervorlage",
+      "vergabemonat": "Vergabemonat",
+      "geaendert": "Zuletzt geändert"
+    },
+    "spalten": {
+      "nummer": "Nummer",
+      "name": "Projekt",
+      "phase": "Phase",
+      "verantwortlich": "Verantwortlich",
+      "budget": "Budget",
+      "wahrscheinlichkeit": "Wahrscheinlichkeit",
+      "gewichtet": "Gewichteter Umsatz",
+      "wiedervorlage": "Wiedervorlage",
+      "auftraggeber": "Auftraggeber"
+    },
+    "spalteAnzahl": "{{anzahl}} Projekte",
+    "spalteSumme": "gewichtet {{betrag}}",
+    "ueberfaellig": "Wiedervorlage überfällig",
+    "wiedervorlageAm": "Wiedervorlage {{datum}}",
+    "phaseWechseln": "Phase ändern",
+    "phaseVon": "Phase von {{name}}",
+    "phaseGeaendert": "Phase geändert: {{phase}}",
+    "felder": {
+      "name": "Projektname",
+      "phase": "Phase",
+      "verantwortlich": "Verantwortlich",
+      "wiedervorlageAm": "Wiedervorlage am",
+      "wiedervorlageNotiz": "Notiz zur Wiedervorlage",
+      "beschreibung": "Beschreibung",
+      "fremdreferenz": "Fremdreferenz",
+      "vertriebsweg": "Vertriebsweg",
+      "vertriebswegHinweis": "Direkt fakturiert oder über einen Elektriker",
+      "leadQuelle": "Lead-Quelle",
+      "tippgeberFirma": "Tippgeber (Firma)",
+      "tippgeberPerson": "Tippgeber (Person)",
+      "budgetpreis": "Budgetpreis (€)",
+      "wahrscheinlichkeit": "Wahrscheinlichkeit (%)",
+      "marge": "Marge (%)",
+      "vergabemonat": "Geplanter Vergabemonat",
+      "umsetzungVon": "Umsetzung von",
+      "umsetzungBis": "Umsetzung bis",
+      "firma": "Firma (optional)",
+      "firmaRolle": "Rolle der Firma",
+      "nummer": "Projektnummer",
+      "nummerAutomatisch": "Die Projektnummer vergibt das System beim Speichern.",
+      "phaseSeit": "in dieser Phase seit {{datum}}",
+      "rechnungsempfaenger": "Rechnungsempfänger",
+      "erstellt": "Angelegt von {{name}} am {{zeitpunkt}}"
+    },
+    "pflicht": {
+      "name": "Bitte einen Projektnamen eingeben.",
+      "verantwortlich": "In einer offenen Phase ist ein Verantwortlicher Pflicht.",
+      "wiedervorlage": "In einer offenen Phase ist eine Wiedervorlage Pflicht.",
+      "verlustgrund": "Bitte den Verlustgrund wählen.",
+      "zahl": "Bitte eine Zahl mit höchstens 2 Nachkommastellen eingeben.",
+      "prozent": "Bitte eine ganze Zahl von 0 bis 100 eingeben.",
+      "marge": "Bitte eine Zahl von −100 bis 100 eingeben.",
+      "umsetzung": "Das Ende der Umsetzung liegt vor dem Beginn."
+    },
+    "abschnitte": {
+      "uebersicht": "Übersicht",
+      "beteiligte": "Beteiligte",
+      "provisionen": "Provisionen",
+      "verlauf": "Verlauf"
+    },
+    "stammdaten": "Stammdaten",
+    "forecast": {
+      "titel": "Forecast",
+      "gewichteterUmsatz": "Gewichteter Umsatz (Budget × Wahrscheinlichkeit)",
+      "erwarteteMarge": "Erwartete Marge (Budget × Marge %)",
+      "erwarteteMargeGewichtet": "Erwartete Marge gewichtet (× Wahrscheinlichkeit)",
+      "fehlt": "noch nicht berechenbar",
+      "kiTitel": "KI-Schätzung",
+      "kiHinweis": "Schätzung der KI, nicht die Angabe des Verkaufs",
+      "kiKeine": "Noch keine KI-Schätzung."
+    },
+    "verlust": {
+      "titel": "Projekt verloren",
+      "grund": "Verlustgrund",
+      "mitbewerber": "Mitbewerber",
+      "mitbewerberHinweis": "Tippen Sie den Namen. Vorhandene Mitbewerber werden vorgeschlagen.",
+      "mitbewerberWaehlen": "{{name}} übernehmen",
+      "mitbewerberNeu": "„{{name}}“ ist neu.",
+      "mitbewerberFreigabe": "Ein neuer Mitbewerber wird erst nach der Freigabe in die Liste eingetragen. Der Verlust wird sofort gespeichert.",
+      "mitbewerberDirekt": "Der neue Mitbewerber wird in die Liste eingetragen.",
+      "mitbewerberGewaehlt": "Gewählt: {{name}}",
+      "mitbewerberAendern": "Anderen Mitbewerber wählen",
+      "mitbewerberVorgeschlagen": "Mitbewerber vorgeschlagen: {{name}} (Freigabe offen)",
+      "vergabepreis": "Vergabepreis (€, wenn bekannt)",
+      "bemerkung": "Bemerkung (kommt in den Verlauf)",
+      "aehnliche": "Vorhandene Mitbewerber"
+    },
+    "pflichtDialog": {
+      "titel": "Wechsel auf „{{phase}}“",
+      "hinweis": "Für diese Phase fehlen noch Angaben.",
+      "speichern": "Phase ändern"
+    },
+    "bearbeiten": "Bearbeiten",
+    "speichern": "Speichern",
+    "gespeichert": "Gespeichert.",
+    "angelegt": "Projekt {{nummer}} ist angelegt.",
+    "zurListe": "Zur Projektliste",
+    "beteiligte": {
+      "leer": "Noch keine Firmen beteiligt.",
+      "firma": "Firma",
+      "rolle": "Rolle",
+      "ansprechpartner": "Ansprechpartner",
+      "rechnungsempfaenger": "Rechnungsempfänger (fakturiert über diese Firma)",
+      "rechnungsempfaengerKurz": "Rechnungsempfänger",
+      "notiz": "Notiz",
+      "hinzufuegen": "Firma hinzufügen",
+      "entfernen": "Entfernen",
+      "bearbeiten": "Beteiligte bearbeiten",
+      "doppelt": "Diese Firma ist in dieser Rolle schon eingetragen.",
+      "firmaFehlt": "Bitte eine Firma wählen.",
+      "neueRolle": "Fehlt eine Rolle? Neue Rollen legt die Verwaltung an (Recht „Auswahllisten verwalten“)."
+    },
+    "provisionen": {
+      "leer": "Keine Aufteilung. Die Marge zählt zu 100 % für den Verantwortlichen.",
+      "art": "Empfänger",
+      "verkaeufer": "Verkäufer",
+      "partner": "Partnerfirma",
+      "anteil": "Anteil (%)",
+      "summe": "Summe: {{summe}} %",
+      "summeFalsch": "Die Anteile ergeben {{summe}} %. Nötig sind genau 100 %.",
+      "hinzufuegen": "Zeile hinzufügen",
+      "entfernen": "Entfernen",
+      "bearbeiten": "Provisionen bearbeiten",
+      "nurLesen": "Provisionen ändern darf nur, wer das Recht „Provisionen bearbeiten“ hat.",
+      "verkaeuferFehlt": "Bitte einen Verkäufer wählen.",
+      "partnerFehlt": "Bitte eine Partnerfirma wählen.",
+      "anteilUngueltig": "Anteil größer als 0 und höchstens 100, höchstens 2 Nachkommastellen.",
+      "doppelt": "Doppelt eingetragen."
+    },
+    "verlauf": {
+      "leer": "Noch keine Einträge am Projekt.",
+      "neu": "Notiz zum Projekt",
+      "speichern": "Notiz speichern"
+    },
+    "firma": {
+      "leer": "Diese Firma ist an keinem Projekt beteiligt.",
+      "rechnungsempfaenger": "Rechnungsempfänger"
+    },
+    "lead": {
+      "mitProjekt": "Gleich ein Projekt anlegen",
+      "hinweis": "Lead-Quelle und Tippgeber werden aus dem Lead übernommen. Die Firma wird Auftraggeber.",
+      "vorschlagHinweis": "Das Projekt entsteht, sobald die neue Firma freigegeben ist.",
+      "zumProjekt": "Zum Projekt"
+    }
   }
 }

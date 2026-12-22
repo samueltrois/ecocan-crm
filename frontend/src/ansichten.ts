@@ -170,6 +170,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kennungen: ['P-03', 'W-03'],
   },
   {
+    // [P-03] Projekt anlegen; Nummer vergibt das System (Z-01)
+    code: 'projektAnlegen',
+    pfad: '/projekte/neu',
+    titelSchluessel: 'ansichten.projektAnlegen.titel',
+    kurzSchluessel: 'ansichten.projektAnlegen.kurz',
+    beschreibungSchluessel: 'ansichten.projektAnlegen.beschreibung',
+    rechte: ['projekt.bearbeiten'],
+    nav: 'keine',
+    icon: IconTimeline,
+    kennungen: ['P-03', 'P-04', 'P-05', 'K-12', 'K-21', 'Z-01'],
+  },
+  {
     code: 'projektDetail',
     pfad: '/projekte/:id',
     titelSchluessel: 'ansichten.projektDetail.titel',
@@ -241,7 +253,8 @@ export const ANSICHTEN: readonly Ansicht[] = [
     titelSchluessel: 'ansichten.freigaben.titel',
     kurzSchluessel: 'ansichten.freigaben.kurz',
     beschreibungSchluessel: 'ansichten.freigaben.beschreibung',
-    rechte: ['firma.anlegen', 'angebot.marge_freigeben', 'person.freigeben'],
+    // [R-03] [P-07] felder.verwalten entscheidet über neue Auswahlwerte (z. B. Mitbewerber)
+    rechte: ['firma.anlegen', 'angebot.marge_freigeben', 'person.freigeben', 'felder.verwalten'],
     nav: 'mehr',
     icon: IconShieldCheck,
     kennungen: ['K-04', 'K-21', 'A-03', 'A-06'],

@@ -1,0 +1,274 @@
+// Projekt-Übersicht: Stammdaten [P-03] [P-04] [K-12] [K-21], Forecast [P-05] mit den drei getrennten Werten [P-06]
+// und der KI-Schätzung daneben (klar gekennzeichnet, P-19 nur lesen), Verlust [P-07]. Bearbeiten mit projekt.bearbeiten.
+import { Alert, Anchor, Badge, Button, Card, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { IconPencil, IconSparkles } from '@tabler/icons-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { projektAendern } from '../../api/projekte';
+import type { ProjektAusgabe } from '../../api/typen';
+import { useAuth } from '../../auth/kontext';
+import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { Zeile } from '../../komponenten/FreigabeTeile';
+import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
+import { useAuswahl } from '../../werkzeuge/auswahlKontext';
+import { serverFeldFehler } from './ProjektAnlegen';
+import { ProjektFormular, geaenderteDaten, projektPruefen, werteAusProjekt, type ProjektWerte } from './ProjektFormular';
+import { betragAnzeigen, monatAnzeigen, phaseIstOffen, zahlAnzeigen } from './werkzeug';
+
+function ZeileLink({ label, kind }: { label: string; kind: ReactNode }) {
+  return (
+    <Text size="sm" style={{ wordBreak: 'break-word' }}>
+      <Text span c="dimmed">
+        {label}:
+      </Text>{' '}
+      {kind}
+    </Text>
+  );
+}
+
+function Kennzahl({ label, wert, testId }: { label: string; wert: string; testId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Paper withBorder p="sm" radius="md" data-testid={testId}>
+      <Text size="sm" c="dimmed">
+        {label}
+      </Text>
+      <Text fw={700} size="lg">
+        {wert || t('projekte.forecast.fehlt')}
+      </Text>
+    </Paper>
+  );
+}
+
+/** [P-06] Gewichteter Umsatz und erwartete Marge getrennt; KI-Schätzung daneben. */
+export function Forecast({ p }: { p: ProjektAusgabe }) {
+  const { t, i18n } = useTranslation();
+  const sprache = i18n.language;
+  return (
+    <Stack gap="xs" data-testid="forecast">
+      <Title order={2} size="h4">
+        {t('projekte.forecast.titel')}
+      </Title>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+        <Kennzahl
+          testId="forecast-gewichteter-umsatz"
+          label={t('projekte.forecast.gewichteterUmsatz')}
+          wert={betragAnzeigen(p.gewichteter_umsatz, sprache)}
+        />
+        <Kennzahl testId="forecast-erwartete-marge" label={t('projekte.forecast.erwarteteMarge')} wert={betragAnzeigen(p.erwartete_marge, sprache)} />
+        <Kennzahl
+          testId="forecast-erwartete-marge-gewichtet"
+          label={t('projekte.forecast.erwarteteMargeGewichtet')}
+          wert={betragAnzeigen(p.erwartete_marge_gewichtet, sprache)}
+        />
+        <Paper withBorder p="sm" radius="md" bg="violet.0" data-testid="forecast-ki">
+          <Group gap={6} wrap="nowrap">
+            <IconSparkles size={16} />
+            <Text size="sm" fw={600}>
+              {t('projekte.forecast.kiTitel')}
+            </Text>
+          </Group>
+          {p.ki_wahrscheinlichkeit_pct !== null ? (
+            <>
+              <Text fw={700} size="lg">
+                {zahlAnzeigen(p.ki_wahrscheinlichkeit_pct, sprache)} %
+              </Text>
+              {p.ki_begruendung && <Text size="xs">{p.ki_begruendung}</Text>}
+              <Text size="xs" c="dimmed">
+                {t('projekte.forecast.kiHinweis')}
+                {p.ki_bewertet_am ? ` · ${zeitpunktAnzeigen(p.ki_bewertet_am, sprache)}` : ''}
+              </Text>
+            </>
+          ) : (
+            <Text size="sm" c="dimmed">
+              {t('projekte.forecast.kiKeine')}
+            </Text>
+          )}
+        </Paper>
+      </SimpleGrid>
+    </Stack>
+  );
+}
+
+function Anzeige({ p }: { p: ProjektAusgabe }) {
+  const { t, i18n } = useTranslation();
+  const sprache = i18n.language;
+  const umsetzung = [datumAnzeigen(p.umsetzung_von, sprache), datumAnzeigen(p.umsetzung_bis, sprache)].filter(Boolean).join(' – ');
+  return (
+    <Stack gap={2} data-testid="projekt-stammdaten">
+      <Zeile label={t('projekte.felder.vertriebsweg')} wert={p.vertriebsweg?.bezeichnung} />
+      {p.rechnungsempfaenger && (
+        <ZeileLink
+          label={t('projekte.felder.rechnungsempfaenger')}
+          kind={
+            <Anchor component={Link} to={`/firmen/${p.rechnungsempfaenger.id}`}>
+              {p.rechnungsempfaenger.name}
+            </Anchor>
+          }
+        />
+      )}
+      <Zeile label={t('projekte.felder.leadQuelle')} wert={p.lead_quelle?.bezeichnung} />
+      {p.tippgeber_firma && (
+        <ZeileLink
+          label={t('projekte.felder.tippgeberFirma')}
+          kind={
+            <Anchor component={Link} to={`/firmen/${p.tippgeber_firma.id}`}>
+              {p.tippgeber_firma.name}
+            </Anchor>
+          }
+        />
+      )}
+      {p.tippgeber_person && (
+        <ZeileLink
+          label={t('projekte.felder.tippgeberPerson')}
+          kind={
+            <Anchor component={Link} to={`/personen/${p.tippgeber_person.id}`}>
+              {p.tippgeber_person.name}
+            </Anchor>
+          }
+        />
+      )}
+      <Zeile label={t('projekte.felder.budgetpreis')} wert={betragAnzeigen(p.budgetpreis, sprache)} />
+      <Zeile
+        label={t('projekte.felder.wahrscheinlichkeit')}
+        wert={p.wahrscheinlichkeit_pct !== null ? zahlAnzeigen(p.wahrscheinlichkeit_pct, sprache) : null}
+      />
+      <Zeile label={t('projekte.felder.marge')} wert={p.marge_pct !== null ? zahlAnzeigen(p.marge_pct, sprache) : null} />
+      <Zeile label={t('projekte.felder.vergabemonat')} wert={monatAnzeigen(p.vergabemonat, sprache)} />
+      <Zeile label={`${t('projekte.felder.umsetzungVon')} / ${t('projekte.felder.umsetzungBis')}`} wert={umsetzung} />
+      <Zeile label={t('projekte.felder.fremdreferenz')} wert={p.fremdreferenz} />
+      <Zeile label={t('projekte.felder.wiedervorlageNotiz')} wert={p.wiedervorlage_notiz} />
+      {p.beschreibung && (
+        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+          {p.beschreibung}
+        </Text>
+      )}
+      <Text size="xs" c="dimmed" mt="xs">
+        {t('projekte.felder.erstellt', { name: p.erstellt_von?.name ?? '', zeitpunkt: zeitpunktAnzeigen(p.erstellt_am, sprache) })}
+      </Text>
+    </Stack>
+  );
+}
+
+/** [P-07] Verlust: Grund, Mitbewerber (oder offener Vorschlag), Vergabepreis. */
+function Verlust({ p }: { p: ProjektAusgabe }) {
+  const { t, i18n } = useTranslation();
+  if (!p.verlustgrund && !p.mitbewerber && !p.mitbewerber_vorschlag && p.vergabepreis === null) return null;
+  return (
+    <Card withBorder padding="sm" radius="md" data-testid="projekt-verlust">
+      <Stack gap={2}>
+        <Text fw={600}>{t('projekte.verlust.titel')}</Text>
+        <Zeile label={t('projekte.verlust.grund')} wert={p.verlustgrund?.bezeichnung} />
+        <Zeile label={t('projekte.verlust.mitbewerber')} wert={p.mitbewerber?.bezeichnung} />
+        {p.mitbewerber_vorschlag && (
+          <Badge color="orange" variant="light" data-testid="mitbewerber-vorschlag" style={{ textTransform: 'none' }}>
+            {t('projekte.verlust.mitbewerberVorgeschlagen', { name: p.mitbewerber_vorschlag.bezeichnung })}
+          </Badge>
+        )}
+        <Zeile label={t('projekte.verlust.vergabepreis')} wert={betragAnzeigen(p.vergabepreis, i18n.language)} />
+      </Stack>
+    </Card>
+  );
+}
+
+function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () => void; abbrechen: () => void }) {
+  const { t } = useTranslation();
+  const auswahl = useAuswahl();
+  const [start] = useState<ProjektWerte>(() => werteAusProjekt(p));
+  const [werte, setWerte] = useState<ProjektWerte>(start);
+  const [pflicht, setPflicht] = useState<Record<string, string>>({});
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+
+  async function absenden(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const neu = projektPruefen(werte, phaseIstOffen(auswahl.listen, p.phase.code));
+    setPflicht(neu);
+    if (Object.keys(neu).length > 0) return;
+    const daten = geaenderteDaten(start, werte);
+    if (Object.keys(daten).length === 0) {
+      fertig();
+      return;
+    }
+    setSendet(true);
+    setFehler(null);
+    try {
+      await projektAendern(p.id, daten);
+      fertig();
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  return (
+    <Paper withBorder p="sm" radius="md">
+      <form onSubmit={(e) => void absenden(e)} noValidate data-testid="projekt-bearbeiten">
+        <Stack gap="md">
+          <ProjektFormular
+            werte={werte}
+            setzen={(a) => {
+              setWerte((alt) => ({ ...alt, ...a }));
+              setPflicht((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !(k in a))));
+            }}
+            fehler={{ ...serverFeldFehler(fehler, t), ...pflicht }}
+            mitPhase={false}
+          />
+          <Fehlerhinweis fehler={fehler} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={abbrechen}>
+              {t('allgemein.abbrechen')}
+            </Button>
+            <Button type="submit" loading={sendet}>
+              {t('projekte.speichern')}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Paper>
+  );
+}
+
+export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert: () => void }) {
+  const { t } = useTranslation();
+  const { hatEinesDerRechte } = useAuth();
+  const [bearbeiten, setBearbeiten] = useState(false);
+  const [meldung, setMeldung] = useState(false);
+
+  return (
+    <Stack gap="md">
+      <Forecast p={p} />
+      <Verlust p={p} />
+      <Group justify="space-between">
+        <Title order={2} size="h4">
+          {t('projekte.stammdaten')}
+        </Title>
+        {!bearbeiten && hatEinesDerRechte(['projekt.bearbeiten']) && (
+          <Button variant="light" leftSection={<IconPencil size={16} />} onClick={() => setBearbeiten(true)}>
+            {t('projekte.bearbeiten')}
+          </Button>
+        )}
+      </Group>
+      {meldung && (
+        <Alert color="green" variant="light" role="status" withCloseButton onClose={() => setMeldung(false)}>
+          {t('projekte.gespeichert')}
+        </Alert>
+      )}
+      {bearbeiten ? (
+        <Bearbeiten
+          p={p}
+          abbrechen={() => setBearbeiten(false)}
+          fertig={() => {
+            setBearbeiten(false);
+            setMeldung(true);
+            gespeichert();
+          }}
+        />
+      ) : (
+        <Anzeige p={p} />
+      )}
+    </Stack>
+  );
+}

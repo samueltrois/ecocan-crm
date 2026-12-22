@@ -111,7 +111,7 @@ function NeueNotiz({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void 
   );
 }
 
-function VerlaufEintrag({
+export function VerlaufEintrag({
   v,
   darfZusammenfassen,
   mailOeffnen,

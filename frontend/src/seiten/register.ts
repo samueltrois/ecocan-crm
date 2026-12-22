@@ -12,6 +12,9 @@ import { Leads } from './Leads';
 import { Mailings } from './mailings/Mailings';
 import { MeineVorschlaege } from './MeineVorschlaege';
 import { PersonDetail } from './PersonDetail';
+import { ProjektAnlegen } from './projekt/ProjektAnlegen';
+import { ProjektDetail } from './projekt/ProjektDetail';
+import { Projekte } from './projekt/Projekte';
 
 // [K-18] Die Karte (Leaflet) wird erst beim Öffnen geladen, damit die App am Handy schnell startet.
 const Karte = lazy(() => import('./karte/Karte').then((m) => ({ default: m.Karte })));
@@ -30,4 +33,7 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   meineVorschlaege: MeineVorschlaege,
   mailings: Mailings,
   karte: Karte,
+  projekte: Projekte,
+  projektAnlegen: ProjektAnlegen,
+  projektDetail: ProjektDetail,
 };

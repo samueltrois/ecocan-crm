@@ -1,0 +1,130 @@
+// Projekt-Detail: Kopf mit Nummer, Phase (Wechsel mit Pflichtdialog [P-03] [P-07] [P-08]), Verantwortlichem und
+// Wiedervorlage; Abschnitte Übersicht (Stammdaten, Forecast [P-05] [P-06], Verlust [P-07]), Beteiligte [P-01] [P-04],
+// Provisionen [P-11], Verlauf. Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
+import { Alert, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import { projektLaden } from '../../api/projekte';
+import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { datumAnzeigen } from '../../werkzeuge/datum';
+import { fehlerCode } from '../../werkzeuge/fehler';
+import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { Beteiligte } from './Beteiligte';
+import { PhasenAuswahl } from './PhasenWechsel';
+import { ProjektVerlauf } from './ProjektVerlauf';
+import { Provisionen } from './Provisionen';
+import { Uebersicht } from './Uebersicht';
+
+const ABSCHNITTE = ['uebersicht', 'beteiligte', 'provisionen', 'verlauf'] as const;
+type Abschnitt = (typeof ABSCHNITTE)[number];
+
+export function ProjektDetail() {
+  const { t, i18n } = useTranslation();
+  const { id = '' } = useParams();
+  const location = useLocation();
+  const angelegt = (location.state as { angelegt?: string } | null)?.angelegt;
+  const [suchParameter, setSuchParameter] = useSearchParams();
+  const projekt = useAnfrage(`projekt|${id}`, (signal) => projektLaden(id, signal));
+  const p = projekt.daten && String(projekt.daten.id) === id ? projekt.daten : null;
+  const gewaehlt = suchParameter.get('abschnitt');
+  const abschnitt: Abschnitt = ABSCHNITTE.includes(gewaehlt as Abschnitt) ? (gewaehlt as Abschnitt) : 'uebersicht';
+
+  if (!p) {
+    return (
+      <Stack gap="md">
+        <Seitenkopf titel={t('ansichten.projektDetail.titel')} />
+        <Fehlerhinweis fehler={projekt.fehler} />
+        {projekt.laden && <Loader aria-label={t('allgemein.laden')} />}
+        {fehlerCode(projekt.fehler) === 'nicht_gefunden' && (
+          <Button component={Link} to="/projekte" variant="light" w="fit-content">
+            {t('projekte.zurListe')}
+          </Button>
+        )}
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="md" data-ansicht="projektDetail">
+      <Seitenkopf titel={p.name} />
+      {angelegt && (
+        <Alert color="green" variant="light" role="status">
+          {t('projekte.angelegt', { nummer: angelegt })}
+        </Alert>
+      )}
+      <Group gap="xs" wrap="wrap">
+        <Badge variant="outline" color="gray" size="lg" data-testid="projekt-nummer" style={{ textTransform: 'none' }}>
+          {p.nummer}
+        </Badge>
+        <Badge color={p.phase.code === 'verloren' ? 'red' : p.ist_offen ? 'blue' : 'green'} variant="light" size="lg">
+          {p.phase.bezeichnung}
+        </Badge>
+        {p.vertriebsweg && (
+          <Badge variant="outline" color="gray" style={{ textTransform: 'none' }}>
+            {p.vertriebsweg.bezeichnung}
+          </Badge>
+        )}
+      </Group>
+      <Group gap="md" wrap="wrap" align="flex-end">
+        <Stack gap={2} miw={220}>
+          <PhasenAuswahl projekt={p} gespeichert={projekt.neuLaden} />
+          {p.phase_seit && (
+            <Text size="xs" c="dimmed">
+              {t('projekte.felder.phaseSeit', { datum: datumAnzeigen(p.phase_seit, i18n.language) })}
+            </Text>
+          )}
+        </Stack>
+        <Stack gap={2}>
+          <Text size="sm">
+            {t('projekte.felder.verantwortlich')}: {p.verantwortlich ? `${p.verantwortlich.name} (${p.verantwortlich.kuerzel})` : '–'}
+          </Text>
+          {p.wiedervorlage_am && (
+            <Text size="sm" c={p.wiedervorlage_ueberfaellig ? 'red.7' : undefined} fw={p.wiedervorlage_ueberfaellig ? 600 : undefined}>
+              {t('projekte.wiedervorlageAm', { datum: datumAnzeigen(p.wiedervorlage_am, i18n.language) })}
+              {p.wiedervorlage_ueberfaellig ? ` · ${t('projekte.ueberfaellig')}` : ''}
+            </Text>
+          )}
+        </Stack>
+      </Group>
+
+      <Tabs
+        key={p.id}
+        value={abschnitt}
+        onChange={(wert) => {
+          const neu = new URLSearchParams(suchParameter);
+          neu.set('abschnitt', wert ?? 'uebersicht');
+          setSuchParameter(neu, { replace: true });
+        }}
+        keepMounted={false}
+      >
+        <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
+          {ABSCHNITTE.map((a) => (
+            <Tabs.Tab key={a} value={a}>
+              {t(ABSCHNITT_SCHLUESSEL[a])}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        <Tabs.Panel value="uebersicht" pt="md">
+          <Uebersicht p={p} gespeichert={projekt.neuLaden} />
+        </Tabs.Panel>
+        <Tabs.Panel value="beteiligte" pt="md">
+          <Beteiligte p={p} gespeichert={projekt.neuLaden} />
+        </Tabs.Panel>
+        <Tabs.Panel value="provisionen" pt="md">
+          <Provisionen p={p} gespeichert={projekt.neuLaden} />
+        </Tabs.Panel>
+        <Tabs.Panel value="verlauf" pt="md">
+          <ProjektVerlauf p={p} />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
+
+const ABSCHNITT_SCHLUESSEL: Readonly<Record<Abschnitt, string>> = {
+  uebersicht: 'projekte.abschnitte.uebersicht',
+  beteiligte: 'projekte.abschnitte.beteiligte',
+  provisionen: 'projekte.abschnitte.provisionen',
+  verlauf: 'projekte.abschnitte.verlauf',
+};

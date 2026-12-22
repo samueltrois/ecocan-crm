@@ -1,9 +1,11 @@
 // Glocke mit Anzahl ungelesener Benachrichtigungen, Liste, „als gelesen markieren“.
 // [K-04] Freigabe offen/entschieden, [K-20] Website-Anfrage, [P-08] [P-12] [P-15] [P-17] [P-18] Hinweise zu Projekten
 // (Link über projekt_id). Fehler bleiben still (die Glocke ist Zusatz).
+// [A-08] angebot_angenommen mit projekt_id: Aktion „Projekt auf Auftrag setzen“ (nur mit projekt.bearbeiten). Es gibt
+// keinen eigenen Endpunkt: PATCH /projekte/{id} mit phase auftrag, Pflichtangaben aus dem Phasen-Dialog (P-03, P-08).
 import { ActionIcon, Badge, Button, Drawer, Group, Indicator, Loader, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useInterval, useMediaQuery } from '@mantine/hooks';
-import { IconBell } from '@tabler/icons-react';
+import { IconBell, IconBriefcase } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -15,6 +17,8 @@ import {
 } from '../api/prio2';
 import type { Benachrichtigung } from '../api/typen';
 import { useAuth } from '../auth/kontext';
+import { PhaseSetzenDialog } from '../seiten/projekt/PhasenWechsel';
+import { PHASE_AUFTRAG } from '../seiten/projekt/werkzeug';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { HANDY_MEDIA_QUERY } from './navigation';
@@ -37,7 +41,18 @@ const ART_SCHLUESSEL: Readonly<Record<string, string>> = {
   kalender_geloescht: 'benachrichtigungen.art.kalender_geloescht',
   foerderung_frist: 'benachrichtigungen.art.foerderung_frist',
   garantie_ablauf: 'benachrichtigungen.art.garantie_ablauf',
+  // Block A, Scheibe C [A-08]
+  angebot_angenommen: 'benachrichtigungen.art.angebot_angenommen',
+  angebot_geoeffnet: 'benachrichtigungen.art.angebot_geoeffnet',
+  angebot_abgelaufen: 'benachrichtigungen.art.angebot_abgelaufen',
+  angebot_nachfass_ende: 'benachrichtigungen.art.angebot_nachfass_ende',
+  angebot_nachfass_fehler: 'benachrichtigungen.art.angebot_nachfass_fehler',
 };
+
+/** [A-08] Projekt, das die Aktion „Projekt auf Auftrag setzen“ betrifft, oder null. */
+export function auftragProjekt(b: Benachrichtigung, darfProjekt: boolean): number | null {
+  return darfProjekt && b.art === 'angebot_angenommen' && typeof b.projekt_id === 'number' ? b.projekt_id : null;
+}
 
 /** Abschnitt im Projekt-Detail je Bezug (projekt_id leitet der Server aus dem Bezug ab, Scheibe C). */
 const PROJEKT_ABSCHNITT: Readonly<Record<string, string>> = {
@@ -81,7 +96,7 @@ export function benachrichtigungZiel(b: Benachrichtigung, darfFreigeben: boolean
   return null;
 }
 
-function Liste({ schliessen, gezaehlt }: { schliessen: () => void; gezaehlt: () => void }) {
+function Liste({ schliessen, gezaehlt, aufAuftrag }: { schliessen: () => void; gezaehlt: () => void; aufAuftrag: (projektId: number) => void }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { hatEinesDerRechte } = useAuth();
@@ -90,6 +105,7 @@ function Liste({ schliessen, gezaehlt }: { schliessen: () => void; gezaehlt: () 
     benachrichtigungenLaden({ filter, seite: 1, pro_seite: 20 }, signal),
   );
   const eintraege = liste.daten?.eintraege ?? [];
+  const darfProjekt = hatEinesDerRechte(['projekt.bearbeiten']);
   const darfFreigeben = hatEinesDerRechte(['firma.anlegen', 'person.freigeben', 'angebot.marge_freigeben', 'felder.verwalten', 'angebot.bearbeiten']);
 
   async function oeffnen(b: Benachrichtigung) {
@@ -171,9 +187,22 @@ function Liste({ schliessen, gezaehlt }: { schliessen: () => void; gezaehlt: () 
               </Text>
             </Stack>
           </UnstyledButton>
-          <Button size="compact-xs" variant="subtle" onClick={() => void umschalten(b)}>
-            {b.gelesen_am ? t('benachrichtigungen.alsUngelesen') : t('benachrichtigungen.alsGelesen')}
-          </Button>
+          <Stack gap={4} align="flex-end">
+            <Button size="compact-xs" variant="subtle" onClick={() => void umschalten(b)}>
+              {b.gelesen_am ? t('benachrichtigungen.alsUngelesen') : t('benachrichtigungen.alsGelesen')}
+            </Button>
+            {auftragProjekt(b, darfProjekt) !== null && (
+              <Button
+                size="compact-xs"
+                variant="light"
+                leftSection={<IconBriefcase size={14} />}
+                onClick={() => aufAuftrag(auftragProjekt(b, darfProjekt) as number)}
+                data-testid="aktion-auf-auftrag"
+              >
+                {t('benachrichtigungen.aufAuftrag')}
+              </Button>
+            )}
+          </Stack>
         </Group>
       ))}
     </Stack>
@@ -187,6 +216,9 @@ export function Benachrichtigungen() {
   const anzahl = useAnfrage('benachrichtigungen-anzahl', (signal) => benachrichtigungenAnzahl(signal));
   useInterval(anzahl.neuLaden, TAKT_MS, { autoInvoke: true });
   const ungelesen = anzahl.daten?.ungelesen ?? 0;
+  const navigate = useNavigate();
+  // Der Dialog liegt außerhalb der Schublade, damit er beim Schließen der Liste nicht verschwindet.
+  const [auftragFuer, setAuftragFuer] = useState<number | null>(null);
 
   const knopf = (
     <Indicator label={ungelesen > 99 ? '99+' : ungelesen} size={18} color="red" disabled={ungelesen === 0} offset={4}>
@@ -211,8 +243,28 @@ export function Benachrichtigungen() {
         size={istHandy ? '80%' : 'md'}
         title={t('benachrichtigungen.titel')}
       >
-        {offen && <Liste schliessen={steuerung.close} gezaehlt={anzahl.neuLaden} />}
+        {offen && (
+          <Liste
+            schliessen={steuerung.close}
+            gezaehlt={anzahl.neuLaden}
+            aufAuftrag={(id) => {
+              steuerung.close();
+              setAuftragFuer(id);
+            }}
+          />
+        )}
       </Drawer>
+      {auftragFuer !== null && (
+        <PhaseSetzenDialog
+          projektId={auftragFuer}
+          ziel={PHASE_AUFTRAG}
+          schliessen={() => setAuftragFuer(null)}
+          gespeichert={(p) => {
+            setAuftragFuer(null);
+            navigate(`/projekte/${p.id}`);
+          }}
+        />
+      )}
     </>
   );
 }

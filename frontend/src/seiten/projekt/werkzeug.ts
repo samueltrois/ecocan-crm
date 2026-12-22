@@ -15,6 +15,8 @@ export function phaseIstOffen(listen: readonly Auswahlliste[], code: string): bo
 }
 
 export const PHASE_VERLOREN = 'verloren';
+/** [A-08] Ziel der Aktion „Projekt auf Auftrag setzen“ aus der Benachrichtigung angebot_angenommen (§12.12) */
+export const PHASE_AUFTRAG = 'auftrag';
 
 /** Betrag in Euro in der Schreibweise der Sprache. */
 export function betragAnzeigen(wert: number | null | undefined, sprache: string): string {

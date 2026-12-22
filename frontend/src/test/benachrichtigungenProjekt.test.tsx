@@ -58,7 +58,7 @@ describe('p12 p15 p17 p18: Benachrichtigung führt zum Projekt', () => {
     appRendern('/heute');
     await user.click(await screen.findByRole('button', { name: 'Benachrichtigungen, 1 ungelesen' }));
     const liste = within(await screen.findByTestId('benachrichtigungen-liste'));
-    expect(liste.getByText(new RegExp(de.benachrichtigungen.art.foerderung_frist))).toBeInTheDocument();
+    expect(await liste.findByText(new RegExp(de.benachrichtigungen.art.foerderung_frist))).toBeInTheDocument();
     await user.click(liste.getByRole('button', { name: 'Antragsfrist in 7 Tagen öffnen' }));
     expect(await screen.findAllByTestId('foerderung')).toHaveLength(1);
     await waitFor(() => expect(protokoll.some((a) => a.pfad === '/foerderungen' && a.parameter.get('projekt_id') === '7')).toBe(true));

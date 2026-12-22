@@ -2,12 +2,14 @@
 // Die Pflichtregeln werden vorher abgefragt statt blind zu scheitern:
 // offene Phase -> Verantwortlicher und Wiedervorlage [P-08]; „Verloren“ -> Verlustgrund usw. [P-07].
 // Alles geht in EINEM PATCH, weil der Server die Werte nach der Änderung prüft.
-import { Button, Group, Modal, NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
+// [A-08] PhaseSetzenDialog: dieselben Regeln für eine Phase, die von außen vorgegeben wird (z. B. „Projekt auf Auftrag
+// setzen“ aus der Benachrichtigung angebot_angenommen); das Projekt wird dafür erst geladen.
+import { Button, Group, Loader, Modal, NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { benutzerAuswahlLaden } from '../../api/prio2';
-import { projektAendern } from '../../api/projekte';
-import type { ProjektAenderung, ProjektAusgabe } from '../../api/typen';
+import { projektAendern, projektLaden } from '../../api/projekte';
+import type { Auswahlliste, ProjektAenderung, ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
@@ -27,6 +29,16 @@ const FELD_ZU_BEDARF: Record<string, keyof Bedarf> = {
   wiedervorlage_am: 'wiedervorlage',
   verlustgrund: 'verlust',
 };
+
+/** Welche Pflichtangaben der Wechsel auf `ziel` braucht (P-03, P-07, P-08). */
+function bedarfFuer(listen: readonly Auswahlliste[], projekt: ProjektAusgabe, ziel: string): Bedarf {
+  const offen = phaseIstOffen(listen, ziel);
+  return {
+    verantwortlich: offen && !projekt.verantwortlich,
+    wiedervorlage: offen && !projekt.wiedervorlage_am,
+    verlust: ziel === PHASE_VERLOREN,
+  };
+}
 
 function PflichtDialog({
   projekt,
@@ -168,12 +180,7 @@ export function PhasenAuswahl({
   async function wechseln(ziel: string) {
     if (!ziel || ziel === projekt.phase.code) return;
     setFehler(null);
-    const offen = phaseIstOffen(auswahl.listen, ziel);
-    const bedarf: Bedarf = {
-      verantwortlich: offen && !projekt.verantwortlich,
-      wiedervorlage: offen && !projekt.wiedervorlage_am,
-      verlust: ziel === PHASE_VERLOREN,
-    };
+    const bedarf = bedarfFuer(auswahl.listen, projekt, ziel);
     if (bedarf.verantwortlich || bedarf.wiedervorlage || bedarf.verlust) {
       setDialog({ ziel, bedarf, fehler: null });
       return;
@@ -226,5 +233,49 @@ export function PhasenAuswahl({
         />
       )}
     </>
+  );
+}
+
+/**
+ * [A-08] Phase von außen setzen (z. B. aus einer Benachrichtigung): Projekt laden, Pflichtangaben im Dialog abfragen,
+ * dann ein PATCH. Ist das Projekt schon in der Phase, nur ein Hinweis. Das Recht projekt.bearbeiten prüft der Aufrufer.
+ */
+export function PhaseSetzenDialog({
+  projektId,
+  ziel,
+  schliessen,
+  gespeichert,
+}: {
+  projektId: number;
+  ziel: string;
+  schliessen: () => void;
+  gespeichert: (p: ProjektAusgabe) => void;
+}) {
+  const { t } = useTranslation();
+  const auswahl = useAuswahl();
+  const projekt = useAnfrage(`phase-setzen|${projektId}`, (signal) => projektLaden(projektId, signal));
+  const titel = t('projekte.pflichtDialog.titel', { phase: auswahl.bezeichnung('projektphase', ziel) });
+  const p = projekt.daten;
+
+  if (p && p.phase.code !== ziel) {
+    return <PflichtDialog projekt={p} ziel={ziel} bedarf={bedarfFuer(auswahl.listen, p, ziel)} startFehler={null} schliessen={schliessen} gespeichert={gespeichert} />;
+  }
+  return (
+    <Modal opened onClose={schliessen} title={titel}>
+      <Stack gap="sm" data-testid="phase-setzen-dialog">
+        {projekt.laden && !p && <Loader size="sm" aria-label={t('allgemein.laden')} />}
+        <Fehlerhinweis fehler={projekt.fehler} />
+        {p && (
+          <Text size="sm" role="status">
+            {t('projekte.pflichtDialog.schonInPhase', { name: p.name, phase: auswahl.bezeichnung('projektphase', ziel) })}
+          </Text>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={schliessen}>
+            {t('allgemein.schliessen')}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

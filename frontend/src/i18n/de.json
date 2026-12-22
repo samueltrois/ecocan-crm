@@ -892,8 +892,14 @@
       "kalender_konflikt": "Outlook-Kalender: Konflikt",
       "kalender_geloescht": "Outlook-Kalender: Eintrag gelöscht",
       "foerderung_frist": "Förderfrist",
-      "garantie_ablauf": "Garantieablauf"
+      "garantie_ablauf": "Garantieablauf",
+      "angebot_angenommen": "Angebot angenommen",
+      "angebot_geoeffnet": "Angebot geöffnet",
+      "angebot_abgelaufen": "Angebot abgelaufen",
+      "angebot_nachfass_ende": "Nachfass beendet",
+      "angebot_nachfass_fehler": "Nachfass nicht gesendet"
     },
+    "aufAuftrag": "Projekt auf Auftrag setzen",
     "knopf": "Benachrichtigungen, {{anzahl}} ungelesen"
   },
   "meineVorschlaege": {
@@ -1302,7 +1308,8 @@
     "pflichtDialog": {
       "titel": "Wechsel auf „{{phase}}“",
       "hinweis": "Für diese Phase fehlen noch Angaben.",
-      "speichern": "Phase ändern"
+      "speichern": "Phase ändern",
+      "schonInPhase": "Das Projekt „{{name}}“ ist schon in der Phase „{{phase}}“."
     },
     "bearbeiten": "Bearbeiten",
     "speichern": "Speichern",

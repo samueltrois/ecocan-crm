@@ -59,8 +59,16 @@ function ProfilFormular({
   const { t } = useTranslation();
   const [w, setW] = useState<ExportprofilEingabe>(() => {
     if (!profil) return leeresProfil();
-    const { id: _id, enthaelt_ek: _ek, ...rest } = profil;
-    return { ...rest, spalten: rest.spalten.map((s) => ({ ...s, format: s.format ?? 'text' })) };
+    return {
+      name: profil.name,
+      format: profil.format,
+      trennzeichen: profil.trennzeichen,
+      dezimaltrenner: profil.dezimaltrenner,
+      zeichensatz: profil.zeichensatz,
+      kopfzeile: profil.kopfzeile,
+      ist_standard: profil.ist_standard,
+      spalten: profil.spalten.map((s) => ({ ...s, format: s.format ?? 'text' })),
+    };
   });
   const [pruef, setPruef] = useState<string | null>(null);
   const [fehler, setFehler] = useState<unknown>(null);

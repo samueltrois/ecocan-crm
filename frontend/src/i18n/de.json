@@ -486,7 +486,8 @@
       "dokumente": "Dokumente",
       "emails": "E-Mails",
       "projekte": "Projekte",
-      "aufgaben": "Aufgaben und Termine"
+      "aufgaben": "Aufgaben und Termine",
+      "reklamationen": "Reklamationen"
     }
   },
   "ansprechpartner": {
@@ -1094,7 +1095,8 @@
       "rechnungen": "Rechnungen und Nachkalkulation",
       "ausschreibungen": "Ausschreibungen",
       "dokumente": "Dokumente",
-      "foerderungen": "Förderungen"
+      "foerderungen": "Förderungen",
+      "reklamationen": "Reklamationen"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -1493,5 +1495,44 @@
     "fristUeberfaellig": "{{art}} seit {{tage}} Tagen überfällig",
     "fristen": "Antragsfrist {{antrag}} · Nachweisfrist {{nachweis}}",
     "betraege": "Beantragt {{beantragt}} · Bewilligt {{bewilligt}}"
+  },
+  "reklamationen": {
+    "anlegen": "Reklamation oder Garantiefall erfassen",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenFuer": "Reklamation „{{beschreibung}}“ bearbeiten",
+    "bearbeitenTitel": "Reklamation oder Garantiefall bearbeiten",
+    "speichern": "Speichern",
+    "leer": "Keine Reklamationen oder Garantiefälle erfasst.",
+    "ohneProjekt": "– ohne Projekt –",
+    "gemeldetAm": "gemeldet am {{datum}}",
+    "erledigtAm": "abgeschlossen am {{datum}}",
+    "verantwortlichKurz": "Verantwortlich: {{kuerzel}}",
+    "dokumente": "Dokumente ({{anzahl}})",
+    "dokumenteFuer": "Dokumente ({{anzahl}}) zur Reklamation „{{beschreibung}}“",
+    "art": {
+      "reklamation": "Reklamation",
+      "garantiefall": "Garantiefall"
+    },
+    "status": {
+      "offen": "Offen",
+      "in_bearbeitung": "In Bearbeitung",
+      "erledigt": "Erledigt",
+      "abgelehnt": "Abgelehnt"
+    },
+    "felder": {
+      "art": "Art",
+      "firma": "Kunde",
+      "projekt": "Projekt",
+      "lieferant": "Lieferant",
+      "gemeldetAm": "Gemeldet am",
+      "beschreibung": "Beschreibung",
+      "status": "Status",
+      "verantwortlich": "Verantwortlich"
+    },
+    "pflicht": {
+      "firma": "Bitte den Kunden wählen.",
+      "beschreibung": "Bitte beschreiben, was reklamiert wird.",
+      "gemeldet": "Bitte das Meldedatum angeben."
+    }
   }
 }

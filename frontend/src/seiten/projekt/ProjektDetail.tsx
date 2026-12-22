@@ -1,6 +1,6 @@
 // Projekt-Detail: Kopf mit Nummer, Phase (Wechsel mit Pflichtdialog [P-03] [P-07] [P-08]), Verantwortlichem und
 // Wiedervorlage; Abschnitte Übersicht (Stammdaten, Forecast [P-05] [P-06], Verlust [P-07]), Beteiligte [P-01] [P-04],
-// Provisionen [P-11], Rechnungen und Nachkalkulation [P-10], Ausschreibungen [P-12], Förderungen [P-17], Dokumente [P-13],
+// Provisionen [P-11], Rechnungen und Nachkalkulation [P-10], Ausschreibungen [P-12], Förderungen [P-17], Reklamationen [P-18], Dokumente [P-13],
 // Aufgaben und Termine [P-14] [P-15], Verlauf. Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
 import { Alert, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { datumAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { AufgabenListe } from '../aufgaben/AufgabenListe';
+import { Reklamationen } from '../reklamationen/Reklamationen';
 import { DokumentAblage } from '../firma/Dokumente';
 import { Ausschreibungen } from './Ausschreibungen';
 import { Beteiligte } from './Beteiligte';
@@ -22,7 +23,7 @@ import { Provisionen } from './Provisionen';
 import { Rechnungen } from './Rechnungen';
 import { Uebersicht } from './Uebersicht';
 
-const ABSCHNITTE = ['uebersicht', 'beteiligte', 'provisionen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'dokumente', 'aufgaben', 'verlauf'] as const;
+const ABSCHNITTE = ['uebersicht', 'beteiligte', 'provisionen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function ProjektDetail() {
@@ -129,6 +130,14 @@ export function ProjektDetail() {
         <Tabs.Panel value="foerderungen" pt="md">
           <Foerderungen p={p} />
         </Tabs.Panel>
+        <Tabs.Panel value="reklamationen" pt="md">
+          <Reklamationen
+            bezug={{
+              projekt: { id: p.id, nummer: p.nummer, name: p.name },
+              kunde: p.beteiligte.find((b) => b.rolle.code === 'auftraggeber')?.firma ?? null,
+            }}
+          />
+        </Tabs.Panel>
         <Tabs.Panel value="dokumente" pt="md">
           <DokumentAblage bezug={{ projekt_id: p.id }} recht="projekt.bearbeiten" />
         </Tabs.Panel>
@@ -154,6 +163,7 @@ const ABSCHNITT_SCHLUESSEL: Readonly<Record<Abschnitt, string>> = {
   rechnungen: 'projekte.abschnitte.rechnungen',
   ausschreibungen: 'projekte.abschnitte.ausschreibungen',
   foerderungen: 'projekte.abschnitte.foerderungen',
+  reklamationen: 'projekte.abschnitte.reklamationen',
   dokumente: 'projekte.abschnitte.dokumente',
   aufgaben: 'projekte.abschnitte.aufgaben',
   verlauf: 'projekte.abschnitte.verlauf',

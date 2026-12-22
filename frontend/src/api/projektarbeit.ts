@@ -15,6 +15,9 @@ import type {
   FoerderungNeu,
   KalenderAbgleich,
   Referenzliste,
+  Reklamation,
+  ReklamationAenderung,
+  ReklamationNeu,
   Nachkalkulation,
   PipelineAmpel,
   Rechnung,
@@ -113,6 +116,11 @@ export function kalenderAbgleichen(): Promise<KalenderAbgleich> {
 }
 
 // Projektdokumente [P-13]
+/** [P-18] Dokumente einer Reklamation */
+export function reklamationDokumenteLaden(reklamationId: number, parameter: Parameter, signal?: AbortSignal): Promise<Seite<DokumentAusgabe>> {
+  return apiAnfrage(mitParametern('/dokumente', { ...parameter, reklamation_id: reklamationId }), { signal });
+}
+
 export function projektDokumenteLaden(projektId: number, parameter: Parameter, signal?: AbortSignal): Promise<Seite<DokumentAusgabe>> {
   return apiAnfrage(mitParametern('/dokumente', { ...parameter, projekt_id: projektId }), { signal });
 }
@@ -133,4 +141,17 @@ export function foerderungAnlegen(daten: FoerderungNeu): Promise<Foerderung> {
 
 export function foerderungAendern(id: number, daten: FoerderungAenderung): Promise<Foerderung> {
   return apiAnfrage(`/foerderungen/${id}`, { methode: 'PATCH', body: daten });
+}
+
+// Reklamationen und Garantiefälle [P-18]
+export function reklamationenLaden(parameter: Parameter, signal?: AbortSignal): Promise<Seite<Reklamation>> {
+  return apiAnfrage(mitParametern('/reklamationen', parameter), { signal });
+}
+
+export function reklamationAnlegen(daten: ReklamationNeu): Promise<Reklamation> {
+  return apiAnfrage('/reklamationen', { methode: 'POST', body: daten });
+}
+
+export function reklamationAendern(id: number, daten: ReklamationAenderung): Promise<Reklamation> {
+  return apiAnfrage(`/reklamationen/${id}`, { methode: 'PATCH', body: daten });
 }

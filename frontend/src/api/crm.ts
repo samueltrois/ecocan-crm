@@ -157,6 +157,8 @@ export function dokumentHochladen(eingabe: {
   /** [K-13] mit Firma, [P-13] oder nur mit Projekt */
   firma_id?: number | null;
   projekt_id?: number | null;
+  /** [P-18] zusätzlich zu Firma oder Projekt */
+  reklamation_id?: number | null;
   kategorie: string | null;
   beschreibung: string | null;
 }): Promise<DokumentAusgabe> {
@@ -167,6 +169,9 @@ export function dokumentHochladen(eingabe: {
   }
   if (eingabe.projekt_id) {
     formular.append('projekt_id', String(eingabe.projekt_id));
+  }
+  if (eingabe.reklamation_id) {
+    formular.append('reklamation_id', String(eingabe.reklamation_id));
   }
   if (eingabe.kategorie) {
     formular.append('kategorie', eingabe.kategorie);

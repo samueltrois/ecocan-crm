@@ -1,4 +1,4 @@
-// [K-13] Dokumentenablage je Firma, [P-13] je Projekt: hochladen (multipart), Liste, herunterladen.
+// [K-13] Dokumentenablage je Firma, [P-13] je Projekt, [P-18] je Reklamation: hochladen (multipart), Liste, herunterladen.
 // [T-01] Am Handy „Foto aufnehmen“ direkt mit der Kamera (accept image/*, capture).
 // Fehler 413 (zu groß) und 409 (gleiche Datei schon abgelegt) verständlich auf Deutsch.
 import { Anchor, Badge, Button, Card, FileButton, FileInput, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
@@ -6,7 +6,7 @@ import { IconCamera, IconDownload, IconUpload } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dokumentDateiPfad, dokumenteLaden, dokumentHochladen } from '../../api/crm';
-import { projektDokumenteLaden } from '../../api/projektarbeit';
+import { projektDokumenteLaden, reklamationDokumenteLaden } from '../../api/projektarbeit';
 import { apiAdresse } from '../../api/client';
 import type { FirmaAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
@@ -26,8 +26,29 @@ function groesseAnzeigen(bytes: number, sprache: string): string {
   return zahl.format(bytes / 1024 / 1024) + ' MB';
 }
 
-/** Bezug der Ablage: Firma (K-13) oder nur Projekt (P-13). */
-export type DokumentBezug = { firma_id: number } | { projekt_id: number };
+/**
+ * Bezug der Ablage: Firma (K-13), nur Projekt (P-13) oder Reklamation (P-18). Eine Reklamation wird zusätzlich mit
+ * ihrem Projekt (Recht projekt.bearbeiten) oder, ohne Projekt, mit ihrer Firma (firma.bearbeiten) hochgeladen.
+ */
+export type DokumentBezug =
+  | { firma_id: number }
+  | { projekt_id: number }
+  | { reklamation_id: number; projekt_id: number | null; firma_id: number };
+
+/** Felder für POST /dokumente je Bezug. */
+function hochladeBezug(bezug: DokumentBezug): { firma_id?: number; projekt_id?: number; reklamation_id?: number } {
+  if ('reklamation_id' in bezug) {
+    return bezug.projekt_id
+      ? { reklamation_id: bezug.reklamation_id, projekt_id: bezug.projekt_id }
+      : { reklamation_id: bezug.reklamation_id, firma_id: bezug.firma_id };
+  }
+  return bezug;
+}
+
+/** Recht zum Hochladen laut Vertrag: mit Firma firma.bearbeiten, sonst projekt.bearbeiten. */
+export function dokumentRecht(bezug: DokumentBezug): string {
+  return 'firma_id' in hochladeBezug(bezug) ? 'firma.bearbeiten' : 'projekt.bearbeiten';
+}
 
 function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void }) {
   const { t } = useTranslation();
@@ -45,7 +66,7 @@ function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void
     setSendet(true);
     setFehler(null);
     try {
-      await dokumentHochladen({ datei, ...bezug, kategorie: kategorie || null, beschreibung: beschreibung.trim() || null });
+      await dokumentHochladen({ datei, ...hochladeBezug(bezug), kategorie: kategorie || null, beschreibung: beschreibung.trim() || null });
       setDatei(null);
       setBeschreibung('');
       setKategorie('');
@@ -116,15 +137,17 @@ export function DokumenteAbschnitt({ firma }: { firma: FirmaAusgabe }) {
 }
 
 /** [K-13] [P-13] Ablage mit Upload (nur mit `recht`), Liste und Download. */
-export function DokumentAblage({ bezug, recht }: { bezug: DokumentBezug; recht: string }) {
+export function DokumentAblage({ bezug, recht, geaendert }: { bezug: DokumentBezug; recht: string; geaendert?: () => void }) {
   const { t, i18n } = useTranslation();
   const { hatEinesDerRechte } = useAuth();
   const [seite, setSeite] = useState(1);
-  const schluessel = 'firma_id' in bezug ? `f${bezug.firma_id}` : `p${bezug.projekt_id}`;
+  const schluessel = 'reklamation_id' in bezug ? `r${bezug.reklamation_id}` : 'firma_id' in bezug ? `f${bezug.firma_id}` : `p${bezug.projekt_id}`;
   const liste = useAnfrage(`dokumente|${schluessel}|${seite}`, (signal) =>
-    'firma_id' in bezug
-      ? dokumenteLaden(bezug.firma_id, { seite, pro_seite: PRO_SEITE }, signal)
-      : projektDokumenteLaden(bezug.projekt_id, { seite, pro_seite: PRO_SEITE }, signal),
+    'reklamation_id' in bezug
+      ? reklamationDokumenteLaden(bezug.reklamation_id, { seite, pro_seite: PRO_SEITE }, signal)
+      : 'firma_id' in bezug
+        ? dokumenteLaden(bezug.firma_id, { seite, pro_seite: PRO_SEITE }, signal)
+        : projektDokumenteLaden(bezug.projekt_id, { seite, pro_seite: PRO_SEITE }, signal),
   );
   const dokumente = liste.daten?.eintraege ?? [];
 
@@ -136,6 +159,7 @@ export function DokumentAblage({ bezug, recht }: { bezug: DokumentBezug; recht: 
           fertig={() => {
             if (seite === 1) liste.neuLaden();
             else setSeite(1);
+            geaendert?.();
           }}
         />
       )}

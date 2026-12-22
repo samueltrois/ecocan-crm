@@ -11,6 +11,7 @@ import type {
   DokumentAusgabe,
   Einstellung,
   KalenderAbgleich,
+  Referenzliste,
   Nachkalkulation,
   PipelineAmpel,
   Rechnung,
@@ -111,4 +112,9 @@ export function kalenderAbgleichen(): Promise<KalenderAbgleich> {
 // Projektdokumente [P-13]
 export function projektDokumenteLaden(projektId: number, parameter: Parameter, signal?: AbortSignal): Promise<Seite<DokumentAusgabe>> {
   return apiAnfrage(mitParametern('/dokumente', { ...parameter, projekt_id: projektId }), { signal });
+}
+
+// Referenzliste [P-16] (Datei-Download über apiAdresse('/referenzliste?format=pdf|xlsx'))
+export function referenzlisteLaden(signal?: AbortSignal): Promise<Referenzliste> {
+  return apiAnfrage(mitParametern('/referenzliste', { format: 'json' }), { signal });
 }

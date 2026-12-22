@@ -1,5 +1,5 @@
 // Projekt-Übersicht: Stammdaten [P-03] [P-04] [K-12] [K-21], Forecast [P-05] mit den drei getrennten Werten [P-06]
-// und der KI-Schätzung daneben (klar gekennzeichnet, P-19 nur lesen), Verlust [P-07]. Bearbeiten mit projekt.bearbeiten.
+// und der KI-Schätzung daneben (klar gekennzeichnet, P-19 nur lesen), Verlust [P-07], Energie und CO₂ [P-16]. Bearbeiten mit projekt.bearbeiten.
 import { Alert, Anchor, Badge, Button, Card, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { IconPencil, IconSparkles } from '@tabler/icons-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { serverFeldFehler } from './ProjektAnlegen';
 import { ProjektFormular, geaenderteDaten, projektPruefen, werteAusProjekt, type ProjektWerte } from './ProjektFormular';
+import { Energie } from './Energie';
 import { LEERER_VERLUST, VerlustFelder, verlustDaten, verlustPruefen, type VerlustWerte } from './VerlustFelder';
 import { betragAnzeigen, monatAnzeigen, PHASE_VERLOREN, phaseIstOffen, zahlAnzeigen, zahlFuerEingabe } from './werkzeug';
 
@@ -321,6 +322,7 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
     <Stack gap="md">
       <Forecast p={p} />
       <Verlust p={p} gespeichert={gespeichert} />
+      <Energie p={p} gespeichert={gespeichert} />
       <Group justify="space-between">
         <Title order={2} size="h4">
           {t('projekte.stammdaten')}

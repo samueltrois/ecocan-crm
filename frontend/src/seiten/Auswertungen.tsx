@@ -1,7 +1,7 @@
 // Auswertungen. Gebaut: [P-09] Pipeline-Ampel je Verkäufer (Anzahl, Volumen, gewichtetes Volumen der Pipeline
 // Anfrage bis Verhandlung, darunter Auftrag/Lieferung als eigene Zeile, überfällige Wiedervorlagen, rot ab Einstellung).
 // Mit auswertung.alle alle Verkäufer, mit auswertung.eigene nur die eigene Zeile (filtert der Server).
-// W-01 bis W-04 und P-16 folgen.
+// [P-16] Referenzliste auf Knopfdruck (für alle Angemeldeten, R-02 filtert der Server). W-01 bis W-04 folgen.
 import { Alert, Anchor, Badge, Card, Group, Loader, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -12,6 +12,7 @@ import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { betragAnzeigen } from './projekt/werkzeug';
+import { ReferenzlisteBereich } from './Referenzliste';
 
 function Ampelkarte({ z }: { z: AmpelZeile }) {
   const { t, i18n } = useTranslation();
@@ -123,6 +124,7 @@ export function Auswertungen() {
           {t('ampel.ohneRecht')}
         </Alert>
       )}
+      <ReferenzlisteBereich />
       <Alert color="gray" variant="light" role="note">
         {t('ampel.weitereFolgen')}
       </Alert>

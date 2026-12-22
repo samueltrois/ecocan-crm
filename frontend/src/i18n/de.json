@@ -1181,6 +1181,22 @@
       "hinweis": "Lead-Quelle und Tippgeber werden aus dem Lead übernommen. Die Firma wird Auftraggeber.",
       "vorschlagHinweis": "Das Projekt entsteht, sobald die neue Firma freigegeben ist.",
       "zumProjekt": "Zum Projekt"
+    },
+    "energie": {
+      "titel": "Energie und CO₂",
+      "alt": "Verbrauch alt (kWh/Jahr)",
+      "neu": "Verbrauch neu (kWh/Jahr)",
+      "faktor": "CO₂-Faktor (g/kWh)",
+      "einsparungKwh": "Einsparung (kWh/Jahr)",
+      "einsparungCo2": "CO₂-Einsparung (kg/Jahr)",
+      "faktorFehlt": "Faktor fehlt",
+      "nochOffen": "noch nicht berechenbar",
+      "leer": "–",
+      "referenz": "Als Referenz freigegeben (Kunde hat der Nennung zugestimmt)",
+      "referenzJa": "Als Referenz freigegeben",
+      "referenzNein": "Nicht als Referenz freigegeben",
+      "bearbeiten": "Energie bearbeiten",
+      "ungueltig": "Bitte eine Zahl ab 0 mit höchstens 2 Nachkommastellen eingeben."
     }
   },
   "aufgaben": {
@@ -1379,7 +1395,7 @@
     "schwelleAendern": "Grenze ändern",
     "leer": "Keine Verkäufer mit offenen Projekten.",
     "ohneRecht": "Für Auswertungen fehlt Ihnen das Recht.",
-    "weitereFolgen": "Weitere Auswertungen (Ist-Soll, Umsatz und Marge, Forecast, Lead-Quellen, Verlustgründe, Referenzliste) folgen in Phase 4."
+    "weitereFolgen": "Weitere Auswertungen (Ist-Soll, Umsatz und Marge, Forecast, Lead-Quellen, Verlustgründe) folgen in Phase 4."
   },
   "einstellungen": {
     "namen": {
@@ -1418,5 +1434,24 @@
     "bereichBis": "Zahl bis {{max}}, leer = nicht festgelegt",
     "bereichGanzFrei": "ganze Zahl, leer = nicht festgelegt",
     "bereichFrei": "Zahl, leer = nicht festgelegt"
+  },
+  "referenzliste": {
+    "titel": "Referenzliste",
+    "erklaerung": "Abgeschlossene Projekte, deren Kunde der Nennung als Referenz zugestimmt hat, mit Energie- und CO₂-Einsparung.",
+    "anzeigen": "Referenzliste anzeigen",
+    "pdf": "Als PDF herunterladen",
+    "excel": "Als Excel herunterladen",
+    "leer": "Noch keine abgeschlossenen Projekte als Referenz freigegeben.",
+    "stand": "Stand {{zeitpunkt}}",
+    "summe": "Summe ({{anzahl}} Projekte)",
+    "co2Anteil": "CO₂: {{mit}} von {{gesamt}} Projekten",
+    "spalten": {
+      "projekt": "Projekt",
+      "auftraggeber": "Auftraggeber",
+      "ort": "Ort",
+      "umsetzungBis": "Umsetzung bis",
+      "kwh": "Einsparung kWh/Jahr",
+      "co2": "CO₂ kg/Jahr"
+    }
   }
 }

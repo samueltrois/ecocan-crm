@@ -1334,6 +1334,8 @@ Sortierung nach Kürzel. Die Schwelle ändert man über `PATCH /einstellungen/am
 | `mindestmarge_pct` | Zahl −100 … 100 |
 | `co2_faktor_g_kwh_standard` | Zahl ≥ 0 |
 | `ki_bewertung_nachts` | true/false |
+| `foerderung_erinnerung_tage` (ab 0004) | Liste ganzer Zahlen 0 … 365, nicht leer, ohne Doppelte; gespeichert absteigend (`typ: liste_ganzzahl`) |
+| `garantie_erinnerung_tage` (ab 0004) | ganze Zahl ≥ 0 |
 
 ## Rechnungen [P-10] [R-02]
 

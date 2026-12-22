@@ -52,9 +52,21 @@ def datenbank():
 def sauber(datenbank):
     """Jeder Test beginnt ohne Benutzer, Token, Protokoll und Fachdaten (Startwerte aus schema.sql bleiben)."""
     with neue_sitzung(kanal="job") as s:
+        # [P-08] [P-09] Einstellungen auf die Startwerte aus 0003 zurück (nur geänderte Zeilen; vor dem
+        # TRUNCATE, damit keine Protokolleinträge übrig bleiben)
         s.execute(
             text(
-                "TRUNCATE zugangstoken, benutzer_recht, benutzer, aenderungsprotokoll, benachrichtigung, freigabe, "
+                "UPDATE einstellung e SET wert = v.wert, geaendert_von = NULL FROM (VALUES "
+                "('ampel_rot_ab_ueberfaellig', '3'::jsonb), ('wiedervorlage_warnung_tage', '3'::jsonb), "
+                "('garantie_monate_standard', '24'::jsonb), ('ki_bewertung_nachts', 'true'::jsonb), "
+                "('mindestmarge_pct', NULL), ('co2_faktor_g_kwh_standard', NULL), ('nachfass_tage', NULL), "
+                "('backup_aufbewahrung_tage', NULL)) AS v(schluessel, wert) "
+                "WHERE e.schluessel = v.schluessel AND (e.wert IS DISTINCT FROM v.wert OR e.geaendert_von IS NOT NULL)"
+            )
+        )
+        s.execute(
+            text(
+                "TRUNCATE rechnung, ausschreibung, aufgabe, zugangstoken, benutzer_recht, benutzer, aenderungsprotokoll, benachrichtigung, freigabe, "
                 "erfassung_entwurf, lead, mailing_empfaenger, mailing, email_nachricht, anruf, uid_pruefung, "
                 "tour_stopp, tour, benutzer_verbindung, textvorlage, "
                 "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "

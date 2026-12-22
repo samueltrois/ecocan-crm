@@ -32,7 +32,9 @@ from app.routers import (
     telefon,
     verlauf,
     website,
+    wiedervorlagen,
 )
+from app.routers import einstellungen as einstellungen_router
 from app.start_admin import start_admin_anlegen
 
 API_PREFIX = "/api/v1"
@@ -83,6 +85,8 @@ def app_erzeugen() -> FastAPI:
     api.include_router(emails.router)
     api.include_router(karte.router)
     api.include_router(projekte.router)
+    api.include_router(wiedervorlagen.router)
+    api.include_router(einstellungen_router.router)
     app.include_router(api)
     return app
 

@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Callable
 
 from sqlalchemy import text
@@ -52,6 +53,22 @@ def backup_ausfuehren() -> subprocess.CompletedProcess:
         log.error("Backup fehlgeschlagen (%s): %s", ergebnis.returncode, ergebnis.stderr.strip())
         raise RuntimeError(f"Backup fehlgeschlagen: {ergebnis.stderr.strip()}")
     log.info("Backup erfolgreich: %s", ergebnis.stdout.strip())
+    return ergebnis
+
+
+# --------------------------------------------------------------------------- Wiedervorlagen [P-08]
+
+
+def wiedervorlagen_benachrichtigen(stichtag: date | None = None) -> dict:
+    """[P-08] Benachrichtigung je Verkäufer über fällige Wiedervorlagen; Warnung an alle mit
+    bericht.empfangen bei Überfälligkeit > einstellung.wiedervorlage_warnung_tage (je Projekt,
+    Wiedervorlage-Datum und Empfänger nur einmal)."""
+    from app.fristen_dienst import wiedervorlagen_pruefen
+
+    with neue_sitzung(kanal="job") as s:
+        ergebnis = wiedervorlagen_pruefen(s, stichtag)
+        s.commit()
+    log.info("Wiedervorlagen: %s", ergebnis)
     return ergebnis
 
 
@@ -125,8 +142,8 @@ class JobDefinition:
 JOBS: list[JobDefinition] = [
     JobDefinition("backup", backup_ausfuehren, "cron", {"hour": 2, "minute": 0}, "T-06",
                   "Backup (pg_dump + Volume dateien), alte Backups aufräumen", False),
-    JobDefinition("wiedervorlagen", _platzhalter("P-08", "Wiedervorlage-Benachrichtigungen und Warnung an GF"),
-                  "cron", {"hour": 6, "minute": 0}, "P-08", "Wiedervorlagen je Verkäufer, Überfälligkeitswarnung", True),
+    JobDefinition("wiedervorlagen", wiedervorlagen_benachrichtigen,
+                  "cron", {"hour": 6, "minute": 0}, "P-08", "Wiedervorlagen je Verkäufer, Überfälligkeitswarnung", False),
     JobDefinition("fristen", _platzhalter("P-12, P-17, P-18", "Fristen Ausschreibungen, Förderungen, Garantie"),
                   "cron", {"hour": 6, "minute": 5}, "P-12, P-17, P-18", "Fristerinnerungen", True),
     JobDefinition("outlook_abgleich", outlook_abgleichen,

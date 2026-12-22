@@ -30,7 +30,7 @@ def test_T06_worker_registriert_alle_jobs_aus_architektur():
     backup = next(j for j in JOBS if j.id == "backup")
     assert backup.platzhalter is False and backup.parameter == {"hour": 2, "minute": 0}
     # umgesetzte Jobs (Prio 2: K-14, K-18, K-19) haben keine Platzhalter-Markierung, alle anderen schon
-    umgesetzt = {"backup", "mailing_versand", "outlook_abgleich", "geocoding"}
+    umgesetzt = {"backup", "mailing_versand", "outlook_abgleich", "geocoding", "wiedervorlagen"}  # P-08 ab Block P
     for j in JOBS:
         assert j.kennungen
         if j.id in umgesetzt:

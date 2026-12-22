@@ -8,9 +8,9 @@ geaendert_*), tragen FetchedValue; nach dem Schreiben sitzung.refresh() aufrufen
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, FetchedValue, ForeignKey, Integer, LargeBinary, Numeric, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, FetchedValue, ForeignKey, Integer, LargeBinary, Numeric, SmallInteger, Text
 from sqlalchemy import text as sa_text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Basis
@@ -514,3 +514,69 @@ class ProjektProvision(Basis):
     benutzer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
     partner_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
     anteil_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+
+
+# ------------------------------------------------------------ Block P, Scheibe B [P-10] [P-12] [P-14]
+
+
+class Rechnung(Basis):
+    """Kunden- (ausgang) und Lieferantenrechnung (eingang); negativ = Gutschrift [P-10] [W-01] [W-02].
+    geschaeftsjahr ist eine generierte Spalte."""
+
+    __tablename__ = "rechnung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    art: Mapped[str] = mapped_column(Text)
+    nummer: Mapped[str] = mapped_column(Text)
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
+    bestellung_id: Mapped[int | None] = mapped_column(BigInteger)
+    rechnungsdatum: Mapped[date] = mapped_column(Date)
+    betrag_netto: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    geschaeftsjahr: Mapped[int] = mapped_column(Integer, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    quelle: Mapped[str] = mapped_column(Text, default="manuell")
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class Ausschreibung(Basis):
+    """Ausschreibung je Projekt mit Abgabefrist und Erinnerung n Tage vorher [P-12]."""
+
+    __tablename__ = "ausschreibung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    projekt_id: Mapped[int] = mapped_column(ForeignKey("projekt.id"))
+    bezeichnung: Mapped[str] = mapped_column(Text)
+    ausschreibende_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    abgabefrist: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    erinnerung_tage_vorher: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
+    abgegeben_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notiz: Mapped[str | None] = mapped_column(Text)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class Aufgabe(Basis):
+    """Aufgabe oder Termin je Projekt und/oder Firma [P-14]; outlook_* für den Abgleich [P-15]."""
+
+    __tablename__ = "aufgabe"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    art: Mapped[str] = mapped_column(Text)
+    titel: Mapped[str] = mapped_column(Text)
+    beschreibung: Mapped[str | None] = mapped_column(Text)
+    faellig_am: Mapped[date | None] = mapped_column(Date)
+    beginn: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ende: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ort: Mapped[str | None] = mapped_column(Text)
+    verantwortlich_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    erledigt_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    outlook_event_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    outlook_aenderung: Mapped[str | None] = mapped_column(Text)
+    outlook_sync_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())

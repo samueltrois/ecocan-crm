@@ -748,12 +748,22 @@
   },
   "testmodus": {
     "kurz": "Testmodus",
-    "band": "Testmodus: {{dienste}} arbeiten mit Beispieldaten, ohne Verbindung nach außen.",
+    "bandKurz_one": "Testmodus: Eine Anbindung arbeitet mit Beispieldaten, ohne Verbindung nach außen.",
+    "bandKurz_other": "Testmodus: {{count}} Anbindungen arbeiten mit Beispieldaten, ohne Verbindung nach außen.",
     "dienst": {
-      "email": "E-Mail (Outlook)",
       "geo": "Geokodierung",
-      "routing": "Routenplanung"
-    }
+      "routing": "Routenplanung",
+      "m365": "Outlook / Microsoft 365 (E-Mail, Kalender)",
+      "mailversand": "E-Mail-Versand",
+      "ki": "KI-Dienst",
+      "transkription": "Spracherkennung",
+      "telefon": "Telefonanlage",
+      "website": "Website-Anfragen",
+      "vies": "UID-Prüfung (VIES)",
+      "recherche": "Firmenrecherche"
+    },
+    "welche": "Welche?",
+    "bandKurz": "Testmodus: {{count}} Anbindungen arbeiten mit Beispieldaten, ohne Verbindung nach außen."
   },
   "emails": {
     "eingehend": "Empfangen",

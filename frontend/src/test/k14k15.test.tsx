@@ -187,17 +187,26 @@ describe('k14: E-Mails aus Outlook', () => {
     expect(await postfach.findByRole('alert')).toHaveTextContent(de.fehler.api.m365_nicht_konfiguriert);
   });
 
-  it('k14 k18: Band „Testmodus“ nennt Adapter im Testmodus', async () => {
+  it('k14 k18 t03: Band „Testmodus“ nennt die Adapter im Testmodus laut GET /system/adapter', async () => {
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_VERKAUF),
       routen: routen([], (a) =>
-        a.pfad === '/karte/einstellungen' ? [200, { kachel_url: 'https://kacheln.example/{z}/{x}/{y}.png', geo_adapter: 'test', routing_adapter: 'osrm' }] : undefined,
+        a.pfad === '/system/adapter'
+          ? [200, { adapter: [
+              { dienst: 'm365', bezeichnung: 'Outlook / Microsoft 365 (E-Mail, Kalender)', adapter: 'test', testmodus: true, bereit: true, kennungen: 'K-14, P-15' },
+              { dienst: 'geo', bezeichnung: 'Geokodierung', adapter: 'test', testmodus: true, bereit: true, kennungen: 'K-18' },
+              { dienst: 'routing', bezeichnung: 'Routenplanung', adapter: 'osrm', testmodus: false, bereit: true, kennungen: 'K-18' },
+            ] }]
+          : undefined,
       ),
     });
+    const user = userEvent.setup();
     appRendern('/firmen/5');
     const band = await screen.findByTestId('testmodus-band');
-    await waitFor(() => expect(band).toHaveTextContent(de.testmodus.dienst.email));
-    expect(band).toHaveTextContent(de.testmodus.dienst.geo);
-    expect(band).not.toHaveTextContent(de.testmodus.dienst.routing);
+    await user.click(within(band).getByRole('button', { name: de.testmodus.welche }));
+    const liste = within(band).getByTestId('testmodus-liste');
+    expect(liste).toHaveTextContent(de.testmodus.dienst.m365);
+    expect(liste).toHaveTextContent(de.testmodus.dienst.geo);
+    expect(liste).not.toHaveTextContent(de.testmodus.dienst.routing);
   });
 });

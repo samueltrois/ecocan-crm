@@ -4,7 +4,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { Angebot } from '../api/typenAngebot';
+import type { Angebot, NachfassGestopptGrund } from '../api/typenAngebot';
 import { benachrichtigungZiel } from '../layout/Benachrichtigungen';
 import { angebotRouten, testAngebot } from './angebotdaten';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
@@ -55,8 +55,10 @@ describe('a08: Nachfass, Öffnung und Annahme im Angebot-Editor', () => {
       angemeldet: testBenutzer(RECHTE_VERKAUF),
       routen: angebotRouten(protokoll, [a], {
         eigene: (x) => {
-          if (x.pfad === '/angebote/5/nachfass-stoppen' && x.methode === 'POST') return [200, { ...a, nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2 }, geaendert_am: '2026-12-22T13:00:00Z' }];
-          if (x.pfad === '/angebote/5/nachfass-fortsetzen' && x.methode === 'POST') return [200, { ...a, nachfass: { stufe: 1, naechstes_am: '2027-01-05', stufen_gesamt: 2 }, geaendert_am: '2026-12-22T14:00:00Z' }];
+          if (x.pfad === '/angebote/5/nachfass-stoppen' && x.methode === 'POST')
+            return [200, { ...a, nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2, gestoppt_grund: 'von_hand' }, geaendert_am: '2026-12-22T13:00:00Z' }];
+          if (x.pfad === '/angebote/5/nachfass-fortsetzen' && x.methode === 'POST')
+            return [200, { ...a, nachfass: { stufe: 1, naechstes_am: '2027-01-05', stufen_gesamt: 2, gestoppt_grund: null }, geaendert_am: '2026-12-22T14:00:00Z' }];
           return undefined;
         },
       }),
@@ -66,14 +68,14 @@ describe('a08: Nachfass, Öffnung und Annahme im Angebot-Editor', () => {
     const b = await bereich();
     await user.click(b.getByRole('button', { name: de.angebote.nachfass.stoppen }));
     await waitFor(() => expect(protokoll.some((x) => x.pfad === '/angebote/5/nachfass-stoppen')).toBe(true));
-    expect(await b.findByText(/Kein weiterer Nachfass geplant/)).toBeInTheDocument();
+    expect(await b.findByText(de.angebote.nachfass.gestoppt.von_hand.replace('{{stufe}}', '1').replace('{{gesamt}}', '2'))).toBeInTheDocument();
     await user.click(b.getByRole('button', { name: de.angebote.nachfass.fortsetzen }));
     expect(await b.findByText(/nächste am 05\.01\.2027/)).toBeInTheDocument();
   });
 
   it('[A-08] fortsetzen nach der letzten Stufe: 409 nachfass_ende verständlich', async () => {
     bildschirmSetzen('pc');
-    const a = versendet({ nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2 } });
+    const a = versendet({ nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2, gestoppt_grund: 'von_hand' } });
     apiAttrappe({
       angemeldet: testBenutzer(RECHTE_VERKAUF),
       routen: angebotRouten([], [a], {
@@ -87,18 +89,43 @@ describe('a08: Nachfass, Öffnung und Annahme im Angebot-Editor', () => {
     expect(await b.findByText(de.fehler.api.nachfass_ende)).toBeInTheDocument();
   });
 
+  const gestoppt = (grund: NachfassGestopptGrund, stufe = 1) => ({ nachfass: { stufe, naechstes_am: null, stufen_gesamt: 2, gestoppt_grund: grund } });
+  const text = (s: string) => s.replace('{{stufe}}', '1').replace('{{gesamt}}', '2');
+
   it.each([
-    ['alle Stufen gesendet', { nachfass: { stufe: 2, naechstes_am: null, stufen_gesamt: 2 } }, de.angebote.nachfass.gestoppt.alleStufen.replace('{{gesamt}}', '2')],
-    ['abgelaufen', { abgelaufen: true, nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2 } }, de.angebote.nachfass.gestoppt.abgelaufen],
-    ['abgelehnt', { status: 'abgelehnt' as const, nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2 } }, de.angebote.nachfass.gestoppt.abgelehnt],
-  ])('[A-08] gestoppt weil %s: Grund verständlich, kein Stoppen/Fortsetzen', async (_n, extra, text) => {
+    ['alle_stufen', { ...gestoppt('alle_stufen', 2) }, de.angebote.nachfass.gestoppt.alle_stufen.replace('{{gesamt}}', '2')],
+    ['abgelaufen', { abgelaufen: true, ...gestoppt('abgelaufen') }, de.angebote.nachfass.gestoppt.abgelaufen],
+    ['abgelehnt', { status: 'abgelehnt' as const, ...gestoppt('abgelehnt') }, de.angebote.nachfass.gestoppt.abgelehnt],
+    ['storniert', { status: 'storniert' as const, ...gestoppt('storniert') }, de.angebote.nachfass.gestoppt.storniert],
+  ])('[A-08] gestoppt_grund %s vom Server: Grund verständlich, kein Stoppen/Fortsetzen', async (_n, extra, erwartet) => {
     bildschirmSetzen('pc');
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: angebotRouten([], [versendet(extra as Partial<Angebot>)]) });
     appRendern('/angebote/5');
     const b = await bereich();
-    expect(b.getByTestId('nachfass-zustand')).toHaveTextContent(text);
+    expect(b.getByTestId('nachfass-zustand')).toHaveTextContent(erwartet);
     expect(b.queryByRole('button', { name: de.angebote.nachfass.stoppen })).not.toBeInTheDocument();
     expect(b.queryByRole('button', { name: de.angebote.nachfass.fortsetzen })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['von_hand', de.angebote.nachfass.gestoppt.von_hand],
+    ['keine_email', de.angebote.nachfass.gestoppt.keine_email],
+  ] as const)('[A-08] gestoppt_grund %s: Grund verständlich und fortsetzbar', async (grund, erwartet) => {
+    bildschirmSetzen('pc');
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: angebotRouten([], [versendet(gestoppt(grund))]) });
+    appRendern('/angebote/5');
+    const b = await bereich();
+    expect(b.getByTestId('nachfass-zustand')).toHaveTextContent(text(erwartet));
+    expect(b.getByRole('button', { name: de.angebote.nachfass.fortsetzen })).toBeInTheDocument();
+    expect(b.queryByRole('button', { name: de.angebote.nachfass.stoppen })).not.toBeInTheDocument();
+  });
+
+  it('[A-08] Grund kommt nur vom Server: stufe = stufen_gesamt, aber gestoppt_grund von_hand zeigt „von Hand“', async () => {
+    bildschirmSetzen('pc');
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: angebotRouten([], [versendet(gestoppt('von_hand', 2))]) });
+    appRendern('/angebote/5');
+    const b = await bereich();
+    expect(b.getByTestId('nachfass-zustand')).toHaveTextContent(de.angebote.nachfass.gestoppt.von_hand.replace('{{stufe}}', '2').replace('{{gesamt}}', '2'));
   });
 
   it('[A-08] angenommen: Zeitpunkt, Name und Bemerkung des Kunden; Nachfass gestoppt', async () => {
@@ -108,7 +135,7 @@ describe('a08: Nachfass, Öffnung und Annahme im Angebot-Editor', () => {
       routen: angebotRouten([], [
         versendet({
           status: 'angenommen',
-          nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2 },
+          nachfass: { stufe: 1, naechstes_am: null, stufen_gesamt: 2, gestoppt_grund: 'angenommen' },
           annahme: { link: LINK, angenommen_am: '2026-12-23T10:15:00Z', angenommen_name: 'Maria Beispiel', bemerkung: 'bitte inkl. Option 2' },
         }),
       ]),

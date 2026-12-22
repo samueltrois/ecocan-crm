@@ -2,8 +2,8 @@
 // - Nachfass-Status: Stufe, nächster Termin oder warum kein weiterer Nachfass kommt; stoppen und fortsetzen.
 // - Öffnungen über alle Mails „geöffnet (ungefähr)“ (Mailprogramme laden Bilder vor oder blockieren sie).
 // - Annahme: wann, von wem, Bemerkung; Link zur Annahmeseite zum Kopieren (erst nach dem ersten Versand vorhanden).
-// Vertragslücke: Einen Grund für „kein weiterer Nachfass“ liefert die API nicht. Abgeleitet wird nur, was eindeutig ist
-// (Endstatus, abgelaufen, alle Stufen gesendet); sonst ein neutraler Text.
+// Der Grund für „kein weiterer Nachfass“ kommt vom Server (nachfass.gestoppt_grund, Vertrag Klärung 1). Fortsetzen
+// nur bei von_hand und keine_email (Angebot versendet, nicht abgelaufen); unbekannte Gründe als neutraler Text.
 import { ActionIcon, Alert, Button, Card, CopyButton, Group, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core';
 import { IconCheck, IconCopy, IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -13,23 +13,28 @@ import type { Angebot } from '../../api/typenAngebot';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 
-const ENDSTATUS = ['angenommen', 'abgelehnt', 'storniert'];
+/** Gründe, nach denen „Nachfass fortsetzen“ möglich ist (der Server prüft zusätzlich: 409 nachfass_ende, abgelaufen). */
+const FORTSETZBAR = ['von_hand', 'keine_email'];
+const GRUENDE = ['angenommen', 'abgelehnt', 'storniert', 'alle_stufen', 'abgelaufen', 'von_hand', 'keine_email'];
 
 /** Text zum Nachfass-Stand; `null` = vor dem Versand (kein Nachfass-Plan). */
 export function nachfassZustand(a: Angebot): { schluessel: string; werte: Record<string, string | number>; fortsetzbar: boolean; stoppbar: boolean } | null {
   const n = a.nachfass;
-  const warVersendet = a.status === 'versendet' || (ENDSTATUS.includes(a.status) && a.versendet_am !== null);
-  if (!n || !warVersendet) return null;
+  if (!n) return null;
   const werte = { stufe: n.stufe, gesamt: n.stufen_gesamt };
-  if (a.status === 'versendet' && n.naechstes_am) {
-    return { schluessel: 'angebote.nachfass.geplant', werte: { ...werte, datum: n.naechstes_am }, fortsetzbar: false, stoppbar: !a.abgelaufen };
+  const grund = n.gestoppt_grund ?? null;
+  if (grund === null) {
+    if (a.status === 'versendet' && n.naechstes_am) {
+      return { schluessel: 'angebote.nachfass.geplant', werte: { ...werte, datum: n.naechstes_am }, fortsetzbar: false, stoppbar: !a.abgelaufen };
+    }
+    return null;
   }
-  if (ENDSTATUS.includes(a.status)) {
-    return { schluessel: `angebote.nachfass.gestoppt.${a.status}`, werte, fortsetzbar: false, stoppbar: false };
-  }
-  if (a.abgelaufen) return { schluessel: 'angebote.nachfass.gestoppt.abgelaufen', werte, fortsetzbar: false, stoppbar: false };
-  if (n.stufe >= n.stufen_gesamt) return { schluessel: 'angebote.nachfass.gestoppt.alleStufen', werte, fortsetzbar: false, stoppbar: false };
-  return { schluessel: 'angebote.nachfass.gestoppt.keinWeiterer', werte, fortsetzbar: true, stoppbar: false };
+  return {
+    schluessel: GRUENDE.includes(grund) ? `angebote.nachfass.gestoppt.${grund}` : 'angebote.nachfass.gestoppt.unbekannt',
+    werte,
+    fortsetzbar: FORTSETZBAR.includes(grund) && a.status === 'versendet' && !a.abgelaufen,
+    stoppbar: false,
+  };
 }
 
 export function AngebotNachfass({ angebot: a, darf, uebernehmen }: { angebot: Angebot; darf: boolean; uebernehmen: (x: Angebot) => void }) {

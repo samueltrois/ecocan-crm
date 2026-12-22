@@ -2022,8 +2022,10 @@
         "abgelehnt": "Kein weiterer Nachfass: Das Angebot ist abgelehnt.",
         "storniert": "Kein weiterer Nachfass: Das Angebot ist storniert.",
         "abgelaufen": "Kein weiterer Nachfass: Das Angebot ist abgelaufen.",
-        "alleStufen": "Kein weiterer Nachfass: Alle {{gesamt}} Erinnerungen sind gesendet. Bitte anrufen.",
-        "keinWeiterer": "Kein weiterer Nachfass geplant ({{stufe}} von {{gesamt}} Erinnerungen gesendet). Er wurde von Hand gestoppt oder der Ansprechpartner hat keine E-Mail-Adresse."
+        "alle_stufen": "Kein weiterer Nachfass: Alle {{gesamt}} Erinnerungen sind gesendet. Bitte anrufen.",
+        "von_hand": "Nachfass von Hand gestoppt ({{stufe}} von {{gesamt}} Erinnerungen gesendet).",
+        "keine_email": "Nachfass angehalten: Die Erinnerung konnte nicht gesendet werden ({{stufe}} von {{gesamt}} gesendet). Der Ansprechpartner hat keine E-Mail-Adresse, gehört nicht zur Firma oder es fehlt die Standardvorlage „Nachfass“. Bitte prüfen und dann fortsetzen.",
+        "unbekannt": "Kein weiterer Nachfass geplant ({{stufe}} von {{gesamt}} Erinnerungen gesendet)."
       },
       "stoppen": "Nachfass stoppen",
       "fortsetzen": "Nachfass fortsetzen"

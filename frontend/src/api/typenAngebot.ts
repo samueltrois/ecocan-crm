@@ -120,11 +120,15 @@ export interface AngebotMail {
   oeffnungen?: number;
 }
 
+/** [A-08] Warum kein weiterer Nachfass kommt (Vertrag, Klärung 1); null = geplant oder noch nicht versendet. */
+export type NachfassGestopptGrund = 'angenommen' | 'abgelehnt' | 'storniert' | 'alle_stufen' | 'abgelaufen' | 'von_hand' | 'keine_email';
+
 /** [A-08] Nachfass-Plan: `naechstes_am` null = kein weiterer Nachfass geplant. */
 export interface AngebotNachfass {
   stufe: number;
   naechstes_am: string | null;
   stufen_gesamt: number;
+  gestoppt_grund?: NachfassGestopptGrund | null;
 }
 
 export interface AngebotAnnahme {

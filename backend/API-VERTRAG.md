@@ -2169,7 +2169,7 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
 - Scheitert der Mail-Adapter beim Senden: 503 **`mailversand_fehlgeschlagen`** (neu). Es wird nichts gespeichert. `mailversand_nicht_konfiguriert` bleibt für einen fehlenden Adapter.
 - `email_nachricht.textvorlage_id` ist die Vorlage, aus der Betreff/Text stammen. Ohne Vorlage (eigener Betreff und Text, keine Standardvorlage) ist sie `null`.
 - Fehlt `{{angebot.annahme_link}}`, wird der Link als Satz „Ihr Angebot online ansehen und annehmen: …“ angehängt.
-- Das Öffnungspixel steht schon jetzt im HTML-Teil, wenn `angebot_oeffnung_verfolgen = true`. Die Route `GET /t/{token}.gif` folgt in Scheibe C.
+- Das Öffnungspixel steht im HTML-Teil, wenn `angebot_oeffnung_verfolgen = true`. Die Route `GET /t/{token}.gif` gibt es seit Scheibe C.
 - `GET /angebote/{id}/versand-vorschau`: Vor dem ersten Versand steht statt des Links der Text „[Link zur Annahmeseite – wird beim ersten Versand erzeugt]“. Die Vorschau enthält kein Pixel.
 
 **Angebot-Antwort [A-03] [A-07]**
@@ -2202,6 +2202,42 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
   - `ek_listenpreis` (auch `null`) ohne `preise.ek_sehen`: 403 `ek_recht_noetig`.
 - `details.treffer[]` bei `aehnliche_artikel`: `{id, artikelnummer, bezeichnung, aehnlichkeit}`.
 - `GET /artikel?suche=` sucht in Bezeichnung, Artikelnummer und Hersteller.
+
+## Ergänzungen aus Block A, Scheibe C (Backend, Stand 22.12.2026)
+
+Öffnung, Annahme, Nachfass und KI aus Lieferanten-PDF. Am Datenmodell ändert sich nichts.
+
+**Öffentliche Routen ohne Login [A-08] (§12.12)**
+- Beide Tokens sind UUIDs (122 Zufallsbits). Ein Token, das keine UUID ist, wird wie ein unbekanntes behandelt (keine Datenbankabfrage). Ein eigenes Rate-Limit gibt es nicht: §12.12 setzt auf die Länge der Tokens, die gleichbleibende Pixel-Antwort und 404 für jedes unbekannte Token. Eine Ablehnung über die Seite gibt es nicht.
+- Das Zugriffslog der API (uvicorn) schreibt bei `/api/v1/t/` und `/api/v1/annahme/` statt der Client-Adresse `-`. Gespeichert werden weder IP noch User-Agent.
+- Proxy: Caddy (`frontend/Caddyfile`) leitet `/api/*` schon an die API weiter. `/annahme/:token` ist eine Route der Oberfläche. Es war keine Änderung nötig.
+- `GET /t/{token}.gif`: Gezählt wird nur, wenn `angebot_oeffnung_verfolgen = true` ist (auch für früher versendete Mails). Antwort immer `image/gif` (43 Bytes) mit `Cache-Control: no-store`, auch bei jedem internen Fehler. `angebot_geoeffnet` hat `bezug_tabelle = angebot`.
+- `GET /annahme/{token}`: Platzhalter in Einleitung und Schlusstext mit dem Ansprechpartner des Angebots. Fehlt er oder ist er anonymisiert: Anrede „Sehr geehrte Damen und Herren“, `person.*` leer. `kontakt.email` kann `null` sein.
+- `POST /annahme/{token}`: `name` 1 … 200 Zeichen (Rand-Leerzeichen werden entfernt), `bemerkung` höchstens 2000, `bestaetigt` muss `true` sein, unbekannte Felder ergeben 422 `validierung`. Reihenfolge der 409: `bereits_angenommen`, dann `abgelaufen` (Status versendet, aber nach `gueltig_bis`), sonst `nicht_annehmbar`.
+- Verlaufseintrag der Annahme: Art `notiz`, Quelle `kunde`, `erfasst_von = null`, Text „Angenommen von … / Bemerkung: …“. Benachrichtigungen `angebot_angenommen` mit `bezug_tabelle = angebot`, an Ersteller und Projektverantwortlichen (eine je Person, auch wenn es dieselbe ist).
+
+**Nachfass [A-08] (§12.12)**
+- Worker-Job `nachfass` täglich 08:00 (vorher Platzhalter 07:00).
+- Je Angebot eine eigene Transaktion (`FOR UPDATE SKIP LOCKED`). Scheitert der Mail-Adapter, bleibt das Angebot unverändert fällig (neuer Versuch beim nächsten Lauf); die anderen Angebote laufen weiter. Ist kein Mail-Adapter konfiguriert, ändert der Lauf nichts.
+- Nächster Termin = erster Versandtag (Europe/Vienna) + `nachfass_tage[stufe]`, **frühestens am Folgetag**. So gehen nie zwei Stufen am selben Tag hinaus, auch wenn der Job länger nicht lief.
+- Die Nachfass-Mail: `email_nachricht` mit `postfach_benutzer_id` = Ersteller, `textvorlage_id` = Standardvorlage `nachfass`, neuem `tracking_token`, `Reply-To` = Ersteller. Sie steht in `Angebot.mails`. Einen Verlaufseintrag legt der Job **nicht** an (offene Frage, siehe Bericht).
+- Ohne Standardvorlage `nachfass` (oder mit unbekannten Platzhaltern) gilt dasselbe wie ohne Empfänger: kein Versand, `angebot_nachfass_fehler`, `naechstes_nachfassen_am = null`.
+- `nachfass-stoppen`: ohne Wirkung, wenn schon gestoppt (dann auch kein Verlaufseintrag). `nachfass-fortsetzen`: zusätzlich 409 `abgelaufen` nach `gueltig_bis`; ein Verlaufseintrag nur, wenn der Nachfass gestoppt war.
+
+**KI aus Lieferanten-PDF [A-06] (§12.8, §12.9, §12.13)**
+- Upload: Reihenfolge der Prüfungen `angebot.bearbeiten` (403), `preise.ek_sehen` (403 `ek_recht_noetig`), Sichtbarkeit (404), bearbeitbar (409 `angebot_gesperrt`), `lieferant_firma_id` sichtbar (404), Größe (413), leer (422 `pdf_leer`), MIME `application/pdf` und Anfang `%PDF` (422 `kein_pdf`), gleiches PDF am Angebot (409 `pdf_vorhanden`, `details.dokument_id`, `details.freigabe_id` oder `null`), Datenschutz-Sperre (503), Adapter (503), keine Zeile erkannt (422 `pdf_leer`). Erst danach werden Datei, Dokument und Freigabe gespeichert.
+- `dokument.firma_id` ist der mit `lieferant_firma_id` angegebene Lieferant, sonst die Firma des Angebots. Ein über UID oder Namen erkannter Lieferant ist nur ein Vorschlag.
+- `daten` zusätzlich: `angebot_nummer`; `lieferant.name` (Name der zugeordneten Firma) und `lieferant.zuordnung` (`eingabe` | `uid` | `name` | `null`). Name ähnlich heißt Trigramm ≥ 0,6 auf `name_normalisiert`, nur sichtbare Firmen.
+- Vorschlag `artikel_aktion`: `verknuepfen` (gleiche Nummer beim Lieferanten bzw. ohne Nummer gleiche Bezeichnung), `keiner` (es gibt ähnliche Kandidaten, ein Mensch wählt), `neu` (sonst). `hinweise` je Zeile zusätzlich `ek_fehlt`. `artikel_kandidaten[].ek_listenpreis` fehlt ohne `preise.ek_sehen`.
+- Glätten: Ändert der Adapter eine Ziffernfolge oder liefert er eine andere Anzahl Texte, bleibt der Originaltext (`glaettung_verworfen`).
+- Entscheiden (`ki_angebot`): `positionen` sind Korrekturen je `zeile` (`weglassen`, `text`, `menge`, `einheit`, `ek_einzel`, `faktor`, `vk_einzel`, `produktgruppe`, `rabatt_pct`, `ist_optional`, `artikel_aktion`, `artikel_id`, `artikel_preis_aktualisieren`). Nicht gesendete Felder und nicht aufgeführte Zeilen gelten wie vorgeschlagen. Eine unbekannte oder doppelte `zeile` ergibt 422 `validierung`.
+  - Preis: geänderter Faktor = `manuell`; geänderter VK = VK direkt (ohne Faktor); sonst rechnet der Server beim Freigeben nach §12.3 (`standard`/`projekt`). Ohne Faktor und ohne VK: 422 `preis_fehlt` mit `details.pos_nr` = Zeile.
+  - Artikel: `neu` mit Nummer, die es beim Lieferanten schon gibt, verknüpft den vorhandenen Artikel (§12.9, Regel 1). Ohne Nummer: gleiche Bezeichnung 409 `artikel_doppelt`, ähnliche ohne `aehnliche_bestaetigt` 409 `aehnliche_artikel` (je mit `details.zeile`). `verknuepfen` mit unbekanntem oder nicht sichtbarem Artikel: 422 `artikel_unbekannt`. Neue Artikel bekommen Lieferant, Nummer, Hersteller, geglättete Bezeichnung, Produktgruppe, Einheit und den EK als `ek_listenpreis`.
+  - Alle Zeilen weggelassen: 422 `keine_positionen`. Angebot oder PDF gelöscht: 409 `freigabe_veraltet`.
+  - Ohne `preise.ek_sehen` ergeben Freigeben und Ablehnen 403 `ek_recht_noetig`. Jeder Fehler lässt die Freigabe offen.
+  - `freigabe_entschieden` an die beantragende Person nur, wenn jemand anderes entschieden hat.
+- Neue Umgebungsvariable `KI_DOKUMENTE_EXTERN` (Standard `false`, siehe `.env.example`). `GET /system/adapter` zeigt beim Eintrag `ki` zusätzlich `dokumente_extern: bool` und die Kennung A-06.
+- Beispiel-PDF: `backend/app/integrationen/beispieldaten/lieferantenangebot_beispiel.pdf` (fiktiver Lieferant), erzeugt mit `uv run python -m app.integrationen.beispieldaten.lieferantenangebot_erzeugen`.
 
 ## Einstellungen (Ergänzung zu Block P, Scheibe B)
 

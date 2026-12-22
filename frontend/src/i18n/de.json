@@ -1072,7 +1072,8 @@
       "provisionen": "Provisionen",
       "verlauf": "Verlauf",
       "aufgaben": "Aufgaben und Termine",
-      "rechnungen": "Rechnungen und Nachkalkulation"
+      "rechnungen": "Rechnungen und Nachkalkulation",
+      "ausschreibungen": "Ausschreibungen"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -1282,5 +1283,41 @@
     "lieferantenrechnungen": "Lieferantenrechnungen",
     "leer": "Noch keine Rechnungen erfasst.",
     "geschaeftsjahr": "Geschäftsjahr {{von}}/{{bis}}"
+  },
+  "ausschreibungen": {
+    "anlegen": "Ausschreibung anlegen",
+    "bearbeitenTitel": "Ausschreibung bearbeiten",
+    "bezeichnung": "Bezeichnung",
+    "firma": "Ausschreibende Firma",
+    "fristDatum": "Abgabefrist (Datum)",
+    "fristZeit": "Abgabefrist (Uhrzeit)",
+    "erinnerungen": "Erinnerung … Tage vorher",
+    "erinnerungenHinweis": "Mehrere mit Komma trennen, z. B. 7, 2 (0 = am Tag der Frist). Erinnert wird der Verantwortliche des Projekts.",
+    "notiz": "Notiz",
+    "speichern": "Speichern",
+    "pflicht": {
+      "bezeichnung": "Bitte eine Bezeichnung eingeben.",
+      "frist": "Bitte Datum und Uhrzeit der Abgabefrist eingeben.",
+      "erinnerungen": "Bitte ganze Zahlen von 0 bis 365 ohne Wiederholung eingeben, z. B. 7, 2."
+    },
+    "leer": "Keine Ausschreibungen zu diesem Projekt.",
+    "status": {
+      "abgegeben": "Abgegeben",
+      "abgelaufen": "Frist abgelaufen"
+    },
+    "heute": "Frist heute",
+    "inTagen": "Frist in {{count}} Tagen",
+    "inTagen_one": "Frist morgen",
+    "inTagen_other": "Frist in {{count}} Tagen",
+    "fristAm": "Abgabefrist: {{zeitpunkt}}",
+    "abgegebenAm": "Abgegeben am {{zeitpunkt}}",
+    "erinnerungAn": "Erinnerung {{tage}} Tage vorher",
+    "keineErinnerung": "Keine Erinnerung eingestellt",
+    "alsAbgegeben": "Als abgegeben markieren",
+    "abgegebenFuer": "{{bezeichnung}} als abgegeben markieren",
+    "abgabeZuruecknehmen": "Abgabe zurücknehmen",
+    "abgabeZuruecknehmenFuer": "Abgabe von {{bezeichnung}} zurücknehmen",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenFuer": "{{bezeichnung}} bearbeiten"
   }
 }

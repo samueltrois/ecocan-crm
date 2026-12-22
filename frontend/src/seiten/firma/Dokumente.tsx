@@ -6,7 +6,7 @@ import { IconCamera, IconDownload, IconUpload } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dokumentDateiPfad, dokumenteLaden, dokumentHochladen } from '../../api/crm';
-import { projektDokumenteLaden, reklamationDokumenteLaden } from '../../api/projektarbeit';
+import { bestellungDokumenteLaden, projektDokumenteLaden, reklamationDokumenteLaden } from '../../api/projektarbeit';
 import { apiAdresse } from '../../api/client';
 import type { FirmaAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
@@ -33,10 +33,15 @@ function groesseAnzeigen(bytes: number, sprache: string): string {
 export type DokumentBezug =
   | { firma_id: number }
   | { projekt_id: number }
-  | { reklamation_id: number; projekt_id: number | null; firma_id: number };
+  | { reklamation_id: number; projekt_id: number | null; firma_id: number }
+  /** [B-01] Dokumente zur Bestellung (dokument.bestellung_id), Recht bestellung.bearbeiten */
+  | { bestellung_id: number };
 
 /** Felder für POST /dokumente je Bezug. */
-function hochladeBezug(bezug: DokumentBezug): { firma_id?: number; projekt_id?: number; reklamation_id?: number } {
+function hochladeBezug(bezug: DokumentBezug): { firma_id?: number; projekt_id?: number; reklamation_id?: number; bestellung_id?: number } {
+  if ('bestellung_id' in bezug) {
+    return { bestellung_id: bezug.bestellung_id };
+  }
   if ('reklamation_id' in bezug) {
     return bezug.projekt_id
       ? { reklamation_id: bezug.reklamation_id, projekt_id: bezug.projekt_id }
@@ -47,6 +52,7 @@ function hochladeBezug(bezug: DokumentBezug): { firma_id?: number; projekt_id?: 
 
 /** Recht zum Hochladen laut Vertrag: mit Firma firma.bearbeiten, sonst projekt.bearbeiten. */
 export function dokumentRecht(bezug: DokumentBezug): string {
+  if ('bestellung_id' in bezug) return 'bestellung.bearbeiten';
   return 'firma_id' in hochladeBezug(bezug) ? 'firma.bearbeiten' : 'projekt.bearbeiten';
 }
 
@@ -141,9 +147,11 @@ export function DokumentAblage({ bezug, recht, geaendert }: { bezug: DokumentBez
   const { t, i18n } = useTranslation();
   const { hatEinesDerRechte } = useAuth();
   const [seite, setSeite] = useState(1);
-  const schluessel = 'reklamation_id' in bezug ? `r${bezug.reklamation_id}` : 'firma_id' in bezug ? `f${bezug.firma_id}` : `p${bezug.projekt_id}`;
+  const schluessel = 'bestellung_id' in bezug ? `b${bezug.bestellung_id}` : 'reklamation_id' in bezug ? `r${bezug.reklamation_id}` : 'firma_id' in bezug ? `f${bezug.firma_id}` : `p${bezug.projekt_id}`;
   const liste = useAnfrage(`dokumente|${schluessel}|${seite}`, (signal) =>
-    'reklamation_id' in bezug
+    'bestellung_id' in bezug
+      ? bestellungDokumenteLaden(bezug.bestellung_id, { seite, pro_seite: PRO_SEITE }, signal)
+      : 'reklamation_id' in bezug
       ? reklamationDokumenteLaden(bezug.reklamation_id, { seite, pro_seite: PRO_SEITE }, signal)
       : 'firma_id' in bezug
         ? dokumenteLaden(bezug.firma_id, { seite, pro_seite: PRO_SEITE }, signal)

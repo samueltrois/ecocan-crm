@@ -176,6 +176,8 @@ export function dokumentHochladen(eingabe: {
   reklamation_id?: number | null;
   /** [A-07] Dokument am Angebot (z. B. angebot_pdf); die Firma ist dann die des Angebots */
   angebot_id?: number | null;
+  /** [B-01] Dokument zur Bestellung (Recht bestellung.bearbeiten) */
+  bestellung_id?: number | null;
   kategorie: string | null;
   beschreibung: string | null;
 }): Promise<DokumentAusgabe> {
@@ -192,6 +194,9 @@ export function dokumentHochladen(eingabe: {
   }
   if (eingabe.angebot_id) {
     formular.append('angebot_id', String(eingabe.angebot_id));
+  }
+  if (eingabe.bestellung_id) {
+    formular.append('bestellung_id', String(eingabe.bestellung_id));
   }
   if (eingabe.kategorie) {
     formular.append('kategorie', eingabe.kategorie);

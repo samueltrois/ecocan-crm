@@ -23,6 +23,7 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
         'wiedervorlagen',
         'angebotEditor',
         'bestellungen',
+        'bestellungDetail',
         'karte',
         'leads',
         'freigaben',

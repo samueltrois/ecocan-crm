@@ -462,6 +462,11 @@
       "titel": "Textvorlagen",
       "kurz": "Textvorlagen",
       "beschreibung": "E-Mail-Vorlagen, Nachfass-Mails und Textbausteine für Angebote und Mailings."
+    },
+    "bestellungDetail": {
+      "titel": "Bestellung",
+      "kurz": "Bestellung",
+      "beschreibung": "Bestellung mit Lieferungen, Garantie je Lieferung, Rechnungen und Dokumenten."
     }
   },
   "liste": {
@@ -2300,7 +2305,12 @@
       "marge": "Marge",
       "verkaeufer": "Verkäufer",
       "lieferstatus": "Lieferstatus",
-      "projektwert": "Wert für dieses Projekt"
+      "projektwert": "Wert für dieses Projekt",
+      "bestelldatum": "Bestelldatum",
+      "liefertermin": "Liefertermin",
+      "notiz": "Notiz",
+      "aufgeteilt": "Auf Lieferungen aufgeteilt",
+      "letzteLieferung": "Letzte Lieferung"
     },
     "karte": {
       "kundeLieferant": "{{kunde}} · Lieferant: {{lieferant}}",
@@ -2356,6 +2366,134 @@
       "keineTreffer": "Keine Treffer.",
       "treffer": "Treffer für {{feld}}",
       "waehlen": "{{name}} wählen"
+    },
+    "zurListe": "Zur Bestellliste",
+    "titelMitNummer": "Bestellung {{nummer}}",
+    "angelegt": "Bestellung {{nummer}} angelegt.",
+    "gj": "Geschäftsjahr {{gj}}",
+    "ausAngebot": "aus Angebot",
+    "notizBearbeiten": "Notiz bearbeiten",
+    "bearbeitenTitel": "Bestellung {{nummer}} bearbeiten",
+    "aufgeteiltVk": "VK {{betrag}}",
+    "aufgeteiltEk": "EK {{betrag}}",
+    "dokumente": "Dokumente ({{anzahl}})",
+    "status": {
+      "alsGeliefert": "Als vollständig geliefert markieren",
+      "wiederOffen": "Wieder auf „offen“ setzen"
+    },
+    "storno": {
+      "knopf": "Stornieren",
+      "titel": "Bestellung {{nummer}} stornieren",
+      "erklaerung": "Eine Bestellung wird nicht gelöscht, sondern storniert. Die Nummer bleibt sichtbar, die Bestellung zählt nicht mehr in Summen und Vergleich.",
+      "grund": "Grund",
+      "grundPflicht": "Bitte einen Grund angeben, z. B. „Fehleingabe“.",
+      "bestaetigen": "Stornieren",
+      "nurOhneLieferungen": "Stornieren geht nur ohne Lieferungen.",
+      "storniertMitGrund": "Storniert. Grund: {{grund}}"
+    },
+    "hinweise": {
+      "typ_kunde_ergaenzt": "{{kunde}} war noch nicht als Kunde gekennzeichnet. Der Firmentyp „Kunde“ wurde ergänzt.",
+      "projekt_phase_pruefen": "Das Projekt {{projekt}} ist noch in einer frühen Phase. Bitte prüfen, ob es auf „Auftrag“ gesetzt werden soll.",
+      "aufAuftrag": "Projekt auf Auftrag setzen",
+      "aufAuftragGesetzt": "Das Projekt steht jetzt auf „Auftrag“.",
+      "allgemein": "Hinweis zur Bestellung."
+    },
+    "projektwerte": {
+      "titel": "Wert je Projekt",
+      "anteil": "(Anteil aus Lieferungen)",
+      "rest": "(Rest der Bestellung)",
+      "ek": "EK {{betrag}}"
+    },
+    "rechnungen": {
+      "titel": "Rechnungen zur Bestellung",
+      "leer": "Keine Rechnungen zu dieser Bestellung.",
+      "eingang": "Eingangsrechnung",
+      "ausgang": "Ausgangsrechnung"
+    },
+    "pflicht": {
+      "kunde": "Bitte einen Kunden wählen.",
+      "lieferant": "Bitte einen Lieferanten wählen.",
+      "gleicheFirma": "Kunde und Lieferant dürfen nicht dieselbe Firma sein.",
+      "vk": "Bitte den VK netto angeben.",
+      "betrag": "Bitte einen Betrag ≥ 0 mit höchstens 2 Nachkommastellen eingeben.",
+      "datum": "Bitte ein Bestelldatum angeben.",
+      "geschaeftsjahr": "Das Bestelldatum muss im Geschäftsjahr der Bestellung bleiben.",
+      "rolle": "Bitte eine Rolle wählen, in der der Kunde beteiligt wird."
+    },
+    "formular": {
+      "nurNotiz": "Die Bestellung ist storniert. Nur die Notiz lässt sich noch ändern.",
+      "firmenFest": "Kunde und Lieferant sind nach der ersten Lieferung fest.",
+      "lieferantHinweis": "Firmen mit dem Typ „Lieferant“.",
+      "projektOptional": "Optional. Ohne Projekt = Nachbestellung; einzelne Lieferungen lassen sich trotzdem einem Projekt zuordnen.",
+      "nichtBeteiligt": "{{kunde}} ist an diesem Projekt nicht beteiligt.",
+      "beteiligenAls": "Kunde am Projekt beteiligen als",
+      "beteiligenOhneRecht": "Zum Beteiligen braucht es das Recht, Projekte zu bearbeiten. Bitte ein anderes Projekt wählen oder ohne Projekt anlegen.",
+      "verkaeuferHinweis": "Vorschlag: Verantwortlicher des Projekts.",
+      "verkaeuferAutomatisch": "automatisch vorschlagen (Projekt, Angebot oder ich)",
+      "datumImGj": "Nur innerhalb des Geschäftsjahres {{gj}} änderbar.",
+      "datumBestimmtGj": "Bestimmt Geschäftsjahr und Nummer ({{gj}}).",
+      "ekOptional": "Optional. Ohne EK bleibt die Marge leer.",
+      "speichern": "Speichern"
+    }
+  },
+  "lieferungen": {
+    "titel": "Lieferungen ({{anzahl}})",
+    "anlegen": "Lieferung erfassen",
+    "speichern": "Speichern",
+    "bearbeitenTitel": "Lieferung bearbeiten",
+    "bearbeitenFuer": "Lieferung vom {{datum}} bearbeiten",
+    "loeschenFuer": "Lieferung vom {{datum}} löschen",
+    "leer": "Noch keine Lieferung erfasst.",
+    "storniert": "Die Bestellung ist storniert. Lieferungen sind nicht möglich.",
+    "vollstaendig": "Die Bestellung ist vollständig geliefert. Eine Nachlieferung lässt sich trotzdem erfassen.",
+    "lieferscheinKurz": "Lieferschein {{nummer}}",
+    "ausBestellung": "Bestellung {{nummer}} · {{lieferant}}",
+    "eigenesProjekt": "eigenes Projekt (abweichend von der Bestellung)",
+    "nichtAufgeteilt": "Wert nicht aufgeteilt",
+    "anteil": "Anteil VK {{betrag}}",
+    "anteilEk": "Anteil EK {{betrag}}",
+    "reklamationen": "Reklamationen zu dieser Lieferung: {{anzahl}}",
+    "felder": {
+      "lieferdatum": "Lieferdatum",
+      "lieferschein": "Lieferscheinnummer",
+      "umfang": "Umfang (was wurde geliefert)",
+      "projekt": "Projekt der Lieferung",
+      "anteilVk": "Anteil VK netto",
+      "anteilEk": "Anteil EK netto",
+      "garantieMonate": "Garantie in Monaten"
+    },
+    "formular": {
+      "wieBestellung": "wie die Bestellung ({{projekt}})",
+      "wieBestellungOhne": "wie die Bestellung (ohne Projekt)",
+      "projektHinweis": "Teillieferung für ein anderes Projekt desselben Kunden? Hier wählen.",
+      "umfangHinweis": "z. B. „1. Teil: 40 Hallenstrahler“",
+      "anteilHinweis": "Optional: Anteil am Bestellwert für das Projekt der Lieferung.",
+      "anteilOhneWert": "Die Bestellung hat keinen Wert, darum kein Anteil.",
+      "garantieVorschlag": "Vorschlag aus den Einstellungen: {{monate}} Monate. 0 = keine Garantie.",
+      "garantieOhneStandard": "Kein Standardwert eingestellt. 0 = keine Garantie.",
+      "letzte": "Das war die letzte Lieferung",
+      "letzteHinweis": "Die Bestellung wird danach auf „geliefert“ gesetzt."
+    },
+    "garantie": {
+      "keine": "keine Garantie",
+      "keineGarantie": "Keine Garantie",
+      "inGarantie": "in Garantie",
+      "abgelaufen": "Garantie abgelaufen",
+      "bis": "Garantie {{monate}} Monate, bis {{datum}}",
+      "bisVorschau": "Garantie bis {{datum}} (ab Lieferdatum)",
+      "bisUnbekannt": "Garantieende ergibt sich aus Lieferdatum und Monaten."
+    },
+    "pflicht": {
+      "datum": "Bitte das Lieferdatum angeben.",
+      "vorBestellung": "Das Lieferdatum darf nicht vor dem Bestelldatum liegen.",
+      "monate": "Bitte eine ganze Zahl ≥ 0 angeben.",
+      "monateLeer": "Bitte die Garantie in Monaten angeben (0 = keine)."
+    },
+    "loeschen": {
+      "knopf": "Löschen",
+      "titel": "Lieferung löschen",
+      "frage": "Lieferung vom {{datum}} (Lieferschein {{lieferschein}}) löschen? Das ist nur für Fehleingaben gedacht; das Änderungsprotokoll behält sie.",
+      "bestaetigen": "Löschen"
     }
   }
 }

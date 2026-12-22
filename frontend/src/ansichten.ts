@@ -253,6 +253,17 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kennungen: ['B-01', 'B-02', 'B-03'],
   },
   {
+    code: 'bestellungDetail',
+    pfad: '/bestellungen/:id',
+    titelSchluessel: 'ansichten.bestellungDetail.titel',
+    kurzSchluessel: 'ansichten.bestellungDetail.kurz',
+    beschreibungSchluessel: 'ansichten.bestellungDetail.beschreibung',
+    rechte: [],
+    nav: 'keine',
+    icon: IconShoppingCart,
+    kennungen: ['B-01', 'B-02', 'P-18'],
+  },
+  {
     code: 'karte',
     pfad: '/karte',
     titelSchluessel: 'ansichten.karte.titel',

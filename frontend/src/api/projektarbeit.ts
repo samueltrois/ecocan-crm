@@ -116,6 +116,11 @@ export function kalenderAbgleichen(): Promise<KalenderAbgleich> {
 }
 
 // Projektdokumente [P-13]
+/** [B-01] Dokumente einer Bestellung (GET /dokumente?bestellung_id=) */
+export function bestellungDokumenteLaden(bestellungId: number, parameter: Parameter, signal?: AbortSignal): Promise<Seite<DokumentAusgabe>> {
+  return apiAnfrage(mitParametern('/dokumente', { ...parameter, bestellung_id: bestellungId }), { signal });
+}
+
 /** [P-18] Dokumente einer Reklamation */
 export function reklamationDokumenteLaden(reklamationId: number, parameter: Parameter, signal?: AbortSignal): Promise<Seite<DokumentAusgabe>> {
   return apiAnfrage(mitParametern('/dokumente', { ...parameter, reklamation_id: reklamationId }), { signal });

@@ -1,5 +1,5 @@
 // API-Fehlercodes -> Text aus der Sprachdatei (T-04). Unbekannte Codes: deutsche Server-Meldung.
-import type { TFunction } from 'i18next';
+import i18next, { type TFunction } from 'i18next';
 import { ApiFehler } from '../api/client';
 
 /** Schlüssel je Fehlercode laut API-Vertrag. Alle Werte stehen in de.json (Test in fehler.test.ts). */
@@ -130,6 +130,26 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   wert_pflicht: 'fehler.api.wert_pflicht',
   adapter_nicht_konfiguriert: 'fehler.api.adapter_nicht_konfiguriert',
   mailversand_fehlgeschlagen: 'fehler.api.mailversand_fehlgeschlagen',
+  // Block B [B-01] [B-02] [B-03] [P-18] [P-10]
+  bestellung_storniert: 'fehler.api.bestellung_storniert',
+  bestellung_hat_lieferungen: 'fehler.api.bestellung_hat_lieferungen',
+  keine_lieferung: 'fehler.api.keine_lieferung',
+  bestellung_geliefert: 'fehler.api.bestellung_geliefert',
+  lieferschein_doppelt: 'fehler.api.lieferschein_doppelt',
+  lieferung_in_reklamation: 'fehler.api.lieferung_in_reklamation',
+  bestellung_vorhanden: 'fehler.api.bestellung_vorhanden',
+  kein_lieferant: 'fehler.api.kein_lieferant',
+  kunde_nicht_beteiligt: 'fehler.api.kunde_nicht_beteiligt',
+  projekt_verloren: 'fehler.api.projekt_verloren',
+  angebot_passt_nicht: 'fehler.api.angebot_passt_nicht',
+  geschaeftsjahr_wechsel: 'fehler.api.geschaeftsjahr_wechsel',
+  anteil_zu_hoch: 'fehler.api.anteil_zu_hoch',
+  lieferdatum_vor_bestellung: 'fehler.api.lieferdatum_vor_bestellung',
+  garantie_monate_fehlt: 'fehler.api.garantie_monate_fehlt',
+  lieferung_passt_nicht: 'fehler.api.lieferung_passt_nicht',
+  bestellung_unbekannt: 'fehler.api.bestellung_unbekannt',
+  bestellung_passt_nicht: 'fehler.api.bestellung_passt_nicht',
+  verkaeufer_fehlt: 'fehler.api.verkaeufer_fehlt',
 };
 
 /** [A-02] Gründe von 422 preis_fehlt (details.grund) */
@@ -138,6 +158,26 @@ export const PREIS_FEHLT_GRUND: Readonly<Record<string, string>> = {
   faktor_fehlt: 'fehler.preisFehltGrund.faktor_fehlt',
   ek_fehlt: 'fehler.preisFehltGrund.ek_fehlt',
 };
+
+/** Feldnamen in details.feld (Block B) */
+const FELD_SCHLUESSEL: Readonly<Record<string, string>> = {
+  kunde_firma_id: 'fehler.feld.kunde_firma_id',
+  lieferant_firma_id: 'fehler.feld.lieferant_firma_id',
+  projekt_id: 'fehler.feld.projekt_id',
+  verkaeufer_id: 'fehler.feld.verkaeufer_id',
+  bestelldatum: 'fehler.feld.bestelldatum',
+  liefertermin: 'fehler.feld.liefertermin',
+  konditionen: 'fehler.feld.konditionen',
+  vk_netto: 'fehler.feld.vk_netto',
+  ek_netto: 'fehler.feld.ek_netto',
+  firma_id: 'fehler.feld.firma_id',
+  status: 'fehler.feld.status',
+  angebot_id: 'fehler.feld.angebot_id',
+};
+
+function betragText(wert: number): string {
+  return new Intl.NumberFormat(i18next.language || 'de', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(wert);
+}
 
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */
 const STATUS_CODE: Readonly<Record<number, string>> = {
@@ -188,6 +228,28 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
     const grund = (typeof d.grund === 'string' && PREIS_FEHLT_GRUND[d.grund]) || 'fehler.preisFehltGrund.unbekannt';
     if (typeof d.pos_nr === 'number') {
       return t('fehler.api.preis_fehlt_mit', { pos: d.pos_nr, grund: t(grund) });
+    }
+  }
+  // Block B [B-01] [B-02] [P-18]: Details aus dem Vertrag (Feld, Summe, vorhandene Bestellung)
+  if (code === 'anteil_zu_hoch') {
+    const d = fehlerDetails(fehler);
+    if (typeof d.summe === 'number' && typeof d.bestellwert === 'number') {
+      return t('fehler.api.anteil_zu_hoch_mit', { summe: betragText(d.summe), bestellwert: betragText(d.bestellwert) });
+    }
+  }
+  if (code === 'bestellung_storniert' || code === 'lieferung_passt_nicht') {
+    const feld = fehlerDetails(fehler).feld;
+    if (typeof feld === 'string') {
+      const name = FELD_SCHLUESSEL[feld] ? t(FELD_SCHLUESSEL[feld]) : feld;
+      return code === 'bestellung_storniert'
+        ? t('fehler.api.bestellung_storniert_mit', { feld: name })
+        : t('fehler.api.lieferung_passt_nicht_mit', { feld: name });
+    }
+  }
+  if (code === 'bestellung_vorhanden') {
+    const nummer = fehlerDetails(fehler).nummer;
+    if (typeof nummer === 'string') {
+      return t('fehler.api.bestellung_vorhanden_mit', { nummer });
     }
   }
   const schluessel = code ? FEHLER_SCHLUESSEL[code] : undefined;

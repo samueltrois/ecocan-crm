@@ -1210,5 +1210,28 @@
     "wiederOeffnenFuer": "„{{titel}}“ wieder öffnen",
     "bearbeiten": "Bearbeiten",
     "bearbeitenFuer": "„{{titel}}“ bearbeiten"
+  },
+  "wiedervorlagen": {
+    "titel": "Wiedervorlagen",
+    "aufgabenTitel": "Meine Aufgaben und Termine",
+    "person": "Wessen Liste",
+    "ich": "Meine",
+    "alle": "Alle Verantwortlichen",
+    "zeitraum": "Zeitraum",
+    "bisHeute": "Fällig bis heute",
+    "naechsteWoche": "Nächste 7 Tage",
+    "leer": "Keine Wiedervorlagen fällig.",
+    "ueberfaellig_one": "Wiedervorlage {{datum}} (1 Tag überfällig)",
+    "ueberfaellig_other": "Wiedervorlage {{datum}} ({{count}} Tage überfällig)",
+    "heuteFaellig": "Heute fällig ({{datum}})",
+    "faelligAm": "Fällig am {{datum}}",
+    "verschieben": "Verschieben",
+    "verschiebenFuer": "Wiedervorlage von {{name}} verschieben",
+    "verschiebenTitel": "Wiedervorlage verschieben: {{name}}",
+    "notiz": "Notiz zur Wiedervorlage",
+    "zumProjekt": "Zum Projekt",
+    "zumProjektFuer": "Projekt {{name}} öffnen",
+    "verschobenAuf": "Wiedervorlage von {{name}} auf {{datum}} verschoben.",
+    "ueberfaellig": "Wiedervorlage {{datum}} ({{count}} Tage überfällig)"
   }
 }

@@ -6,7 +6,7 @@ E-Mails sieht, wer eine der Firmen sehen darf, denen die Mail im Verlauf zugeord
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,7 @@ from app.email_dienst import DIENST, ablage_modus, abgleichen
 from app.fehler import ApiFehler
 from app.integrationen.m365 import m365_adapter
 from app.modelle import BenutzerVerbindung, EmailNachricht, Firma, Verlaufseintrag
-from app.rechte import Angemeldet
+from app.rechte import Angemeldet, recht_erforderlich
 from app.routers.verlauf import verlauf_sichtbar
 from app.schemas import Fehler
 from app.schemas_firmen import Seite
@@ -108,6 +108,36 @@ def get_email(email_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benut
     ).first()
     if m is None:
         raise ApiFehler(404, "nicht_gefunden", "Die E-Mail wurde nicht gefunden.", {"email_id": email_id})
+    return _aus(sitzung, angemeldet, m)
+
+
+class EmailNeu(BaseModel):
+    """[A-07] Allgemeine Mail aus Vorlage (12.12)."""
+
+    model_config = ConfigDict(extra="forbid")
+    beschaeftigung_id: int
+    textvorlage_id: int | None = None
+    betreff: str | None = Field(default=None, description="überschreibt den Betreff der Vorlage")
+    inhalt: str | None = Field(default=None, description="überschreibt den Text der Vorlage")
+    angebot_id: int | None = Field(default=None, description="erlaubt die Platzhalter der Verwendung angebot; Öffnungspixel")
+
+
+@router.post(
+    "/emails", response_model=EmailAusgabe, status_code=status.HTTP_201_CREATED, summary="E-Mail aus Vorlage senden",
+    responses={**FEHLER, 403: {"model": Fehler, "description": "firma.bearbeiten fehlt"},
+               404: {"model": Fehler, "description": "Empfänger, Vorlage oder Angebot nicht vorhanden oder nicht sichtbar (R-02)"},
+               409: {"model": Fehler, "description": "angebot_status (Annahme-Link vor dem ersten Versand)"},
+               422: {"model": Fehler, "description": "empfaenger_fehlt, platzhalter_unbekannt, ansprechpartner_falsche_firma, validierung"},
+               503: {"model": Fehler, "description": "mailversand_nicht_konfiguriert, mailversand_fehlgeschlagen"}},
+)
+def post_email(eingabe: EmailNeu, angemeldet: Angemeldet = Depends(recht_erforderlich("firma.bearbeiten")),
+               sitzung: Session = Depends(db_sitzung)):
+    """[A-07] Mail an eine Beschäftigung über den Mail-Adapter; es entstehen email_nachricht und Verlaufseintrag."""
+    from app.angebot_versand import einzelmail_senden
+
+    m = einzelmail_senden(sitzung, angemeldet, eingabe)
+    sitzung.commit()
+    sitzung.refresh(m)
     return _aus(sitzung, angemeldet, m)
 
 

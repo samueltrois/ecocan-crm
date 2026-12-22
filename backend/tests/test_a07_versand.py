@@ -257,3 +257,79 @@ def test_a07_t06_versand_im_protokoll(client, testnutzer, startvorlagen):
     assert sql("SELECT count(*) FROM aenderungsprotokoll WHERE tabelle = 'angebot' AND datensatz_id = :i AND kanal = 'web' "
                "AND alt->>'status' = 'entwurf' AND neu->>'status' = 'versendet' AND benutzer_id = :b",
                i=str(a["id"]), b=benutzer_id("TVK")) == 1
+
+
+# ---------------------------------------------------------------- POST /emails [A-07]
+
+
+def _mail(client, **daten):
+    return client.post(f"{API}/emails", json=daten)
+
+
+def test_a07_allgemeine_mail_aus_vorlage_ohne_angebot(client, testnutzer):
+    d = grunddaten(client)
+    bs = _person(d["firma"]["id"])
+    als(client, "TID")
+    t = client.post(f"{API}/textvorlagen", json={"art": "email", "name": "Termin", "betreff": "Termin bei {{firma.name}}",
+                                                 "inhalt": "{{briefanrede}},\nwir melden uns.\n"}).json()
+    r = _mail(client, beschaeftigung_id=bs, textvorlage_id=t["id"])
+    assert r.status_code == 201, r.text
+    m = r.json()
+    assert m["betreff"] == "Termin bei Angebot Kunde GmbH" and m["inhalt_text"].startswith("Sehr geehrte Frau Beispiel,")
+    assert m["firmen"] == [{"id": d["firma"]["id"], "name": "Angebot Kunde GmbH"}] and len(m["verlauf_ids"]) == 1
+    assert sql("SELECT textvorlage_id = :t AND tracking_token IS NULL AND angebot_id IS NULL FROM email_nachricht WHERE id = :i",
+               t=t["id"], i=m["id"]) is True
+    assert "/api/v1/t/" not in TestVersand.GESENDET[0].html   # Pixel nur mit angebot_id
+    # Angebots-Platzhalter ohne Angebot -> 422
+    r = _mail(client, beschaeftigung_id=bs, betreff="x", inhalt="{{angebot.nummer}}")
+    assert r.status_code == 422 and r.json()["code"] == "platzhalter_unbekannt"
+
+
+def test_a07_allgemeine_mail_mit_angebot_und_pixel(client, testnutzer, startvorlagen):
+    a = _bereit(client)
+    assert _senden(client, a["id"]).status_code == 200
+    bs = sql("SELECT ansprechpartner_id FROM angebot WHERE id = :a", a=a["id"])
+    r = _mail(client, beschaeftigung_id=bs, angebot_id=a["id"], betreff="Rückfrage zu {{angebot.nummer}}",
+              inhalt="{{briefanrede}},\nhier nochmals der Link: {{angebot.annahme_link}}")
+    assert r.status_code == 201, r.text
+    n = TestVersand.GESENDET[-1]
+    assert n.betreff == f"Rückfrage zu {a['nummer']}" and "/annahme/" in n.text
+    token = sql("SELECT tracking_token::text FROM email_nachricht WHERE id = :i", i=r.json()["id"])
+    assert token and f"/api/v1/t/{token}.gif" in n.html
+
+
+def test_a07_allgemeine_mail_rechte_und_annahme_link_vor_versand(client, testnutzer):
+    d = grunddaten(client)
+    bs = _person(d["firma"]["id"])
+    a = angebot_anlegen(client, d["firma"]["id"], ansprechpartner_id=bs)
+    r = _mail(client, beschaeftigung_id=bs, angebot_id=a["id"], betreff="x", inhalt="{{angebot.annahme_link}}")
+    assert r.status_code == 409 and r.json()["code"] == "angebot_status"
+    als(client, "TEA")   # ohne firma.bearbeiten
+    assert _mail(client, beschaeftigung_id=bs, betreff="x", inhalt="y").status_code == 403
+    rechte_entziehen(client, "TVK", "firma.lesen_alle")
+    als(client, "TVK")
+    r = _mail(client, beschaeftigung_id=bs, betreff="x", inhalt="y")
+    assert r.status_code == 404
+    assert len(TestVersand.GESENDET) == 0
+
+
+@pytest.mark.anforderung("T-08")
+def test_a07_t08_mcp_token_darf_nicht_versenden_exportieren_oder_anlegen(client, testnutzer, startvorlagen):
+    a = _bereit(client)
+    als(client, "TGF")
+    r = client.post(f"{API}/auth/token", json={"name": "Claude Desktop", "art": "mcp"})
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    client.cookies.clear()
+    for methode, pfad, body in (
+        ("POST", f"{API}/angebote/{a['id']}/versenden", {}),
+        ("POST", f"{API}/angebote/{a['id']}/export", {}),
+        ("POST", f"{API}/artikel", {"bezeichnung": "x"}),
+        ("POST", f"{API}/textvorlagen", {"name": "x", "inhalt": "y"}),
+        ("PATCH", f"{API}/textvorlagen/{startvorlagen['email']}", {"name": "y"}),
+        ("POST", f"{API}/lexware-exportprofile", {"name": "x", "spalten": [{"ueberschrift": "a", "quelle": "position.text"}]}),
+        ("POST", f"{API}/emails", {"beschaeftigung_id": 1, "betreff": "x", "inhalt": "y"}),
+    ):
+        r = client.request(methode, pfad, json=body, headers=h)
+        assert r.status_code == 403 and r.json()["code"] == "mcp_nur_ueber_entwurf", (pfad, r.text)
+    assert client.get(f"{API}/lexware-exportprofile", headers=h).status_code == 200   # lesen geht
+    assert len(TestVersand.GESENDET) == 0 and sql("SELECT status FROM angebot WHERE id = :a", a=a["id"]) == "entwurf"

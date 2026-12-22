@@ -261,3 +261,76 @@ def vorschau(sitzung: Session, a: Angebot, textvorlage_id: int | None, an_bescha
     m = mail_entwerfen(sitzung, a, textvorlage_id=textvorlage_id, betreff=None, inhalt=None, an_beschaeftigung_id=an_beschaeftigung_id,
                        link=annahme_link(a), tracking_token=None)
     return {"an": m.an, "betreff": m.betreff, "text": m.text, "html": m.html}
+
+
+# ---------------------------------------------------------------- POST /emails [A-07] (12.12)
+
+
+def einzelmail_senden(sitzung: Session, angemeldet: Angemeldet, e: Any) -> EmailNachricht:
+    """[A-07] Allgemeine Mail aus Vorlage an eine Beschäftigung. Platzhalter: mit angebot_id die der Verwendung
+    „angebot“, sonst nur briefanrede, person.* und firma.*. Pixel nur mit angebot_id (und Einstellung an).
+    Es entstehen email_nachricht und Verlaufseintrag; scheitert der Adapter, wird nichts gespeichert (503)."""
+    from app.angebot_dienst import angebot_holen
+    from app.ausgabe import personenname
+    from app.sichtbarkeit import firma_holen
+
+    adapter = mail_adapter()
+    b = sitzung.get(Beschaeftigung, e.beschaeftigung_id)
+    if b is None:
+        raise ApiFehler(404, "nicht_gefunden", "Der Empfänger wurde nicht gefunden.", {"beschaeftigung_id": e.beschaeftigung_id})
+    firma = firma_holen(sitzung, angemeldet, b.firma_id)   # R-02: 404, wenn die Firma nicht sichtbar ist
+    a = None
+    if e.angebot_id is not None:
+        a = angebot_holen(sitzung, angemeldet, e.angebot_id)
+        if a.firma_id != b.firma_id:
+            raise ApiFehler(422, "ansprechpartner_falsche_firma", "Der Empfänger gehört nicht zur Firma des Angebots.",
+                            {"feld": "beschaeftigung_id"})
+    p = sitzung.get(Person, b.person_id)
+    if p is None or p.anonymisiert_am is not None or not (b.email or "").strip():
+        raise ApiFehler(422, "empfaenger_fehlt", "Der Empfänger hat keine E-Mail-Adresse.", {"feld": "beschaeftigung_id"})
+    t = vorlage_holen(sitzung, e.textvorlage_id) if e.textvorlage_id is not None else None
+    betreff = e.betreff if e.betreff is not None else (t.betreff if t else None)
+    inhalt = e.inhalt if e.inhalt is not None else (t.inhalt if t else None)
+    if not (betreff or "").strip() or not (inhalt or "").strip():
+        raise ApiFehler(422, "validierung", "Bitte Betreff und Text angeben (oder eine Vorlage wählen).",
+                        [{"feld": "inhalt", "fehler": "pflicht"}])
+    platzhalter_pruefen(betreff, inhalt, verwendung="angebot" if a else "allgemein")
+    empf = Empfaenger(b, p, firma)
+    tracking = None
+    if a is not None:
+        link = annahme_link(a)
+        if link is None and LINK_PLATZHALTER in PLATZHALTER.findall(betreff + inhalt):
+            raise ApiFehler(409, "angebot_status", "Den Link zur Annahmeseite gibt es erst nach dem ersten Versand des Angebots.",
+                            {"status": a.status})
+        werte = angebot_werte(sitzung, a, empf, link)
+        tracking = str(uuid.uuid4())
+    else:
+        link, werte = None, person_werte(p, b, firma)
+    text = platzhalter_ersetzen(inhalt, werte)
+    b_text = platzhalter_ersetzen(betreff, werte).strip()
+    verfolgen = a is not None and einstellung(sitzung, "angebot_oeffnung_verfolgen") is True
+    domain = absender().rsplit("@", 1)[-1] or "ecocan.example"
+    n = Nachricht(an=empf.email, an_name=personenname((p.titel, p.vorname, p.nachname)), betreff=b_text, text=text,
+                  html=html_aus_text(text, link, pixel_url(tracking) if (tracking and verfolgen) else None),
+                  message_id=f"<mail-{uuid.uuid4().hex[:16]}@{domain}>", antwort_an=angemeldet.benutzer.email or None)
+    jetzt = datetime.now(UTC)
+    mail = EmailNachricht(
+        internet_message_id=n.message_id, postfach_benutzer_id=angemeldet.benutzer.id, richtung="ausgehend", herkunft="crm",
+        absender=absender(), empfaenger=[empf.email], betreff=b_text, inhalt_text=text, gesendet_am=jetzt,
+        angebot_id=a.id if a else None, textvorlage_id=t.id if t else None, tracking_token=tracking, oeffnungen=0,
+    )
+    sitzung.add(mail)
+    flush(sitzung)
+    sitzung.add(Verlaufseintrag(
+        firma_id=firma.id, projekt_id=a.projekt_id if a else None, person_id=p.id,
+        art_id=wert_id(sitzung, "verlaufsart", "email", "art"), zeitpunkt=jetzt, betreff=b_text, quelle="manuell",
+        email_nachricht_id=mail.id, erfasst_von=angemeldet.benutzer.id,
+    ))
+    flush(sitzung)
+    try:
+        adapter.senden(n)
+    except Exception as fehler:  # noqa: BLE001
+        sitzung.rollback()
+        raise ApiFehler(503, "mailversand_fehlgeschlagen", "Die E-Mail konnte nicht versendet werden. Es wurde nichts gespeichert.",
+                        {"adapter": getattr(adapter, "name", None)}) from fehler
+    return mail

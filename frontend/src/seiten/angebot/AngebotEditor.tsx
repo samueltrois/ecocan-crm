@@ -17,6 +17,7 @@ import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { AngebotBestellungen } from '../bestellung/AusAngebot';
 import { AngebotStatusBadge } from './AngebotStatusBadge';
 import { DuplizierenDialog } from './Duplizieren';
 import { EXPORT_STATUS, ExportDialog } from './ExportDialog';
@@ -306,6 +307,8 @@ export function AngebotEditor() {
         </Alert>
       )}
 
+      {/* [A-01] [B-01] Bestellungen zum Angebot; bei „angenommen“ Bestellung je Lieferant anlegen */}
+      <AngebotBestellungen angebotId={a.id} status={a.status} bestellungen={a.bestellungen ?? []} darf={hatEinesDerRechte(['bestellung.bearbeiten'])} />
       <AngebotNachfass angebot={a} darf={darfBearbeiten} uebernehmen={uebernehmen} />
 
       <Kalkulation angebot={a} ekSehen={ekSehen} darf={darfBearbeiten} ungespeichert={ungespeichert} aktualisieren={() => {

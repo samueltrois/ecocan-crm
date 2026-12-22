@@ -2434,6 +2434,28 @@
       "datumBestimmtGj": "Bestimmt Geschäftsjahr und Nummer ({{gj}}).",
       "ekOptional": "Optional. Ohne EK bleibt die Marge leer.",
       "speichern": "Speichern"
+    },
+    "ausAngebotDialog": {
+      "titel": "Bestellung aus dem Angebot anlegen",
+      "erklaerung": "Angebot {{nummer}} für {{kunde}}: je Lieferant eine Bestellung. Kunde, Projekt, Verkäufer, VK und EK schlägt das System aus dem Angebot vor; danach lässt sich alles in der Bestellung ändern.",
+      "bemerkung": "Bemerkung des Kunden bei der Annahme: {{text}}",
+      "bestehende": "Vorhandene Bestellungen zu diesem Angebot",
+      "keineGruppen": "Das Angebot hat keine Positionen für eine Bestellung.",
+      "ohneLieferant": "Positionen ohne Lieferant",
+      "ohneLieferantHinweis": "Diese Positionen haben keinen Artikel mit Lieferant. Bitte den Lieferanten wählen.",
+      "positionen": "{{anzahl}} Positionen",
+      "keinLieferant": "{{name}} ist im Firmenstamm nicht als Lieferant gekennzeichnet. Bitte zuerst den Firmentyp „Lieferant“ ergänzen.",
+      "vk": "VK netto (Pflichtpositionen und gewählte Optionen): {{betrag}}",
+      "ek": "EK netto der Pflichtpositionen: {{betrag}}",
+      "ekUnvollstaendig": "EK unvollständig ({{anzahl}} Positionen ohne EK); die Bestellung bekommt keinen EK.",
+      "optionen": "Optionale Positionen (mitbestellen?)",
+      "option": "Pos. {{pos}}: {{text}} ({{betrag}})",
+      "vorhanden": "Zu diesem Angebot gibt es bei diesem Lieferanten schon eine Bestellung:",
+      "zurBestellung": "zur Bestellung",
+      "trotzdem": "Trotzdem anlegen (Nachbestellung)",
+      "anlegenFuer": "Bestellung anlegen für {{gruppe}}",
+      "zumAngebot": "Bestellungen zu diesem Angebot",
+      "nochKeine": "Noch keine Bestellung."
     }
   },
   "lieferungen": {

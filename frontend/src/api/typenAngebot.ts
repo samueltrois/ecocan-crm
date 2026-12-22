@@ -75,6 +75,8 @@ export interface AngebotFreigabe {
 
 export interface Angebot {
   id: number;
+  /** [B-01] Bestellungen zum Angebot (Block B, §13.11) */
+  bestellungen?: { id: number; nummer: string; lieferant: { id: number; name: string }; lieferstatus: 'offen' | 'teilgeliefert' | 'geliefert' | 'storniert' }[];
   nummer: string;
   lexware_nummer: string | null;
   version: number;

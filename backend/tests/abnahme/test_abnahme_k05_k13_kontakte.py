@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.db import neue_sitzung
 from tests.abnahme._basis import API, als, fehlercode, firma_daten, heute, neue_firma, tag
+from tests.hilfen import benutzer_id
 
 # ---------------------------------------------------------------- K-05
 
@@ -156,7 +157,6 @@ def test_abnahme_k09_heute_anrufen_faellige_angebote_zuerst(client, testnutzer):
 
 
 def test_abnahme_k09_heute_anrufen_je_betreuer(client, testnutzer):
-    from tests.hilfen import benutzer_id
 
     tvk = benutzer_id("TVK")
     neue_firma(client, "Abnahme H Meine", betreuer_id=tvk)
@@ -217,14 +217,44 @@ def test_abnahme_k12_lead_quelle_je_firma(client, testnutzer):
 
 
 def test_abnahme_k12_lead_quelle_je_projekt(client, testnutzer):
-    """'Lead-Quelle je … Projekt' – erwartet eine Projekt-API mit Feld lead_quelle (Block P)."""
+    """'Lead-Quelle je … Projekt'. Seit Block P verlangen P-03 (Phase) und P-08 (Pflicht-Wiedervorlage je offenem
+    Projekt, Liste je Verkäufer) Phase, Verantwortlichen und Wiedervorlage bei jedem offenen Projekt. Der Test sendet
+    diese Pflichtfelder mit; geprüft wird weiter die volle Lead-Quelle je Projekt (K-12 unverändert)."""
     als(client, "TID")
     r = client.get(f"{API}/projekte")
     assert r.status_code == 200, f"Projekt-API fehlt: {r.status_code}"
+    listen = {l["code"]: l for l in client.get(f"{API}/auswahllisten").json()}
+    codes = {w["code"] for w in listen["lead_quelle"]["werte"]}
+    assert {"messe", "website", "planer", "telefonakquise", "partner"} <= codes
+
     f = neue_firma(client, "Abnahme Projektquelle Firma")
-    r = client.post(f"{API}/projekte", json={"name": "Abnahme Halle", "lead_quelle": "messe", "firma_id": f["id"]})
+    pflicht = {"phase": "anfrage", "verantwortlich_id": benutzer_id("TVK"), "wiedervorlage_am": tag(7)}
+    ids = {}
+    for q in ("messe", "website", "planer", "telefonakquise", "partner"):
+        r = client.post(f"{API}/projekte", json={"name": f"Abnahme Halle {q}", "lead_quelle": q, "firma_id": f["id"], **pflicht})
+        assert r.status_code == 201, r.text
+        assert r.json()["lead_quelle"]["code"] == q
+        ids[q] = r.json()["id"]
+    # je Projekt änderbar und filterbar
+    r = client.patch(f"{API}/projekte/{ids['partner']}", json={"lead_quelle": "messe"})
+    assert r.status_code == 200 and r.json()["lead_quelle"]["code"] == "messe"
+    treffer = {p["id"] for p in client.get(f"{API}/projekte", params={"lead_quelle": "messe"}).json()["eintraege"]}
+    assert treffer == {ids["messe"], ids["partner"]}
+    # unbekannte Quelle abgelehnt
+    r = client.post(f"{API}/projekte", json={"name": "Abnahme Halle x", "lead_quelle": "gibtsnicht", **pflicht})
+    assert r.status_code == 422 and fehlercode(r) == "auswahlwert_unbekannt"
+    # Lead -> Projekt: Quelle des Leads geht auf das Projekt über
+    r = client.post(f"{API}/leads", json={"quelle": "messe", "firmenname": "Abnahme Projektquelle Firma", "nachricht": "Halle 2"})
     assert r.status_code == 201, r.text
-    assert r.json()["lead_quelle"]["code"] == "messe"
+    lead = r.json()
+    r = client.post(
+        f"{API}/leads/{lead['id']}/umwandeln",
+        json={"firma_id": f["id"], "notiz_uebernehmen": False, "projekt": {"name": "Abnahme Halle aus Lead", **pflicht}},
+    )
+    assert r.status_code == 200, r.text
+    pid = r.json()["projekt_id"]
+    assert pid
+    assert client.get(f"{API}/projekte/{pid}").json()["lead_quelle"]["code"] == "messe"
 
 
 # ---------------------------------------------------------------- K-13

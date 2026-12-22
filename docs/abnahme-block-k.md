@@ -11,6 +11,7 @@ Der Code unter `backend/app` und die Tests der Entwickler wurden nicht gelesen.
 - Tests: `backend/tests/abnahme/` (89 Tests, Name enthält die Kennung, nur synthetische Daten)
 - Ausführung: `scripts/dev-db.sh start`, dann `cd backend && .venv/bin/pytest tests/abnahme -q`
 - Stand 2026-12-22: **87 grün, 2 rot** (K-06 Konzernumsatz, K-12 Lead-Quelle je Projekt; beide hängen von späteren Blöcken ab)
+- Nachtrag 2026-12-22 (Abnahme Block P): K-12 je Projekt **grün** (Test an die Pflichtfelder aus P-03/P-08 angepasst, siehe Befund 2). Stand: 88 grün, 1 rot (K-06).
 - Fremdsysteme laufen mit Adapter `test`. Je Dienst prüft ein Test, dass ein echter, noch nicht angebundener Adapter
   mit 503 `<dienst>_nicht_konfiguriert` antwortet („konfigurierbar“).
 - Die Test-Datenbank `ecocan_test` wird von mehreren Agenten gleichzeitig benutzt; parallele Läufe stören sich
@@ -38,7 +39,7 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
 | K-09 | API grün, Prüfschritt Frontend offen | Ansicht „Heute anrufen“ in der Oberfläche noch nicht geprüft |
 | K-10 | grün | – |
 | K-11 | grün | – |
-| K-12 | **teilweise, rot** | Lead-Quelle je Firma grün; je Projekt fehlt (Projekt-API 404), folgt mit Block P |
+| K-12 | grün | je Firma und je Projekt (seit Block P), auch Übernahme aus dem Lead |
 | K-13 | grün | – |
 | K-14 | grün im Testmodus | echte Microsoft-365-Anbindung (Graph, OAuth) nur mit Zugangsdaten prüfbar |
 | K-15 | grün im Testmodus | Qualität der echten KI-Zusammenfassung nur mit KI-Dienst prüfbar |
@@ -86,7 +87,7 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
 | K-10 | Leere Notiz abgelehnt | k `test_abnahme_k10_leere_notiz_abgelehnt` | grün | |
 | K-11 | Klassifizierung A/B/C speicherbar und filterbar, andere Werte abgelehnt | k `test_abnahme_k11_klassifizierung_abc` | grün | |
 | K-12 | Lead-Quelle je Firma (Messe, Website, Planer, Telefonakquise, Partner) | k `test_abnahme_k12_lead_quelle_je_firma` | grün | |
-| K-12 | Lead-Quelle je Projekt | k `test_abnahme_k12_lead_quelle_je_projekt` | **rot (offen)** | `GET /projekte` → 404; Projekte folgen in Block P |
+| K-12 | Lead-Quelle je Projekt: alle 5 Quellen speicherbar, änderbar, filterbar, unbekannte abgelehnt, Quelle des Leads geht bei der Umwandlung auf das Projekt über | k `test_abnahme_k12_lead_quelle_je_projekt` | grün | seit Block P; Projekt mit Pflichtfeldern aus P-03/P-08 |
 | K-13 | Dokumentenablage je Firma: Hochladen, Liste nur bei dieser Firma, Download unverändert, keine Doppelablage | k `test_abnahme_k13_dokumentenablage_je_firma` | grün | |
 | K-14 | Empfangene und gesendete Mails automatisch der Firma (und dem Ansprechpartner) zugeordnet, Verlaufseintrag; Mails ohne bekannte Firma nicht abgelegt | i `test_abnahme_k14_empfangene_und_gesendete_mails_automatisch_zugeordnet` | grün (Testmodus) | Postfach als synthetische JSON-Datei (`M365_TEST_DATEI`); Dateiformat aus den Feldern von `EmailAusgabe` abgeleitet |
 | K-14 | Keine Doppelten (gleiche Mail in zwei Postfächern) | i `test_abnahme_k14_keine_doppelten_mails_bei_erneutem_abgleich` | grün (Testmodus) | |
@@ -148,8 +149,12 @@ Abkürzungen der Testdateien: `f` = `test_abnahme_k01_k04_firmen.py`, `k` = `tes
 
 1. **K-06 Konzernumsatz** – erwartet: Umsatz je Konzern auswertbar (z. B. `GET /api/v1/auswertungen/umsatz-marge?gruppe=konzern` → 200).
    Tatsächlich: 404 `nicht_gefunden`. Laut API-Vertrag geplant mit W-02. K-06 bleibt offen bis dahin.
-2. **K-12 Lead-Quelle je Projekt** – erwartet: Projekt mit Feld Lead-Quelle anlegbar (`POST /api/v1/projekte` mit `lead_quelle`).
-   Tatsächlich: `GET /api/v1/projekte` → 404. Projekte folgen in Block P. K-12 bleibt offen bis dahin.
+2. **K-12 Lead-Quelle je Projekt – erledigt mit Block P (22.12.2026).** Der ursprüngliche Test legte ein Projekt nur mit
+   Name, Lead-Quelle und Firma an und bekam 422 (`phase` fehlt). Das ist kein Fehler: P-03 verlangt eine Phase je Projekt,
+   P-08 eine Pflicht-Wiedervorlage je offenem Projekt in der Liste „je Verkäufer“, also auch einen Verantwortlichen.
+   Der Test sendet jetzt `phase: anfrage`, `verantwortlich_id` und `wiedervorlage_am` mit. K-12 selbst ist nicht
+   abgeschwächt: geprüft werden alle 5 Quellen je Projekt, Änderung, Filter, Ablehnung unbekannter Werte und die
+   Übernahme der Quelle bei der Lead-Umwandlung. Ergebnis grün.
 
 ## Nur mit echter Anbindung prüfbar (fehlende Zugangsdaten)
 

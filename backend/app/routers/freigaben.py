@@ -154,7 +154,7 @@ def post_firmenvorschlag(
 @router.get("/freigaben", response_model=Seite[FreigabeAusgabe], summary="Freigaben", responses=FEHLER)
 def get_freigaben(
     status_: Literal["offen", "freigegeben", "abgelehnt", "zurueckgezogen"] | None = Query(default=None, alias="status"),
-    typ: list[Literal["firma_anlage", "person_anlage", "person_aenderung", "mindestmarge", "ki_angebot"]] | None = Query(
+    typ: list[Literal["firma_anlage", "person_anlage", "person_aenderung", "mindestmarge", "ki_angebot", "auswahlwert_anlage"]] | None = Query(
         default=None, description="wiederholbar: ?typ=person_anlage&typ=person_aenderung"
     ),
     meine: bool = Query(default=False, description="true = nur selbst beantragte (z. B. Verkäufer: eigene Firmenvorschläge)"),
@@ -223,7 +223,9 @@ def post_entscheiden(
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
-    """[K-04] Beim Freigeben eines Firmenvorschlags wird die Firma angelegt, mit denselben
+    """[R-03] [P-07] Bei auswahlwert_anlage wird der Wert angelegt (oder mit `auswahlwert_id` ein
+    vorhandener zugeordnet) und in den bezogenen Projekten gesetzt, sofern dort noch leer.
+    [K-04] Beim Freigeben eines Firmenvorschlags wird die Firma angelegt, mit denselben
     Prüfungen wie POST /firmen. [K-21] Beim Freigeben eines Ansprechpartner-Vorschlags
     (person_anlage) entstehen Person und Beschäftigung (mit `person_id` wird eine vorhandene Person
     verwendet), bei person_aenderung wird die Beschäftigung geändert. Schlägt eine Prüfung fehl,
@@ -250,6 +252,12 @@ def post_entscheiden(
                 lead = sitzung.get(Lead, f.bezug_id)
                 if lead is not None and lead.status != "umgewandelt":
                     lead_abschliessen(sitzung, lead, firma, f.beantragt_von, bool(f.daten.get("notiz_uebernehmen", True)))
+                    if f.daten.get("projekt"):  # [K-12] Projekt aus der Lead-Umwandlung
+                        from app.routers.leads import lead_projekt_anlegen
+                        from app.schemas_projekte import ProjektLeadNeu
+
+                        projekt = ProjektLeadNeu.model_validate(f.daten["projekt"]).model_dump()
+                        lead_projekt_anlegen(sitzung, angemeldet, lead, firma, projekt)
             titel = "Firmenvorschlag freigegeben"
         elif f.typ == "person_anlage":
             f.ergebnis_tabelle, f.ergebnis_id = "beschaeftigung", person_anlage_ausfuehren(sitzung, angemeldet, f, eingabe.person_id)
@@ -257,6 +265,12 @@ def post_entscheiden(
         elif f.typ == "person_aenderung":
             f.ergebnis_tabelle, f.ergebnis_id = "beschaeftigung", person_aenderung_ausfuehren(sitzung, angemeldet, f)
             titel = "Änderung des Ansprechpartners freigegeben"
+        elif f.typ == "auswahlwert_anlage":  # [R-03] [P-07] (11.3)
+            from app.projekt_dienst import auswahlwert_freigeben
+
+            wert = auswahlwert_freigeben(sitzung, f, eingabe.auswahlwert_id, eingabe.bezeichnung)
+            f.ergebnis_tabelle, f.ergebnis_id = "auswahlwert", wert.id
+            titel = "Neuer Auswahlwert freigegeben"
         else:
             raise ApiFehler(
                 422,
@@ -273,7 +287,8 @@ def post_entscheiden(
             if lead is not None and lead.status == "in_bearbeitung":
                 lead.status = "neu"
         titel = {"firma_anlage": "Firmenvorschlag abgelehnt", "person_anlage": "Ansprechpartner-Vorschlag abgelehnt",
-                 "person_aenderung": "Änderung des Ansprechpartners abgelehnt"}.get(f.typ, "Freigabe abgelehnt")
+                 "person_aenderung": "Änderung des Ansprechpartners abgelehnt",
+                 "auswahlwert_anlage": "Neuer Auswahlwert abgelehnt"}.get(f.typ, "Freigabe abgelehnt")
     f.entschieden_von = angemeldet.benutzer.id
     f.entschieden_am = datetime.now(UTC)
     f.kommentar = eingabe.kommentar
@@ -282,7 +297,7 @@ def post_entscheiden(
         f.beantragt_von,
         "freigabe_entschieden",
         titel,
-        f"„{f.daten.get('name', '')}“: {f.status}" + (f" – {eingabe.kommentar}" if eingabe.kommentar else ""),
+        f"„{f.daten.get('name') or f.daten.get('bezeichnung', '')}“: {f.status}" + (f" – {eingabe.kommentar}" if eingabe.kommentar else ""),
         f.id,
         f"freigabe:{f.id}:entschieden",
     )

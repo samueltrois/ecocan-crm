@@ -194,6 +194,12 @@ class FreigabeEntscheidung(BaseModel):
         description="[K-21] nur bei person_anlage: vorhandene Person verwenden (z. B. Firmenwechsel), statt eine neue "
         "anzulegen – vermeidet Doppeleinträge",
     )
+    auswahlwert_id: int | None = Field(
+        default=None, description="[R-03] nur bei auswahlwert_anlage: vorhandenen Wert der Liste zuordnen statt neu anlegen"
+    )
+    bezeichnung: str | None = Field(
+        default=None, max_length=200, description="[R-03] nur bei auswahlwert_anlage: Name beim Neuanlegen korrigieren"
+    )
 
 
 # ---------------------------------------------------------------- Konzerne [K-06]

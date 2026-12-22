@@ -53,6 +53,6 @@ def test_p08_p09_einstellungen_mit_typ_und_grenzen(client, testnutzer):
     e = {x["schluessel"]: x for x in client.get(f"{API}/einstellungen").json()}
     assert (e["ampel_rot_ab_ueberfaellig"]["typ"], e["ampel_rot_ab_ueberfaellig"]["min"], e["ampel_rot_ab_ueberfaellig"]["max"]) == ("ganzzahl", 1, None)
     assert (e["garantie_monate_standard"]["typ"], e["garantie_monate_standard"]["min"]) == ("ganzzahl", 0)
-    assert (e["mindestmarge_pct"]["typ"], e["mindestmarge_pct"]["min"], e["mindestmarge_pct"]["max"]) == ("dezimal", -100, 100)
+    assert (e["mindestmarge_pct"]["typ"], e["mindestmarge_pct"]["min"], e["mindestmarge_pct"]["max"]) == ("dezimal", 0, 100)  # [A-03] ab 0005 (12.4)
     assert e["ki_bewertung_nachts"]["typ"] == "bool" and e["co2_faktor_g_kwh_standard"]["typ"] == "dezimal"
     assert client.get(f"{API}/einstellungen/wiedervorlage_warnung_tage").json()["min"] == 0

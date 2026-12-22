@@ -52,14 +52,16 @@ def datenbank():
 def sauber(datenbank):
     """Jeder Test beginnt ohne Benutzer, Token, Protokoll und Fachdaten (Startwerte aus schema.sql bleiben)."""
     with neue_sitzung(kanal="job") as s:
-        # [P-08] [P-09] Einstellungen auf die Startwerte aus 0003 zurück (nur geänderte Zeilen; vor dem
+        # [P-08] [P-09] [A-03] [A-08] Einstellungen auf die Startwerte aus 0003 bis 0005 zurück (nur geänderte Zeilen; vor dem
         # TRUNCATE, damit keine Protokolleinträge übrig bleiben)
         s.execute(
             text(
                 "UPDATE einstellung e SET wert = v.wert, geaendert_von = NULL FROM (VALUES "
                 "('ampel_rot_ab_ueberfaellig', '3'::jsonb), ('wiedervorlage_warnung_tage', '0'::jsonb), "
                 "('garantie_monate_standard', '24'::jsonb), ('ki_bewertung_nachts', 'true'::jsonb), "
-                "('mindestmarge_pct', NULL), ('co2_faktor_g_kwh_standard', NULL), ('nachfass_tage', NULL), "
+                "('mindestmarge_pct', '20'::jsonb), ('co2_faktor_g_kwh_standard', NULL), "
+                "('nachfass_tage', '[7, 14]'::jsonb), ('angebot_gueltig_tage', '30'::jsonb), "
+                "('angebot_oeffnung_verfolgen', 'true'::jsonb), "
                 "('backup_aufbewahrung_tage', NULL), ('foerderung_erinnerung_tage', '[7, 2]'::jsonb), "
                 "('garantie_erinnerung_tage', '30'::jsonb)) AS v(schluessel, wert) "
                 "WHERE e.schluessel = v.schluessel AND (e.wert IS DISTINCT FROM v.wert OR e.geaendert_von IS NOT NULL)"
@@ -71,7 +73,7 @@ def sauber(datenbank):
                 "erfassung_entwurf, lead, mailing_empfaenger, mailing, email_nachricht, anruf, uid_pruefung, "
                 "tour_stopp, tour, benutzer_verbindung, textvorlage, "
                 "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "
-                "projekt_provision, projekt_beteiligung, projekt, nummernkreis RESTART IDENTITY CASCADE"
+                "projekt_provision, projekt_beteiligung, projekt, nummernkreis, produktgruppe RESTART IDENTITY CASCADE"
             )
         )
         # [P-07] [R-03] im Test angelegte Mitbewerber entfernen (Liste startet leer, 11.3)

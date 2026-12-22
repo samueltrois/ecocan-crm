@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-KANAELE = ("web", "api", "mcp", "job", "import", "integration", "abmeldung")
+KANAELE = ("web", "api", "mcp", "job", "import", "integration", "abmeldung", "kunde")
 
 
 def eintraege(sitzung: Session, tabelle: str, datensatz_id: int | str | None = None) -> list[dict[str, Any]]:

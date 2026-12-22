@@ -10,7 +10,6 @@ from sqlalchemy import text
 
 from app.config import BACKEND_DIR
 from app.db import neue_sitzung
-from tests.hilfen import alembic_head
 
 FAELLIG_0003 = (
     "SELECT count(*) FROM aufgabe WHERE outlook_event_id IS NULL AND erledigt_am IS NULL "
@@ -32,11 +31,6 @@ def _cfg() -> Config:
 def _wert(sql: str):
     with neue_sitzung() as s:
         return s.execute(text(sql)).scalar()
-
-
-@pytest.mark.anforderung("T-02")
-def test_t02_kopf_ist_0004():
-    assert alembic_head() == "0004"
 
 
 @pytest.mark.anforderung("P-15")

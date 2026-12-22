@@ -1,5 +1,8 @@
 """Einstellungen lesen und ändern [P-08] [P-09] [P-16] [P-18] [P-19] [A-03] [A-08] [T-06].
 
+Ab 0005: mindestmarge_pct 0 … 100 und nicht null (422 wert_pflicht), nachfass_tage als aufsteigende
+Liste 1 … 365, angebot_gueltig_tage 1 … 365, angebot_oeffnung_verfolgen true/false.
+
 * GET /einstellungen, GET /einstellungen/{schluessel}: angemeldet
 * PATCH /einstellungen/{schluessel}: Recht einstellungen.verwalten. Auch ein unveränderter Wert
   wird gespeichert (UPDATE ohne ORM-Abkürzung), damit der Startwert als bestätigt gilt
@@ -30,17 +33,23 @@ TYPEN: dict[str, tuple[str, float | None, float | None]] = {
     "ampel_rot_ab_ueberfaellig": ("int", 1, None),
     "wiedervorlage_warnung_tage": ("int", 0, None),
     "garantie_monate_standard": ("int", 0, None),
-    "nachfass_tage": ("int", 1, None),
+    "nachfass_tage": ("liste_auf", 1, 365),               # [A-08] Stufen, aufsteigend (ab 0005, 12.12)
     "backup_aufbewahrung_tage": ("int", 1, None),
-    "mindestmarge_pct": ("zahl", -100, 100),
+    "mindestmarge_pct": ("zahl", 0, 100),                 # [A-03] nicht null (12.4)
     "co2_faktor_g_kwh_standard": ("zahl", 0, None),
     "ki_bewertung_nachts": ("bool", None, None),
     "foerderung_erinnerung_tage": ("liste", 0, 365),   # [P-17] Liste ganzer Zahlen (11.11)
     "garantie_erinnerung_tage": ("int", 0, None),       # [P-18]
+    "angebot_gueltig_tage": ("int", 1, 365),            # [A-08] (12.6, Frage 23)
+    "angebot_oeffnung_verfolgen": ("bool", None, None),  # [A-08] (12.12)
 }
+# [A-03] Ohne Mindestmarge bräuchte jedes Angebot eine Freigabe (fail closed, 12.4); null ist nicht erlaubt.
+PFLICHT = {"mindestmarge_pct"}
 
 
 def _pruefen(schluessel: str, wert):
+    if wert is None and schluessel in PFLICHT:
+        raise ApiFehler(422, "wert_pflicht", "Diese Einstellung braucht einen Wert.", {"feld": "wert", "schluessel": schluessel})
     if wert is None or schluessel not in TYPEN:
         return wert
     typ, mini, maxi = TYPEN[schluessel]
@@ -52,12 +61,12 @@ def _pruefen(schluessel: str, wert):
         if not isinstance(wert, bool):
             raise fehler()
         return wert
-    if typ == "liste":
+    if typ in ("liste", "liste_auf"):
         if not isinstance(wert, list) or not wert or any(isinstance(n, bool) or not isinstance(n, int) or n < mini or n > maxi for n in wert):
             raise fehler()
         if len(set(wert)) != len(wert):
             raise fehler()
-        return sorted(wert, reverse=True)
+        return sorted(wert, reverse=typ == "liste")
     if isinstance(wert, bool) or not isinstance(wert, (int, float)):
         raise fehler()
     if typ == "int":
@@ -70,7 +79,7 @@ def _pruefen(schluessel: str, wert):
     return wert
 
 
-TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool", "liste": "liste_ganzzahl"}
+TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool", "liste": "liste_ganzzahl", "liste_auf": "liste_ganzzahl"}
 
 
 def _aus(sitzung: Session, z) -> EinstellungAusgabe:

@@ -46,8 +46,8 @@ def test_T05_unbekannter_pfad_im_fehlerformat(client):
 def test_T02_migration_0001_legt_schema_mit_startwerten_an(client):
     with neue_sitzung() as s:
         assert s.execute(text("SELECT version_num FROM alembic_version")).scalar() == alembic_head()  # [T-02] aktuelle Revision (ab 0002)
-        assert s.execute(text("SELECT count(*) FROM recht")).scalar() == 22  # ab 0003: rechnung.bearbeiten, provision.bearbeiten
+        assert s.execute(text("SELECT count(*) FROM recht")).scalar() == 23  # ab 0003: rechnung.bearbeiten, provision.bearbeiten; ab 0005: textvorlagen.verwalten [A-07]
         assert s.execute(text("SELECT count(*) FROM rollenvorlage")).scalar() == 4
-        assert s.execute(text("SELECT count(*) FROM rollenvorlage_recht")).scalar() == 43  # ab 0003: +3 Zuordnungen (11.9)
+        assert s.execute(text("SELECT count(*) FROM rollenvorlage_recht")).scalar() == 45  # ab 0003: +3 Zuordnungen (11.9); ab 0005: +2 textvorlagen.verwalten (GF, Innendienst) [A-07]
         ext = {z[0] for z in s.execute(text("SELECT extname FROM pg_extension"))}
         assert {"pg_trgm", "unaccent"} <= ext

@@ -186,7 +186,7 @@ def test_t06_bestehende_trigger_unveraendert():
 
 
 def test_t06_kanal_check_unbekannter_kanal_scheitert():
-    assert KANAELE == ("web", "api", "mcp", "job", "import", "integration", "abmeldung")
+    assert KANAELE == ("web", "api", "mcp", "job", "import", "integration", "abmeldung", "kunde")  # kunde ab 0005 [A-08]
     with neue_sitzung(kanal="tippfehler") as s:
         with pytest.raises(IntegrityError, match="aenderungsprotokoll_kanal_ck"):
             s.execute(text("INSERT INTO konzern (name) VALUES ('T06 Konzern')"))

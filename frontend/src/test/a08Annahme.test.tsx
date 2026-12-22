@@ -40,9 +40,9 @@ function routen(protokoll: TestAnfrage[], antworten: { get: () => [number, unkno
 
 const fehler = (status: number, code: string): [number, unknown] => [status, { code, meldung: 'x', details: null }];
 
-/** Alle Adressen, die die Seite abgerufen hat (außer /auth/ich des AuthProviders). */
+/** Alle Adressen, die im ganzen App-Aufbau (Wurzel mit AuthProvider + App-Routen) abgerufen wurden. */
 function abgerufen(f: ReturnType<typeof apiAttrappe>): string[] {
-  return f.mock.calls.map(([u]) => String(u)).filter((u) => u !== '/api/v1/auth/ich');
+  return f.mock.calls.map(([u]) => String(u));
 }
 
 describe('a08: Öffentliche Annahmeseite', () => {
@@ -56,6 +56,26 @@ describe('a08: Öffentliche Annahmeseite', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(screen.queryByText(/Testmodus/)).not.toBeInTheDocument();
     expect(abgerufen(f).every((u) => u.startsWith(`/api/v1/annahme/${TOKEN}`))).toBe(true);
+  });
+
+  it('[A-08] App-Aufbau (App.tsx in Wurzel mit AuthProvider): auf /annahme/… kein GET /auth/ich, nur /annahme/{token}', async () => {
+    bildschirmSetzen('handy');
+    const protokoll: TestAnfrage[] = [];
+    const f = apiAttrappe({ angemeldet: null, routen: routen(protokoll, { get: () => [200, seite()] }) });
+    appRendern(`/annahme/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Angebot A-2627-005' })).toBeInTheDocument();
+    // Etwas warten, damit ein verspäteter Aufruf des AuthProviders sichtbar würde
+    await new Promise((r) => setTimeout(r, 50));
+    const urls = abgerufen(f);
+    expect(urls.some((u) => u.includes('/auth/ich'))).toBe(false);
+    expect(urls).toEqual([`/api/v1/annahme/${TOKEN}`]);
+  });
+
+  it('[A-08] [R-01] außerhalb der Annahmeseite fragt der AuthProvider die Anmeldung weiterhin ab', async () => {
+    const f = apiAttrappe({ angemeldet: null });
+    appRendern('/');
+    expect(await screen.findByRole('button', { name: de.anmeldung.absenden })).toBeInTheDocument();
+    expect(abgerufen(f)).toContain('/api/v1/auth/ich');
   });
 
   it('[A-08] [R-02] zeigt Positionen mit VK, Summe netto, optional gekennzeichnet, nie EK/Faktor/Marge (auch wenn die Antwort sie fälschlich enthielte)', async () => {

@@ -1,15 +1,24 @@
 // [R-01] Hält die angemeldete Person samt wirksamen Rechten.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import * as authApi from '../api/auth';
 import { ApiFehler, beiNichtAngemeldet } from '../api/client';
 import type { BenutzerIch } from '../api/auth';
+import { istOeffentlicherPfad } from '../werkzeuge/serviceWorker';
 import { AuthKontext, hatEinesDerRechte, type AnmeldeZustand, type AuthWert } from './kontext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [benutzer, setBenutzer] = useState<BenutzerIch | null>(null);
   const [zustand, setZustand] = useState<AnmeldeZustand>('laden');
+  // [A-08] Auf öffentlichen Seiten (Annahmeseite) wird die Anmeldung nicht abgefragt: kein GET /auth/ich, keine 401.
+  // Router-Pfad statt window.location, damit App und Tests (MemoryRouter) gleich arbeiten.
+  const oeffentlich = istOeffentlicherPfad(useLocation().pathname);
+  const nochPruefen = zustand === 'laden';
 
   useEffect(() => {
+    if (oeffentlich || !nochPruefen) {
+      return;
+    }
     const abbruch = new AbortController();
     authApi
       .ich(abbruch.signal)
@@ -28,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setZustand('abgemeldet');
       });
     return () => abbruch.abort();
-  }, []);
+  }, [oeffentlich, nochPruefen]);
 
   // Jede spätere 401-Antwort (Sitzung abgelaufen) meldet ab.
   useEffect(

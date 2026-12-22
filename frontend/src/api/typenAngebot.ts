@@ -1,0 +1,204 @@
+// Datentypen nach backend/API-VERTRAG.md, Abschnitt „# Block A“ (Scheibe A: Angebote, Faktoren, Mindestmarge,
+// ähnliche Positionen, Duplizieren). [A-01] [A-02] [A-03] [A-04] [A-05] [R-02]
+// [R-02] Felder, die die API ohne preise.ek_sehen ENTFERNT, sind hier optional (`?:`): Sie fehlen dann ganz.
+import type { BenutzerKurz, Wert } from './typen';
+
+export type AngebotStatus = 'entwurf' | 'freigabe_noetig' | 'freigegeben' | 'versendet' | 'angenommen' | 'abgelehnt' | 'storniert';
+
+export const ANGEBOT_STATUS: readonly AngebotStatus[] = [
+  'entwurf',
+  'freigabe_noetig',
+  'freigegeben',
+  'versendet',
+  'angenommen',
+  'abgelehnt',
+  'storniert',
+];
+
+export type FaktorQuelle = 'standard' | 'projekt' | 'manuell';
+
+export interface Produktgruppe {
+  id: number;
+  code: string;
+  name: string;
+  aktiv: boolean;
+}
+
+export interface AngebotPosition {
+  id: number;
+  pos_nr: number;
+  artikel: { id: number; artikelnummer: string | null; hersteller: string | null; bezeichnung: string } | null;
+  produktgruppe: { code: string; name: string } | null;
+  text: string;
+  menge: number;
+  einheit: string;
+  vk_einzel: number;
+  rabatt_pct: number;
+  vk_gesamt: number;
+  ist_optional: boolean;
+  // nur mit preise.ek_sehen
+  ek_einzel?: number | null;
+  ek_gesamt?: number | null;
+  faktor?: number | null;
+  faktor_quelle?: FaktorQuelle | null;
+  marge_pct?: number | null;
+}
+
+export type MargenGrund = 'mindestmarge_fehlt' | 'ek_fehlt' | 'keine_positionen' | 'marge_zu_niedrig' | 'option_unter_mindestmarge';
+
+export interface Kalkulation {
+  vk_netto: number;
+  vk_optional: number;
+  anzahl_pflicht: number;
+  anzahl_ohne_ek: number;
+  // nur mit preise.ek_sehen
+  ek_netto?: number | null;
+  marge_eur?: number | null;
+  marge_pct?: number | null;
+  min_marge_pct_optional?: number | null;
+  mindestmarge_pct?: number | null;
+  unter_mindestmarge?: boolean;
+  gruende?: string[];
+}
+
+export interface AngebotFreigabe {
+  id: number;
+  status: 'offen' | 'freigegeben' | 'abgelehnt' | 'zurueckgezogen';
+  entschieden_von: BenutzerKurz | null;
+  entschieden_am: string | null;
+  kommentar: string | null;
+  gilt_fuer_aktuellen_stand: boolean;
+}
+
+export interface Angebot {
+  id: number;
+  nummer: string;
+  lexware_nummer: string | null;
+  version: number;
+  firma: { id: number; name: string };
+  ansprechpartner: { id: number; person_id: number; name: string; email: string | null } | null;
+  projekt: { id: number; nummer: string; name: string } | null;
+  vorlage_angebot: { id: number; nummer: string } | null;
+  vertriebsweg: Wert;
+  datum: string;
+  gueltig_bis: string | null;
+  status: AngebotStatus;
+  abgelaufen: boolean;
+  einleitung: string | null;
+  schlusstext: string | null;
+  ersteller: BenutzerKurz;
+  exportiert_am: string | null;
+  versendet_am: string | null;
+  bearbeitbar: boolean;
+  nachfass?: { stufe: number; naechstes_am: string | null; stufen_gesamt: number };
+  positionen: AngebotPosition[];
+  kalkulation: Kalkulation;
+  freigabe: AngebotFreigabe | null;
+  zusatzfelder?: Record<string, unknown>;
+  erstellt_am: string;
+  geaendert_am: string;
+  /** nur in der Antwort von POST /angebote/{id}/faktoren-anwenden */
+  geaendert?: number[];
+}
+
+export interface AngebotKurz {
+  id: number;
+  nummer: string;
+  lexware_nummer: string | null;
+  firma: { id: number; name: string };
+  projekt: { id: number; nummer: string; name: string } | null;
+  datum: string;
+  gueltig_bis: string | null;
+  status: AngebotStatus;
+  abgelaufen: boolean;
+  summe_netto: number;
+  ersteller: BenutzerKurz;
+  versendet_am: string | null;
+  nachfass?: { naechstes_am: string | null } | null;
+}
+
+export interface AngebotNeu {
+  firma_id: number;
+  ansprechpartner_id: number | null;
+  projekt_id: number | null;
+  vertriebsweg: string | null;
+  datum: string | null;
+  gueltig_bis: string | null;
+  einleitung: string | null;
+  schlusstext: string | null;
+}
+
+export interface AngebotAenderung {
+  ansprechpartner_id?: number | null;
+  projekt_id?: number | null;
+  vertriebsweg?: string;
+  gueltig_bis?: string | null;
+  einleitung?: string | null;
+  schlusstext?: string | null;
+  lexware_nummer?: string | null;
+}
+
+/** [A-02] [R-02] ek_einzel und faktor dürfen ohne preise.ek_sehen nicht im Body stehen (403 ek_recht_noetig). */
+export interface PositionEingabe {
+  id: number | null;
+  artikel_id: number | null;
+  produktgruppe: string | null;
+  text: string;
+  menge: number;
+  einheit: string;
+  ek_einzel?: number | null;
+  faktor?: number | null;
+  vk_einzel: number | null;
+  rabatt_pct: number;
+  ist_optional: boolean;
+}
+
+export interface AehnlichePosition {
+  angebot: { id: number; nummer: string; datum: string; status: AngebotStatus };
+  firma: { id: number; name: string };
+  gleicher_artikel: boolean;
+  aehnlichkeit: number;
+  text: string;
+  menge: number;
+  einheit: string;
+  vk_einzel: number;
+  rabatt_pct: number;
+  vk_einzel_netto: number;
+  // nur mit preise.ek_sehen
+  ek_einzel?: number | null;
+  faktor?: number | null;
+  marge_pct?: number | null;
+}
+
+export interface DuplizierenEingabe {
+  firma_id: number | null;
+  /** Vertragslücke: weggelassen = wie Vorlage (gleiche Firma) bzw. leer (andere Firma) */
+  ansprechpartner_id?: number | null;
+  projekt_id?: number | null;
+  vertriebsweg: string | null;
+  mengenfaktor: number;
+  /** position_id -> Menge; 0 = weglassen; gewinnt gegen mengenfaktor */
+  mengen: Record<string, number>;
+  preise: 'uebernehmen' | 'neu_berechnen';
+}
+
+/**
+ * GET /produktgruppen/faktoren. Vertragslücke: Ob `produktgruppe`/`vertriebsweg` Code oder {code, …} sind,
+ * nennt der Vertrag nicht; beides wird gelesen (`codeVon`).
+ */
+export interface FaktorEintrag {
+  produktgruppe: string | { code: string; name?: string; id?: number };
+  vertriebsweg: string | { code: string; bezeichnung?: string };
+  faktor: number;
+}
+
+/** GET /projekte/{id}/faktoren: `faktor` nur mit preise.ek_sehen. */
+export interface ProjektFaktor {
+  produktgruppe: string | { code: string; name?: string; id?: number };
+  faktor?: number | null;
+}
+
+export function codeVon(wert: string | { code: string } | null | undefined): string {
+  if (!wert) return '';
+  return typeof wert === 'string' ? wert : wert.code;
+}

@@ -90,6 +90,52 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   lieferung_unbekannt: 'fehler.api.lieferung_unbekannt',
   liste_nicht_erweiterbar: 'fehler.api.liste_nicht_erweiterbar',
   auswahlwert_doppelt: 'fehler.api.auswahlwert_doppelt',
+  // Block A [A-01] bis [A-08] [R-02]
+  ek_recht_noetig: 'fehler.api.ek_recht_noetig',
+  angebot_gesperrt: 'fehler.api.angebot_gesperrt',
+  angebot_status: 'fehler.api.angebot_status',
+  status_wechsel_unzulaessig: 'fehler.api.status_wechsel_unzulaessig',
+  angebot_nicht_loeschbar: 'fehler.api.angebot_nicht_loeschbar',
+  mindestmarge_freigabe_noetig: 'fehler.api.mindestmarge_freigabe_noetig',
+  keine_freigabe_noetig: 'fehler.api.keine_freigabe_noetig',
+  freigabe_veraltet: 'fehler.api.freigabe_veraltet',
+  bereits_exportiert: 'fehler.api.bereits_exportiert',
+  bereits_versendet: 'fehler.api.bereits_versendet',
+  bereits_angenommen: 'fehler.api.bereits_angenommen',
+  nicht_annehmbar: 'fehler.api.nicht_annehmbar',
+  abgelaufen: 'fehler.api.abgelaufen',
+  nachfass_ende: 'fehler.api.nachfass_ende',
+  pdf_vorhanden: 'fehler.api.pdf_vorhanden',
+  artikel_doppelt: 'fehler.api.artikel_doppelt',
+  aehnliche_artikel: 'fehler.api.aehnliche_artikel',
+  lexware_nummer_doppelt: 'fehler.api.lexware_nummer_doppelt',
+  profil_benutzt: 'fehler.api.profil_benutzt',
+  name_doppelt: 'fehler.api.name_doppelt',
+  code_doppelt: 'fehler.api.code_doppelt',
+  preis_fehlt: 'fehler.api.preis_fehlt',
+  faktor_ohne_ek: 'fehler.api.faktor_ohne_ek',
+  vertriebsweg_fehlt: 'fehler.api.vertriebsweg_fehlt',
+  ansprechpartner_falsche_firma: 'fehler.api.ansprechpartner_falsche_firma',
+  keine_positionen: 'fehler.api.keine_positionen',
+  empfaenger_fehlt: 'fehler.api.empfaenger_fehlt',
+  anhang_unbekannt: 'fehler.api.anhang_unbekannt',
+  zeichen_nicht_darstellbar: 'fehler.api.zeichen_nicht_darstellbar',
+  quelle_unbekannt: 'fehler.api.quelle_unbekannt',
+  format_unbekannt: 'fehler.api.format_unbekannt',
+  profil_fehlt: 'fehler.api.profil_fehlt',
+  kein_pdf: 'fehler.api.kein_pdf',
+  pdf_leer: 'fehler.api.pdf_leer',
+  artikel_unbekannt: 'fehler.api.artikel_unbekannt',
+  produktgruppe_unbekannt: 'fehler.api.produktgruppe_unbekannt',
+  wert_pflicht: 'fehler.api.wert_pflicht',
+  adapter_nicht_konfiguriert: 'fehler.api.adapter_nicht_konfiguriert',
+};
+
+/** [A-02] Gründe von 422 preis_fehlt (details.grund) */
+export const PREIS_FEHLT_GRUND: Readonly<Record<string, string>> = {
+  ohne_produktgruppe: 'fehler.preisFehltGrund.ohne_produktgruppe',
+  faktor_fehlt: 'fehler.preisFehltGrund.faktor_fehlt',
+  ek_fehlt: 'fehler.preisFehltGrund.ek_fehlt',
 };
 
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */
@@ -133,6 +179,14 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
     const summe = fehlerDetails(fehler).summe;
     if (typeof summe === 'number') {
       return t('fehler.api.provision_summe_ungueltig_mit', { summe });
+    }
+  }
+  if (code === 'preis_fehlt') {
+    // [A-02] Position ohne Preis: welche Position und warum (details {pos_nr, grund})
+    const d = fehlerDetails(fehler);
+    const grund = (typeof d.grund === 'string' && PREIS_FEHLT_GRUND[d.grund]) || 'fehler.preisFehltGrund.unbekannt';
+    if (typeof d.pos_nr === 'number') {
+      return t('fehler.api.preis_fehlt_mit', { pos: d.pos_nr, grund: t(grund) });
     }
   }
   const schluessel = code ? FEHLER_SCHLUESSEL[code] : undefined;

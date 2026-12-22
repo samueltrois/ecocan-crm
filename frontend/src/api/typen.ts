@@ -135,6 +135,8 @@ export interface FreigabeAusgabe {
   kommentar: string | null;
   /** Scheibe C: Herkunft aus einem bestätigten Entwurf [K-21] */
   entwurf_id?: number | null;
+  /** Block A [A-03] [A-06]: Bezug auf ein Angebot (nur bei sichtbarer Firma) */
+  bezug?: { tabelle: string; id: number; nummer?: string; firma?: { id: number; name: string } } | null;
 }
 
 export interface HeuteAnrufenEintrag {

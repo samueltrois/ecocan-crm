@@ -26,29 +26,31 @@ export function betragAnzeigen(wert: number | null | undefined, sprache: string)
 }
 
 /** Zahl in der Schreibweise der Sprache (z. B. Prozent ohne Zeichen). */
-export function zahlAnzeigen(wert: number | null | undefined, sprache: string): string {
+export function zahlAnzeigen(wert: number | null | undefined, sprache: string, stellen = 2): string {
   if (wert === null || wert === undefined) {
     return '';
   }
-  const formatierer = new Intl.NumberFormat(sprache, { maximumFractionDigits: 2 });
+  const formatierer = new Intl.NumberFormat(sprache, { maximumFractionDigits: stellen });
   return formatierer.format(wert);
 }
 
 /**
  * Liest eine Zahl aus einem Eingabefeld: „98000“, „98.000“, „98 000,50“, „22,5“.
- * Leer -> null; ungültig oder mehr als 2 Nachkommastellen -> undefined.
+ * Leer -> null; ungültig oder mehr als `stellen` Nachkommastellen (Standard 2) -> undefined.
+ * [A-02] EK/VK 4, Faktor und Menge 3 Stellen (Vertrag Block A). Bei genau 3 Stellen gilt ein Punkt immer als
+ * Dezimalzeichen („1.455“ ist der Faktor 1,455, nicht 1455).
  */
-export function zahlLesen(text: string): number | null | undefined {
+export function zahlLesen(text: string, stellen = 2): number | null | undefined {
   let s = text.replace(/[\s\u00a0€%]/g, '');
   if (!s) {
     return null;
   }
   if (s.includes(',')) {
     s = s.replace(/\./g, '').replace(',', '.');
-  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+  } else if (stellen !== 3 && /^-?\d{1,3}(\.\d{3})+$/.test(s)) {
     s = s.replace(/\./g, '');
   }
-  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) {
+  if (!new RegExp(`^-?\\d+(\\.\\d{1,${stellen}})?$`).test(s)) {
     return undefined;
   }
   return Number(s);

@@ -221,7 +221,52 @@
       "beginn_fehlt": "Ein Termin braucht einen Beginn (Datum und Uhrzeit).",
       "liste_nicht_erweiterbar": "Für diese Liste können keine neuen Werte angelegt werden.",
       "auswahlwert_doppelt": "Diesen Wert gibt es schon.",
-      "lieferung_unbekannt": "Die gewählte Lieferung ist unbekannt."
+      "lieferung_unbekannt": "Die gewählte Lieferung ist unbekannt.",
+      "preis_fehlt_mit": "Position {{pos}} hat keinen Preis. {{grund}}",
+      "ek_recht_noetig": "Einkaufspreise und Faktoren darf nur ändern, wer EK-Preise sehen darf.",
+      "angebot_gesperrt": "Das Angebot ist gesperrt (versendet, exportiert oder abgeschlossen). Für Änderungen bitte duplizieren.",
+      "angebot_status": "Das ist im aktuellen Status des Angebots nicht möglich.",
+      "status_wechsel_unzulaessig": "Dieser Statuswechsel ist nicht erlaubt.",
+      "angebot_nicht_loeschbar": "Das Angebot lässt sich nicht mehr löschen. Bitte stornieren.",
+      "mindestmarge_freigabe_noetig": "Das Angebot braucht zuerst eine Freigabe der Geschäftsführung (Mindestmarge).",
+      "keine_freigabe_noetig": "Das Angebot erreicht die Mindestmarge, eine Freigabe ist nicht nötig.",
+      "freigabe_veraltet": "Das Angebot wurde seit der Anforderung geändert. Die Freigabe gilt nicht mehr und wurde zurückgezogen.",
+      "bereits_exportiert": "Das Angebot wurde schon exportiert.",
+      "bereits_versendet": "Das Angebot wurde schon versendet.",
+      "bereits_angenommen": "Das Angebot ist schon angenommen.",
+      "nicht_annehmbar": "Das Angebot kann nicht mehr angenommen werden.",
+      "abgelaufen": "Das Angebot ist abgelaufen (gültig bis überschritten).",
+      "nachfass_ende": "Alle Nachfass-Stufen wurden schon gesendet.",
+      "pdf_vorhanden": "Dieses PDF ist an diesem Angebot schon vorhanden.",
+      "artikel_doppelt": "Diesen Artikel gibt es schon.",
+      "aehnliche_artikel": "Es gibt ähnliche Artikel. Bitte prüfen und ausdrücklich bestätigen.",
+      "lexware_nummer_doppelt": "Diese Lexware-Nummer gehört schon zu einem anderen Angebot.",
+      "profil_benutzt": "Das Exportprofil wurde schon verwendet und lässt sich nicht löschen.",
+      "name_doppelt": "Diesen Namen gibt es schon.",
+      "code_doppelt": "Diesen Code gibt es schon.",
+      "preis_fehlt": "Eine Position hat keinen Preis. Bitte den VK direkt eingeben.",
+      "faktor_ohne_ek": "Ein Faktor braucht einen EK. Bitte den EK eingeben oder den Faktor leeren.",
+      "vertriebsweg_fehlt": "Ohne Projekt ist der Vertriebsweg Pflicht.",
+      "ansprechpartner_falsche_firma": "Der Ansprechpartner arbeitet nicht bei dieser Firma.",
+      "keine_positionen": "Es bleibt keine Position übrig.",
+      "empfaenger_fehlt": "Der Empfänger hat keine E-Mail-Adresse.",
+      "anhang_unbekannt": "Ein Anhang gehört nicht zu diesem Angebot.",
+      "zeichen_nicht_darstellbar": "Einige Zeichen lassen sich im Zeichensatz des Exportprofils nicht darstellen.",
+      "quelle_unbekannt": "Unbekannte Datenquelle im Exportprofil.",
+      "format_unbekannt": "Unbekanntes Format im Exportprofil.",
+      "profil_fehlt": "Es gibt kein Standard-Exportprofil.",
+      "kein_pdf": "Die Datei ist kein PDF.",
+      "pdf_leer": "Im PDF wurde nichts gefunden.",
+      "artikel_unbekannt": "Der Artikel ist unbekannt.",
+      "produktgruppe_unbekannt": "Die Produktgruppe ist unbekannt.",
+      "wert_pflicht": "Dieser Wert ist Pflicht und darf nicht leer sein.",
+      "adapter_nicht_konfiguriert": "Der KI-Dienst ist nicht eingerichtet."
+    },
+    "preisFehltGrund": {
+      "ohne_produktgruppe": "Sie hat keine Produktgruppe, daher gibt es keinen Aufschlagsfaktor. Bitte eine Produktgruppe wählen oder den VK direkt eingeben.",
+      "faktor_fehlt": "Für ihre Produktgruppe und diesen Vertriebsweg ist kein Aufschlagsfaktor hinterlegt. Bitte den VK direkt eingeben.",
+      "ek_fehlt": "Ihr EK fehlt, daher lässt sich kein VK berechnen. Bitte den EK oder den VK direkt eingeben.",
+      "unbekannt": "Bitte den VK direkt eingeben."
     }
   },
   "ansichten": {
@@ -354,6 +399,21 @@
       "titel": "Einstellungen",
       "kurz": "Einstellungen",
       "beschreibung": "Ampelgrenze, Warnfrist für überfällige Wiedervorlagen und weitere Einstellungen. Startwerte bestätigen."
+    },
+    "angebote": {
+      "titel": "Angebote",
+      "kurz": "Angebote",
+      "beschreibung": "Alle Angebote mit Status, Summe und Gültigkeit; Filter nach Status und Suche."
+    },
+    "angebotAnlegen": {
+      "titel": "Angebot anlegen",
+      "kurz": "Angebot anlegen",
+      "beschreibung": "Neues Angebot für eine Firma, optional zu einem Projekt. Die Nummer vergibt das System."
+    },
+    "produktgruppen": {
+      "titel": "Produktgruppen und Faktoren",
+      "kurz": "Faktoren",
+      "beschreibung": "Produktgruppen und Standard-Aufschlagsfaktoren je Vertriebsweg."
     }
   },
   "liste": {
@@ -490,7 +550,8 @@
       "emails": "E-Mails",
       "projekte": "Projekte",
       "aufgaben": "Aufgaben und Termine",
-      "reklamationen": "Reklamationen"
+      "reklamationen": "Reklamationen",
+      "angebote": "Angebote"
     }
   },
   "ansprechpartner": {
@@ -580,7 +641,8 @@
       "firma_anlage": "Firmen",
       "person_anlage": "Neue Ansprechpartner",
       "person_aenderung": "Geänderte Ansprechpartner",
-      "auswahlwert_anlage": "Neue Auswahlwerte"
+      "auswahlwert_anlage": "Neue Auswahlwerte",
+      "mindestmarge": "Mindestmarge"
     },
     "zuDenAnsprechpartnern": "Zu den Ansprechpartnern der Firma",
     "personFreigegeben": "„{{name}}“ ist freigegeben und gespeichert.",
@@ -620,6 +682,15 @@
       "wertFehlt": "Bitte einen vorhandenen Wert wählen.",
       "freigegeben": "„{{name}}“ ist freigegeben.",
       "ohneBezug": "Allgemeiner Vorschlag ohne Projekt – nach der Freigabe wählen ihn die Nutzer selbst aus."
+    },
+    "hinweisMindestmarge": "Angebote unter der Mindestmarge. Erst nach Ihrer Freigabe lassen sie sich versenden oder exportieren. Ändert jemand das Angebot danach, gilt die Freigabe nicht mehr.",
+    "mindestmarge": {
+      "angebot": "Angebot {{nummer}}",
+      "angefordert": "Angefordert von {{name}} am {{zeitpunkt}}",
+      "gruende": "Gründe",
+      "keineGruende": "Keine Gründe: Das Angebot erreicht die Mindestmarge.",
+      "ohneEk": "Positionen ohne EK",
+      "freigegeben": "Angebot {{nummer}} ist freigegeben."
     }
   },
   "konzerne": {
@@ -1107,7 +1178,9 @@
       "ausschreibungen": "Ausschreibungen",
       "dokumente": "Dokumente",
       "foerderungen": "Förderungen",
-      "reklamationen": "Reklamationen"
+      "reklamationen": "Reklamationen",
+      "angebote": "Angebote",
+      "faktoren": "Faktoren"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -1216,6 +1289,18 @@
       "referenzNein": "Nicht als Referenz freigegeben",
       "bearbeiten": "Energie bearbeiten",
       "ungueltig": "Bitte eine Zahl ab 0 mit höchstens 2 Nachkommastellen eingeben."
+    },
+    "faktoren": {
+      "hinweis": "Projektfaktoren ersetzen den Standardfaktor der Produktgruppe – aber nur in Angeboten mit dem Vertriebsweg des Projekts ({{weg}}). Leer = Standardfaktor.",
+      "hinweisOhneWeg": "Projektfaktoren ersetzen den Standardfaktor der Produktgruppe in den Angeboten dieses Projekts. Leer = Standardfaktor.",
+      "produktgruppe": "Produktgruppe",
+      "faktor": "Projektfaktor",
+      "faktorVon": "Projektfaktor für {{gruppe}}",
+      "standard": "Standard",
+      "ungueltig": "Der Faktor für „{{gruppe}}“ ist ungültig (größer als 0, höchstens 3 Nachkommastellen).",
+      "keineGruppen": "Es gibt noch keine Produktgruppen. Sie werden in der Verwaltung angelegt.",
+      "speichern": "Projektfaktoren speichern",
+      "gespeichert": "Projektfaktoren sind gespeichert. Bestehende Angebote ändern sich erst mit „Faktoren neu anwenden“."
     }
   },
   "aufgaben": {
@@ -1427,7 +1512,9 @@
       "co2_faktor_g_kwh_standard": "CO₂-Faktor (g/kWh, Standard)",
       "ki_bewertung_nachts": "KI-Bewertung nachts",
       "foerderung_erinnerung_tage": "Erinnerung an Förderfristen (Tage vorher)",
-      "garantie_erinnerung_tage": "Erinnerung vor Garantieablauf (Tage vorher)"
+      "garantie_erinnerung_tage": "Erinnerung vor Garantieablauf (Tage vorher)",
+      "angebot_gueltig_tage": "Angebote gültig für … Tage",
+      "angebot_oeffnung_verfolgen": "Öffnen von Angebotsmails verfolgen"
     },
     "wert": "Wert",
     "speichern": "Speichern",
@@ -1569,5 +1656,214 @@
     "vorhanden": "Diesen Wert gibt es schon – er ist jetzt ausgewählt.",
     "zurFreigabe": "„{{name}}“ ist zur Freigabe vorgeschlagen. Nach der Freigabe können Sie den Wert hier auswählen.",
     "meineVorschlaege": "Zu „Meine Vorschläge“"
+  },
+  "produktgruppen": {
+    "hinweis": "Jede Angebotsposition gehört zu einer Produktgruppe. Der Aufschlagsfaktor je Produktgruppe und Vertriebsweg ergibt aus dem EK den VK (direkt höher, über Elektriker niedriger).",
+    "hinweisFaktoren": "Fehlt ein Faktor, gibt es keinen stillen Ersatz: Die Position braucht dann einen direkt eingegebenen VK. Geänderte Faktoren wirken nicht rückwirkend; in offenen Angeboten mit „Faktoren neu anwenden“ übernehmen.",
+    "ohneEk": "Die Aufschlagsfaktoren sehen und ändern nur Personen, die EK-Preise sehen dürfen.",
+    "neu": "Neue Produktgruppe",
+    "code": "Code",
+    "codeHinweis": "Kleinbuchstaben, Ziffern und _ (z. B. leuchten)",
+    "codeFormat": "Der Code besteht nur aus Kleinbuchstaben, Ziffern und _.",
+    "name": "Name",
+    "nameVon": "Name der Produktgruppe {{code}}",
+    "pflicht": "Code und Name sind Pflicht.",
+    "anlegen": "Anlegen",
+    "liste": "Produktgruppen",
+    "leer": "Noch keine Produktgruppen.",
+    "aktiv": "aktiv",
+    "faktorFuer": "Faktor {{weg}}",
+    "faktorVon": "Faktor {{gruppe}}, {{weg}}",
+    "keinFaktor": "kein Faktor",
+    "faktorUngueltig": "Der Faktor für „{{weg}}“ ist ungültig (größer als 0, höchstens 3 Nachkommastellen).",
+    "speichernFuer": "{{name}} speichern",
+    "gespeichert": "Gespeichert."
+  },
+  "angebote": {
+    "anlegen": "Angebot anlegen",
+    "angelegt": "Angebot {{nummer}} ist angelegt.",
+    "titelMitNummer": "Angebot {{nummer}}",
+    "zurListe": "Zur Angebotsliste",
+    "abgelaufen": "abgelaufen",
+    "gesperrt": "Dieses Angebot ist versendet, exportiert oder abgeschlossen. Die Positionen lassen sich nicht mehr ändern. Für eine geänderte Fassung bitte duplizieren.",
+    "status": {
+      "entwurf": "Entwurf",
+      "freigabe_noetig": "Freigabe nötig",
+      "freigegeben": "Freigegeben",
+      "versendet": "Versendet",
+      "angenommen": "Angenommen",
+      "abgelehnt": "Abgelehnt",
+      "storniert": "Storniert"
+    },
+    "felder": {
+      "nummer": "Nummer",
+      "firma": "Firma",
+      "projekt": "Projekt",
+      "ansprechpartner": "Ansprechpartner",
+      "vertriebsweg": "Vertriebsweg",
+      "datum": "Datum",
+      "gueltigBis": "Gültig bis",
+      "status": "Status",
+      "summeNetto": "Summe netto",
+      "ersteller": "Erstellt von",
+      "einleitung": "Einleitung",
+      "schlusstext": "Schlusstext",
+      "lexwareNummer": "Lexware-Nummer"
+    },
+    "liste": {
+      "suche": "Suche (Nummer, Lexware-Nummer, Firma)",
+      "sortierung": "Sortierung",
+      "sortierungen": {
+        "-datum": "Neueste zuerst",
+        "datum": "Älteste zuerst",
+        "nummer": "Nummer",
+        "-geaendert_am": "Zuletzt geändert",
+        "gueltig_bis": "Gültig bis"
+      },
+      "leer": "Keine Angebote in dieser Auswahl.",
+      "netto": "{{betrag}} netto"
+    },
+    "anlegenSeite": {
+      "hinweisNummer": "Die Angebotsnummer (A-Geschäftsjahr-laufende Nummer) vergibt das System beim Speichern.",
+      "firmaFehlt": "Bitte eine Firma wählen.",
+      "ohneProjekt": "– ohne Projekt –",
+      "wieProjekt": "wie im Projekt",
+      "vertriebswegProjekt": "Leer = Vertriebsweg des Projekts.",
+      "vertriebswegPflicht": "Ohne Projekt Pflicht.",
+      "datumStandard": "Leer = heute",
+      "gueltigStandard": "Leer = Standard-Gültigkeit aus den Einstellungen",
+      "gueltigVorDatum": "„Gültig bis“ darf nicht vor dem Datum liegen."
+    },
+    "kopf": {
+      "dupliziertAus": "dupliziert aus",
+      "lexware": "Lexware {{nummer}}",
+      "datumGueltig": "Datum {{datum}} · gültig bis {{gueltig}}",
+      "ersteller": "erstellt von {{name}}",
+      "bearbeiten": "Kopfdaten bearbeiten",
+      "vertriebswegGesperrt": "Nach Versand oder Export nicht mehr änderbar.",
+      "lexwareHinweis": "Nummer, die Lexware nach dem Import vergibt (z. B. AG3459).",
+      "gesperrtFeld": "Gesperrtes Feld: {{feld}}"
+    },
+    "kalkulation": {
+      "vkNetto": "VK netto",
+      "vkOptional": "Optionale Positionen (nicht in der Summe)",
+      "ekNetto": "EK netto",
+      "marge": "Marge",
+      "margeProzent": "Marge",
+      "mindestmarge": "Mindestmarge",
+      "minMargeOptional": "Niedrigste Marge einer Option",
+      "nichtGesetzt": "nicht festgelegt",
+      "ausGespeichertem": "Die Summen zeigen den gespeicherten Stand. Ungespeicherte Änderungen zählen erst nach dem Speichern.",
+      "unterMindestmarge": "Unter der Mindestmarge",
+      "unterMindestmargeHinweis": "Dieses Angebot braucht eine Freigabe der Geschäftsführung, bevor es versendet oder exportiert werden kann.",
+      "mindestmargeErreicht": "Die Mindestmarge ist erreicht."
+    },
+    "gruende": {
+      "mindestmarge_fehlt": "Es ist keine Mindestmarge eingestellt – dann braucht jedes Angebot eine Freigabe.",
+      "ek_fehlt": "Mindestens eine Position hat keinen EK.",
+      "keine_positionen": "Es gibt keine Pflichtposition oder die Summe ist 0.",
+      "marge_zu_niedrig": "Die Marge liegt unter der Mindestmarge.",
+      "option_unter_mindestmarge": "Eine optionale Position liegt für sich unter der Mindestmarge."
+    },
+    "freigabe": {
+      "anfordern": "Freigabe anfordern",
+      "anfordernSenden": "Jetzt anfordern",
+      "dialogText": "Die Geschäftsführung bekommt eine Benachrichtigung und entscheidet über die Freigabe.",
+      "kommentar": "Begründung (optional)",
+      "angefordert": "Die Freigabe ist angefordert. Die Geschäftsführung wurde benachrichtigt.",
+      "schonOffen": "Für dieses Angebot wartet schon eine Freigabe auf die Entscheidung.",
+      "hinweisOhneEk": "Verlangen Versand oder Export eine Freigabe der Geschäftsführung, fordern Sie sie hier an.",
+      "offen": "Freigabe angefordert – wartet auf die Entscheidung der Geschäftsführung.",
+      "freigegeben": "Freigegeben von {{name}} am {{zeitpunkt}}",
+      "abgelehnt": "Freigabe abgelehnt von {{name}} am {{zeitpunkt}}",
+      "giltNichtMehr": "Freigabe vom {{zeitpunkt}} gilt nicht mehr (Angebot geändert).",
+      "zurueckgezogen": "Die letzte Freigabe-Anforderung wurde zurückgezogen (Angebot geändert).",
+      "aenderungHebtAuf": "Achtung: Jede Änderung an den Positionen hebt die Freigabe auf. Das Angebot geht dann zurück in den Entwurf und braucht ggf. eine neue Freigabe.",
+      "zurEntscheidung": "Zur Entscheidung in den Freigaben"
+    },
+    "pos": {
+      "titel": "Positionen",
+      "leer": "Noch keine Positionen.",
+      "nr": "Pos.",
+      "position": "Position {{pos}}",
+      "feldVon": "{{feld}} Position {{pos}}",
+      "text": "Text",
+      "produktgruppe": "Produktgruppe",
+      "ohneGruppe": "– ohne Produktgruppe –",
+      "menge": "Menge",
+      "einheit": "Einheit",
+      "ek": "EK",
+      "faktor": "Faktor",
+      "vk": "VK",
+      "rabatt": "Rabatt %",
+      "optional": "Optional",
+      "optionalKurz": "optional",
+      "gesamt": "Gesamt",
+      "marge": "Marge",
+      "automatisch": "automatisch",
+      "wirdBerechnet": "wird berechnet",
+      "nachSpeichern": "nach dem Speichern",
+      "herkunft": {
+        "position": "Faktor an der Position",
+        "projekt": "Projektfaktor",
+        "standard": "Standardfaktor",
+        "vkDirekt": "VK direkt",
+        "automatisch": "Projekt- oder Standardfaktor"
+      },
+      "tatsaechlicherAufschlag": "Aufschlag {{aufschlag}}",
+      "keinFaktor": "Kein Faktor hinterlegt (Produktgruppe und Vertriebsweg). Bitte den VK direkt eingeben.",
+      "zurVerwaltung": "Faktoren in der Verwaltung pflegen",
+      "hinzufuegen": "Position hinzufügen",
+      "entfernen": "Position {{pos}} entfernen",
+      "nachOben": "Position {{pos}} nach oben",
+      "nachUnten": "Position {{pos}} nach unten",
+      "speichern": "Positionen speichern",
+      "verwerfen": "Änderungen verwerfen",
+      "ungespeichert": "Es gibt ungespeicherte Änderungen.",
+      "zuerstSpeichern": "Bitte zuerst die Positionen speichern.",
+      "faktorenAnwenden": "Faktoren neu anwenden",
+      "neuBerechnet": "Neu berechnet mit den aktuellen Faktoren: Position {{positionen}}.",
+      "nichtsNeuBerechnet": "Keine Position hat sich durch die aktuellen Faktoren geändert.",
+      "pruefung": {
+        "text": "Bitte einen Text eingeben.",
+        "menge": "Die Menge muss größer als 0 sein (höchstens 3 Nachkommastellen).",
+        "rabatt": "Rabatt zwischen 0 und 100 % (höchstens 2 Nachkommastellen).",
+        "vk": "Ungültiger VK (höchstens 4 Nachkommastellen).",
+        "ek": "Ungültiger EK (höchstens 4 Nachkommastellen).",
+        "faktor": "Der Faktor muss größer als 0 sein (höchstens 3 Nachkommastellen).",
+        "faktorOhneEk": "Ein Faktor braucht einen EK."
+      }
+    },
+    "aehnliche": {
+      "titel": "Ähnliche Positionen aus früheren Angeboten",
+      "preis": "{{menge}} {{einheit}} · VK {{vk}}",
+      "rabatt": "Rabatt {{rabatt}} % (netto {{netto}})",
+      "ek": "EK {{ek}}",
+      "faktor": "Faktor {{faktor}}",
+      "marge": "Marge {{marge}} %",
+      "gleicherArtikel": "gleicher Artikel",
+      "uebernehmen": "Übernehmen"
+    },
+    "duplizieren": {
+      "knopf": "Duplizieren",
+      "titel": "Angebot {{nummer}} duplizieren",
+      "zielfirma": "Für Firma",
+      "andereFirmaHinweis": "Bei einer anderen Firma werden Ansprechpartner und Projekt nicht übernommen.",
+      "wieVorlage": "wie Vorlage ({{wert}})",
+      "mengenfaktor": "Mengenfaktor",
+      "mengenfaktorHinweis": "gilt für alle Positionen (z. B. 2 = doppelte Menge)",
+      "mengenHinweis": "Eigene Menge je Position gewinnt gegen den Mengenfaktor. 0 = Position weglassen. Bei Stück wird auf ganze Stück gerundet.",
+      "bisher": "Bisher",
+      "neueMenge": "Neue Menge",
+      "mengeVon": "Neue Menge Position {{pos}}",
+      "mengePlatzhalter": "Mengenfaktor",
+      "mengeUngueltig": "Ungültige Menge",
+      "faktorUngueltig": "Der Mengenfaktor muss größer als 0 sein.",
+      "preise": "Preise",
+      "preiseUebernehmen": "wie Vorlage übernehmen",
+      "preiseNeu": "neu berechnen (aktueller EK und Faktoren)",
+      "senden": "Neues Angebot anlegen",
+      "erfolg": "Angebot {{nummer}} ist angelegt (dupliziert aus {{vorlage}})."
+    }
   }
 }

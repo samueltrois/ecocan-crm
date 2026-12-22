@@ -64,6 +64,9 @@ export interface Kalkulation {
 export interface AngebotFreigabe {
   id: number;
   status: 'offen' | 'freigegeben' | 'abgelehnt' | 'zurueckgezogen';
+  /** Vertragslücke: liefert das Backend, der Vertrag (Angebot.freigabe) nennt es nicht – daher optional. */
+  beantragt_von?: BenutzerKurz | null;
+  beantragt_am?: string | null;
   entschieden_von: BenutzerKurz | null;
   entschieden_am: string | null;
   kommentar: string | null;
@@ -95,10 +98,22 @@ export interface Angebot {
   kalkulation: Kalkulation;
   freigabe: AngebotFreigabe | null;
   zusatzfelder?: Record<string, unknown>;
+  /**
+   * [A-07] Mails zum Angebot (Angebotshistorie). Vertragslücke: Die Endpunkt-Tabelle nennt „Mails“ in
+   * GET /angebote/{id}, das Schema nicht; Form wie im Backend (MailKurz). Öffnungen erst in Scheibe C.
+   */
+  mails?: AngebotMail[];
   erstellt_am: string;
   geaendert_am: string;
   /** nur in der Antwort von POST /angebote/{id}/faktoren-anwenden */
   geaendert?: number[];
+}
+
+export interface AngebotMail {
+  id: number;
+  betreff: string | null;
+  gesendet_am: string;
+  empfaenger: string[];
 }
 
 export interface AngebotKurz {
@@ -158,6 +173,9 @@ export interface AehnlichePosition {
   firma: { id: number; name: string };
   gleicher_artikel: boolean;
   aehnlichkeit: number;
+  /** [A-04] zum Verknüpfen beim „Übernehmen“ (Vertrag ergänzt Scheibe A) */
+  artikel_id: number | null;
+  produktgruppe: { code: string; name: string } | null;
   text: string;
   menge: number;
   einheit: string;
@@ -172,7 +190,10 @@ export interface AehnlichePosition {
 
 export interface DuplizierenEingabe {
   firma_id: number | null;
-  /** Vertragslücke: weggelassen = wie Vorlage (gleiche Firma) bzw. leer (andere Firma) */
+  /**
+   * [A-05] Vertrag „Fehlend oder null“: Bei gleicher Firma heißt ein FEHLENDER Schlüssel „wie die Vorlage“,
+   * ein ausdrückliches null leert das Feld. Bei anderer Firma leert der Server beides, sofern nicht mitgegeben.
+   */
   ansprechpartner_id?: number | null;
   projekt_id?: number | null;
   vertriebsweg: string | null;

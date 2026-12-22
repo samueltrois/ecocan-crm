@@ -1,5 +1,6 @@
 // [A-03] Freigabe eines Angebots unter der Mindestmarge durch die Geschäftsführung (Recht angebot.marge_freigeben).
 // [R-02] EK, Marge und Gründe nur, wenn die API sie liefert (ohne preise.ek_sehen entfernt) UND die Person das Recht hat.
+// [A-03] Begründung des Antragstellers aus daten.begruendung (auch ohne preise.ek_sehen); daten.stand wird nie gelesen.
 // 409 freigabe_veraltet: Das Angebot wurde seit der Anforderung geändert, die Freigabe ist zurückgezogen (§12.5).
 import { Alert, Anchor, Badge, Button, Card, Group, List, Stack, Text, Textarea } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
@@ -90,6 +91,16 @@ export function MindestmargeFreigabeKarte({
             zeitpunkt: zeitpunktAnzeigen(f.beantragt_am, i18n.language),
           })}
         </Text>
+        {typeof d.begruendung === 'string' && d.begruendung.trim() && (
+          <Stack gap={0} data-testid="freigabe-begruendung">
+            <Text size="xs" c="dimmed">
+              {t('freigaben.mindestmarge.begruendung')}
+            </Text>
+            <Text size="sm" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              {d.begruendung}
+            </Text>
+          </Stack>
+        )}
         <Stack gap={0}>
           <Zeile label={t('angebote.kalkulation.vkNetto')} wert={zahl(d.vk_netto) === null ? null : betragAnzeigen(zahl(d.vk_netto), i18n.language)} />
           {ekSehen && (

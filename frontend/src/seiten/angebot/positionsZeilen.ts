@@ -25,6 +25,8 @@ export interface Reihe {
   rabatt: string;
   optional: boolean;
   preisart: Preisart;
+  /** Anzeigename der Produktgruppe, falls sie nicht (mehr) in der aktiven Liste steht */
+  produktgruppeName?: string | null;
   /** gespeicherte Position (Anzeige von Herkunft, Gesamt, Marge) */
   original: AngebotPosition | null;
 }
@@ -93,10 +95,16 @@ export function vkEingeben(r: Reihe, text: string, ekSehen: boolean): Reihe {
   return { ...r, vk: text, faktor: '', preisart: text.trim() ? 'vk_direkt' : 'auto' };
 }
 
-/** [A-04] Frühere Position übernehmen: Text, Einheit und Preis als „VK direkt“ (nie Faktor und VK zugleich). */
+/**
+ * [A-04] Frühere Position übernehmen: Text, Einheit und Preis als „VK direkt“ (nie Faktor und VK zugleich);
+ * Artikel und Produktgruppe werden mit verknüpft (artikel_id, produktgruppe-Code aus der Antwort).
+ */
 export function aehnlicheUebernehmen(r: Reihe, a: AehnlichePosition, ekSehen: boolean): Reihe {
   return {
     ...r,
+    artikel_id: a.artikel_id ?? null,
+    produktgruppe: a.produktgruppe?.code ?? '',
+    produktgruppeName: a.produktgruppe?.name ?? null,
     text: a.text,
     einheit: a.einheit,
     vk: zahlFuerEingabe(a.vk_einzel),

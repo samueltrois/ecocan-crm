@@ -14,12 +14,17 @@ import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { zahlAnzeigen, zahlLesen } from '../projekt/werkzeug';
 
+const WIE_VORLAGE = '';
+const LEEREN = 'leeren';
+
 export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { angebot: Angebot; ekSehen: boolean; offen: boolean; schliessen: () => void }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const auswahl = useAuswahl();
   const [firma, setFirma] = useState<FirmaKurz | null>(angebot.firma);
-  const [ansprechpartner, setAnsprechpartner] = useState('');
+  // [A-05] Gleiche Firma: WIE_VORLAGE = Schlüssel weglassen, LEEREN = ausdrücklich null; sonst beschaeftigung.id
+  const [ansprechpartner, setAnsprechpartner] = useState(WIE_VORLAGE);
+  const [projekt, setProjekt] = useState<typeof WIE_VORLAGE | typeof LEEREN>(WIE_VORLAGE);
   const [vertriebsweg, setVertriebsweg] = useState('');
   const [mengenfaktor, setMengenfaktor] = useState('1');
   const [mengen, setMengen] = useState<Record<string, string>>({});
@@ -28,7 +33,7 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
   const andereFirma = firma !== null && firma.id !== angebot.firma.id;
-  const personen = useAnfrage(andereFirma && firma ? `dup-ap|${firma.id}` : null, (signal) => ansprechpartnerLaden(firma?.id ?? 0, signal));
+  const personen = useAnfrage(firma ? `dup-ap|${firma.id}` : null, (signal) => ansprechpartnerLaden(firma?.id ?? 0, signal));
 
   async function senden() {
     const neu: Record<string, string> = {};
@@ -46,8 +51,6 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
     if (!bleibt) neu.alle = t('fehler.api.keine_positionen');
     setPruefung(neu);
     if (Object.keys(neu).length > 0 || typeof faktor !== 'number') return;
-    // Vertragslücke: Bei gleicher Firma werden ansprechpartner_id und projekt_id weggelassen (Vorlage übernehmen);
-    // bei anderer Firma leert der Server beides, sofern nichts mitgegeben wird.
     const eingabe: DuplizierenEingabe = {
       firma_id: andereFirma && firma ? firma.id : null,
       vertriebsweg: vertriebsweg || null,
@@ -55,7 +58,15 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
       mengen: liste,
       preise,
     };
-    if (andereFirma && ansprechpartner) eingabe.ansprechpartner_id = Number(ansprechpartner);
+    // [A-05] Vertrag „Fehlend oder null“: fehlender Schlüssel = wie Vorlage (gleiche Firma), null = leeren.
+    // Bei anderer Firma leert der Server beides, sofern nichts mitgegeben wird.
+    if (andereFirma) {
+      if (ansprechpartner !== WIE_VORLAGE && ansprechpartner !== LEEREN) eingabe.ansprechpartner_id = Number(ansprechpartner);
+    } else {
+      if (ansprechpartner === LEEREN) eingabe.ansprechpartner_id = null;
+      else if (ansprechpartner !== WIE_VORLAGE) eingabe.ansprechpartner_id = Number(ansprechpartner);
+      if (projekt === LEEREN) eingabe.projekt_id = null;
+    }
     setSendet(true);
     setFehler(null);
     try {
@@ -76,7 +87,8 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
           wert={firma}
           aendern={(f) => {
             setFirma(f);
-            setAnsprechpartner('');
+            setAnsprechpartner(WIE_VORLAGE);
+            setProjekt(WIE_VORLAGE);
           }}
           label={t('angebote.duplizieren.zielfirma')}
         />
@@ -86,20 +98,37 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
           </Text>
         )}
         {andereFirma && (
-          <>
-            <Text size="xs" c="dimmed">
-              {t('angebote.duplizieren.andereFirmaHinweis')}
-            </Text>
-            <NativeSelect
-              label={t('angebote.felder.ansprechpartner')}
-              data={[
-                { value: '', label: t('allgemein.keineAngabe') },
-                ...(personen.daten ?? []).map((p) => ({ value: String(p.beschaeftigung_id), label: p.person.name })),
-              ]}
-              value={ansprechpartner}
-              onChange={(e) => setAnsprechpartner(e.currentTarget.value)}
-            />
-          </>
+          <Text size="xs" c="dimmed">
+            {t('angebote.duplizieren.andereFirmaHinweis')}
+          </Text>
+        )}
+        <NativeSelect
+          label={t('angebote.felder.ansprechpartner')}
+          data={[
+            andereFirma
+              ? { value: WIE_VORLAGE, label: t('allgemein.keineAngabe') }
+              : {
+                  value: WIE_VORLAGE,
+                  label: t('angebote.duplizieren.wieVorlage', { wert: angebot.ansprechpartner?.name ?? t('allgemein.keineAngabe') }),
+                },
+            ...(!andereFirma && angebot.ansprechpartner ? [{ value: LEEREN, label: t('angebote.duplizieren.ohneAnsprechpartner') }] : []),
+            ...(personen.daten ?? [])
+              .filter((p) => andereFirma || p.beschaeftigung_id !== angebot.ansprechpartner?.id)
+              .map((p) => ({ value: String(p.beschaeftigung_id), label: p.person.name })),
+          ]}
+          value={ansprechpartner}
+          onChange={(e) => setAnsprechpartner(e.currentTarget.value)}
+        />
+        {!andereFirma && angebot.projekt && (
+          <NativeSelect
+            label={t('angebote.felder.projekt')}
+            data={[
+              { value: WIE_VORLAGE, label: t('angebote.duplizieren.wieVorlage', { wert: `${angebot.projekt.nummer} · ${angebot.projekt.name}` }) },
+              { value: LEEREN, label: t('angebote.duplizieren.ohneProjekt') },
+            ]}
+            value={projekt}
+            onChange={(e) => setProjekt(e.currentTarget.value === LEEREN ? LEEREN : WIE_VORLAGE)}
+          />
         )}
         <Group grow align="flex-start" wrap="wrap">
           <NativeSelect

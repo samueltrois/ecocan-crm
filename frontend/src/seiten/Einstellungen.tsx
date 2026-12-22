@@ -45,9 +45,9 @@ function textAusWert(typ: Typ, wert: unknown): string {
 }
 
 /** Eingabe -> Wert für PATCH; undefined = ungültig (Fehlertext-Schlüssel im zweiten Element). */
-export function wertLesen(typ: Typ, text: string): [unknown, string | null] {
+export function wertLesen(typ: Typ, text: string, schluessel = ''): [unknown, string | null] {
   // Listen dürfen nicht leer sein (Vertrag), daher vor „leer = nicht festgelegt“
-  if (typ.typ === 'liste_ganzzahl') return listeLesen(typ, text);
+  if (typ.typ === 'liste_ganzzahl') return listeLesen(typ, text, AUFSTEIGEND.has(schluessel));
   if (text.trim() === '') return [null, null];
   if (typ.typ === 'bool') return [text === 'true', null];
   if (typ.typ === 'text') return [text.trim(), null];
@@ -60,8 +60,17 @@ export function wertLesen(typ: Typ, text: string): [unknown, string | null] {
   return [zahl, null];
 }
 
-/** [P-17] [P-18] Liste ganzer Zahlen („7, 2“): nicht leer, ohne Doppelte, jede innerhalb min/max; absteigend wie der Server. */
-function listeLesen(typ: Typ, text: string): [unknown, string | null] {
+/**
+ * Schlüssel, deren Liste der Server AUFSTEIGEND speichert und sortiert (Vertrag Block A: nachfass_tage [A-08]).
+ * Alle übrigen Listen (z. B. foerderung_erinnerung_tage, P-17) speichert er absteigend.
+ */
+const AUFSTEIGEND: ReadonlySet<string> = new Set(['nachfass_tage']);
+
+/**
+ * [P-17] [P-18] [A-08] Liste ganzer Zahlen („7, 2“): nicht leer, ohne Doppelte, jede innerhalb min/max; sortiert in
+ * der Reihenfolge, in der der Server speichert. Angezeigt wird nach dem Speichern immer der Wert aus der Antwort.
+ */
+function listeLesen(typ: Typ, text: string, aufsteigend = false): [unknown, string | null] {
   const teile = text.split(/[\s,;]+/).filter(Boolean);
   if (teile.length === 0) return [undefined, 'einstellungen.ungueltig.listeLeer'];
   const zahlen: number[] = [];
@@ -72,7 +81,7 @@ function listeLesen(typ: Typ, text: string): [unknown, string | null] {
     zahlen.push(zahl);
   }
   if (new Set(zahlen).size !== zahlen.length) return [undefined, 'einstellungen.ungueltig.listeDoppelt'];
-  return [zahlen.sort((a, b) => b - a), null];
+  return [zahlen.sort((a, b) => (aufsteigend ? a - b : b - a)), null];
 }
 
 function bereichText(typ: Typ, t: TFunction): string {
@@ -111,7 +120,10 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
     setSendet(true);
     setFehler(null);
     try {
-      gespeichert(await einstellungAendern(e.schluessel, wert));
+      const neu = await einstellungAendern(e.schluessel, wert);
+      // [A-08] Immer den Wert zeigen, den der Server zurückgibt (z. B. nachfass_tage aufsteigend sortiert)
+      if (typ) setText(textAusWert(typ, neu.wert));
+      gespeichert(neu);
     } catch (err) {
       setFehler(err);
     } finally {
@@ -121,7 +133,7 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
 
   function speichernAusEingabe() {
     if (!typ) return;
-    const [wert, problem] = wertLesen(typ, text);
+    const [wert, problem] = wertLesen(typ, text, e.schluessel);
     setPruef(problem);
     if (problem === null) void speichern(wert);
   }
@@ -230,7 +242,7 @@ export function Einstellungen() {
         </Alert>
       )}
       {eintraege.map((e) => (
-        <Zeile key={`${e.schluessel}|${e.geaendert_am ?? ''}`} e={e} gespeichert={(x) => setNeu((alt) => ({ ...alt, [x.schluessel]: x }))} />
+        <Zeile key={`${e.schluessel}|${e.geaendert_am ?? ''}|${JSON.stringify(e.wert)}`} e={e} gespeichert={(x) => setNeu((alt) => ({ ...alt, [x.schluessel]: x }))} />
       ))}
     </Stack>
   );

@@ -7,11 +7,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { freigabeAnfordern } from '../../api/angebote';
+import { freigabeLaden } from '../../api/crm';
 import type { Angebot } from '../../api/typenAngebot';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode } from '../../werkzeuge/fehler';
+import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen, zahlAnzeigen } from '../projekt/werkzeug';
 import { GRUND_SCHLUESSEL } from './schluessel';
 
@@ -186,11 +188,47 @@ export function Kalkulation({
   );
 }
 
+/**
+ * [A-03] Antrag: wer, wann und mit welcher Begründung. Begründung, beantragt_von und beantragt_am kommen aus
+ * GET /freigaben/{id} (Block K); Angebot.freigabe enthält laut Vertrag kein `daten`. Liefert die Angebots-Antwort
+ * beantragt_von/beantragt_am schon mit, wird das als Vorbelegung genutzt.
+ */
+function Antrag({ f }: { f: NonNullable<Angebot['freigabe']> }) {
+  const { t, i18n } = useTranslation();
+  const geladen = useAnfrage(`freigabe|${f.id}|${f.status}`, (signal) => freigabeLaden(f.id, signal));
+  const von = geladen.daten?.beantragt_von ?? f.beantragt_von ?? null;
+  const am = geladen.daten?.beantragt_am ?? f.beantragt_am ?? null;
+  const begruendung = geladen.daten?.daten.begruendung;
+  return (
+    <Stack gap={0} data-testid="freigabe-antrag">
+      {von && am && (
+        <Text size="xs" c="dimmed">
+          {t('angebote.freigabe.beantragt', { name: von.name, zeitpunkt: zeitpunktAnzeigen(am, i18n.language) })}
+        </Text>
+      )}
+      {typeof begruendung === 'string' && begruendung.trim() && (
+        <Text size="sm" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          {t('angebote.freigabe.begruendung', { text: begruendung })}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
 /** [A-03] Stand der jüngsten Mindestmarge-Freigabe; „gilt nicht mehr“, wenn das Angebot seitdem geändert wurde (§12.5). */
 function FreigabeStand({ angebot }: { angebot: Angebot }) {
-  const { t, i18n } = useTranslation();
   const f = angebot.freigabe;
   if (!f) return null;
+  return (
+    <Stack gap={4}>
+      <FreigabeStatus f={f} />
+      <Antrag f={f} />
+    </Stack>
+  );
+}
+
+function FreigabeStatus({ f }: { f: NonNullable<Angebot['freigabe']> }) {
+  const { t, i18n } = useTranslation();
   const wann = zeitpunktAnzeigen(f.entschieden_am, i18n.language);
   const wer = f.entschieden_von?.name ?? '';
   if (f.status === 'offen') {

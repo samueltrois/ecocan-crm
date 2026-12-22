@@ -128,7 +128,7 @@ export function Positionen({ angebot, ekSehen, darf, produktgruppen, gespeichert
   const gruppenOptionen = (r: Reihe) => {
     const liste = produktgruppen.filter((g) => g.aktiv || g.code === r.produktgruppe).map((g) => ({ value: g.code, label: g.name }));
     if (r.produktgruppe && !liste.some((o) => o.value === r.produktgruppe)) {
-      liste.push({ value: r.produktgruppe, label: r.original?.produktgruppe?.name ?? r.produktgruppe });
+      liste.push({ value: r.produktgruppe, label: r.produktgruppeName ?? r.original?.produktgruppe?.name ?? r.produktgruppe });
     }
     return [{ value: '', label: t('angebote.pos.ohneGruppe') }, ...liste];
   };

@@ -63,6 +63,11 @@ export function freigabenLaden(parameter: Parameter, signal?: AbortSignal): Prom
   return apiAnfrage(mitParametern('/freigaben', parameter), { signal });
 }
 
+/** GET /freigaben/{id} (Block K). [A-03] liefert u. a. daten.begruendung, beantragt_von und beantragt_am. */
+export function freigabeLaden(id: number, signal?: AbortSignal): Promise<FreigabeAusgabe> {
+  return apiAnfrage(`/freigaben/${id}`, { signal });
+}
+
 export function freigabeEntscheiden(
   id: number,
   eingabe: {

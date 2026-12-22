@@ -1,6 +1,6 @@
 // Synthetische Angebots-Testdaten nach API-Vertrag Block A (Scheibe A) und eine Routen-Attrappe.
 // [A-01] [A-02] [A-03] [A-04] [A-05] [R-02]
-import type { FreigabeAusgabe } from '../api/typen';
+import type { AnsprechpartnerAusgabe, FreigabeAusgabe } from '../api/typen';
 import type { AehnlichePosition, Angebot, AngebotKurz, AngebotPosition, Produktgruppe } from '../api/typenAngebot';
 import type { TestAnfrage } from './hilfen';
 import { seite } from './projektdaten';
@@ -140,6 +140,8 @@ export function testAehnliche(extra: Partial<AehnlichePosition> = {}): Aehnliche
     firma: { id: 15, name: 'Beta Bau AG' },
     gleicher_artikel: false,
     aehnlichkeit: 0.71,
+    artikel_id: null,
+    produktgruppe: null,
     text: 'LED-Hallenstrahler 150 W',
     menge: 20,
     einheit: 'Stk',
@@ -169,6 +171,7 @@ export function testMindestmargeFreigabe(id: number, extra: Partial<FreigabeAusg
       gruende: ['marge_zu_niedrig'],
       anzahl_ohne_ek: 0,
       angebot_nummer: 'A-2627-005',
+      begruendung: 'Folgeauftrag in Aussicht',
     },
     bezug_tabelle: 'angebot',
     bezug_id: 5,
@@ -220,5 +223,27 @@ export function angebotRouten(
       }
     }
     return undefined;
+  };
+}
+
+/** Ansprechpartner einer Firma (GET /firmen/{id}/ansprechpartner), synthetisch. */
+export function testAnsprechpartner(beschaeftigungId: number, name: string, email: string | null = 'kontakt@example.invalid'): AnsprechpartnerAusgabe {
+  const [vorname = '', nachname = name] = name.split(' ');
+  return {
+    beschaeftigung_id: beschaeftigungId,
+    person: { id: beschaeftigungId + 1000, name },
+    anrede: null,
+    titel: null,
+    vorname,
+    nachname,
+    mobil: null,
+    funktion: null,
+    abteilung: null,
+    telefon: null,
+    email,
+    ist_hauptkontakt: false,
+    von: null,
+    bis: null,
+    aktuell: true,
   };
 }

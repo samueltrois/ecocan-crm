@@ -690,7 +690,8 @@
       "gruende": "Gründe",
       "keineGruende": "Keine Gründe: Das Angebot erreicht die Mindestmarge.",
       "ohneEk": "Positionen ohne EK",
-      "freigegeben": "Angebot {{nummer}} ist freigegeben."
+      "freigegeben": "Angebot {{nummer}} ist freigegeben.",
+      "begruendung": "Begründung des Antrags"
     }
   },
   "konzerne": {
@@ -1779,7 +1780,9 @@
       "giltNichtMehr": "Freigabe vom {{zeitpunkt}} gilt nicht mehr (Angebot geändert).",
       "zurueckgezogen": "Die letzte Freigabe-Anforderung wurde zurückgezogen (Angebot geändert).",
       "aenderungHebtAuf": "Achtung: Jede Änderung an den Positionen hebt die Freigabe auf. Das Angebot geht dann zurück in den Entwurf und braucht ggf. eine neue Freigabe.",
-      "zurEntscheidung": "Zur Entscheidung in den Freigaben"
+      "zurEntscheidung": "Zur Entscheidung in den Freigaben",
+      "begruendung": "Begründung: {{text}}",
+      "beantragt": "Angefordert von {{name}} am {{zeitpunkt}}"
     },
     "pos": {
       "titel": "Positionen",
@@ -1863,7 +1866,9 @@
       "preiseUebernehmen": "wie Vorlage übernehmen",
       "preiseNeu": "neu berechnen (aktueller EK und Faktoren)",
       "senden": "Neues Angebot anlegen",
-      "erfolg": "Angebot {{nummer}} ist angelegt (dupliziert aus {{vorlage}})."
+      "erfolg": "Angebot {{nummer}} ist angelegt (dupliziert aus {{vorlage}}).",
+      "ohneAnsprechpartner": "Ohne Ansprechpartner",
+      "ohneProjekt": "Ohne Projekt"
     }
   }
 }

@@ -89,7 +89,7 @@ export const AUSWAHLLISTEN = [
   ['klassifizierung', [['a', 'A'], ['b', 'B'], ['c', 'C']]],
   ['lead_quelle', [['messe', 'Messe'], ['website', 'Website'], ['planer', 'Planer'], ['telefonakquise', 'Telefonakquise'], ['partner', 'Partner'], ['kundentipp', 'Kundentipp']]],
   ['verlaufsart', [['notiz', 'Notiz'], ['telefon', 'Telefonat'], ['besuch', 'Besuch'], ['sprachnotiz', 'Sprachnotiz']]],
-  ['dokumentkategorie', [['plan', 'Plan'], ['datenblatt', 'Datenblatt'], ['sonstiges', 'Sonstiges']]],
+  ['dokumentkategorie', [['plan', 'Plan'], ['lichtberechnung', 'Lichtberechnung'], ['foto', 'Foto'], ['datenblatt', 'Datenblatt'], ['sonstiges', 'Sonstiges']]],
   // Block P, Scheibe A [P-03] [P-01] [P-04] [P-07]
   ['projektphase', [['anfrage', 'Anfrage'], ['lichtplanung', 'Lichtplanung'], ['angebot', 'Angebot'], ['verhandlung', 'Verhandlung'], ['auftrag', 'Auftrag'], ['lieferung', 'Lieferung'], ['abgeschlossen', 'Abgeschlossen'], ['verloren', 'Verloren']]],
   ['projektrolle', [['auftraggeber', 'Auftraggeber'], ['architekt', 'Architekt'], ['planer', 'Planer'], ['elektriker', 'Elektriker'], ['lieferant', 'Lieferant']]],

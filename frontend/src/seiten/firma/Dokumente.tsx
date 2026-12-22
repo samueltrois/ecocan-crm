@@ -1,10 +1,12 @@
-// [K-13] Dokumentenablage je Firma: hochladen (multipart), Liste, herunterladen.
+// [K-13] Dokumentenablage je Firma, [P-13] je Projekt: hochladen (multipart), Liste, herunterladen.
+// [T-01] Am Handy „Foto aufnehmen“ direkt mit der Kamera (accept image/*, capture).
 // Fehler 413 (zu groß) und 409 (gleiche Datei schon abgelegt) verständlich auf Deutsch.
-import { Anchor, Badge, Button, Card, FileInput, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { IconDownload, IconUpload } from '@tabler/icons-react';
+import { Anchor, Badge, Button, Card, FileButton, FileInput, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { IconCamera, IconDownload, IconUpload } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dokumentDateiPfad, dokumenteLaden, dokumentHochladen } from '../../api/crm';
+import { projektDokumenteLaden } from '../../api/projektarbeit';
 import { apiAdresse } from '../../api/client';
 import type { FirmaAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
@@ -24,7 +26,10 @@ function groesseAnzeigen(bytes: number, sprache: string): string {
   return zahl.format(bytes / 1024 / 1024) + ' MB';
 }
 
-function Hochladen({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void }) {
+/** Bezug der Ablage: Firma (K-13) oder nur Projekt (P-13). */
+export type DokumentBezug = { firma_id: number } | { projekt_id: number };
+
+function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void }) {
   const { t } = useTranslation();
   const auswahl = useAuswahl();
   const [datei, setDatei] = useState<File | null>(null);
@@ -40,7 +45,7 @@ function Hochladen({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void 
     setSendet(true);
     setFehler(null);
     try {
-      await dokumentHochladen({ datei, firma_id: firma.id, kategorie: kategorie || null, beschreibung: beschreibung.trim() || null });
+      await dokumentHochladen({ datei, ...bezug, kategorie: kategorie || null, beschreibung: beschreibung.trim() || null });
       setDatei(null);
       setBeschreibung('');
       setKategorie('');
@@ -75,6 +80,23 @@ function Hochladen({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void 
             />
             <TextInput label={t('dokumente.beschreibung')} value={beschreibung} onChange={(e) => setBeschreibung(e.currentTarget.value)} />
           </SimpleGrid>
+          <FileButton
+            accept="image/*"
+            capture="environment"
+            onChange={(d) => {
+              setDatei(d);
+              setFehler(null);
+              if (d && auswahl.optionen('dokumentkategorie').some((o) => o.value === 'foto')) {
+                setKategorie('foto');
+              }
+            }}
+          >
+            {(props) => (
+              <Button {...props} variant="light" leftSection={<IconCamera size={18} />} w="fit-content">
+                {t('dokumente.fotoAufnehmen')}
+              </Button>
+            )}
+          </FileButton>
           <Fehlerhinweis fehler={fehler}>
             {typeof doppelt === 'string' && <Text size="sm">{t('dokumente.schonAbgelegtAls', { dateiname: doppelt })}</Text>}
           </Fehlerhinweis>
@@ -90,19 +112,27 @@ function Hochladen({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void 
 }
 
 export function DokumenteAbschnitt({ firma }: { firma: FirmaAusgabe }) {
+  return <DokumentAblage bezug={{ firma_id: firma.id }} recht="firma.bearbeiten" />;
+}
+
+/** [K-13] [P-13] Ablage mit Upload (nur mit `recht`), Liste und Download. */
+export function DokumentAblage({ bezug, recht }: { bezug: DokumentBezug; recht: string }) {
   const { t, i18n } = useTranslation();
   const { hatEinesDerRechte } = useAuth();
   const [seite, setSeite] = useState(1);
-  const liste = useAnfrage(`dokumente|${firma.id}|${seite}`, (signal) =>
-    dokumenteLaden(firma.id, { seite, pro_seite: PRO_SEITE }, signal),
+  const schluessel = 'firma_id' in bezug ? `f${bezug.firma_id}` : `p${bezug.projekt_id}`;
+  const liste = useAnfrage(`dokumente|${schluessel}|${seite}`, (signal) =>
+    'firma_id' in bezug
+      ? dokumenteLaden(bezug.firma_id, { seite, pro_seite: PRO_SEITE }, signal)
+      : projektDokumenteLaden(bezug.projekt_id, { seite, pro_seite: PRO_SEITE }, signal),
   );
   const dokumente = liste.daten?.eintraege ?? [];
 
   return (
     <Stack gap="md">
-      {hatEinesDerRechte(['firma.bearbeiten']) && (
+      {hatEinesDerRechte([recht]) && (
         <Hochladen
-          firma={firma}
+          bezug={bezug}
           fertig={() => {
             if (seite === 1) liste.neuLaden();
             else setSeite(1);

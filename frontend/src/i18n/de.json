@@ -543,7 +543,8 @@
     "leer": "Noch keine Dokumente abgelegt.",
     "herunterladen": "Herunterladen",
     "herunterladenDatei": "{{dateiname}} herunterladen",
-    "schonAbgelegtAls": "Schon abgelegt als „{{dateiname}}“."
+    "schonAbgelegtAls": "Schon abgelegt als „{{dateiname}}“.",
+    "fotoAufnehmen": "Foto aufnehmen"
   },
   "freigaben": {
     "hinweis": "Firmenvorschläge aus dem Verkauf. Beim Freigeben wird die Firma mit denselben Dublettenprüfungen angelegt wie bei einer direkten Anlage.",
@@ -1073,7 +1074,8 @@
       "verlauf": "Verlauf",
       "aufgaben": "Aufgaben und Termine",
       "rechnungen": "Rechnungen und Nachkalkulation",
-      "ausschreibungen": "Ausschreibungen"
+      "ausschreibungen": "Ausschreibungen",
+      "dokumente": "Dokumente"
     },
     "stammdaten": "Stammdaten",
     "forecast": {

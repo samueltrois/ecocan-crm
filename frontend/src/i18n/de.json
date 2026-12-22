@@ -715,7 +715,15 @@
       "lieferantErkannt": "Lieferant erkannt",
       "lieferantBestaetigen": "Diesen Lieferanten für neue Artikel übernehmen",
       "lieferantFirma": "Zum Lieferanten",
-      "lieferantUnbekannt": "Kein passender Lieferant im CRM gefunden. Neue Artikel werden ohne Lieferant angelegt.",
+      "lieferantUnbekannt": "Kein passender Lieferant im CRM gefunden. Bitte den Lieferanten wählen, sonst werden neue Artikel ohne Lieferant angelegt.",
+      "lieferantZugeordnet": "Zugeordnet im CRM",
+      "zuordnung": {
+        "eingabe": "beim Hochladen gewählt",
+        "uid": "über die UID",
+        "name": "über den Namen"
+      },
+      "lieferantWaehlen": "Lieferant suchen und wählen",
+      "lieferantWaehlenHinweis": "Gilt für den Abgleich und neue Artikel. Angezeigt werden nur Firmen, die Sie sehen dürfen.",
       "nurMitEk": "Entscheiden können nur Personen mit dem Recht, Einkaufspreise zu sehen.",
       "zeile": "Zeile {{zeile}}",
       "weglassen": "weglassen",

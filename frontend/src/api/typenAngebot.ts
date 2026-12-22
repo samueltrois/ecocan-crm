@@ -200,7 +200,14 @@ export type KiPositionEingabe = KiPosition & { weglassen: boolean; artikel_preis
 export interface KiDaten {
   dokument_id: number;
   adapter: string;
-  lieferant: { firma_id: number | null; name_erkannt: string | null; uid_erkannt: string | null } | null;
+  /** `name` = Name der zugeordneten Firma, `zuordnung` wie sie gefunden wurde (Vertrag Block A, Scheibe C) */
+  lieferant: {
+    firma_id: number | null;
+    name?: string | null;
+    zuordnung?: 'eingabe' | 'uid' | 'name' | null;
+    name_erkannt: string | null;
+    uid_erkannt: string | null;
+  } | null;
   hinweise: string[];
   positionen: KiPosition[];
 }

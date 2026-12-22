@@ -8,6 +8,7 @@ import type { FreigabeAusgabe } from '../api/typen';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { kiOhneEk, testKiFreigabe } from './kidaten';
 import { seite } from './projektdaten';
+import { testFirma } from './testdaten';
 
 const OHNE_EK = RECHTE_VERKAUF.filter((r) => r !== 'preise.ek_sehen');
 
@@ -187,6 +188,70 @@ describe('a06: KI-Freigabe aus Lieferanten-PDF', () => {
     expect(zeilen[0]).not.toHaveAttribute('data-fehler');
     expect(within(zeilen[1] as HTMLElement).getByText(de.freigaben.ki.zeileFehler)).toBeInTheDocument();
     expect(k.getByRole('button', { name: freigebenKnopf(2) })).toBeEnabled();
+  });
+
+  it('[A-06] kein Lieferant erkannt: sichtbare Firma suchen und wählen, lieferant_firma_id im Body', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    const f = testKiFreigabe(90);
+    const ohne = { ...f, daten: { ...f.daten, lieferant: { firma_id: null, name: null, zuordnung: null, name_erkannt: 'Leuchtenwerk Beispiel', uid_erkannt: null } } } as FreigabeAusgabe;
+    const basis = routen(protokoll, [ohne]);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: (x) => (x.pfad === '/firmen' && x.methode === 'GET' ? [200, seite([testFirma(33, 'Leuchtenwerk Beispiel KG')])] : basis(x)),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    expect(k.getByText(de.freigaben.ki.lieferantUnbekannt)).toBeInTheDocument();
+    const wahl = within(k.getByTestId('ki-lieferant-wahl'));
+    await user.type(wahl.getByLabelText(de.freigaben.ki.lieferantWaehlen), 'Leuchten');
+    await user.click(await wahl.findByText('Leuchtenwerk Beispiel KG'));
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    expect(entscheidungen(protokoll)[0]?.body).toMatchObject({ lieferant_firma_id: 33 });
+  });
+
+  it('[A-06] erkannter Lieferant mit Name und Zuordnung; nicht übernommen und andere Firma gewählt: deren id im Body', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    const f = testKiFreigabe(90);
+    const mitName = { ...f, daten: { ...f.daten, lieferant: { ...(f.daten.lieferant as object), name: 'Leuchten Muster GmbH', zuordnung: 'uid' } } } as FreigabeAusgabe;
+    const basis = routen(protokoll, [mitName]);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: (x) => (x.pfad === '/firmen' && x.methode === 'GET' ? [200, seite([testFirma(34, 'Licht Großhandel Test')])] : basis(x)),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    expect(k.getByTestId('ki-lieferant')).toHaveTextContent(de.freigaben.ki.zuordnung.uid);
+    expect(k.queryByTestId('ki-lieferant-wahl')).not.toBeInTheDocument();
+    await user.click(k.getByLabelText(de.freigaben.ki.lieferantBestaetigen));
+    const wahl = within(await k.findByTestId('ki-lieferant-wahl'));
+    await user.type(wahl.getByLabelText(de.freigaben.ki.lieferantWaehlen), 'Licht');
+    await user.click(await wahl.findByText('Licht Großhandel Test'));
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    expect(entscheidungen(protokoll)[0]?.body).toMatchObject({ lieferant_firma_id: 34 });
+  });
+
+  it('[A-06] gewählter Lieferant nicht sichtbar: 404 verständlich, Freigabe bleibt offen', async () => {
+    bildschirmSetzen('pc');
+    const f = testKiFreigabe(90);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen([], [f], () => [404, { code: 'nicht_gefunden', meldung: 'x', details: null }]),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    expect(await k.findByText(de.fehler.api.nicht_gefunden)).toBeInTheDocument();
+    expect(k.getByRole('button', { name: freigebenKnopf(1) })).toBeEnabled();
   });
 
   it('[A-06] ohne Änderung: kein `positionen` im Body (Server übernimmt den Vorschlag)', async () => {

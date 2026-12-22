@@ -5,6 +5,8 @@
 // angebot.bearbeiten UND preise.ek_sehen (beide Rechte, nicht nur erforderliches_recht).
 // [A-04] Artikel-Aktion je Zeile wählbar (verknüpfen mit vorhandenem/ähnlichem Artikel, neu, ohne), damit keine
 // Doppeleinträge im Artikelstamm entstehen; nach 409 artikel_doppelt/aehnliche_artikel werden die Treffer angeboten.
+// Lieferant (Klärung 6): lieferant_firma_id wird immer gesendet. Der erkannte Lieferant ist ein Vorschlag; wurde keiner
+// erkannt (oder nicht übernommen), lässt sich eine sichtbare Firma wählen (GET /firmen, R-02). 404 = nicht sichtbar.
 // Preisregeln (Vertrag, Klärung 5): Ein geänderter Faktor ist `manuell`, der Server rechnet VK = EK × Faktor und
 // ignoriert einen mitgesendeten VK (die Oberfläche zeigt den VK nur als Vorschau). Ein geänderter VK gilt direkt
 // (ohne Faktor); der Faktor bleibt dann wie vorgeschlagen im Body, damit der Server ihn nicht als geändert wertet.
@@ -23,6 +25,7 @@ import { STATUS_SCHLUESSEL, Zeile } from '../komponenten/FreigabeTeile';
 import { TestmodusHinweis } from '../komponenten/Testmodus';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../werkzeuge/fehler';
+import { FirmaWahl, type FirmaKurz } from '../sprachnotiz/FirmaWahl';
 import { kiDaten, kiHinweisText } from './angebot/LieferantenPdf';
 import { betragAnzeigen, zahlAnzeigen, zahlFuerEingabe, zahlLesen } from './projekt/werkzeug';
 
@@ -295,7 +298,9 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
   const angebotId = f.bezug?.id ?? f.bezug_id;
   const nummer = f.bezug?.nummer ?? '';
   const [bearbeitung, setBearbeitung] = useState<Bearbeitung[]>(() => positionen.map(startBearbeitung));
-  const [lieferantBestaetigt, setLieferantBestaetigt] = useState(d.lieferant?.firma_id != null);
+  const erkannteFirma = d.lieferant?.firma_id ?? null;
+  const [lieferantBestaetigt, setLieferantBestaetigt] = useState(erkannteFirma !== null);
+  const [lieferantGewaehlt, setLieferantGewaehlt] = useState<FirmaKurz | null>(null);
   const [aehnlicheBestaetigt, setAehnlicheBestaetigt] = useState(false);
   const [treffer, setTreffer] = useState<Treffer[]>([]);
   const [zusatz, setZusatz] = useState<Record<number, Treffer[]>>({});
@@ -344,7 +349,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
           });
         }
         eingabe.aehnliche_bestaetigt = aehnlicheBestaetigt;
-        eingabe.lieferant_firma_id = lieferantBestaetigt ? (d.lieferant?.firma_id ?? null) : null;
+        eingabe.lieferant_firma_id = erkannteFirma !== null && lieferantBestaetigt ? erkannteFirma : (lieferantGewaehlt?.id ?? null);
       }
       fertig(await freigabeEntscheiden(f.id, eingabe));
     } catch (err) {
@@ -410,26 +415,40 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
             {t('freigaben.ki.menschPrueft')}
           </Alert>
         )}
-        {d.lieferant && (
+        {(d.lieferant || darfEntscheiden) && (
           <Stack gap={0} data-testid="ki-lieferant">
-            <Zeile label={t('freigaben.ki.lieferantErkannt')} wert={[d.lieferant.name_erkannt, d.lieferant.uid_erkannt].filter(Boolean).join(' · ')} />
-            {d.lieferant.firma_id != null ? (
-              darfEntscheiden ? (
-                <Checkbox
-                  mt={4}
-                  label={t('freigaben.ki.lieferantBestaetigen')}
-                  checked={lieferantBestaetigt}
-                  onChange={(e) => setLieferantBestaetigt(e.currentTarget.checked)}
-                />
-              ) : (
-                <Anchor component={Link} to={`/firmen/${d.lieferant.firma_id}`} size="sm">
-                  {t('freigaben.ki.lieferantFirma')}
-                </Anchor>
-              )
-            ) : (
+            {d.lieferant && (d.lieferant.name_erkannt || d.lieferant.uid_erkannt) && (
+              <Zeile label={t('freigaben.ki.lieferantErkannt')} wert={[d.lieferant.name_erkannt, d.lieferant.uid_erkannt].filter(Boolean).join(' · ')} />
+            )}
+            {erkannteFirma !== null && (
+              <Zeile
+                label={t('freigaben.ki.lieferantZugeordnet')}
+                wert={[d.lieferant?.name, d.lieferant?.zuordnung ? t(`freigaben.ki.zuordnung.${d.lieferant.zuordnung}`) : null].filter(Boolean).join(' · ')}
+              />
+            )}
+            {erkannteFirma !== null && darfEntscheiden && (
+              <Checkbox mt={4} label={t('freigaben.ki.lieferantBestaetigen')} checked={lieferantBestaetigt} onChange={(e) => setLieferantBestaetigt(e.currentTarget.checked)} />
+            )}
+            {erkannteFirma !== null && !darfEntscheiden && (
+              <Anchor component={Link} to={`/firmen/${erkannteFirma}`} size="sm">
+                {t('freigaben.ki.lieferantFirma')}
+              </Anchor>
+            )}
+            {erkannteFirma === null && (
               <Text size="xs" c="dimmed">
                 {t('freigaben.ki.lieferantUnbekannt')}
               </Text>
+            )}
+            {darfEntscheiden && (erkannteFirma === null || !lieferantBestaetigt) && (
+              <Stack gap={0} mt={4} data-testid="ki-lieferant-wahl">
+                <FirmaWahl
+                  label={t('freigaben.ki.lieferantWaehlen')}
+                  beschreibung={t('freigaben.ki.lieferantWaehlenHinweis')}
+                  wert={lieferantGewaehlt}
+                  aendern={setLieferantGewaehlt}
+                  gesperrt={sendet !== null}
+                />
+              </Stack>
             )}
           </Stack>
         )}

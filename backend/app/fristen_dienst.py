@@ -206,19 +206,20 @@ def foerderungen_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
 
 
 def garantie_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
-    """[P-18] Erinnerung vor Ablauf der Garantie einer Lieferung (Ende = garantie_bis, sonst lieferdatum +
-    garantie_monate; bleibt richtig, falls garantie_bis mit Block B generiert wird, 11.5), sobald das Ende in
-    einstellung.garantie_erinnerung_tage Tagen oder weniger erreicht ist. Empfänger (nur aktive): Verantwortlicher
-    des Projekts der Lieferung, sonst Verkäufer der Bestellung, sonst alle mit bericht.empfangen.
-    Schlüssel garantie:{lieferung}:{ende}:{empfaenger}."""
+    """[P-18] Erinnerung vor Ablauf der Garantie einer Lieferung, sobald das Ende in einstellung.garantie_erinnerung_tage
+    Tagen oder weniger erreicht ist. Ende = lieferung.garantie_bis (ab 0007 generiert: lieferdatum + garantie_monate,
+    Architektur 13.9). Nur Lieferungen mit garantie_monate > 0 und nicht stornierte Bestellungen. Empfänger (nur
+    aktive): Verantwortlicher des wirksamen Projekts der Lieferung, sonst Verkäufer der Bestellung, sonst alle mit
+    bericht.empfangen. Schlüssel garantie:{lieferung}:{ende}:{empfaenger}."""
     tag = stichtag_oder_heute(sitzung, stichtag)
     zeilen = sitzung.execute(
         text(
             "SELECT x.id, x.ende, x.verantwortlich, x.verkaeufer, x.lieferschein_nr, x.nummer, x.projekt FROM ("
-            "  SELECT l.id, coalesce(l.garantie_bis, (l.lieferdatum + make_interval(months => l.garantie_monate))::date) AS ende, "
+            "  SELECT l.id, l.garantie_bis AS ende, "
             "         p.verantwortlich_id AS verantwortlich, bs.verkaeufer_id AS verkaeufer, l.lieferschein_nr, bs.nummer, "
             "         p.nummer || ' ' || p.name AS projekt "
             "  FROM lieferung l JOIN bestellung bs ON bs.id = l.bestellung_id LEFT JOIN projekt p ON p.id = coalesce(l.projekt_id, bs.projekt_id)"
+            "  WHERE l.garantie_monate > 0 AND bs.status <> 'storniert'"
             ") x WHERE x.ende IS NOT NULL AND x.ende >= :t AND x.ende - :t <= :vorlauf ORDER BY x.ende, x.id"
         ),
         {"t": tag, "vorlauf": garantie_vorlauf(sitzung)},

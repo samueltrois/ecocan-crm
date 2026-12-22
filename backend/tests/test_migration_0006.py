@@ -54,8 +54,8 @@ def _grunddaten_0005(s) -> dict:
 
 
 @pytest.mark.anforderung("T-02")
-def test_t02_kopf_ist_0006():
-    assert alembic_head() == "0006"
+def test_t02_0006_ist_in_der_kette():
+    assert alembic_head() in ("0006", "0007")  # Kopf ab Block B: 0007 (test_migration_0007)
 
 
 @pytest.mark.anforderung("K-14")

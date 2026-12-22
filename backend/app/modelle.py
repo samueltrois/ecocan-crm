@@ -540,11 +540,62 @@ class Rechnung(Basis):
     nummer: Mapped[str] = mapped_column(Text)
     firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
     projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
-    bestellung_id: Mapped[int | None] = mapped_column(BigInteger)
+    bestellung_id: Mapped[int | None] = mapped_column(ForeignKey("bestellung.id"))
     rechnungsdatum: Mapped[date] = mapped_column(Date)
     betrag_netto: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     geschaeftsjahr: Mapped[int] = mapped_column(Integer, server_default=FetchedValue(), server_onupdate=FetchedValue())
     quelle: Mapped[str] = mapped_column(Text, default="manuell")
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class Bestellung(Basis):
+    """Eigene Bestellung [B-01] [B-02] [B-03] (ab 0007, Architektur 13). `nummer` vergibt der Trigger
+    bestellung_nummer_trg (B-JJJJ-NNN, unveränderlich); `geschaeftsjahr` ist generiert. Status offen | geliefert |
+    storniert (teilgeliefert wird abgeleitet, v_bestellung_kennzahlen). Regeln prüft bestellung_regeln_trg."""
+
+    __tablename__ = "bestellung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    nummer: Mapped[str] = mapped_column(Text, server_default=FetchedValue())
+    kunde_firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    lieferant_firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
+    angebot_id: Mapped[int | None] = mapped_column(ForeignKey("angebot.id"))
+    verkaeufer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    bestelldatum: Mapped[date] = mapped_column(Date)
+    konditionen: Mapped[str | None] = mapped_column(Text)
+    ek_netto: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    vk_netto: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    geschaeftsjahr: Mapped[int] = mapped_column(SmallInteger, Computed("geschaeftsjahr(bestelldatum)", persisted=True))
+    liefertermin: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text, server_default=sa_text("'offen'"))
+    storno_grund: Mapped[str | None] = mapped_column(Text)
+    notiz: Mapped[str | None] = mapped_column(Text)
+    zusatzfelder: Mapped[dict] = mapped_column(JSONB, default=dict)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class Lieferung(Basis):
+    """(Teil-)Lieferung einer Bestellung [B-02] [P-18] (ab 0007). `projekt_id` NULL = Projekt der Bestellung (Erben,
+    13.1); ek_netto/vk_netto = Anteil am Bestellwert; `garantie_bis` generiert aus lieferdatum + garantie_monate."""
+
+    __tablename__ = "lieferung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    bestellung_id: Mapped[int] = mapped_column(ForeignKey("bestellung.id"))
+    projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"), server_onupdate=FetchedValue())
+    lieferdatum: Mapped[date] = mapped_column(Date)
+    lieferschein_nr: Mapped[str | None] = mapped_column(Text)
+    umfang: Mapped[str | None] = mapped_column(Text)
+    ek_netto: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    vk_netto: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    garantie_monate: Mapped[int] = mapped_column(SmallInteger)
+    garantie_bis: Mapped[date] = mapped_column(
+        Date, Computed("((lieferdatum + make_interval(months => garantie_monate::int))::date)", persisted=True)
+    )
     erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
     geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
     geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
@@ -615,14 +666,15 @@ class Foerderung(Basis):
 
 
 class Reklamation(Basis):
-    """Reklamation oder Garantiefall [P-18]; lieferung_id erst mit Block B auswählbar (11.5)."""
+    """Reklamation oder Garantiefall [P-18]; mit lieferung_id erben projekt_id und lieferant_firma_id (NULL, CHECK
+    reklamation_lieferung_ck aus 0007, Architektur 13.9)."""
 
     __tablename__ = "reklamation"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     art: Mapped[str] = mapped_column(Text)
     firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
     projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
-    lieferung_id: Mapped[int | None] = mapped_column(BigInteger)
+    lieferung_id: Mapped[int | None] = mapped_column(ForeignKey("lieferung.id"))
     lieferant_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
     gemeldet_am: Mapped[date] = mapped_column(Date, server_default=sa_text("current_date"))
     beschreibung: Mapped[str] = mapped_column(Text)

@@ -110,7 +110,15 @@ def test_p18_dokumente_ueber_reklamation_id(client, testnutzer, ablage):
     assert client.get(f"{API}/dokumente/{r.json()['id']}").status_code == 404
 
 
-def _lieferung(kunde_id, lieferant_id, projekt_id, verkaeufer, lieferdatum, garantie_monate=None, garantie_bis=None, nummer="B-2627-901"):
+def _monate_zurueck(d: date, monate: int) -> date:
+    """Lieferdatum so wählen, dass lieferdatum + monate ungefähr d ergibt (Monatsende: Tag auf 28 begrenzt)."""
+    jahr, monat = divmod(d.year * 12 + d.month - 1 - monate, 12)
+    return date(jahr, monat + 1, min(d.day, 28))
+
+
+def _lieferung(kunde_id, lieferant_id, projekt_id, verkaeufer, lieferdatum, garantie_monate=24, nummer="B-2627-901"):
+    """Bestellung (Kanal job mit Nummer) und Lieferung per SQL. Ab 0007 ist garantie_bis generiert (13.9):
+    liefert (lieferung_id, garantie_bis aus der Datenbank)."""
     with neue_sitzung(kanal="job") as s:
         bid = s.execute(
             text(
@@ -119,29 +127,31 @@ def _lieferung(kunde_id, lieferant_id, projekt_id, verkaeufer, lieferdatum, gara
             ),
             {"n": nummer, "k": kunde_id, "l": lieferant_id, "p": projekt_id, "v": verkaeufer, "d": lieferdatum},
         ).scalar_one()
-        lid = s.execute(
+        lid, ende = s.execute(
             text(
-                "INSERT INTO lieferung (bestellung_id, projekt_id, lieferdatum, lieferschein_nr, garantie_monate, garantie_bis) "
-                "VALUES (:b, :p, :d, :ls, :gm, :gb) RETURNING id"
+                "INSERT INTO lieferung (bestellung_id, projekt_id, lieferdatum, lieferschein_nr, garantie_monate) "
+                "VALUES (:b, :p, :d, :ls, :gm) RETURNING id, garantie_bis"
             ),
-            {"b": bid, "p": projekt_id, "d": lieferdatum, "ls": f"LS-{nummer}", "gm": garantie_monate, "gb": garantie_bis},
-        ).scalar_one()
+            {"b": bid, "p": projekt_id, "d": lieferdatum, "ls": f"LS-{nummer}", "gm": garantie_monate},
+        ).one()
         s.commit()
-    return lid
+    return lid, ende
 
 
-def test_p18_job_fristen_garantieablauf_je_lieferung_vorbereitet(client, testnutzer):
-    """Lieferungen per SQL (Block B fehlt): Erinnerung 30 Tage vor Ende, an den Projektverantwortlichen, sonst den Verkäufer."""
+def test_p18_job_fristen_garantieablauf_je_lieferung(client, testnutzer):
+    """Erinnerung 30 Tage vor Ende (garantie_bis = lieferdatum + garantie_monate, generiert), an den
+    Projektverantwortlichen, sonst den Verkäufer der Bestellung."""
     kunde = firma_anlegen(client, "Garantiekunde GmbH")
     lieferant = firma_anlegen(client, "Garantielieferant AG")
     p = projekt_anlegen_api(client, "Garantieprojekt")
     heute = date.today()
-    # Ende über garantie_monate: lieferdatum vor 24 Monaten + 20 Tage -> Ende in 20 Tagen
+    # Ende über garantie_monate: lieferdatum vor 24 Monaten -> Ende am 1. dieses Monats
     lieferdatum = date(heute.year - 2, heute.month, 1)
-    ende = date(heute.year, heute.month, 1)
-    l1 = _lieferung(kunde["id"], lieferant["id"], p["id"], benutzer_id("TID"), lieferdatum, garantie_monate=24, nummer="B-2627-901")
-    # Ende über garantie_bis, ohne Projekt -> an den Verkäufer der Bestellung
-    l2 = _lieferung(kunde["id"], lieferant["id"], None, benutzer_id("TID"), heute - timedelta(days=700), garantie_bis=heute + timedelta(days=60), nummer="B-2627-902")
+    l1, ende = _lieferung(kunde["id"], lieferant["id"], p["id"], benutzer_id("TID"), lieferdatum, garantie_monate=24, nummer="B-2627-901")
+    assert ende == date(heute.year, heute.month, 1)
+    # ohne Projekt -> an den Verkäufer der Bestellung; Ende in etwa 60 Tagen
+    l2, ende2 = _lieferung(kunde["id"], lieferant["id"], None, benutzer_id("TID"), _monate_zurueck(heute + timedelta(days=60), 24),
+                           garantie_monate=24, nummer="B-2627-902")
     stichtag = ende - timedelta(days=20)
     assert fristen_erinnern(stichtag)["garantie"] == 1
     assert fristen_erinnern(stichtag)["garantie"] == 0  # idempotent
@@ -149,12 +159,11 @@ def test_p18_job_fristen_garantieablauf_je_lieferung_vorbereitet(client, testnut
         zeilen = s.execute(text("SELECT benutzer_id, bezug_id, schluessel, titel FROM benachrichtigung WHERE art = 'garantie_ablauf' ORDER BY id")).all()
     assert zeilen[0][0] == benutzer_id("TVK") and zeilen[0][1] == l1
     assert zeilen[0][2] == f"garantie:{l1}:{ende.isoformat()}:{benutzer_id('TVK')}" and "20 Tagen" in zeilen[0][3]
-    assert fristen_erinnern(heute + timedelta(days=31))["garantie"] == 1  # l2: 29 Tage vor Ende
+    assert fristen_erinnern(ende2 - timedelta(days=29))["garantie"] == 1  # l2: 29 Tage vor Ende
     with neue_sitzung() as s:
         letzte = s.execute(text("SELECT benutzer_id, bezug_id FROM benachrichtigung WHERE art = 'garantie_ablauf' ORDER BY id DESC LIMIT 1")).one()
     assert letzte == (benutzer_id("TID"), l2)
-    assert fristen_erinnern(heute + timedelta(days=61))["garantie"] == 0  # nach Ablauf keine Erinnerung
-
+    assert fristen_erinnern(ende2 + timedelta(days=1))["garantie"] == 0  # nach Ablauf keine Erinnerung
 
 
 def _inaktiv(*kuerzel):
@@ -174,7 +183,9 @@ def test_p18_empfaengerkette_nur_aktive_und_vorlauf_aus_einstellung(client, test
     lieferant = firma_anlegen(client, "Kette Lieferant AG")
     p = projekt_anlegen_api(client, "Ketten-Projekt")
     heute = date.today()
-    l1 = _lieferung(kunde["id"], lieferant["id"], p["id"], benutzer_id("TID"), heute - timedelta(days=400), garantie_bis=heute + timedelta(days=40), nummer="B-2627-911")
+    l1, ende = _lieferung(kunde["id"], lieferant["id"], p["id"], benutzer_id("TID"), _monate_zurueck(heute + timedelta(days=40), 24),
+                          nummer="B-2627-911")
+    heute = ende - timedelta(days=40)  # Stichtag: 40 Tage vor Ende
     assert fristen_erinnern(heute)["garantie"] == 0  # 40 > 30 (Startwert)
     with neue_sitzung(kanal="job") as s:
         s.execute(text("UPDATE einstellung SET wert = '45'::jsonb WHERE schluessel = 'garantie_erinnerung_tage'"))

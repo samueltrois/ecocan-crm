@@ -44,4 +44,14 @@ describe('p02: Firma zeigt ihre Projekte mit Rolle', () => {
     appRendern('/firmen/9?abschnitt=projekte');
     expect(await screen.findByText(de.projekte.firma.leer)).toBeInTheDocument();
   });
+
+  it('p01 p02: „Projekt anlegen“ aus dem Firmen-Tab wählt die Firma vor (mit Rolle)', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], []) });
+    const user = userEvent.setup();
+    appRendern('/firmen/9?abschnitt=projekte');
+    await user.click(await screen.findByRole('link', { name: de.projekte.anlegen }));
+    expect(await screen.findByRole('heading', { level: 1, name: de.ansichten.projektAnlegen.titel })).toBeInTheDocument();
+    expect(screen.getByText('Elektro Beispiel GmbH')).toBeInTheDocument();
+    expect(screen.getByLabelText(de.projekte.felder.firmaRolle)).toHaveValue('auftraggeber');
+  });
 });

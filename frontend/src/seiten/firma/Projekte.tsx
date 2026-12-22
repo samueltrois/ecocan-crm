@@ -18,7 +18,7 @@ export function ProjekteAbschnitt({ firma }: { firma: FirmaAusgabe }) {
   return (
     <Stack gap="sm">
       {hatEinesDerRechte(['projekt.bearbeiten']) && (
-        <Button component={Link} to="/projekte/neu" variant="light" leftSection={<IconPlus size={16} />} w="fit-content">
+        <Button component={Link} to="/projekte/neu" state={{ firma: { id: firma.id, name: firma.name } }} variant="light" leftSection={<IconPlus size={16} />} w="fit-content">
           {t('projekte.anlegen')}
         </Button>
       )}

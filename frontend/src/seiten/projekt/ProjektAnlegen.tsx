@@ -5,7 +5,7 @@ import { Alert, Button, Group, NativeSelect, Paper, SimpleGrid, Stack } from '@m
 import type { TFunction } from 'i18next';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { projektAnlegen } from '../../api/projekte';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
@@ -31,11 +31,13 @@ export function ProjektAnlegen() {
   const { benutzer } = useAuth();
   const auswahl = useAuswahl();
   const navigate = useNavigate();
+  // aus dem Firmen-Tab „Projekte“: Firma vorgewählt [P-01] [P-02]
+  const vorgewaehlt = (useLocation().state as { firma?: FirmaKurz } | null)?.firma ?? null;
   const [werte, setWerte] = useState<ProjektWerte>(() => ({
     ...LEERES_PROJEKT,
     verantwortlich_id: benutzer ? String(benutzer.id) : '',
   }));
-  const [firma, setFirma] = useState<FirmaKurz | null>(null);
+  const [firma, setFirma] = useState<FirmaKurz | null>(vorgewaehlt);
   const [rolle, setRolle] = useState('auftraggeber');
   const [pflicht, setPflicht] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);

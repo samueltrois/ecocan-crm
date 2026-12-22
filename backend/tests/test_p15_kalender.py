@@ -212,3 +212,27 @@ def test_p15_delete_rechte(client, testnutzer, kalender):
     assert client.delete(f"{API}/aufgaben/{a['id']}").status_code in (403, 404)
     als(client, "TVK")
     assert client.delete(f"{API}/aufgaben/999999").status_code == 404
+
+
+def test_p15_teilausfall_beim_schreiben_erzeugt_keine_doppelten_eintraege(client, testnutzer, kalender, monkeypatch):
+    """Schlägt das Schreiben mitten im Abgleich fehl, bleiben die schon geschriebenen Verknüpfungen erhalten."""
+    p = projekt_anlegen_api(client, "Teilausfall")
+    konto = verbinden(client)
+    for i in range(3):
+        aufgabe(client, titel=f"Aufgabe {i}", projekt_id=p["id"], faellig_am=tag(i + 1))
+    original = TestKalender.termin_schreiben
+    aufrufe = {"n": 0}
+
+    def wackelig(self, *args, **kwargs):
+        aufrufe["n"] += 1
+        if aufrufe["n"] == 2:
+            raise ConnectionError("Outlook weg (simuliert)")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(TestKalender, "termin_schreiben", wackelig)
+    outlook_abgleichen()
+    monkeypatch.setattr(TestKalender, "termin_schreiben", original)
+    outlook_abgleichen()
+    assert len(kalender.eintraege(konto)) == 3
+    with neue_sitzung() as s:
+        assert s.execute(text("SELECT count(*) FROM aufgabe WHERE outlook_event_id IS NOT NULL")).scalar_one() == 3

@@ -90,10 +90,12 @@ def _hinweis(sitzung: Session, benutzer_id: int, art: str, titel: str, text_: st
 
 
 def _setzen(sitzung: Session, aufgabe_id: int, **werte) -> None:
-    """Eine Anweisung mit outlook_sync_am = now() (11.7)."""
+    """Eine Anweisung mit outlook_sync_am = now() (11.7), sofort festgeschrieben: Nach einem erfolgreichen
+    Schreiben in Outlook darf ein späterer Fehler die Verknüpfung nicht zurückrollen (sonst Doppeleinträge)."""
     sitzung.execute(
         update(Aufgabe).where(Aufgabe.id == aufgabe_id).values(**werte, outlook_sync_am=func.now()).execution_options(synchronize_session=False)
     )
+    sitzung.commit()
 
 
 def _nachholen(sitzung: Session, adapter, verbindung: BenutzerVerbindung, e: KalenderErgebnis) -> None:
@@ -128,13 +130,14 @@ def abgleichen(sitzung: Session, verbindung: BenutzerVerbindung) -> KalenderErge
         a = sitzung.scalars(select(Aufgabe).where(Aufgabe.outlook_event_id == t.event_id, Aufgabe.verantwortlich_id == bid)).first()
         if a is None:
             continue  # Eintrag nur in Outlook: kommt nicht ins CRM
+        aid, titel = a.id, a.titel
         if t.geloescht:
-            _setzen(sitzung, a.id, outlook_event_id=None, outlook_aenderung=IN_OUTLOOK_GELOESCHT)
-            _hinweis(sitzung, bid, "kalender_geloescht", f"In Outlook gelöscht: {a.titel}",
+            _hinweis(sitzung, bid, "kalender_geloescht", f"In Outlook gelöscht: {titel}",
                      "Der Kalendereintrag wurde in Outlook gelöscht. Die Aufgabe bleibt im CRM. Sie wird erst wieder in Outlook "
-                     "eingetragen, wenn sie im CRM geändert wird.", a.id, f"kal_geloescht:{a.id}:{t.event_id}")
+                     "eingetragen, wenn sie im CRM geändert wird.", aid, f"kal_geloescht:{aid}:{t.event_id}")
+            _setzen(sitzung, aid, outlook_event_id=None, outlook_aenderung=IN_OUTLOOK_GELOESCHT)
             e.in_outlook_geloescht += 1
-            erledigt.add(a.id)
+            erledigt.add(aid)
             continue
         if t.change_key == a.outlook_aenderung:
             continue  # eigene Änderung, schon bekannt
@@ -143,23 +146,23 @@ def abgleichen(sitzung: Session, verbindung: BenutzerVerbindung) -> KalenderErge
             e.konflikte += 1
             outlook_juenger = t.geaendert_am is not None and t.geaendert_am > a.geaendert_am
             if outlook_juenger:
-                _setzen(sitzung, a.id, **_aus_outlook(a, t), outlook_aenderung=t.change_key)
+                werte = {**_aus_outlook(a, t), "outlook_aenderung": t.change_key}
                 gewinner = "Die Änderung aus Outlook ist jünger und wurde übernommen; der vorige CRM-Stand steht im Änderungsprotokoll."
             else:
                 daten = termin_daten(a)
                 neu = adapter.termin_schreiben(konto, a.outlook_event_id, daten) if daten else None
-                if neu is not None:
-                    _setzen(sitzung, a.id, outlook_event_id=neu.event_id, outlook_aenderung=neu.change_key)
+                werte = {"outlook_event_id": neu.event_id, "outlook_aenderung": neu.change_key} if neu else {"outlook_aenderung": t.change_key}
                 gewinner = f"Die Änderung im CRM ist jünger und wurde nach Outlook geschrieben. Überschriebener Outlook-Stand: {_stand_text(t)}."
-            _hinweis(sitzung, bid, "kalender_konflikt", f"Kalenderkonflikt: {a.titel}",
-                     f"Die Aufgabe wurde im CRM und in Outlook geändert. {gewinner}", a.id, f"kal_konflikt:{a.id}:{t.change_key}")
+            # Hinweis zusammen mit der Änderung festschreiben (_setzen committet)
+            _hinweis(sitzung, bid, "kalender_konflikt", f"Kalenderkonflikt: {titel}",
+                     f"Die Aufgabe wurde im CRM und in Outlook geändert. {gewinner}", aid, f"kal_konflikt:{aid}:{t.change_key}")
+            _setzen(sitzung, aid, **werte)
         else:
-            _setzen(sitzung, a.id, **_aus_outlook(a, t), outlook_aenderung=t.change_key)
+            _setzen(sitzung, aid, **_aus_outlook(a, t), outlook_aenderung=t.change_key)
             e.uebernommen += 1
-        erledigt.add(a.id)
+        erledigt.add(aid)
     verbindung.delta_kalender = delta
-    sitzung.flush()
-    sitzung.expire_all()
+    sitzung.commit()
 
     # 2. Änderungen aus dem CRM
     offen_neu = (

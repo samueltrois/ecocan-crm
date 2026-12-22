@@ -117,11 +117,11 @@ def post_wert(
 ):
     """[R-03] [P-01] [P-07] [P-17] Nur mit felder.verwalten. Gleicher Name (Groß/Klein, Akzente, Leerzeichen
     egal) -> 409 auswahlwert_doppelt."""
-    from app.projekt_dienst import auswahlwert_anlegen, wert_gleichen_namens
+    from app.projekt_dienst import _norm_sql, auswahlwert_anlegen, wert_gleichen_namens
 
     _erweiterbare_liste(sitzung, liste)
     name = _name(eingabe.bezeichnung)
-    sitzung.execute(select(func.pg_advisory_xact_lock(func.hashtext(func.concat("auswahlwert:", liste, ":", func.lower(name))))))
+    sitzung.execute(select(func.pg_advisory_xact_lock(func.hashtext(func.concat("auswahlwert:", liste, ":", _norm_sql(name))))))
     vorhanden = wert_gleichen_namens(sitzung, liste, name)
     if vorhanden is not None:
         raise ApiFehler(409, "auswahlwert_doppelt", "Diesen Wert gibt es in der Liste schon.", {"auswahlwert_id": vorhanden.id, "code": vorhanden.code})

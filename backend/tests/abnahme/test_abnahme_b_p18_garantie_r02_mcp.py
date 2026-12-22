@@ -52,9 +52,9 @@ def test_abnahme_p18_garantieende_je_lieferung(client, testnutzer):
     l24 = lieferung(client, b["id"], "2026-12-10", lieferschein_nr="LS-G1")
     assert l24["garantie_monate"] == 24 and l24["garantie_bis"] == "2028-12-10" and l24["in_garantie"] is True
     # Monatsende: 31.1. + 1 Monat = 28.2. bzw. 29.2. im Schaltjahr
-    m1 = lieferung(client, b["id"], "2027-01-31", garantie_monate=1)
-    m2 = lieferung(client, b["id"], "2028-01-31", garantie_monate=1)
-    assert (m1["garantie_bis"], m2["garantie_bis"]) == ("2027-02-28", "2028-02-29")
+    m1 = lieferung(client, b["id"], "2031-01-31", garantie_monate=1)
+    m2 = lieferung(client, b["id"], "2032-01-31", garantie_monate=1)  # 2032 Schaltjahr
+    assert (m1["garantie_bis"], m2["garantie_bis"]) == ("2031-02-28", "2032-02-29")
     # 0 = keine Garantie
     null = lieferung(client, b["id"], "2026-12-11", garantie_monate=0)
     assert null["garantie_bis"] == "2026-12-11" and null["in_garantie"] is False
@@ -72,7 +72,7 @@ def test_abnahme_p18_garantieende_je_lieferung(client, testnutzer):
     assert r.status_code == 200 and r.json()["garantie_bis"] == "2029-12-20", r.text
     # Garantieende je Lieferung in der Bestellung
     ende = {x["id"]: x["garantie_bis"] for x in lesen(client, b["id"])["lieferungen"]}
-    assert ende == {l24["id"]: "2029-12-20", m1["id"]: "2027-02-28", m2["id"]: "2028-02-29", null["id"]: "2026-12-11"}
+    assert ende == {l24["id"]: "2029-12-20", m1["id"]: "2031-02-28", m2["id"]: "2032-02-29", null["id"]: "2026-12-11"}
     # abgelaufene Garantie, Filter in_garantie
     alt = bestellung(client, k["id"], l["id"], vk=100, bestelldatum="2023-01-10")
     abgelaufen = lieferung(client, alt["id"], "2023-01-15", garantie_monate=12)

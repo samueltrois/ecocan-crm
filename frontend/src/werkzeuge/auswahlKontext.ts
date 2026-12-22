@@ -14,6 +14,8 @@ export interface AuswahlWert {
   optionen: (liste: string) => AuswahlOption[];
   /** Bezeichnung zu einem Code (z. B. Klassifizierung „a“ -> „A“). */
   bezeichnung: (liste: string, code: string | null | undefined) => string;
+  /** [R-03] Listen neu laden, z. B. nach dem Anlegen eines neuen Werts. */
+  neuLaden: () => void;
 }
 
 export const AuswahlKontext = createContext<AuswahlWert>({
@@ -21,6 +23,7 @@ export const AuswahlKontext = createContext<AuswahlWert>({
   laden: false,
   optionen: () => [],
   bezeichnung: (_liste, code) => code ?? '',
+  neuLaden: () => undefined,
 });
 
 export function useAuswahl(): AuswahlWert {

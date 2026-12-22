@@ -218,7 +218,10 @@
       "provision_doppelt": "Ein Verkäufer oder eine Partnerfirma ist doppelt eingetragen.",
       "rechnung_doppelt": "Diese Rechnungsnummer ist für diese Firma schon erfasst.",
       "projekt_unbekannt": "Das gewählte Projekt ist unbekannt oder für Sie nicht sichtbar.",
-      "beginn_fehlt": "Ein Termin braucht einen Beginn (Datum und Uhrzeit)."
+      "beginn_fehlt": "Ein Termin braucht einen Beginn (Datum und Uhrzeit).",
+      "liste_nicht_erweiterbar": "Für diese Liste können keine neuen Werte angelegt werden.",
+      "auswahlwert_doppelt": "Diesen Wert gibt es schon.",
+      "lieferung_unbekannt": "Die gewählte Lieferung ist unbekannt."
     }
   },
   "ansichten": {
@@ -600,7 +603,10 @@
     "auswahlwert": {
       "liste": "Liste",
       "listen": {
-        "mitbewerber": "Mitbewerber"
+        "mitbewerber": "Mitbewerber",
+        "projektrolle": "Projektrolle",
+        "verlustgrund": "Verlustgrund",
+        "foerderprogramm": "Förderprogramm"
       },
       "projekte": "Betroffene Projekte: {{anzahl}}",
       "zumProjekt": "Projekt öffnen",
@@ -612,7 +618,8 @@
       "wert": "Vorhandener Wert",
       "keineAehnlichen": "Keine ähnlichen Werte vorhanden.",
       "wertFehlt": "Bitte einen vorhandenen Wert wählen.",
-      "freigegeben": "„{{name}}“ ist freigegeben."
+      "freigegeben": "„{{name}}“ ist freigegeben.",
+      "ohneBezug": "Allgemeiner Vorschlag ohne Projekt – nach der Freigabe wählen ihn die Nutzer selbst aus."
     }
   },
   "konzerne": {
@@ -1544,5 +1551,16 @@
       "beschreibung": "Bitte beschreiben, was reklamiert wird.",
       "gemeldet": "Bitte das Meldedatum angeben."
     }
+  },
+  "auswahlwerte": {
+    "neu": "Neuer Wert …",
+    "bezeichnung": "Name des neuen Werts",
+    "anlegen": "Anlegen",
+    "vorschlagen": "Vorschlagen",
+    "vorschlagHinweis": "Neue Werte legt jemand mit dem Recht „Felder verwalten“ an; Ihr Vorschlag wird dorthin geschickt.",
+    "angelegt": "Neuer Wert angelegt und ausgewählt.",
+    "vorhanden": "Diesen Wert gibt es schon – er ist jetzt ausgewählt.",
+    "zurFreigabe": "„{{name}}“ ist zur Freigabe vorgeschlagen. Nach der Freigabe können Sie den Wert hier auswählen.",
+    "meineVorschlaege": "Zu „Meine Vorschläge“"
   }
 }

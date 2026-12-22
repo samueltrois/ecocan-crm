@@ -5,6 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { aehnlicheAuswahlwerte } from '../../api/projekte';
 import type { ProjektAenderung, Wert } from '../../api/typen';
+import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { useAuth } from '../../auth/kontext';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
@@ -82,6 +83,7 @@ export function VerlustFelder({
         onChange={(e) => setzen({ grund: e.currentTarget.value })}
         error={fehler.verlustgrund ? t(fehler.verlustgrund) : undefined}
       />
+      <NeuerAuswahlwert liste="verlustgrund" gewaehlt={(grund) => setzen({ grund })} />
       {werte.mitbewerber ? (
         <Stack gap={2}>
           <Text size="sm" fw={500}>

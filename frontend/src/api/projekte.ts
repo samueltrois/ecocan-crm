@@ -3,6 +3,7 @@
 import { apiAnfrage, mitParametern } from './client';
 import type {
   AehnlicherWert,
+  Auswahlwert,
   BeteiligungEingabe,
   FirmaProjekt,
   ProjektAenderung,
@@ -11,6 +12,7 @@ import type {
   ProvisionEingabe,
   Seite,
   VerlaufAusgabe,
+  WertVorschlagErgebnis,
 } from './typen';
 
 type Einzelwert = string | number | boolean | null | undefined;
@@ -59,4 +61,14 @@ export function aehnlicheAuswahlwerte(liste: string, text: string, signal?: Abor
 /** [P-19] KI bewertet die Abschlusschance sofort; wahrscheinlichkeit_pct (Verkäufer) bleibt unverändert. */
 export function kiBewerten(id: number): Promise<ProjektAusgabe> {
   return apiAnfrage(`/projekte/${id}/ki-bewertung`, { methode: 'POST' });
+}
+
+/** [R-03] neuen Wert anlegen (nur mit felder.verwalten); 409 auswahlwert_doppelt mit details {auswahlwert_id, code} */
+export function auswahlwertAnlegen(liste: string, bezeichnung: string): Promise<Auswahlwert> {
+  return apiAnfrage(`/auswahllisten/${encodeURIComponent(liste)}/werte`, { methode: 'POST', body: { bezeichnung } });
+}
+
+/** [R-03] Wert vorschlagen (jede angemeldete Person): vorhanden, angelegt oder Freigabe */
+export function auswahlwertVorschlagen(liste: string, bezeichnung: string): Promise<WertVorschlagErgebnis> {
+  return apiAnfrage(`/auswahllisten/${encodeURIComponent(liste)}/vorschlaege`, { methode: 'POST', body: { bezeichnung } });
 }

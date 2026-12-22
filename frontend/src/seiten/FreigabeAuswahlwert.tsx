@@ -1,6 +1,7 @@
 // [R-03] [P-07] Freigabe eines neuen Auswahlwerts (typ auswahlwert_anlage, z. B. neuer Mitbewerber aus einem
 // verlorenen Projekt). Entscheiden mit felder.verwalten: neu anlegen (Name korrigierbar) oder einen vorhandenen
 // Wert zuordnen, damit es keine Doppeleinträge gibt. Danach setzt der Server den Wert in allen bezogenen Projekten.
+// Allgemeine Vorschläge (POST /auswahllisten/{liste}/vorschlaege, Scheibe C) haben keinen Projektbezug.
 import { Anchor, Badge, Button, Card, Group, Loader, NativeSelect, SegmentedControl, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -17,8 +18,12 @@ import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { fehlerCode } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 
-const LISTEN_SCHLUESSEL: Readonly<Record<string, string>> = {
+/** Namen der erweiterbaren Listen (R-03); unbekannte Listen mit ihrem Code. */
+export const LISTEN_SCHLUESSEL: Readonly<Record<string, string>> = {
   mitbewerber: 'freigaben.auswahlwert.listen.mitbewerber',
+  projektrolle: 'freigaben.auswahlwert.listen.projektrolle',
+  verlustgrund: 'freigaben.auswahlwert.listen.verlustgrund',
+  foerderprogramm: 'freigaben.auswahlwert.listen.foerderprogramm',
 };
 
 /** Projekte, auf die sich die Freigabe bezieht: bezug_id und daten.weitere_bezuege. */
@@ -201,6 +206,11 @@ export function AuswahlwertFreigabeKarte({
             zeitpunkt: zeitpunktAnzeigen(f.beantragt_am, i18n.language),
           })}
         </Text>
+        {projekte.length === 0 && (
+          <Text size="sm" c="dimmed">
+            {t('freigaben.auswahlwert.ohneBezug')}
+          </Text>
+        )}
         {projekte.length > 0 && (
           <Group gap="xs" wrap="wrap">
             <Text size="sm">{t('freigaben.auswahlwert.projekte', { anzahl: projekte.length })}</Text>

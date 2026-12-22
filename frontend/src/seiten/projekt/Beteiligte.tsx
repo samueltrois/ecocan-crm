@@ -11,6 +11,7 @@ import { beteiligteSetzen } from '../../api/projekte';
 import type { BeteiligungEingabe, ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
@@ -76,12 +77,15 @@ function ReiheBearbeiten({
             aendern={(f) => aendern({ firma: f, ansprechpartner_id: '', ansprechpartner_name: '' })}
             label={t('projekte.beteiligte.firma')}
           />
-          <NativeSelect
-            label={t('projekte.beteiligte.rolle')}
-            data={rollen}
-            value={reihe.rolle}
-            onChange={(e) => aendern({ rolle: e.currentTarget.value })}
-          />
+          <Stack gap={4}>
+            <NativeSelect
+              label={t('projekte.beteiligte.rolle')}
+              data={rollen}
+              value={reihe.rolle}
+              onChange={(e) => aendern({ rolle: e.currentTarget.value })}
+            />
+            <NeuerAuswahlwert liste="projektrolle" gewaehlt={(rolle) => aendern({ rolle })} />
+          </Stack>
           {reihe.firma && (
             <NativeSelect
               label={t('projekte.beteiligte.ansprechpartner')}

@@ -12,7 +12,7 @@ function text(wert: Auswahlwert, sprache: string): string {
 export function AuswahlProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation();
   const sprache = i18n.language;
-  const { daten, laden } = useAnfrage('auswahllisten', auswahllistenLaden);
+  const { daten, laden, neuLaden } = useAnfrage('auswahllisten', auswahllistenLaden);
 
   const wert = useMemo<AuswahlWert>(() => {
     const listen = daten ?? [];
@@ -23,6 +23,7 @@ export function AuswahlProvider({ children }: { children: ReactNode }) {
     return {
       listen,
       laden,
+      neuLaden,
       optionen: (liste) => werte(liste).map((w) => ({ value: w.code, label: text(w, sprache) })),
       bezeichnung: (liste, code) => {
         if (!code) {
@@ -32,7 +33,7 @@ export function AuswahlProvider({ children }: { children: ReactNode }) {
         return w ? text(w, sprache) : code;
       },
     };
-  }, [daten, laden, sprache]);
+  }, [daten, laden, neuLaden, sprache]);
 
   return <AuswahlKontext.Provider value={wert}>{children}</AuswahlKontext.Provider>;
 }

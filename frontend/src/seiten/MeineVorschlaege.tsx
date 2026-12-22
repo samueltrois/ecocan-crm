@@ -11,6 +11,7 @@ import { Seitenblaettern } from '../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
+import { LISTEN_SCHLUESSEL } from './FreigabeAuswahlwert';
 
 const PRO_SEITE = 20;
 
@@ -80,6 +81,9 @@ export function MeineVorschlaege() {
           const name = typeof f.daten.name === 'string' ? f.daten.name : typeof f.daten.bezeichnung === 'string' ? f.daten.bezeichnung : '';
           const firmaName = typeof f.daten.firma_name === 'string' ? f.daten.firma_name : null;
           const ziel = ergebnisLink(f);
+          // [R-03] neuer Auswahlwert: zu welcher Liste (auch ohne Projektbezug)
+          const liste = f.typ === 'auswahlwert_anlage' && typeof f.daten.liste === 'string' ? f.daten.liste : null;
+          const listenName = liste ? (LISTEN_SCHLUESSEL[liste] ? t(LISTEN_SCHLUESSEL[liste] ?? '') : liste) : null;
           return (
             <Card key={f.id} withBorder padding="sm" radius="md" data-testid="mein-vorschlag" data-status={f.status}>
               <Stack gap={4}>
@@ -93,7 +97,8 @@ export function MeineVorschlaege() {
                   </Badge>
                 </Group>
                 <Text size="sm" c="dimmed">
-                  {t(TYP_SCHLUESSEL[f.typ] ?? 'meineVorschlaege.typ.sonstige')} ·{' '}
+                  {t(TYP_SCHLUESSEL[f.typ] ?? 'meineVorschlaege.typ.sonstige')}
+                  {listenName ? ` (${listenName})` : ''} ·{' '}
                   {t('meineVorschlaege.am', { zeitpunkt: zeitpunktAnzeigen(f.beantragt_am, i18n.language) })}
                 </Text>
                 {f.entschieden_von && f.entschieden_am && (

@@ -9,6 +9,7 @@ import { foerderungAendern, foerderungAnlegen, foerderungenLaden } from '../../a
 import type { Foerderung, FoerderungAenderung, FoerderungNeu, FoerderungStatus, ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { datumAnzeigen } from '../../werkzeuge/datum';
 import { feldFehler } from '../../werkzeuge/fehler';
@@ -154,14 +155,17 @@ function Formular({ p, f, fertig, abbrechen }: { p: ProjektAusgabe; f: Foerderun
     <form onSubmit={(e) => void absenden(e)} noValidate data-testid="foerderung-formular">
       <Stack gap="sm">
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <NativeSelect
-            label={t('foerderungen.felder.programm')}
-            data={[{ value: '', label: t('allgemein.bitteWaehlen') }, ...programme]}
-            value={werte.programm}
-            onChange={(e) => setzen({ programm: e.currentTarget.value })}
-            error={feld('programm')}
-            withAsterisk
-          />
+          <Stack gap={4}>
+            <NativeSelect
+              label={t('foerderungen.felder.programm')}
+              data={[{ value: '', label: t('allgemein.bitteWaehlen') }, ...programme]}
+              value={werte.programm}
+              onChange={(e) => setzen({ programm: e.currentTarget.value })}
+              error={feld('programm')}
+              withAsterisk
+            />
+            <NeuerAuswahlwert liste="foerderprogramm" gewaehlt={(programm) => setzen({ programm })} />
+          </Stack>
           <NativeSelect
             label={t('foerderungen.felder.status')}
             data={FOERDER_STATUS.map((s) => ({ value: s, label: t(STATUS_SCHLUESSEL[s]) }))}

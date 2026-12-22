@@ -35,6 +35,12 @@ const FAKTOR_QUELLE: Readonly<Record<string, string>> = {
   manuell: 'freigaben.ki.faktorQuelle.manuell',
 };
 
+const ZUORDNUNG: Readonly<Record<string, string>> = {
+  eingabe: 'freigaben.ki.zuordnung.eingabe',
+  uid: 'freigaben.ki.zuordnung.uid',
+  name: 'freigaben.ki.zuordnung.name',
+};
+
 interface Bearbeitung {
   text: string;
   menge: string;
@@ -423,7 +429,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
             {erkannteFirma !== null && (
               <Zeile
                 label={t('freigaben.ki.lieferantZugeordnet')}
-                wert={[d.lieferant?.name, d.lieferant?.zuordnung ? t(`freigaben.ki.zuordnung.${d.lieferant.zuordnung}`) : null].filter(Boolean).join(' · ')}
+                wert={[d.lieferant?.name, d.lieferant?.zuordnung ? t(ZUORDNUNG[d.lieferant.zuordnung] ?? '') : null].filter(Boolean).join(' · ')}
               />
             )}
             {erkannteFirma !== null && darfEntscheiden && (

@@ -480,7 +480,8 @@
       "verlauf": "Verlauf",
       "dokumente": "Dokumente",
       "emails": "E-Mails",
-      "projekte": "Projekte"
+      "projekte": "Projekte",
+      "aufgaben": "Aufgaben und Termine"
     }
   },
   "ansprechpartner": {
@@ -1069,7 +1070,8 @@
       "uebersicht": "Übersicht",
       "beteiligte": "Beteiligte",
       "provisionen": "Provisionen",
-      "verlauf": "Verlauf"
+      "verlauf": "Verlauf",
+      "aufgaben": "Aufgaben und Termine"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -1158,5 +1160,55 @@
       "vorschlagHinweis": "Das Projekt entsteht, sobald die neue Firma freigegeben ist.",
       "zumProjekt": "Zum Projekt"
     }
+  },
+  "aufgaben": {
+    "anlegen": "Aufgabe oder Termin anlegen",
+    "neuTitel": "Neue Aufgabe oder neuer Termin",
+    "bearbeitenTitel": "Aufgabe oder Termin bearbeiten",
+    "artWaehlen": "Aufgabe oder Termin",
+    "art": {
+      "aufgabe": "Aufgabe",
+      "termin": "Termin"
+    },
+    "felder": {
+      "titel": "Titel",
+      "beschreibung": "Beschreibung",
+      "faelligAm": "Fällig am",
+      "beginnDatum": "Beginn (Datum)",
+      "beginnZeit": "Beginn (Uhrzeit)",
+      "endeDatum": "Ende (Datum)",
+      "endeZeit": "Ende (Uhrzeit)",
+      "ort": "Ort",
+      "verantwortlich": "Verantwortlich",
+      "person": "Person",
+      "firma": "Firma"
+    },
+    "pflicht": {
+      "titel": "Bitte einen Titel eingeben.",
+      "firma": "Bitte eine Firma wählen.",
+      "beginn": "Ein Termin braucht Datum und Uhrzeit des Beginns.",
+      "ende": "Bitte Datum und Uhrzeit des Endes angeben oder beides leer lassen."
+    },
+    "speichern": "Speichern",
+    "filter": {
+      "titel": "Welche Aufgaben",
+      "offen": "Offen",
+      "faellig": "Fällig",
+      "erledigt": "Erledigt",
+      "alle": "Alle"
+    },
+    "leer": "Keine Aufgaben oder Termine in dieser Auswahl.",
+    "zeitraum": "{{beginn}} bis {{ende}}",
+    "ohneDatum": "ohne Fälligkeit",
+    "faelligAm": "fällig am {{datum}}",
+    "ueberfaellig": "überfällig",
+    "erledigtAm": "erledigt am {{datum}}",
+    "verantwortlichKurz": "Verantwortlich: {{kuerzel}}",
+    "erledigen": "Erledigt",
+    "erledigenFuer": "„{{titel}}“ als erledigt markieren",
+    "wiederOeffnen": "Wieder öffnen",
+    "wiederOeffnenFuer": "„{{titel}}“ wieder öffnen",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenFuer": "„{{titel}}“ bearbeiten"
   }
 }

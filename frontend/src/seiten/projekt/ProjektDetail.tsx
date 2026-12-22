@@ -1,6 +1,6 @@
 // Projekt-Detail: Kopf mit Nummer, Phase (Wechsel mit Pflichtdialog [P-03] [P-07] [P-08]), Verantwortlichem und
 // Wiedervorlage; Abschnitte Übersicht (Stammdaten, Forecast [P-05] [P-06], Verlust [P-07]), Beteiligte [P-01] [P-04],
-// Provisionen [P-11], Verlauf. Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
+// Provisionen [P-11], Aufgaben und Termine [P-14], Verlauf. Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
 import { Alert, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
@@ -10,13 +10,14 @@ import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { datumAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { AufgabenListe } from '../aufgaben/AufgabenListe';
 import { Beteiligte } from './Beteiligte';
 import { PhasenAuswahl } from './PhasenWechsel';
 import { ProjektVerlauf } from './ProjektVerlauf';
 import { Provisionen } from './Provisionen';
 import { Uebersicht } from './Uebersicht';
 
-const ABSCHNITTE = ['uebersicht', 'beteiligte', 'provisionen', 'verlauf'] as const;
+const ABSCHNITTE = ['uebersicht', 'beteiligte', 'provisionen', 'aufgaben', 'verlauf'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function ProjektDetail() {
@@ -114,6 +115,13 @@ export function ProjektDetail() {
         <Tabs.Panel value="provisionen" pt="md">
           <Provisionen p={p} gespeichert={projekt.neuLaden} />
         </Tabs.Panel>
+        <Tabs.Panel value="aufgaben" pt="md">
+          <AufgabenListe
+            bezug={{ projekt_id: p.id }}
+            schluessel={`projekt-${p.id}`}
+            personen={p.beteiligte.flatMap((b) => (b.ansprechpartner ? [{ id: b.ansprechpartner.person_id, name: b.ansprechpartner.name }] : []))}
+          />
+        </Tabs.Panel>
         <Tabs.Panel value="verlauf" pt="md">
           <ProjektVerlauf p={p} />
         </Tabs.Panel>
@@ -126,5 +134,6 @@ const ABSCHNITT_SCHLUESSEL: Readonly<Record<Abschnitt, string>> = {
   uebersicht: 'projekte.abschnitte.uebersicht',
   beteiligte: 'projekte.abschnitte.beteiligte',
   provisionen: 'projekte.abschnitte.provisionen',
+  aufgaben: 'projekte.abschnitte.aufgaben',
   verlauf: 'projekte.abschnitte.verlauf',
 };

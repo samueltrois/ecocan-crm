@@ -208,5 +208,6 @@ class DokumentAusgabe(BaseModel):
     beschreibung: str | None
     firma_id: int | None
     projekt_id: int | None
+    reklamation_id: int | None = None  # [P-18]
     hochgeladen_von: BenutzerKurz | None
     hochgeladen_am: datetime

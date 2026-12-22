@@ -25,7 +25,7 @@ from app.config import einstellungen
 from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import auswahlwerte_je_id
-from app.modelle import Dokument
+from app.modelle import Dokument, Reklamation
 from app.rechte import RECHT_PROJEKT_BEARBEITEN, Angemeldet
 from app.schemas import Fehler
 from app.schemas_firmen import Seite, WertKurz
@@ -49,10 +49,15 @@ def _dateiname(roh: str | None) -> str:
 
 
 def dokument_sichtbar(angemeldet: Angemeldet):
-    """[R-02] sichtbar, wenn die Firma sichtbar ist; ohne Firma, wenn das Projekt sichtbar ist."""
+    """[R-02] sichtbar, wenn die Firma sichtbar ist; ohne Firma, wenn das Projekt sichtbar ist;
+    [P-18] außerdem, wenn die Reklamation sichtbar ist."""
+    from app.routers.reklamationen import reklamation_sichtbar
+
+    rekl = select(Reklamation.id).where(Reklamation.id == Dokument.reklamation_id, reklamation_sichtbar(angemeldet)).exists()
     return or_(
         Dokument.firma_id.is_not(None) & firma_sichtbar(angemeldet, Dokument.firma_id),
         Dokument.firma_id.is_(None) & Dokument.projekt_id.is_not(None) & projekt_sichtbar(angemeldet, Dokument.projekt_id),
+        Dokument.reklamation_id.is_not(None) & rekl,
     )
 
 
@@ -72,6 +77,7 @@ def _ausgaben(sitzung: Session, dokumente: list[Dokument]) -> list[DokumentAusga
                 beschreibung=d.beschreibung,
                 firma_id=d.firma_id,
                 projekt_id=d.projekt_id,
+                reklamation_id=d.reklamation_id,
                 hochgeladen_von=benutzer_kurz(sitzung, d.hochgeladen_von),
                 hochgeladen_am=d.hochgeladen_am,
             )
@@ -104,15 +110,16 @@ def post_dokument(
     datei: UploadFile = File(description="die Datei"),
     firma_id: int | None = Form(default=None, description="[K-13] Firma"),
     projekt_id: int | None = Form(default=None, description="[P-13] Projekt (optional zusätzlich)"),
+    reklamation_id: int | None = Form(default=None, description="[P-18] Reklamation/Garantiefall (optional zusätzlich)"),
     kategorie: str | None = Form(default=None, description="Code der Liste dokumentkategorie"),
     beschreibung: str | None = Form(default=None),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
-    """[K-13] [P-13] Multipart-Upload (`datei`, `firma_id` und/oder `projekt_id`, `kategorie`,
+    """[K-13] [P-13] Multipart-Upload (`datei`, `firma_id`, `projekt_id` und/oder `reklamation_id`, `kategorie`,
     `beschreibung`). Recht: firma.bearbeiten mit Firma, projekt.bearbeiten bei reinen Projektdokumenten
     (docs/architektur.md 11.9). Größenlimit: DOKUMENT_MAX_BYTES (Standard 25 MB) -> 413."""
-    if firma_id is None and projekt_id is None:
+    if firma_id is None and projekt_id is None and reklamation_id is None:
         raise ApiFehler(422, "bezug_fehlt", "Bitte eine Firma oder ein Projekt angeben.", {"feld": "firma_id"})
     recht = RECHT_FIRMA_BEARBEITEN if firma_id is not None else RECHT_PROJEKT_BEARBEITEN
     if not angemeldet.hat(recht):
@@ -121,6 +128,10 @@ def post_dokument(
         firma_holen(sitzung, angemeldet, firma_id)
     if projekt_id is not None:
         projekt_pruefen(sitzung, angemeldet, projekt_id)
+    if reklamation_id is not None:
+        from app.routers.reklamationen import reklamation_holen
+
+        reklamation_holen(sitzung, angemeldet, reklamation_id)
     kategorie_id = wert_id(sitzung, "dokumentkategorie", kategorie or None, "kategorie")
 
     limit = einstellungen().dokument_max_bytes
@@ -152,6 +163,7 @@ def post_dokument(
                 Dokument.sha256 == sha,
                 Dokument.firma_id.is_not_distinct_from(firma_id),
                 Dokument.projekt_id.is_not_distinct_from(projekt_id),
+                Dokument.reklamation_id.is_not_distinct_from(reklamation_id),
             )
         ).first()
         if doppelt is not None:
@@ -178,6 +190,7 @@ def post_dokument(
         beschreibung=(beschreibung or "").strip() or None,
         firma_id=firma_id,
         projekt_id=projekt_id,
+        reklamation_id=reklamation_id,
         hochgeladen_von=angemeldet.benutzer.id,
     )
     try:
@@ -194,6 +207,7 @@ def post_dokument(
 def get_dokumente(
     firma_id: int | None = None,
     projekt_id: int | None = None,
+    reklamation_id: int | None = Query(default=None, description="[P-18] Dokumente einer Reklamation"),
     seite: int = Query(default=1, ge=1),
     pro_seite: int = Query(default=50, ge=1, le=200),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
@@ -207,6 +221,11 @@ def get_dokumente(
     if projekt_id is not None:
         projekt_pruefen(sitzung, angemeldet, projekt_id)
         q = q.where(Dokument.projekt_id == projekt_id)
+    if reklamation_id is not None:
+        from app.routers.reklamationen import reklamation_holen
+
+        reklamation_holen(sitzung, angemeldet, reklamation_id)
+        q = q.where(Dokument.reklamation_id == reklamation_id)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     dokumente = sitzung.scalars(
         q.order_by(Dokument.hochgeladen_am.desc(), Dokument.id.desc()).offset((seite - 1) * pro_seite).limit(pro_seite)

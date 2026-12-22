@@ -120,9 +120,13 @@ def test_a06_upload_liest_aus_wendet_faktor_an_und_legt_nur_freigabe_an(client, 
                   "faktor": 1.45, "faktor_quelle": "standard", "vk_einzel": 122.53, "artikel_aktion": "verknuepfen",
                   "hinweise": []}
     assert p1["artikel_id"] == sql("SELECT id FROM artikel WHERE artikelnummer = 'p6060-40'")
-    # Zeile 2: neuer Artikel, ohne Produktgruppe kein Faktor und kein VK
-    assert p2 == {**p2, "artikel_id": None, "artikel_aktion": "neu", "produktgruppe": None, "faktor": None, "vk_einzel": None,
-                  "hinweise": ["faktor_fehlt"]}
+    assert p1["produktgruppe_quelle"] == "artikel"
+    # Zeile 2: neuer Artikel; Produktgruppe als Vorschlag des KI-Adapters (12.16), damit Faktor und VK
+    assert p2 == {**p2, "artikel_id": None, "artikel_aktion": "neu", "produktgruppe": "leuchten", "produktgruppe_quelle": "vorschlag",
+                  "faktor": 1.45, "faktor_quelle": "standard", "vk_einzel": 274.05, "hinweise": ["gruppe_vorgeschlagen"]}
+    # Zeilen 3 und 4: keine passende Gruppe, kein Faktor; Zeile 5 passt zur Gruppe lichtsteuerung (Name im Text)
+    assert [(p["produktgruppe"], p["hinweise"]) for p in d["positionen"][2:]] == [
+        (None, ["faktor_fehlt"]), (None, ["faktor_fehlt"]), ("lichtsteuerung", ["gruppe_vorgeschlagen"])]
     assert len(d["positionen"]) == 5
     # noch keine Positionen, aber das Dokument (Kategorie lieferanten_pdf) am Angebot
     assert _anzahl("positionen", a=x["angebot"]["id"]) == 1
@@ -208,6 +212,7 @@ def test_a06_ohne_freigabe_geht_kein_pdf_an_externen_ki_dienst(client, testnutze
 
     monkeypatch.setattr(ClaudeAdapter, "pdf_auslesen", spion)
     monkeypatch.setattr(ClaudeAdapter, "texte_glaetten", lambda self, texte, k: list(texte))
+    monkeypatch.setattr(ClaudeAdapter, "produktgruppe_vorschlagen", lambda self, texte, g, k: [None] * len(texte))
     e = einstellungen()
     monkeypatch.setattr(e, "ki_adapter", "anthropic")
     monkeypatch.setattr(e, "ki_dokumente_extern", False)
@@ -225,9 +230,12 @@ def test_a06_ohne_freigabe_geht_kein_pdf_an_externen_ki_dienst(client, testnutze
 
 def test_a06_externer_adapter_sperrt_dokumente_auch_selbst(monkeypatch):
     monkeypatch.setattr(einstellungen(), "ki_dokumente_extern", False)
-    for methode, arg in (("pdf_auslesen", b"%PDF"), ("texte_glaetten", ["x"])):
+    from app.integrationen.ki import GruppeAuswahl
+
+    for methode, args in (("pdf_auslesen", (b"%PDF",)), ("texte_glaetten", (["x"],)),
+                          ("produktgruppe_vorschlagen", (["x"], [GruppeAuswahl("leuchten", "Leuchten")]))):
         with pytest.raises(AdapterNichtKonfiguriert) as f:
-            getattr(ClaudeAdapter(), methode)(arg, KONTEXT)
+            getattr(ClaudeAdapter(), methode)(*args, KONTEXT)
         assert "KI_DOKUMENTE_EXTERN" in f.value.meldung
 
 
@@ -303,8 +311,8 @@ def test_a06_ohne_preis_bleibt_freigabe_offen(client, testnutzer):
     x = _aufbau(client)
     als(client, "TVK")
     f = _hochladen(client, x["angebot"]["id"]).json()
-    r = _entscheiden(client, f["id"])                                     # Zeilen 2–5 ohne Faktor und ohne VK
-    assert r.status_code == 422 and r.json()["code"] == "preis_fehlt" and r.json()["details"]["pos_nr"] == 2
+    r = _entscheiden(client, f["id"])                                     # Zeilen 3 und 4 ohne Faktor und ohne VK (12.16)
+    assert r.status_code == 422 and r.json()["code"] == "preis_fehlt" and r.json()["details"]["pos_nr"] == 3
     assert sql("SELECT status FROM freigabe WHERE id = :f", f=f["id"]) == "offen"
     assert _anzahl("positionen", a=x["angebot"]["id"]) == 1 and _anzahl("artikel") == 1
     r = _entscheiden(client, f["id"], positionen=[{"zeile": 9}])
@@ -378,3 +386,162 @@ def test_a06_t08_mcp_token_darf_kein_pdf_hochladen(client, testnutzer):
                     files={"datei": ("a.pdf", BEISPIEL.read_bytes(), "application/pdf")})
     assert r.status_code == 403 and r.json()["code"] == "mcp_nur_ueber_entwurf"
     assert _anzahl("dokument") == 0
+
+
+# ---------------------------------------------------------------- Produktgruppe als Vorschlag der KI (12.16, Befund B-A1)
+
+
+def _nur_leuchten_aktiv():
+    sql("UPDATE produktgruppe SET aktiv = (code = 'leuchten')")
+
+
+def test_a06_testadapter_schlaegt_gruppe_nur_bei_genau_einem_treffer_vor():
+    from app.integrationen.ki import GruppeAuswahl as G
+
+    texte = ["LED-Panel 60×60 4000K", "LED-Hallenstrahler 150W", "Bewegungsmelder 360 Grad", "Montageschiene Aluminium 3M",
+             "Lichtsteuerung DALI 64 Teilnehmer", "Ledertasche", "Spot mit Dimmer"]
+    assert TestAdapter().produktgruppe_vorschlagen(texte, [G("leuchten", "Leuchten")], KONTEXT) == [
+        "leuchten", "leuchten", None, None, None, None, "leuchten"]
+    # Stichwortliste steuerung gilt nur, wenn die Gruppe übergeben wird; mehrere Treffer ergeben None
+    assert TestAdapter().produktgruppe_vorschlagen(texte, [G("leuchten", "Leuchten"), G("steuerung", "Steuerung")], KONTEXT) == [
+        "leuchten", "leuchten", "steuerung", None, "steuerung", None, None]
+    # Name der Gruppe als Teilwort
+    assert TestAdapter().produktgruppe_vorschlagen(["Kabelzubehör Set"], [G("zubehoer", "Zubehör")], KONTEXT) == ["zubehoer"]
+    assert TestAdapter().produktgruppe_vorschlagen([], [G("leuchten", "Leuchten")], KONTEXT) == []
+
+
+def test_a06_beispiel_pdf_ohne_artikel_gruppe_als_vorschlag_mit_faktor(client, testnutzer, monkeypatch):
+    x = _aufbau(client, mit_artikel=False)
+    _nur_leuchten_aktiv()
+    aufrufe = []
+    echt = TestAdapter.produktgruppe_vorschlagen
+
+    def spion(self, texte, gruppen, kontext):
+        aufrufe.append((list(texte), [(g.code, g.name) for g in gruppen]))
+        return echt(self, texte, gruppen, kontext)
+
+    monkeypatch.setattr(TestAdapter, "produktgruppe_vorschlagen", spion)
+    als(client, "TVK")
+    d = _hochladen(client, x["angebot"]["id"]).json()["daten"]
+    # an den Adapter gehen nur die geglätteten Texte und Code/Name der aktiven Gruppen
+    assert aufrufe == [([p["text"] for p in d["positionen"]], [("leuchten", "Leuchten")])]
+    assert d["hinweise"] == []
+    werte = [(p["produktgruppe"], p["produktgruppe_quelle"], p["faktor"], p["faktor_quelle"], p["vk_einzel"], p["hinweise"])
+             for p in d["positionen"]]
+    assert werte == [
+        ("leuchten", "vorschlag", 1.45, "standard", 122.53, ["gruppe_vorgeschlagen"]),
+        ("leuchten", "vorschlag", 1.45, "standard", 274.05, ["gruppe_vorgeschlagen"]),
+        (None, None, None, None, None, ["faktor_fehlt"]),
+        (None, None, None, None, None, ["faktor_fehlt"]),
+        (None, None, None, None, None, ["faktor_fehlt"])]
+
+
+def test_a06_gruppe_aus_artikel_hat_vorrang_und_wird_nicht_vorgeschlagen(client, testnutzer, monkeypatch):
+    x = _aufbau(client)                                    # Zeile 1 hat einen Artikel mit Gruppe leuchten
+    aufrufe = []
+    echt = TestAdapter.produktgruppe_vorschlagen
+    monkeypatch.setattr(TestAdapter, "produktgruppe_vorschlagen",
+                        lambda self, t, g, k: aufrufe.append(list(t)) or echt(self, t, g, k))
+    als(client, "TVK")
+    d = _hochladen(client, x["angebot"]["id"]).json()["daten"]
+    assert len(aufrufe) == 1 and len(aufrufe[0]) == 4 and "LED-Panel 60×60 4000K UGR<19" not in aufrufe[0]
+    p1 = d["positionen"][0]
+    assert (p1["produktgruppe"], p1["produktgruppe_quelle"], p1["hinweise"]) == ("leuchten", "artikel", [])
+
+
+def test_a06_kein_aufruf_ohne_aktive_gruppen(client, testnutzer, monkeypatch):
+    x = _aufbau(client, mit_artikel=False)
+    sql("UPDATE produktgruppe SET aktiv = false")
+    aufrufe = []
+    monkeypatch.setattr(TestAdapter, "produktgruppe_vorschlagen", lambda self, t, g, k: aufrufe.append(t) or [None] * len(t))
+    als(client, "TVK")
+    d = _hochladen(client, x["angebot"]["id"]).json()["daten"]
+    assert aufrufe == [] and all(p["produktgruppe"] is None and p["produktgruppe_quelle"] is None for p in d["positionen"])
+
+
+@pytest.mark.parametrize("antwort", ["unbekannt", "laenge", "keine_liste"])
+def test_a06_unbrauchbarer_gruppenvorschlag_wird_verworfen(client, testnutzer, monkeypatch, antwort):
+    x = _aufbau(client, mit_artikel=False)
+
+    def falsch(self, texte, gruppen, kontext):
+        if antwort == "unbekannt":
+            return ["gibt_es_nicht"] + ["leuchten"] * (len(texte) - 1)
+        if antwort == "laenge":
+            return ["leuchten"]
+        return "leuchten"
+
+    monkeypatch.setattr(TestAdapter, "produktgruppe_vorschlagen", falsch)
+    als(client, "TVK")
+    r = _hochladen(client, x["angebot"]["id"])
+    assert r.status_code == 201, r.text
+    d = r.json()["daten"]
+    p1 = d["positionen"][0]
+    assert (p1["produktgruppe"], p1["produktgruppe_quelle"], p1["faktor"], p1["vk_einzel"]) == (None, None, None, None)
+    if antwort == "unbekannt":
+        assert p1["hinweise"] == ["gruppe_vorschlag_verworfen", "faktor_fehlt"] and d["hinweise"] == []
+        assert d["positionen"][1]["produktgruppe"] == "leuchten" and d["positionen"][1]["hinweise"] == ["gruppe_vorgeschlagen"]
+    else:
+        assert d["hinweise"] == ["gruppe_vorschlag_verworfen"]
+        assert all(p["produktgruppe"] is None and p["hinweise"] == ["faktor_fehlt"] for p in d["positionen"])
+
+
+def test_a06_gruppenvorschlag_hinter_der_datenschutz_sperre(client, testnutzer, monkeypatch):
+    x = _aufbau(client, mit_artikel=False)
+    aufrufe = []
+    monkeypatch.setattr(ClaudeAdapter, "pdf_auslesen", lambda self, pdf, k: PdfAuswertung(
+        zeilen=[PdfZeile(bezeichnung="LED Testleuchte", menge=Decimal(1), ek_einzel=Decimal(10), artikelnummer="T-1")]))
+    monkeypatch.setattr(ClaudeAdapter, "texte_glaetten", lambda self, texte, k: list(texte))
+    monkeypatch.setattr(ClaudeAdapter, "produktgruppe_vorschlagen", lambda self, t, g, k: aufrufe.append(t) or ["leuchten"])
+    e = einstellungen()
+    monkeypatch.setattr(e, "ki_adapter", "anthropic")
+    monkeypatch.setattr(e, "ki_dokumente_extern", False)
+    als(client, "TVK")
+    r = _hochladen(client, x["angebot"]["id"])
+    assert r.status_code == 503 and r.json()["code"] == "adapter_nicht_konfiguriert" and aufrufe == []
+    monkeypatch.setattr(e, "ki_dokumente_extern", True)
+    r = _hochladen(client, x["angebot"]["id"])
+    assert r.status_code == 201 and aufrufe == [["LED Testleuchte"]]
+    assert r.json()["daten"]["positionen"][0]["produktgruppe_quelle"] == "vorschlag"
+
+
+def test_a06_entscheiden_vorrang_korrektur_artikel_vorschlag(client, testnutzer):
+    x = _aufbau(client, mit_artikel=False)
+    _nur_leuchten_aktiv()
+    zub = sql("INSERT INTO artikel (lieferant_firma_id, artikelnummer, bezeichnung, ek_listenpreis, produktgruppe_id) VALUES "
+              "(:l, 'Z-1', 'Zubehörteil', 5, (SELECT id FROM produktgruppe WHERE code = 'zubehoer')) RETURNING id",
+              l=x["lieferant"]["id"])
+    als(client, "TVK")
+    f = _hochladen(client, x["angebot"]["id"]).json()
+    v = {p["zeile"]: p for p in f["daten"]["positionen"]}
+    r = _entscheiden(client, f["id"], positionen=[
+        # Zeile 1: Korrektur null gewinnt gegen den Vorschlag (VK direkt, sonst fehlt der Preis)
+        {"zeile": 1, "produktgruppe": None, "vk_einzel": 100},
+        # Zeile 2: anders gewählter Artikel mit Gruppe gewinnt gegen den Vorschlag (ohne Korrektur der Gruppe)
+        {"zeile": 2, "artikel_aktion": "verknuepfen", "artikel_id": zub, "faktor": v[2]["faktor"], "vk_einzel": v[2]["vk_einzel"]},
+        # Zeile 3: nur die Gruppe geändert, Faktor/VK unverändert aus dem Vorschlag mitgesendet -> Faktor der neuen Gruppe
+        {"zeile": 3, "produktgruppe": "zubehoer", "faktor": v[3]["faktor"], "vk_einzel": v[3]["vk_einzel"]},
+        {"zeile": 4, "weglassen": True}, {"zeile": 5, "weglassen": True}])
+    assert r.status_code == 200, r.text
+    ps = client.get(f"{API}/angebote/{x['angebot']['id']}").json()["positionen"][1:]
+    assert [((p["produktgruppe"] or {}).get("code"), p["faktor"], p["faktor_quelle"], p["vk_einzel"]) for p in ps] == [
+        (None, None, None, 100.0), ("zubehoer", 1.5, "standard", 283.5), ("zubehoer", 1.5, "standard", 49.35)]
+    # neu angelegte Artikel tragen die bestätigte Gruppe (Zeile 3: Korrektur); Zeile 1 ohne Gruppe
+    assert sql("SELECT string_agg(artikelnummer || '|' || coalesce(g.code, '-'), ';' ORDER BY a.id) FROM artikel a "
+               "LEFT JOIN produktgruppe g ON g.id = a.produktgruppe_id WHERE a.lieferant_firma_id = :l AND artikelnummer <> 'Z-1'",
+               l=x["lieferant"]["id"]) == "P6060-40|-;BM-360|zubehoer"
+
+
+def test_a06_entscheiden_ohne_korrektur_neuer_artikel_bekommt_vorgeschlagene_gruppe(client, testnutzer):
+    x = _aufbau(client, mit_artikel=False)
+    _nur_leuchten_aktiv()
+    als(client, "TVK")
+    f = _hochladen(client, x["angebot"]["id"]).json()
+    r = _entscheiden(client, f["id"], positionen=[{"zeile": 1}, {"zeile": 3, "weglassen": True}, {"zeile": 4, "weglassen": True},
+                                                  {"zeile": 5, "weglassen": True}])
+    assert r.status_code == 200, r.text
+    ps = client.get(f"{API}/angebote/{x['angebot']['id']}").json()["positionen"][1:]
+    assert [(p["produktgruppe"]["code"], p["faktor"], p["faktor_quelle"]) for p in ps] == [
+        ("leuchten", 1.45, "standard"), ("leuchten", 1.45, "standard")]
+    assert sql("SELECT string_agg(a.artikelnummer || '|' || g.code, ';' ORDER BY a.id) FROM artikel a "
+               "JOIN produktgruppe g ON g.id = a.produktgruppe_id WHERE a.lieferant_firma_id = :l",
+               l=x["lieferant"]["id"]) == "P6060-40|leuchten;HB-150-840|leuchten"

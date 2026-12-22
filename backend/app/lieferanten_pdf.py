@@ -3,7 +3,8 @@
 
 Ablauf:
 1. POST /angebote/{id}/lieferanten-pdf: Prüfungen (Recht, Sichtbarkeit, bearbeitbar, PDF, Größe, Doppelt), dann
-   die Datenschutz-Sperre KI_DOKUMENTE_EXTERN, dann der KI-Adapter (pdf_auslesen, texte_glaetten). Erst wenn alles
+   die Datenschutz-Sperre KI_DOKUMENTE_EXTERN, dann der KI-Adapter (pdf_auslesen, texte_glaetten,
+   produktgruppe_vorschlagen für Zeilen ohne Gruppe aus dem Artikel, 12.16). Erst wenn alles
    geklappt hat, werden Dokument (Kategorie lieferanten_pdf) und Freigabe (Typ ki_angebot) gespeichert.
 2. POST /freigaben/{id}/entscheiden: Bei Freigabe werden die Positionen hinten angehängt und die Artikel nach
    12.9 verknüpft oder angelegt (keine Doppeleinträge). Bei Ablehnung bleibt nur das Dokument.
@@ -14,6 +15,7 @@ import os
 import re
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -37,7 +39,7 @@ from app.angebot_dienst import (
 from app.auswahl import wert_id
 from app.fehler import ApiFehler
 from app.integrationen import AdapterNichtKonfiguriert
-from app.integrationen.ki import KiKontext, PdfAuswertung, dokumente_an_adapter_erlaubt, ki_adapter
+from app.integrationen.ki import GruppeAuswahl, KiKontext, PdfAuswertung, dokumente_an_adapter_erlaubt, ki_adapter
 from app.modelle import Angebot, AngebotPosition, Artikel, Dokument, Firma, Freigabe, Produktgruppe
 from app.rechte import RECHT_ANGEBOT_BEARBEITEN, RECHT_PREISE_EK_SEHEN, Angemeldet
 from app.schemas_angebote import PositionEingabe
@@ -109,34 +111,74 @@ def _datei_lesen(datei: UploadFile) -> bytes:
     return inhalt
 
 
+def _aktive_gruppen(sitzung: Session) -> list[GruppeAuswahl]:
+    """[A-06] (12.16) Nur Code und Name der aktiven Produktgruppen (keine Faktoren, keine Preise)."""
+    return [GruppeAuswahl(code=c, name=n) for c, n in sitzung.execute(
+        select(Produktgruppe.code, Produktgruppe.name).where(Produktgruppe.aktiv.is_(True)).order_by(Produktgruppe.code))]
+
+
 def positionen_vorschlagen(sitzung: Session, angemeldet: Angemeldet, a: Angebot, auswertung: PdfAuswertung,
-                           geglaettet: list[str], lieferant_id: int | None) -> list[dict[str, Any]]:
-    """Je Zeile: Artikel-Abgleich (12.9), Produktgruppe aus dem Artikel, Faktor (12.3) und VK = EK × Faktor."""
+                           geglaettet: list[str], lieferant_id: int | None,
+                           vorschlagen: Callable[[list[str], list[GruppeAuswahl]], Any] | None = None,
+                           ) -> tuple[list[dict[str, Any]], list[str]]:
+    """Je Zeile: Artikel-Abgleich (12.9), Produktgruppe aus dem Artikel, sonst Vorschlag des KI-Adapters (12.16),
+    Faktor (12.3) und VK = EK × Faktor. Ergebnis: Zeilen und Hinweise für daten.hinweise.
+
+    Reihenfolge der Hinweise je Zeile: glaettung_verworfen, menge_unklar, gruppe_vorgeschlagen bzw.
+    gruppe_vorschlag_verworfen, ek_fehlt, faktor_fehlt."""
     from app.routers.artikel import abgleich
 
-    aus = []
-    for nr, (z, text) in enumerate(zip(auswertung.zeilen, geglaettet, strict=True), start=1):
+    zeilen = []
+    for z, text in zip(auswertung.zeilen, geglaettet, strict=True):
         hinweise: list[str] = []
         if not ziffern_gleich(z.bezeichnung, text) or not text.strip():
             text = z.bezeichnung.strip()   # Originaltext bleibt (12.13)
             hinweise.append("glaettung_verworfen")
+        einheit_roh = (z.einheit or "").strip()
         nummer = (z.artikelnummer or "").strip() or None
         x, kandidaten = abgleich(sitzung, lieferant_id, nummer, text)
         pg_id = x.produktgruppe_id if x else None
-        einheit = (z.einheit or "").strip() or (x.einheit if x else "Stk")
+        einheit = einheit_roh or (x.einheit if x else "Stk")
         menge = menge_runden(z.menge, einheit)
         if menge != z.menge:
             hinweise.append("menge_unklar")
+        zeilen.append({"z": z, "text": text, "nummer": nummer, "x": x, "kandidaten": kandidaten, "pg_id": pg_id,
+                       "pg_quelle": "artikel" if pg_id else None, "einheit": einheit, "menge": menge, "hinweise": hinweise})
+
+    # [A-06] (12.16) Vorschlag nur für Zeilen ohne Gruppe aus dem Artikel und nur, wenn es aktive Gruppen gibt
+    globale_hinweise: list[str] = []
+    offen = [e for e in zeilen if e["pg_id"] is None]
+    gruppen = _aktive_gruppen(sitzung) if (vorschlagen is not None and offen) else []
+    if offen and gruppen:
+        antwort = vorschlagen([e["text"] for e in offen], gruppen)
+        ids = dict(sitzung.execute(select(Produktgruppe.code, Produktgruppe.id).where(
+            Produktgruppe.code.in_([g.code for g in gruppen]))).all())
+        if not isinstance(antwort, list) or len(antwort) != len(offen):
+            globale_hinweise.append("gruppe_vorschlag_verworfen")   # alle Vorschläge verworfen
+        else:
+            for e, code in zip(offen, antwort, strict=True):
+                if code is None:
+                    continue
+                if isinstance(code, str) and code in ids:
+                    e["pg_id"], e["pg_quelle"] = ids[code], "vorschlag"
+                    e["hinweise"].append("gruppe_vorgeschlagen")
+                else:
+                    e["hinweise"].append("gruppe_vorschlag_verworfen")   # unbekannter Code: Zeile bleibt ohne Gruppe
+
+    aus = []
+    for nr, e in enumerate(zeilen, start=1):
+        z, x, kandidaten, hinweise = e["z"], e["x"], e["kandidaten"], e["hinweise"]
         ek = z.ek_einzel
-        faktor, quelle = faktor_ermitteln(sitzung, a, pg_id)
+        faktor, quelle = faktor_ermitteln(sitzung, a, e["pg_id"])
         vk = vk_aus_faktor(ek, faktor) if (faktor is not None and ek is not None) else None
         if ek is None:
             hinweise.append("ek_fehlt")
         if faktor is None:
             hinweise.append("faktor_fehlt")
         aus.append({
-            "zeile": nr, "text_original": z.bezeichnung, "text": text, "artikelnummer": nummer, "hersteller": z.hersteller,
-            "menge": _f(menge), "einheit": einheit, "ek_einzel": _f(ek), "produktgruppe": _pg_code(sitzung, pg_id),
+            "zeile": nr, "text_original": z.bezeichnung, "text": e["text"], "artikelnummer": e["nummer"],
+            "hersteller": z.hersteller, "menge": _f(e["menge"]), "einheit": e["einheit"], "ek_einzel": _f(ek),
+            "produktgruppe": _pg_code(sitzung, e["pg_id"]), "produktgruppe_quelle": e["pg_quelle"],
             "faktor": _f(faktor), "faktor_quelle": quelle if vk is not None else None, "vk_einzel": _f(vk),
             "artikel_id": x.id if x else None,
             "artikel_kandidaten": [{"id": k.id, "artikelnummer": k.artikelnummer, "bezeichnung": k.bezeichnung,
@@ -144,7 +186,7 @@ def positionen_vorschlagen(sitzung: Session, angemeldet: Angemeldet, a: Angebot,
             "artikel_aktion": "verknuepfen" if x else ("keiner" if kandidaten else "neu"),
             "hinweise": hinweise,
         })
-    return aus
+    return aus, globale_hinweise
 
 
 def pdf_hochladen(sitzung: Session, angemeldet: Angemeldet, angebot_id: int, datei: UploadFile,
@@ -178,13 +220,17 @@ def pdf_hochladen(sitzung: Session, angemeldet: Angemeldet, angebot_id: int, dat
             raise ApiFehler(422, "pdf_leer", "Im PDF wurden keine Positionen erkannt.", {"hinweise": auswertung.hinweise})
         roh = [z.bezeichnung for z in auswertung.zeilen]
         geglaettet = adapter.texte_glaetten(roh, kontext)
+        hinweise = list(auswertung.hinweise)
+        if not isinstance(geglaettet, list) or len(geglaettet) != len(roh):
+            geglaettet, hinweise = list(roh), hinweise + ["glaettung_verworfen"]
+        lieferant = _lieferant_zuordnen(sitzung, angemeldet, auswertung, lieferant_firma_id)
+        # [A-06] (12.16) Produktgruppe vorschlagen: im selben try, also hinter der Sperre KI_DOKUMENTE_EXTERN
+        positionen, gruppen_hinweise = positionen_vorschlagen(
+            sitzung, angemeldet, a, auswertung, [str(t) for t in geglaettet], lieferant["firma_id"],
+            lambda texte, gruppen: adapter.produktgruppe_vorschlagen(texte, gruppen, kontext))
+        hinweise += gruppen_hinweise
     except AdapterNichtKonfiguriert as e:
         raise ApiFehler(503, "adapter_nicht_konfiguriert", e.meldung, {"adapter": e.adapter, "dienst": e.dienst}) from e
-    hinweise = list(auswertung.hinweise)
-    if not isinstance(geglaettet, list) or len(geglaettet) != len(roh):
-        geglaettet, hinweise = list(roh), hinweise + ["glaettung_verworfen"]
-    lieferant = _lieferant_zuordnen(sitzung, angemeldet, auswertung, lieferant_firma_id)
-    positionen = positionen_vorschlagen(sitzung, angemeldet, a, auswertung, [str(t) for t in geglaettet], lieferant["firma_id"])
 
     # Datei ablegen und Dokument + Freigabe in einer Transaktion
     jetzt = datetime.now(UTC)
@@ -295,9 +341,12 @@ def ki_angebot_entscheiden(sitzung: Session, angemeldet: Angemeldet, f: Freigabe
         einheit = (k.einheit.strip() if k and k.einheit else None) or z.get("einheit") or "Stk"
         ek_roh = k.ek_einzel if "ek_einzel" in gesetzt else z.get("ek_einzel")
         ek = None if ek_roh is None else Decimal(str(ek_roh))
-        pg_code = k.produktgruppe if "produktgruppe" in gesetzt else z.get("produktgruppe")
+        # [A-06] (12.16) Vorrang der Gruppe: Korrektur des Menschen (auch null) > Gruppe des tatsächlich verknüpften
+        # Artikels > Vorschlag aus daten. Ein neu angelegter Artikel bekommt die so ermittelte Gruppe.
+        korrigiert = "produktgruppe" in gesetzt
+        pg_code = k.produktgruppe if korrigiert else z.get("produktgruppe")
         artikel = _artikel_fuer_zeile(sitzung, angemeldet, z, k, text, ek, pg_code, einheit, lieferant_id, eingabe.aehnliche_bestaetigt)
-        if pg_code is None and artikel is not None:
+        if not korrigiert and artikel is not None and artikel.produktgruppe_id is not None:
             pg_code = _pg_code(sitzung, artikel.produktgruppe_id)
         faktor = vk = None
         if k is not None and k.faktor is not None and (z.get("faktor") is None or Decimal(str(k.faktor)) != Decimal(str(z["faktor"]))):
@@ -311,7 +360,7 @@ def ki_angebot_entscheiden(sitzung: Session, angemeldet: Angemeldet, f: Freigabe
             rabatt_pct=k.rabatt_pct if k and k.rabatt_pct is not None else Decimal("0"),
             ist_optional=bool(k.ist_optional) if k and k.ist_optional is not None else False,
         )
-        werte = position_berechnen(sitzung, a, e, None, True, zeile)
+        werte = position_berechnen(sitzung, a, e, None, True, zeile, gruppe_aus_artikel=not korrigiert)
         nr += 1
         sitzung.add(AngebotPosition(angebot_id=a.id, pos_nr=nr, **werte))
         flush(sitzung)

@@ -6,6 +6,8 @@
 * Lieferant: erste Textzeile; UID aus „UID: ATU12345678“.
 * Glätten deterministisch: Mehrfach-Leerzeichen entfernen, Großschrift in normale Schreibung, Abkürzungen aus
   einer festen Liste ausschreiben. Zahlen, Maße und Artikelnummern bleiben unverändert.
+* Produktgruppe vorschlagen (12.16, Befund B-A1): Stichwörter je Gruppe (Name, Code, feste Liste je Code); genau eine
+  Gruppe mit Treffern ergibt einen Vorschlag, keine oder mehrere ergeben None (es wird nicht geraten).
 """
 
 import io
@@ -13,7 +15,7 @@ import logging
 import re
 from decimal import Decimal, InvalidOperation
 
-from app.integrationen.ki import PdfAuswertung, PdfZeile
+from app.integrationen.ki import GruppeAuswahl, PdfAuswertung, PdfZeile
 
 log = logging.getLogger("ecocan.ki.pdf")
 
@@ -104,3 +106,35 @@ def text_glaetten(text: str) -> str:
     """Mehrfach-Leerzeichen weg, Großschrift -> normale Schreibung, Abkürzungen ausschreiben."""
     worte = re.sub(r"\s+", " ", text).strip().split(" ")
     return " ".join(_wort(w) for w in worte if w)
+
+
+# ---------------------------------------------------------------- Produktgruppe vorschlagen [A-06] (12.16)
+
+# feste Stichwortliste je Code; gilt nur, wenn eine Gruppe mit diesem Code übergeben wird. Bewusst nicht "licht",
+# sonst passt „Lichtsteuerung“ auch zu leuchten.
+STICHWOERTER = {
+    "leuchten": ("led", "spot", "leuchte", "panel", "strahler", "downlight", "lampe"),
+    "steuerung": ("dali", "knx", "melder", "sensor", "steuerung", "dimmer"),
+}
+GANZES_WORT_UNTER = 5   # kürzere Stichwörter zählen nur als ganzes Wort
+
+
+def _trifft(stichwort: str, text: str) -> bool:
+    w = stichwort.strip().lower()
+    if not w:
+        return False
+    if len(w) < GANZES_WORT_UNTER:
+        return re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text) is not None
+    return w in text
+
+
+def gruppe_vorschlagen_regeln(text: str, gruppen: list[GruppeAuswahl]) -> str | None:
+    """Code der einzigen Gruppe mit Treffern, sonst None."""
+    t = (text or "").lower()
+    treffer = []
+    for g in gruppen:
+        worte = [x for x in (g.name, g.code) if x and len(x.strip()) >= 4]
+        worte += list(STICHWOERTER.get(g.code, ()))
+        if any(_trifft(w, t) for w in worte):
+            treffer.append(g.code)
+    return treffer[0] if len(treffer) == 1 else None

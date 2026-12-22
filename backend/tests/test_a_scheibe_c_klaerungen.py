@@ -123,15 +123,15 @@ def test_a06_entscheiden_mit_ganzen_zeilen_faktor_und_vk_regeln(client, testnutz
     zeilen[0].update(faktor=1.6, vk_einzel=999)                               # geänderter Faktor: VK = EK × Faktor, VK ignoriert
     zeilen[1].update(faktor=None, vk_einzel=250)                              # direkter VK leert den Faktor
     zeilen[2].update(produktgruppe="leuchten")                                # Faktor aus der Gruppe
-    zeilen[3]["weglassen"] = True
-    r = _entscheiden(client, f["id"], positionen=zeilen)                      # Zeile 5: faktor_fehlt und kein VK
-    assert r.status_code == 422 and r.json()["code"] == "preis_fehlt" and r.json()["details"]["pos_nr"] == 5
-    zeilen[4].update(vk_einzel=1800)
+    # Zeile 4: faktor_fehlt und kein VK (Zeile 5 hat seit 12.16 die vorgeschlagene Gruppe lichtsteuerung)
+    r = _entscheiden(client, f["id"], positionen=zeilen)
+    assert r.status_code == 422 and r.json()["code"] == "preis_fehlt" and r.json()["details"]["pos_nr"] == 4   # Zeile des PDFs
+    zeilen[3].update(vk_einzel=9)
     r = _entscheiden(client, f["id"], positionen=zeilen)
     assert r.status_code == 200, r.text
     ps = client.get(f"{API}/angebote/{x['angebot']['id']}").json()["positionen"][1:]
     assert [(p["faktor"], p["faktor_quelle"], p["vk_einzel"]) for p in ps] == [
-        (1.6, "manuell", 135.2), (None, None, 250.0), (1.45, "standard", 47.71), (None, None, 1800.0)]
+        (1.6, "manuell", 135.2), (None, None, 250.0), (1.45, "standard", 47.71), (None, None, 9.0), (1.4, "standard", 1750.0)]
 
 
 @pytest.mark.anforderung("A-06")

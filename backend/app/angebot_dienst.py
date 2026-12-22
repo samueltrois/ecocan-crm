@@ -244,13 +244,15 @@ def _preis_fehlt(pos_nr: int, grund: str) -> ApiFehler:
 
 
 def position_berechnen(
-    sitzung: Session, a: Angebot, e, bisher: AngebotPosition | None, darf_ek: bool, pos_nr: int
+    sitzung: Session, a: Angebot, e, bisher: AngebotPosition | None, darf_ek: bool, pos_nr: int,
+    gruppe_aus_artikel: bool = True,
 ) -> dict[str, Any]:
     """Spaltenwerte einer Position nach der Preisregel (Vertrag „Positionen und Faktoren“, 12.3, 12.10).
 
     Ohne preise.ek_sehen behält eine vorhandene Position ihren verborgenen EK und Faktor; wird ihr VK
     geändert, wird sie „VK direkt“ (Faktor NULL), der EK bleibt. Ein unveränderter Faktor bzw. VK
     behält seine Herkunft (standard/projekt), damit Speichern keinen Faktor still neu anwendet.
+    gruppe_aus_artikel=False: produktgruppe gilt wie gesendet, auch None (KI-Freigabe mit Korrektur, 12.16).
     """
     gesendet = e.model_fields_set
     artikel = None
@@ -264,7 +266,7 @@ def position_berechnen(
     elif bisher is not None and "produktgruppe" not in gesendet and not artikel_neu:
         pg_id = bisher.produktgruppe_id   # nicht mitgesendet = unverändert
     else:
-        pg_id = artikel.produktgruppe_id if artikel else None
+        pg_id = artikel.produktgruppe_id if (artikel and gruppe_aus_artikel) else None
     einheit = (e.einheit or "").strip() or (artikel.einheit if artikel else None) or (bisher.einheit if bisher else None) or "Stk"
 
     # EK

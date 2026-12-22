@@ -2293,6 +2293,9 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
   2. sonst die Gruppe des tatsächlich verknüpften Artikels, wenn er eine hat;
   3. sonst der Vorschlag aus `daten`.
   - Ein neu angelegter Artikel bekommt diese Gruppe. Ein verknüpfter Artikel wird nicht geändert.
+  - „Korrektur“ heißt: Das Feld `produktgruppe` ist in der Zeile **mitgesendet**. Fehlt es, gibt es keine Korrektur (dann Schritt 2 und 3). Ein mitgesendetes `null` heißt „keine Gruppe“; die Gruppe des verknüpften Artikels wird dann auch für die Position nicht übernommen.
+  - Wird nur die Gruppe geändert und kommen `faktor` und `vk_einzel` unverändert aus dem Vorschlag mit, gelten sie als nicht von Hand geändert (Vergleich mit dem Vorschlag, Klärung 5). Der Server rechnet Faktor und VK mit der neuen Gruppe nach §12.3 neu (`faktor_quelle` `standard`/`projekt`).
+  - Reihenfolge der Hinweise je Zeile: `glaettung_verworfen`, `menge_unklar`, `gruppe_vorgeschlagen` bzw. `gruppe_vorschlag_verworfen`, `ek_fehlt`, `faktor_fehlt`.
 - Test-Adapter: Er arbeitet regelbasiert über Stichwörter (Name und Code der Gruppe, feste Liste für die Codes `leuchten` und `steuerung`, §12.16). Genau ein Treffer ergibt einen Vorschlag, sonst keinen.
 - Erwartung mit dem Beispiel-PDF und nur der Gruppe `leuchten` (mit Standardfaktor): Die Zeilen 1 und 2 bekommen `leuchten` mit Faktor und VK. Die Zeilen 3 bis 5 bekommen `faktor_fehlt`.
 

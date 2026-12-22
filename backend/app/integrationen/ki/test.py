@@ -15,6 +15,7 @@ import re
 from app.integrationen.ki import (
     Abschlusschance,
     Auswertung,
+    GruppeAuswahl,
     KiKontext,
     PdfAuswertung,
     PersonAngabe,
@@ -221,6 +222,12 @@ class TestAdapter:
         from app.integrationen.ki.pdf import text_glaetten
 
         return [text_glaetten(t) for t in texte]
+
+    def produktgruppe_vorschlagen(self, texte: list[str], gruppen: list[GruppeAuswahl], kontext: KiKontext) -> list[str | None]:
+        """[A-06] (12.16) Regelbasiert über Stichwörter (app/integrationen/ki/pdf.py); nur bei genau einem Treffer."""
+        from app.integrationen.ki.pdf import gruppe_vorschlagen_regeln
+
+        return [gruppe_vorschlagen_regeln(t, gruppen) for t in texte]
 
     def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
         """[K-15] Deterministische Kurzfassung: erster Satz (gekürzt) plus erkannte Fakten

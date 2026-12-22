@@ -104,6 +104,14 @@ class PdfAuswertung:
     hinweise: list[str] = field(default_factory=list)   # z. B. "Seite 3 nicht lesbar"
 
 
+@dataclass
+class GruppeAuswahl:
+    """[A-06] (12.16) Eine aktive Produktgruppe für produktgruppe_vorschlagen: nur Code und Name."""
+
+    code: str
+    name: str
+
+
 DATENSCHUTZ_DOKUMENTE = (
     "Lieferanten-PDFs werden nur an einen externen KI-Dienst geschickt, wenn KI_DOKUMENTE_EXTERN=true gesetzt ist "
     "(Datenschutz)."
@@ -139,6 +147,11 @@ class KiAdapter(Protocol):
         """[A-06] Bezeichnungen lesbar machen; gleiche Länge und Reihenfolge, Zahlen und Maße unverändert."""
         ...
 
+    def produktgruppe_vorschlagen(self, texte: list[str], gruppen: list[GruppeAuswahl], kontext: KiKontext) -> list[str | None]:
+        """[A-06] (12.16) Je Text der Code einer der übergebenen Gruppen oder None; gleiche Länge und Reihenfolge.
+        Der Adapter bekommt nur die geglätteten Positionstexte und Code/Name der aktiven Gruppen."""
+        ...
+
 
 class _NichtKonfiguriert:
     name = "?"
@@ -159,6 +172,10 @@ class _NichtKonfiguriert:
 
     def texte_glaetten(self, texte: list[str], kontext: KiKontext) -> list[str]:
         dokumente_an_adapter_erlaubt(self.name)
+        self._fehlt()
+
+    def produktgruppe_vorschlagen(self, texte: list[str], gruppen: list[GruppeAuswahl], kontext: KiKontext) -> list[str | None]:
+        dokumente_an_adapter_erlaubt(self.name)   # [A-06] Positionstexte aus dem Dokument: gleiche Sperre (12.16)
         self._fehlt()
 
     def _fehlt(self):

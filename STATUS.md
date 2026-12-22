@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A gebaut · Block B in Arbeit**
+Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A und B gebaut · als Nächstes Block R**
 
 ## Erledigt
 
@@ -54,6 +54,12 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A
   - Im Browser geprüft (Handy und PC, echtes Backend, erfundene Daten): Verkäufer fordert am Handy Freigabe unter Mindestmarge mit Begründung an, Versand dabei gesperrt; Geschäftsführung sieht die Begründung und gibt frei; Versand mit Vorschau, danach Positionen gesperrt und Nachfass geplant; Kunde nimmt am Handy ohne Login an (nur VK sichtbar, zweite Annahme abgelehnt); Duplizieren mit geänderter Menge und weggelassener Position; ähnliche frühere Position mit Preis beim Tippen; Export-Dialog und CSV (windows-1252, Dezimalkomma, zweiter Export und Export ohne Freigabe abgelehnt); Textvorlagen-Verwaltung. Drei kleine Anzeigefehler gefunden und behoben.
   - **Nur im Testmodus nachgewiesen:** A-06 (KI-Test-Adapter mit Stichwörtern), A-07/A-08 (Test-Mailadapter, kein echter Versand).
   - Niedrige Befunde, offen bis zu Samuels Antwort: Projektfaktor gilt nur für den Vertriebsweg des Projekts (B-A3, Frage 24); ohne gepflegte Produktgruppen braucht jede Position einen direkten VK (B-A4, Frage 24).
+- **Phase 4, Block B (Bestellungen)**
+  - Gebaut: B-01 bis B-03 und der Rest von P-18 im Backend (Vertrag `backend/API-VERTRAG.md`, „# Block B“ mit Ergänzungen) und in der Oberfläche. Architektur `docs/architektur.md` §13. Migration 0007: Status nur offen/geliefert/storniert („teilgeliefert“ abgeleitet), Storno mit Grund statt Löschen, Nummer `B-JJJJ-NNN` unveränderlich (Import darf alte Nummern mitbringen und zieht den Zähler nach), Garantieende als berechnete Spalte, Lieferungen nicht mehr kaskadierend löschbar.
+  - Dazu: Teillieferungen mit eigenem Projekt und Anteil am Bestellwert (Summe ≤ Bestellwert), Wert je Projekt, Bestellung aus angenommenem Angebot (je Lieferant), Rechnungen und Dokumente an der Bestellung, Reklamation wählt die Lieferung, Garantie-Erinnerung je Lieferung, `GET /lieferanten`, MCP nur lesend (3 Werkzeuge) [T-08], EK und Marge nur mit `preise.ek_sehen` [R-02]. Jahresgrenzen: Geschäftsjahr 2000–2098, Datumsangaben 2000–2099.
+  - Tests: Backend gesamt 831, davon 830 grün, 1 rot (K-06, absichtlich bis W-02). Frontend 570 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 25 Prüfpunkte, alle grün (`docs/abnahme-block-b.md`). Befunde B-B1 (500 statt 422 bei unsinnigen Jahreszahlen, mittel) und B-B2 (Bestelldatum 9999 ergab B-9900-001, niedrig) behoben und nachgeprüft.
+  - Im Browser geprüft (PC und Handy, echtes Backend, erfundene Daten): Bestellliste mit Filtern, Vorjahresvergleich (von Hand nachgerechnet), Bestellung mit Wert je Projekt, Teillieferung am Handy erfasst, zu hoher Anteil abgelehnt, „letzte Lieferung“ setzt „geliefert“, Garantieende richtig.
+  - P-18 ist damit vollständig gebaut (Reklamationen aus Block P, Garantie je Lieferung aus Block B).
 
 ## Entscheidungen von Samuel
 
@@ -66,7 +72,8 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A
 - Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? KI-Angebots-Freigaben (A-06) und die Verwaltungsbereiche Faktoren, Exportprofile, Textvorlagen sind in architektur §12.1/§12.8 entschieden. Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
-- Blöcke B, R, W, Z (Phase 4)
+- Blöcke R, W, Z (Phase 4)
+- Aus Block B: `GET /protokoll` fehlt noch (Recht `protokoll.lesen` existiert, EK-Filter `protokoll.ohne_ek` liegt bereit) – Entscheidung des architekt in Block R; es gibt keinen Mechanismus für Beispieldaten (für T-03 und Vorführung), Demo-Daten liegen nur in der Dev-DB; `GET /lieferanten` zeigt auch inaktive Lieferanten (Vertrag so, bestätigen); Vorjahresvergleich nur auf der Hauptliste, nicht in den Reitern von Firma und Projekt; Commit c90c2b0 wurde mit einem erwartbar roten xfail-Test (XPASS) committet, im nächsten Commit bereinigt.
 - Aus Block P: Reklamationen lassen sich nicht nach Lieferant filtern (Tab einer Lieferantenfirma unvollständig); Outlook-Status je Aufgabe unterscheidet nicht „kommt beim nächsten Abgleich“ von „Person nicht verbunden“; Downloads der Referenzliste melden 401/403 nicht in der Oberfläche; Pipeline über 200 Projekte braucht einen Summen-Endpunkt je Phase; Sichtbarkeit verknüpfter Firma/Projekt in Aufgaben für Verantwortliche ohne Leserecht (architekt).
 - **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde. Seit Block P zeigt jede Seite ein Testmodus-Band mit allen betroffenen Anbindungen (`GET /system/adapter`); vor dem Echtbetrieb müssen alle Adapter umgestellt sein (Phase 6).
 - Aus Block A: Rate-Limit für `/annahme/` und `/t/` am Reverse-Proxy vor dem Echtbetrieb (H-A7); `POST /verlauf` ignoriert `quelle` still statt 422 (H-A8); Positions-Tabelle bei 1024 px nur mit Querscrollen; Platzhalter „Mengenfaktor“ im Feld „Neue Menge“ des Duplizieren-Dialogs missverständlich; Migration 0006 und das Datenmodell nach der Freigabe von Phase 2 geändert (nur neuer Wert `system`, rücknehmbar).
@@ -128,6 +135,8 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A
     - Garantie läuft ab Lieferdatum, 24 Monate Standard (Frage 35).
     - Hat die Excel-Bestellliste schon Nummern im Format `B-2627-001`? Soll die Lexware-Auftragsnummer an der Bestellung stehen (Frage 36)?
     - Pflicht sind Kunde, Lieferant, Datum, Verkäufer und VK; EK darf fehlen. Stornieren nur ohne Lieferungen und mit Grund, gelöscht wird nie (Frage 37).
+    - Tippfehler-Jahre innerhalb der Grenzen (z. B. 2062 statt 2026) werden angenommen. Soll es eine engere Grenze geben, etwa höchstens ein Jahr in die Zukunft? (Startwert: keine, nur 2000–2099)
+    - Sollen inaktive Lieferanten bei neuen Bestellungen auswählbar bleiben? (Startwert: ja)
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

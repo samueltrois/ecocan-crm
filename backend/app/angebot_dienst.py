@@ -554,6 +554,7 @@ def angebot_ausgeben(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> di
             "beantragt_von": benutzer_kurz(sitzung, f.beantragt_von), "beantragt_am": f.beantragt_am,
             "entschieden_von": benutzer_kurz(sitzung, f.entschieden_von), "entschieden_am": f.entschieden_am,
             "kommentar": f.kommentar,
+            "begruendung": (f.daten or {}).get("begruendung"),   # [A-03] Begründung des Antragstellers (kein EK)
             "gilt_fuer_aktuellen_stand": (f.daten or {}).get("stand") == pruefsumme(sitzung, a.id),
         }
     return {

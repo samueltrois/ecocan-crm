@@ -154,6 +154,7 @@ class FreigabeKurz(BaseModel):
     entschieden_von: BenutzerKurz | None
     entschieden_am: datetime | None
     kommentar: str | None
+    begruendung: str | None = None   # [A-03] Begründung des Antragstellers (aus freigabe.daten, kein EK)
     gilt_fuer_aktuellen_stand: bool
 
 

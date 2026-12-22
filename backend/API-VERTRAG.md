@@ -1874,7 +1874,9 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
  "oeffnung": {"erste_oeffnung_am": null|"…", "oeffnungen": 0},   // über alle Mails des Angebots; Text „geöffnet (ungefähr)“
  "positionen": [Position],
  "kalkulation": Kalkulation,
- "freigabe": {"id", "status", "entschieden_von", "entschieden_am", "kommentar", "gilt_fuer_aktuellen_stand": true}|null,  // jüngste Mindestmarge-Freigabe
+ "freigabe": {"id", "status", "beantragt_von": {"id", "kuerzel", "name"}, "beantragt_am", "entschieden_von", "entschieden_am",
+              "kommentar", "begruendung": "…"|null, "gilt_fuer_aktuellen_stand": true}|null,  // jüngste Mindestmarge-Freigabe
+ "mails": [{"id", "betreff", "gesendet_am", "empfaenger": ["…"], "erste_oeffnung_am": null|"…", "oeffnungen": 0}],  // alle Mails des Angebots, älteste zuerst
  "zusatzfelder": {}, "erstellt_am", "geaendert_am"}
 
 // AngebotKurz (Liste): id, nummer, lexware_nummer, firma, projekt, datum, gueltig_bis, status, abgelaufen,
@@ -2147,6 +2149,12 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
 - Reihenfolge der Prüfungen: Status, `bereits_exportiert`, Profil (`profil_fehlt`/404), EK-Recht (403), Positionen, Mindestmarge (409, `details.gruende` nur mit `preise.ek_sehen`), Zeichensatz. Erst danach werden `exportiert_am` und `lexware_export` geschrieben.
 - Die Kopfzeile `Access-Control-Expose-Headers` nennt `Content-Disposition, X-Export-Id`.
 
+- **Exportprofile, Feldwerte:**
+  - `trennzeichen` ist genau eines der Zeichen `;` `,` `|` oder der Tabulator. Der Tabulator wird in JSON als `"\t"` übertragen (ein Zeichen, U+0009). Die Texte `"Tab"` oder `"\\t"` (zwei Zeichen) ergeben 422 `validierung`.
+  - `dezimaltrenner` ist `,` oder `.` (sonst 422 `validierung`).
+  - `PATCH` mit `spalten` **ersetzt die ganze Liste** (geordnet, mindestens eine Spalte). Ohne `spalten` bleiben sie unverändert.
+  - In der Antwort hat jede Spalte immer `format` (Standard `text`).
+
 **Textvorlagen [A-07] (§12.12)**
 - `GET /textvorlagen?aktiv=`: Standard `true` (nur aktive, wie bisher). `aktiv=false` liefert nur inaktive. Die Standardvorlage steht je `art` zuerst.
 - `POST /textvorlagen` nimmt zusätzlich `aktiv` (Standard true) und `ist_standard` (Standard false).
@@ -2163,6 +2171,15 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
 - Fehlt `{{angebot.annahme_link}}`, wird der Link als Satz „Ihr Angebot online ansehen und annehmen: …“ angehängt.
 - Das Öffnungspixel steht schon jetzt im HTML-Teil, wenn `angebot_oeffnung_verfolgen = true`. Die Route `GET /t/{token}.gif` folgt in Scheibe C.
 - `GET /angebote/{id}/versand-vorschau`: Vor dem ersten Versand steht statt des Links der Text „[Link zur Annahmeseite – wird beim ersten Versand erzeugt]“. Die Vorschau enthält kein Pixel.
+
+**Angebot-Antwort [A-03] [A-07]**
+- `freigabe` enthält zusätzlich `beantragt_von` (`{id, kuerzel, name}`), `beantragt_am` und `begruendung`. `begruendung` ist der Kommentar aus `freigabe-anfordern` (ohne EK, R-02 erlaubt), sonst `null`.
+- `mails[]`: `{id, betreff, gesendet_am, empfaenger[], erste_oeffnung_am, oeffnungen}` je Mail mit `angebot_id`, älteste zuerst.
+
+**Positionen: `ek_einzel = null` mit `artikel_id` [A-04] (§12.9, §12.10), Festlegung**
+- Bei einem **neu gewählten** Artikel (neue Position oder geänderte `artikel_id`) gilt `ek_einzel: null` wie „nicht angegeben“. Der Server übernimmt den Listen-EK des Artikels (`ek_listenpreis`) und rechnet den Faktor nach 12.3.
+- Bleibt der Artikel einer bestehenden Position gleich, **löscht** ein ausdrücklich gesendetes `ek_einzel: null` den EK. Dann ist ein direkter VK Pflicht (422 `preis_fehlt`).
+- Ein angegebener `ek_einzel` geht immer vor dem Listen-EK.
 
 **Dokumente am Angebot [A-07] (§12.12, Anhang `angebot_pdf`)**
 - `POST /dokumente` nimmt zusätzlich `angebot_id` (Form-Feld).
@@ -2204,7 +2221,7 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
 | 409 | `angebot_gesperrt`, `angebot_status`, `status_wechsel_unzulaessig`, `angebot_nicht_loeschbar`, `mindestmarge_freigabe_noetig`, `keine_freigabe_noetig`, `freigabe_offen`, `freigabe_veraltet`, `bereits_exportiert`, `bereits_versendet`, `bereits_angenommen`, `nicht_annehmbar`, `abgelaufen`, `nachfass_ende`, `pdf_vorhanden`, `artikel_doppelt`, `aehnliche_artikel`, `lexware_nummer_doppelt`, `profil_benutzt`, `name_doppelt`, `code_doppelt` |
 | 413 | `datei_zu_gross` |
 | 422 | `preis_fehlt`, `faktor_ohne_ek`, `vertriebsweg_fehlt`, `ansprechpartner_falsche_firma`, `keine_positionen`, `empfaenger_fehlt`, `anhang_unbekannt`, `platzhalter_unbekannt`, `zeichen_nicht_darstellbar`, `quelle_unbekannt`, `format_unbekannt`, `profil_fehlt`, `kein_pdf`, `pdf_leer`, `artikel_unbekannt`, `produktgruppe_unbekannt`, `wert_pflicht`, `validierung` |
-| 503 | `adapter_nicht_konfiguriert` (KI, auch Datenschutz-Sperre `KI_DOKUMENTE_EXTERN`), `mailversand_nicht_konfiguriert` |
+| 503 | `adapter_nicht_konfiguriert` (KI, auch Datenschutz-Sperre `KI_DOKUMENTE_EXTERN`), `mailversand_nicht_konfiguriert`, `mailversand_fehlgeschlagen` (Adapter hat beim Senden einen Fehler gemeldet, nichts gespeichert) |
 
 Benachrichtigung `art` zusätzlich:
 - `angebot_angenommen` (Schlüssel `angebot_angenommen:{angebot_id}:{benutzer_id}`);

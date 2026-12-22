@@ -146,6 +146,7 @@ def mail_entwerfen(sitzung: Session, a: Angebot, *, textvorlage_id: int | None, 
     """Betreff und Text aus Vorlage bzw. Eingabe; Platzhalter streng (Verwendung angebot), Link anhängen, wenn er fehlt."""
     e = empfaenger_holen(sitzung, a, an_beschaeftigung_id)
     t = vorlage_holen(sitzung, textvorlage_id)
+    aus_vorlage = t is not None and (betreff is None or inhalt is None)   # textvorlage_id nur, wenn Text aus der Vorlage stammt
     betreff = betreff if betreff is not None else (t.betreff if t else None)
     inhalt = inhalt if inhalt is not None else (t.inhalt if t else None)
     if not (betreff or "").strip() or not (inhalt or "").strip():
@@ -162,7 +163,7 @@ def mail_entwerfen(sitzung: Session, a: Angebot, *, textvorlage_id: int | None, 
     from app.ausgabe import personenname
 
     return Entwurf(an=e.email, an_name=personenname((e.person.titel, e.person.vorname, e.person.nachname)), betreff=b, text=text,
-                   html=h, textvorlage_id=t.id if t else None, empfaenger=e)
+                   html=h, textvorlage_id=t.id if aus_vorlage else None, empfaenger=e)
 
 
 def anhaenge_holen(sitzung: Session, a: Angebot, ids: list[int]) -> list[Dokument]:
@@ -289,6 +290,7 @@ def einzelmail_senden(sitzung: Session, angemeldet: Angemeldet, e: Any) -> Email
     if p is None or p.anonymisiert_am is not None or not (b.email or "").strip():
         raise ApiFehler(422, "empfaenger_fehlt", "Der Empfänger hat keine E-Mail-Adresse.", {"feld": "beschaeftigung_id"})
     t = vorlage_holen(sitzung, e.textvorlage_id) if e.textvorlage_id is not None else None
+    aus_vorlage = t is not None and (e.betreff is None or e.inhalt is None)
     betreff = e.betreff if e.betreff is not None else (t.betreff if t else None)
     inhalt = e.inhalt if e.inhalt is not None else (t.inhalt if t else None)
     if not (betreff or "").strip() or not (inhalt or "").strip():
@@ -317,7 +319,7 @@ def einzelmail_senden(sitzung: Session, angemeldet: Angemeldet, e: Any) -> Email
     mail = EmailNachricht(
         internet_message_id=n.message_id, postfach_benutzer_id=angemeldet.benutzer.id, richtung="ausgehend", herkunft="crm",
         absender=absender(), empfaenger=[empf.email], betreff=b_text, inhalt_text=text, gesendet_am=jetzt,
-        angebot_id=a.id if a else None, textvorlage_id=t.id if t else None, tracking_token=tracking, oeffnungen=0,
+        angebot_id=a.id if a else None, textvorlage_id=t.id if aus_vorlage else None, tracking_token=tracking, oeffnungen=0,
     )
     sitzung.add(mail)
     flush(sitzung)

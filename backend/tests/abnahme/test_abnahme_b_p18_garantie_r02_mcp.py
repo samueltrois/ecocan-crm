@@ -506,3 +506,48 @@ def test_abnahme_b03_p18_unplausible_jahre_nie_500(client, testnutzer):
     als(client, "TVK")
     fehler = _ohne_500(client, faelle)
     assert fehler == [], fehler
+    # Nachprüfung B-B1: jeder Fall ist jetzt 422 validierung (nicht nur „kein 500“)
+    roh_faelle = [(m, p, d) for m, p, d in faelle]
+    for methode, pfad, daten in roh_faelle:
+        r = client.get(f"{API}{pfad}", params=daten) if methode == "GET" else client.request(methode, f"{API}{pfad}", json=daten)
+        assert r.status_code == 422 and fehlercode(r) == "validierung", (methode, pfad, daten, r.text)
+
+
+def test_abnahme_b01_b03_p18_jahresgrenzen_nummer_eindeutig(client, testnutzer):
+    """Befund B-B2 (Nachprüfung): Die Nummer trägt das GJ zweistellig. Erlaubt sind genau die GJ 2000–2098, sonst 422;
+    an den Grenzen gilt die Nummer wie gewohnt, ein Tippfehler-Jahr bekommt keine Nummer."""
+    k = kunde(client, "Abnahme Jahresgrenze Kunde GmbH")
+    l = lieferant(client, "Abnahme Jahresgrenze Lieferant AG")
+    erste = bestellung(client, k["id"], l["id"], vk=10, bestelldatum="2000-07-01")
+    letzte = bestellung(client, k["id"], l["id"], vk=10, bestelldatum="2099-06-30")
+    assert (erste["nummer"], erste["geschaeftsjahr"]) == ("B-0001-001", 2000)
+    assert (letzte["nummer"], letzte["geschaeftsjahr"]) == ("B-9899-001", 2098)
+    als(client, "TVK")
+    for d in ("2000-06-30", "2099-07-01", "9999-12-31", "1999-12-31", "2062-13-01"):
+        r = client.post(f"{API}/bestellungen", json={"kunde_firma_id": k["id"], "lieferant_firma_id": l["id"], "vk_netto": 1,
+                                                     "bestelldatum": d})
+        assert r.status_code == 422 and fehlercode(r) == "validierung", (d, r.text)
+    for d in ("2000-06-30", "2099-07-01"):
+        r = client.patch(f"{API}/bestellungen/{letzte['id']}", json={"bestelldatum": d})
+        assert r.status_code == 422, (d, r.text)
+    assert len(liste(client)) == 2  # keine Nummer für ein Tippfehler-Jahr
+    # gj und stichtag an den Grenzen
+    for gj, ok in ((1999, False), (2000, True), (2098, True), (2099, False)):
+        r = client.get(f"{API}/bestellungen", params={"gj": gj})
+        assert (r.status_code == 200) is ok, (gj, r.text)
+        r = client.get(f"{API}/bestellungen/vergleich", params={"gj": gj, "stichtag": "2026-12-15"})
+        assert (r.status_code == 200) is ok, (gj, r.text)
+        if not ok:
+            assert fehlercode(r) == "validierung" and r.json()["details"][0]["feld"] == "query.gj", r.text
+    assert vergleich(client, gj=2000, vergleich="ganzes_jahr", stichtag="2026-12-15")["aktuell"]["anzahl"] == 1
+    assert vergleich(client, gj=2098, vergleich="ganzes_jahr", stichtag="2026-12-15")["aktuell"]["anzahl"] == 1
+    for st, ok in (("1999-12-31", False), ("2000-01-01", True), ("2099-12-31", True), ("2100-01-01", False)):
+        r = client.get(f"{API}/bestellungen/vergleich", params={"stichtag": st, "gj": 2026})
+        assert (r.status_code == 200) is ok, (st, r.text)
+    # Lieferdatum bis 2099-12-31 (Garantieende danach wird trotzdem berechnet)
+    li = lieferung(client, letzte["id"], "2099-12-31", garantie_monate=24)
+    assert li["garantie_bis"] == "2101-12-31"
+    r = client.post(f"{API}/bestellungen/{letzte['id']}/lieferungen", json={"lieferdatum": "2100-01-01"})
+    assert r.status_code == 422 and fehlercode(r) == "validierung", r.text
+    r = client.patch(f"{API}/lieferungen/{li['id']}", json={"lieferdatum": "2100-01-01"})
+    assert r.status_code == 422 and fehlercode(r) == "validierung", r.text

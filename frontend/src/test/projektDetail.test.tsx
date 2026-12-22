@@ -207,6 +207,28 @@ describe('p06: Projekt-Detail', () => {
     expect(await within(await screen.findByTestId('projekt-verlauf')).findByText('Mitbewerber war günstiger')).toBeInTheDocument();
   });
 
+  it('p07: Vergabepreis nachträglich erfassen (PATCH ohne Phase und ohne Bemerkung, offener Mitbewerber-Vorschlag bleibt)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const verloren = testProjekt(7, 'Hallenbeleuchtung Nord', {
+      phase: { code: 'verloren', bezeichnung: 'Verloren' },
+      ist_offen: false,
+      verlustgrund: { code: 'preis', bezeichnung: 'Preis zu hoch' },
+      mitbewerber_vorschlag: { freigabe_id: 4, bezeichnung: 'Neonwerk Muster' },
+    });
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, verloren) });
+    const user = userEvent.setup();
+    appRendern('/projekte/7');
+    const verlust = within(await screen.findByTestId('projekt-verlust'));
+    await user.click(verlust.getByRole('button', { name: de.projekte.verlust.bearbeiten }));
+    const formular = within(verlust.getByTestId('verlust-bearbeiten'));
+    expect(formular.queryByLabelText(de.projekte.verlust.bemerkung)).not.toBeInTheDocument();
+    expect(formular.getByLabelText(de.projekte.verlust.grund, { exact: false })).toHaveValue('preis');
+    await user.type(formular.getByLabelText(de.projekte.verlust.vergabepreis), '105000');
+    await user.click(formular.getByRole('button', { name: de.projekte.speichern }));
+    await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(1));
+    expect(protokoll.find((a) => a.methode === 'PATCH')?.body).toEqual({ verlustgrund: 'preis', vergabepreis: 105000 });
+  });
+
   it('r02: nicht sichtbares Projekt (404) zeigt „nicht gefunden“ und den Weg zur Liste', async () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], null) });
     appRendern('/projekte/7');

@@ -14,7 +14,8 @@ import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { serverFeldFehler } from './ProjektAnlegen';
 import { ProjektFormular, geaenderteDaten, projektPruefen, werteAusProjekt, type ProjektWerte } from './ProjektFormular';
-import { betragAnzeigen, monatAnzeigen, phaseIstOffen, zahlAnzeigen } from './werkzeug';
+import { LEERER_VERLUST, VerlustFelder, verlustDaten, verlustPruefen, type VerlustWerte } from './VerlustFelder';
+import { betragAnzeigen, monatAnzeigen, PHASE_VERLOREN, phaseIstOffen, zahlAnzeigen, zahlFuerEingabe } from './werkzeug';
 
 function ZeileLink({ label, kind }: { label: string; kind: ReactNode }) {
   return (
@@ -151,22 +152,101 @@ function Anzeige({ p }: { p: ProjektAusgabe }) {
   );
 }
 
-/** [P-07] Verlust: Grund, Mitbewerber (oder offener Vorschlag), Vergabepreis. */
-function Verlust({ p }: { p: ProjektAusgabe }) {
+/** [P-07] Verlust nachträglich ergänzen (z. B. Vergabepreis, wenn bekannt): PATCH ohne Phase und ohne Bemerkung. */
+function VerlustBearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () => void; abbrechen: () => void }) {
+  const { t } = useTranslation();
+  const [werte, setWerte] = useState<VerlustWerte>(() => ({
+    ...LEERER_VERLUST,
+    grund: p.verlustgrund?.code ?? '',
+    mitbewerber: p.mitbewerber,
+    mitbewerberText: p.mitbewerber?.bezeichnung ?? '',
+    vergabepreis: zahlFuerEingabe(p.vergabepreis),
+  }));
+  const [pflicht, setPflicht] = useState<Record<string, string>>({});
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+
+  async function absenden(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const neu = verlustPruefen(werte);
+    setPflicht(neu);
+    if (Object.keys(neu).length > 0) return;
+    const { verlust_bemerkung: _ohne, ...daten } = verlustDaten(werte);
+    void _ohne;
+    // Ein offener Vorschlag bleibt bestehen, solange kein anderer Mitbewerber gewählt oder eingetippt wird.
+    if (!daten.mitbewerber && !daten.mitbewerber_vorschlag && p.mitbewerber_vorschlag) {
+      delete daten.mitbewerber;
+      delete daten.mitbewerber_vorschlag;
+    }
+    setSendet(true);
+    setFehler(null);
+    try {
+      await projektAendern(p.id, daten);
+      fertig();
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void absenden(e)} noValidate data-testid="verlust-bearbeiten">
+      <Stack gap="sm">
+        <VerlustFelder werte={werte} setzen={(a) => setWerte((alt) => ({ ...alt, ...a }))} fehler={pflicht} mitBemerkung={false} />
+        <Fehlerhinweis fehler={fehler} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={abbrechen}>
+            {t('allgemein.abbrechen')}
+          </Button>
+          <Button type="submit" loading={sendet}>
+            {t('projekte.speichern')}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+/** [P-07] Verlust: Grund, Mitbewerber (oder offener Vorschlag), Vergabepreis; nachträglich ergänzbar. */
+function Verlust({ p, gespeichert }: { p: ProjektAusgabe; gespeichert: () => void }) {
   const { t, i18n } = useTranslation();
-  if (!p.verlustgrund && !p.mitbewerber && !p.mitbewerber_vorschlag && p.vergabepreis === null) return null;
+  const { hatEinesDerRechte } = useAuth();
+  const [bearbeiten, setBearbeiten] = useState(false);
+  const verloren = p.phase.code === PHASE_VERLOREN;
+  if (!verloren && !p.verlustgrund && !p.mitbewerber && !p.mitbewerber_vorschlag && p.vergabepreis === null) return null;
   return (
     <Card withBorder padding="sm" radius="md" data-testid="projekt-verlust">
       <Stack gap={2}>
-        <Text fw={600}>{t('projekte.verlust.titel')}</Text>
-        <Zeile label={t('projekte.verlust.grund')} wert={p.verlustgrund?.bezeichnung} />
-        <Zeile label={t('projekte.verlust.mitbewerber')} wert={p.mitbewerber?.bezeichnung} />
-        {p.mitbewerber_vorschlag && (
-          <Badge color="orange" variant="light" data-testid="mitbewerber-vorschlag" style={{ textTransform: 'none' }}>
-            {t('projekte.verlust.mitbewerberVorgeschlagen', { name: p.mitbewerber_vorschlag.bezeichnung })}
-          </Badge>
+        <Group justify="space-between">
+          <Text fw={600}>{t('projekte.verlust.titel')}</Text>
+          {verloren && !bearbeiten && hatEinesDerRechte(['projekt.bearbeiten']) && (
+            <Button size="xs" variant="light" leftSection={<IconPencil size={14} />} onClick={() => setBearbeiten(true)}>
+              {t('projekte.verlust.bearbeiten')}
+            </Button>
+          )}
+        </Group>
+        {bearbeiten ? (
+          <VerlustBearbeiten
+            p={p}
+            abbrechen={() => setBearbeiten(false)}
+            fertig={() => {
+              setBearbeiten(false);
+              gespeichert();
+            }}
+          />
+        ) : (
+          <>
+            <Zeile label={t('projekte.verlust.grund')} wert={p.verlustgrund?.bezeichnung} />
+            <Zeile label={t('projekte.verlust.mitbewerber')} wert={p.mitbewerber?.bezeichnung} />
+            {p.mitbewerber_vorschlag && (
+              <Badge color="orange" variant="light" data-testid="mitbewerber-vorschlag" style={{ textTransform: 'none' }}>
+                {t('projekte.verlust.mitbewerberVorgeschlagen', { name: p.mitbewerber_vorschlag.bezeichnung })}
+              </Badge>
+            )}
+            <Zeile label={t('projekte.verlust.vergabepreis')} wert={betragAnzeigen(p.vergabepreis, i18n.language)} />
+          </>
         )}
-        <Zeile label={t('projekte.verlust.vergabepreis')} wert={betragAnzeigen(p.vergabepreis, i18n.language)} />
       </Stack>
     </Card>
   );
@@ -240,7 +320,7 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
   return (
     <Stack gap="md">
       <Forecast p={p} />
-      <Verlust p={p} />
+      <Verlust p={p} gespeichert={gespeichert} />
       <Group justify="space-between">
         <Title order={2} size="h4">
           {t('projekte.stammdaten')}

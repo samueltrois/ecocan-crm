@@ -1093,7 +1093,8 @@
       "mitbewerberVorgeschlagen": "Mitbewerber vorgeschlagen: {{name}} (Freigabe offen)",
       "vergabepreis": "Vergabepreis (€, wenn bekannt)",
       "bemerkung": "Bemerkung (kommt in den Verlauf)",
-      "aehnliche": "Vorhandene Mitbewerber"
+      "aehnliche": "Vorhandene Mitbewerber",
+      "bearbeiten": "Verlust ergänzen"
     },
     "pflichtDialog": {
       "titel": "Wechsel auf „{{phase}}“",

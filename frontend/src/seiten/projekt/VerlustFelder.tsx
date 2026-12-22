@@ -51,10 +51,13 @@ export function VerlustFelder({
   werte,
   setzen,
   fehler,
+  mitBemerkung = true,
 }: {
   werte: VerlustWerte;
   setzen: (aenderung: Partial<VerlustWerte>) => void;
   fehler: Record<string, string>;
+  /** Bemerkung nur beim Wechsel auf „Verloren“ (Vertrag: nur zusammen mit Phase verloren) */
+  mitBemerkung?: boolean;
 }) {
   const { t } = useTranslation();
   const auswahl = useAuswahl();
@@ -135,13 +138,15 @@ export function VerlustFelder({
         onChange={(e) => setzen({ vergabepreis: e.currentTarget.value })}
         error={fehler.vergabepreis ? t(fehler.vergabepreis) : undefined}
       />
-      <Textarea
-        label={t('projekte.verlust.bemerkung')}
-        autosize
-        minRows={2}
-        value={werte.bemerkung}
-        onChange={(e) => setzen({ bemerkung: e.currentTarget.value })}
-      />
+      {mitBemerkung && (
+        <Textarea
+          label={t('projekte.verlust.bemerkung')}
+          autosize
+          minRows={2}
+          value={werte.bemerkung}
+          onChange={(e) => setzen({ bemerkung: e.currentTarget.value })}
+        />
+      )}
     </Stack>
   );
 }

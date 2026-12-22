@@ -1,6 +1,6 @@
 // [K-19] Mailings und Serien-E-Mails an Zielgruppen: Liste mit Status, anlegen/ändern, Empfänger-Vorschau
 // (ausgeschlossen ohne Einwilligung bzw. nach Widerspruch), fertige Beispiel-Mail, Senden mit Bestätigung,
-// Abbrechen. Textvorlagen anlegen. Recht mailing.versenden (Ansicht).
+// Abbrechen. Textvorlagen: gemeinsame Verwaltung (A-07, anlegen nur mit textvorlagen.verwalten). Recht mailing.versenden (Ansicht).
 import {
   Alert,
   Anchor,
@@ -13,17 +13,14 @@ import {
   Modal,
   NativeSelect,
   Paper,
-  SimpleGrid,
   Stack,
   Table,
   Tabs,
   Text,
-  Textarea,
-  TextInput,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconMailPlus, IconSend } from '@tabler/icons-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -32,11 +29,10 @@ import {
   mailingSenden,
   mailingsLaden,
   mailingVorschau,
-  textvorlageAnlegen,
-  textvorlagenLaden,
 } from '../../api/prio2';
-import type { MailingAusgabe, MailingStatus, MailingVorschau, Textvorlage } from '../../api/typen';
+import type { MailingAusgabe, MailingStatus, MailingVorschau } from '../../api/typen';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { TextvorlagenVerwaltung } from '../../komponenten/TextvorlagenVerwaltung';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
@@ -62,11 +58,6 @@ const EMPFAENGER_SCHLUESSEL: Readonly<Record<string, string>> = {
 const GRUND_SCHLUESSEL: Readonly<Record<string, string>> = {
   kein_einverstaendnis: 'mailings.grund.kein_einverstaendnis',
   widerspruch: 'mailings.grund.widerspruch',
-};
-const VORLAGE_ART_SCHLUESSEL: Readonly<Record<string, string>> = {
-  email: 'mailings.vorlagen.art.email',
-  textbaustein: 'mailings.vorlagen.art.textbaustein',
-  nachfass: 'mailings.vorlagen.art.nachfass',
 };
 
 const offen = (m: MailingAusgabe) => m.status === 'entwurf' || m.status === 'geplant';
@@ -293,89 +284,6 @@ function MailingDetail({ id, geaendert }: { id: string; geaendert: () => void })
   );
 }
 
-function Textvorlagen() {
-  const { t } = useTranslation();
-  const [art, setArt] = useState('email');
-  const liste = useAnfrage(`textvorlagen-liste|${art}`, (signal) => textvorlagenLaden(art || undefined, signal));
-  const [neu, setNeu] = useState({ name: '', betreff: '', inhalt: '' });
-  const [fehler, setFehler] = useState<unknown>(null);
-  const [sendet, setSendet] = useState(false);
-
-  async function anlegen(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setSendet(true);
-    setFehler(null);
-    try {
-      await textvorlageAnlegen({
-        art: (art || 'email') as Textvorlage['art'],
-        name: neu.name.trim(),
-        betreff: neu.betreff.trim() || null,
-        inhalt: neu.inhalt,
-        sprache: 'de',
-      });
-      setNeu({ name: '', betreff: '', inhalt: '' });
-      liste.neuLaden();
-    } catch (err) {
-      setFehler(err);
-    } finally {
-      setSendet(false);
-    }
-  }
-
-  return (
-    <Stack gap="md">
-      <NativeSelect
-        label={t('mailings.vorlagen.artFilter')}
-        data={Object.entries(VORLAGE_ART_SCHLUESSEL).map(([value, s]) => ({ value, label: t(s) }))}
-        value={art}
-        onChange={(e) => setArt(e.currentTarget.value)}
-        maw={280}
-      />
-      <Fehlerhinweis fehler={liste.fehler} />
-      {liste.daten && liste.daten.length === 0 && <Text c="dimmed">{t('mailings.vorlagen.leer')}</Text>}
-      <Stack gap="xs">
-        {(liste.daten ?? []).map((v) => (
-          <Card key={v.id} withBorder padding="sm" radius="md" data-testid="textvorlage">
-            <Group gap="xs">
-              <Text fw={600}>{v.name}</Text>
-              {!v.aktiv && <Badge color="gray">{t('mailings.vorlagen.inaktiv')}</Badge>}
-            </Group>
-            {v.betreff && <Text size="sm">{v.betreff}</Text>}
-            <Text size="sm" c="dimmed" lineClamp={3} style={{ whiteSpace: 'pre-wrap' }}>
-              {v.inhalt}
-            </Text>
-          </Card>
-        ))}
-      </Stack>
-      <Paper withBorder p="sm" radius="md">
-        <form onSubmit={(e) => void anlegen(e)} noValidate>
-          <Stack gap="xs">
-            <Text fw={600}>{t('mailings.vorlagen.neu')}</Text>
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput label={t('mailings.vorlagen.name')} value={neu.name} onChange={(e) => setNeu({ ...neu, name: e.currentTarget.value })} />
-              <TextInput label={t('mailings.felder.betreff')} value={neu.betreff} onChange={(e) => setNeu({ ...neu, betreff: e.currentTarget.value })} />
-            </SimpleGrid>
-            <Textarea
-              label={t('mailings.felder.inhalt')}
-              autosize
-              minRows={4}
-              value={neu.inhalt}
-              onChange={(e) => setNeu({ ...neu, inhalt: e.currentTarget.value })}
-              description={t('mailings.platzhalterHinweis', { beispiel: '{{briefanrede}}' })}
-            />
-            <Fehlerhinweis fehler={fehler} />
-            <Group justify="flex-end">
-              <Button type="submit" loading={sendet} disabled={!neu.name.trim() || !neu.inhalt.trim()}>
-                {t('mailings.vorlagen.anlegen')}
-              </Button>
-            </Group>
-          </Stack>
-        </form>
-      </Paper>
-    </Stack>
-  );
-}
-
 export function Mailings() {
   const { t, i18n } = useTranslation();
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
@@ -471,7 +379,7 @@ export function Mailings() {
           </Stack>
         </Tabs.Panel>
         <Tabs.Panel value="vorlagen" pt="md">
-          <Textvorlagen />
+          <TextvorlagenVerwaltung />
         </Tabs.Panel>
       </Tabs>
       <Drawer

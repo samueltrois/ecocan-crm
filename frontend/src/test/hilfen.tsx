@@ -29,6 +29,7 @@ export const RECHTE_GF = [
   'auswertung.alle',
   'bericht.empfangen',
   'mailing.versenden',
+  'textvorlagen.verwalten',
   'benutzer.verwalten',
   'einstellungen.verwalten',
   'dsgvo.ausfuehren',

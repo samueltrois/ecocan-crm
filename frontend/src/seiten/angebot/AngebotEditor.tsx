@@ -11,6 +11,7 @@ import { ansprechpartnerLaden } from '../../api/crm';
 import type { Angebot, AngebotAenderung } from '../../api/typenAngebot';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { PlatzhalterFehler } from '../../komponenten/PlatzhalterFehler';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
@@ -21,6 +22,7 @@ import { DuplizierenDialog } from './Duplizieren';
 import { EXPORT_STATUS, ExportDialog } from './ExportDialog';
 import { Kalkulation } from './Kalkulation';
 import { Positionen } from './Positionen';
+import { bausteinEinfuegen, TextbausteinWahl } from './TextbausteinWahl';
 
 const NACH_VERSAND = ['versendet', 'angenommen', 'abgelehnt', 'storniert'];
 const ENDSTATUS = ['angenommen', 'abgelehnt', 'storniert'];
@@ -105,9 +107,24 @@ function KopfFormular({ a, fertig, abbrechen }: { a: Angebot; fertig: (neu: Ange
           onChange={(e) => setLexware(e.currentTarget.value)}
         />
       </SimpleGrid>
-      <Textarea label={t('angebote.felder.einleitung')} autosize minRows={2} value={einleitung} disabled={versendet} onChange={(e) => setEinleitung(e.currentTarget.value)} />
-      <Textarea label={t('angebote.felder.schlusstext')} autosize minRows={2} value={schlusstext} disabled={versendet} onChange={(e) => setSchlusstext(e.currentTarget.value)} />
-      <Fehlerhinweis fehler={fehler}>{typeof gesperrtFeld === 'string' && <Text size="sm">{t('angebote.kopf.gesperrtFeld', { feld: gesperrtFeld })}</Text>}</Fehlerhinweis>
+      <Stack gap={4}>
+        <Textarea label={t('angebote.felder.einleitung')} autosize minRows={2} value={einleitung} disabled={versendet} onChange={(e) => setEinleitung(e.currentTarget.value)} />
+        {!versendet && <TextbausteinWahl feld={t('angebote.felder.einleitung')} einfuegen={(x) => setEinleitung((alt) => bausteinEinfuegen(alt, x))} />}
+      </Stack>
+      <Stack gap={4}>
+        <Textarea label={t('angebote.felder.schlusstext')} autosize minRows={2} value={schlusstext} disabled={versendet} onChange={(e) => setSchlusstext(e.currentTarget.value)} />
+        {!versendet && <TextbausteinWahl feld={t('angebote.felder.schlusstext')} einfuegen={(x) => setSchlusstext((alt) => bausteinEinfuegen(alt, x))} />}
+      </Stack>
+      {!versendet && (
+        <Text size="xs" c="dimmed">
+          {t('angebote.textbaustein.platzhalterHinweis', { beispiel: '{{angebot.nummer}}' })}
+        </Text>
+      )}
+      {fehlerCode(fehler) === 'platzhalter_unbekannt' ? (
+        <PlatzhalterFehler fehler={fehler} />
+      ) : (
+        <Fehlerhinweis fehler={fehler}>{typeof gesperrtFeld === 'string' && <Text size="sm">{t('angebote.kopf.gesperrtFeld', { feld: gesperrtFeld })}</Text>}</Fehlerhinweis>
+      )}
       <Group justify="flex-end">
         <Button variant="default" onClick={abbrechen}>
           {t('allgemein.abbrechen')}

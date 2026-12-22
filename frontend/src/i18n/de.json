@@ -419,6 +419,11 @@
       "titel": "Lexware-Exportprofile",
       "kurz": "Exportprofile",
       "beschreibung": "Spalten und Format der Angebotsdatei für den Import in Lexware."
+    },
+    "textvorlagen": {
+      "titel": "Textvorlagen",
+      "kurz": "Textvorlagen",
+      "beschreibung": "E-Mail-Vorlagen, Nachfass-Mails und Textbausteine für Angebote und Mailings."
     }
   },
   "liste": {
@@ -1894,6 +1899,11 @@
       "zeichenZeile": "Position {{pos}}, Spalte „{{spalte}}“: Zeichen „{{zeichen}}“",
       "erfolg": "Exportiert: {{datei}}. Die Positionen sind jetzt gesperrt.",
       "exportiertAm": "Exportiert nach Lexware am {{zeitpunkt}}"
+    },
+    "textbaustein": {
+      "einfuegen": "Textbaustein einfügen …",
+      "fuer": "Textbaustein einfügen in {{feld}}",
+      "platzhalterHinweis": "Platzhalter wie {{beispiel}} werden erst beim Versand und auf der Annahmeseite ersetzt."
     }
   },
   "exportprofile": {
@@ -1951,5 +1961,20 @@
       "spalten": "Das Profil braucht mindestens eine Spalte.",
       "spalte": "Jede Spalte braucht eine Überschrift und eine Quelle."
     }
+  },
+  "textvorlagen": {
+    "hinweis": "E-Mail-Vorlagen gelten für den Angebotsversand und für Mailings, Nachfass-Vorlagen für die automatischen Erinnerungen, Textbausteine für Einleitung und Schlusstext eines Angebots.",
+    "nurLesen": "Vorlagen anlegen und ändern darf nur, wer das Recht „Textvorlagen verwalten“ hat.",
+    "standard": "Standard",
+    "istStandard": "Standardvorlage dieser Art",
+    "standardHinweis": "Wird beim Versand vorgeschlagen; die bisherige Standardvorlage verliert die Markierung.",
+    "aktiv": "Aktiv (abwählen, um die Vorlage nicht mehr anzubieten)",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenVon": "{{name}} bearbeiten",
+    "platzhalterEmail": "Platzhalter für Angebote und Mailings (Angebots-Platzhalter funktionieren nicht in Mailings):",
+    "platzhalterAngebot": "Platzhalter für Angebote:",
+    "beispiel": "Beispiel: {{beispiel}}",
+    "platzhalterUnbekannt": "Nicht erlaubt: {{liste}}",
+    "platzhalterErlaubt": "Erlaubt sind: {{liste}}"
   }
 }

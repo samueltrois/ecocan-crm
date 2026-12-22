@@ -18,6 +18,7 @@ import type {
   RechercheAntwort,
   Seite,
   Textvorlage,
+  TextvorlageNeu,
   TourAusgabe,
   TourNeu,
   TourVorschlag,
@@ -190,12 +191,24 @@ export function platzhalterLaden(signal?: AbortSignal): Promise<Record<string, s
   return apiAnfrage('/mailings/platzhalter', { signal });
 }
 
-export function textvorlagenLaden(art: string | undefined, signal?: AbortSignal): Promise<Textvorlage[]> {
-  return apiAnfrage(mitParametern('/textvorlagen', { art }), { signal });
+/** GET /textvorlagen?art=&aktiv= ([A-07]: lesen mit angebot.bearbeiten, mailing.versenden oder textvorlagen.verwalten) */
+export function textvorlagenLaden(art: string | undefined, signal?: AbortSignal, aktiv?: boolean): Promise<Textvorlage[]> {
+  return apiAnfrage(mitParametern('/textvorlagen', { art, aktiv }), { signal });
 }
 
-export function textvorlageAnlegen(daten: Omit<Textvorlage, 'id' | 'aktiv'> & { aktiv?: boolean }): Promise<Textvorlage> {
+/** [A-07] POST /textvorlagen – Recht textvorlagen.verwalten (geändert in Block A); 422 platzhalter_unbekannt */
+export function textvorlageAnlegen(daten: TextvorlageNeu): Promise<Textvorlage> {
   return apiAnfrage('/textvorlagen', { methode: 'POST', body: daten });
+}
+
+/** [A-07] PATCH /textvorlagen/{id} – Recht textvorlagen.verwalten. Kein DELETE: Ausmustern über aktiv=false. */
+export function textvorlageAendern(id: number, daten: Partial<TextvorlageNeu>): Promise<Textvorlage> {
+  return apiAnfrage(`/textvorlagen/${id}`, { methode: 'PATCH', body: daten });
+}
+
+/** [A-07] Platzhalter je Verwendung mit Beispielwerten: {name: beispiel} */
+export function textvorlagenPlatzhalter(verwendung: 'angebot' | 'mailing', signal?: AbortSignal): Promise<Record<string, string>> {
+  return apiAnfrage(mitParametern('/textvorlagen/platzhalter', { verwendung }), { signal });
 }
 
 // [K-20]

@@ -168,6 +168,7 @@ describe('k19: Mailings', () => {
         betreff: null,
         inhalt: 'Hallo',
         sprache: 'de',
+        ist_standard: false,
       }),
     );
   });

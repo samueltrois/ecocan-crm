@@ -7,11 +7,12 @@ import { useLocation, useNavigate } from 'react-router';
 import { angebotAnlegen } from '../../api/angebote';
 import { ansprechpartnerLaden } from '../../api/crm';
 import { firmaProjekteLaden } from '../../api/projekte';
-import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { PlatzhalterFehler } from '../../komponenten/PlatzhalterFehler';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerCode } from '../../werkzeuge/fehler';
+import { bausteinEinfuegen, TextbausteinWahl } from './TextbausteinWahl';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import type { AngebotBezug } from './AngeboteListe';
 
@@ -137,8 +138,11 @@ export function AngebotAnlegen() {
         />
       </SimpleGrid>
       <Textarea label={t('angebote.felder.einleitung')} autosize minRows={2} value={einleitung} onChange={(e) => setEinleitung(e.currentTarget.value)} />
+      <TextbausteinWahl feld={t('angebote.felder.einleitung')} einfuegen={(x) => setEinleitung((alt) => bausteinEinfuegen(alt, x))} />
       <Textarea label={t('angebote.felder.schlusstext')} autosize minRows={2} value={schlusstext} onChange={(e) => setSchlusstext(e.currentTarget.value)} />
-      <Fehlerhinweis fehler={fehlerCode(fehler) === 'vertriebsweg_fehlt' ? null : fehler} />
+      <TextbausteinWahl feld={t('angebote.felder.schlusstext')} einfuegen={(x) => setSchlusstext((alt) => bausteinEinfuegen(alt, x))} />
+      {/* [A-07] 422 platzhalter_unbekannt mit Liste der unbekannten und erlaubten Platzhalter */}
+      <PlatzhalterFehler fehler={fehlerCode(fehler) === 'vertriebsweg_fehlt' ? null : fehler} />
       {fehlerCode(fehler) === 'vertriebsweg_fehlt' && (
         <Text size="sm" c="red.7" role="alert">
           {t('fehler.api.vertriebsweg_fehlt')}

@@ -21,6 +21,7 @@ import {
   IconPhone,
   IconPhoneCall,
   IconSettings,
+  IconTemplate,
   IconShieldCheck,
   IconSend,
   IconShoppingCart,
@@ -387,6 +388,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'mehr',
     icon: IconFileExport,
     kennungen: ['A-01'],
+  },
+  {
+    // [A-07] Textvorlagen und Textbausteine (§12.1: textvorlagen.verwalten)
+    code: 'textvorlagen',
+    pfad: '/verwaltung/textvorlagen',
+    titelSchluessel: 'ansichten.textvorlagen.titel',
+    kurzSchluessel: 'ansichten.textvorlagen.kurz',
+    beschreibungSchluessel: 'ansichten.textvorlagen.beschreibung',
+    rechte: ['textvorlagen.verwalten'],
+    nav: 'mehr',
+    icon: IconTemplate,
+    kennungen: ['A-07', 'A-08', 'K-19'],
   },
   {
     code: 'import',

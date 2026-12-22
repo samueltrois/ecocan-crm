@@ -718,7 +718,12 @@ export interface Textvorlage {
   inhalt: string;
   sprache: string;
   aktiv: boolean;
+  /** [A-07] Block A: höchstens eine Standardvorlage je Art und Sprache (beim Versand vorgeschlagen) */
+  ist_standard?: boolean;
 }
+
+/** [A-07] Neue Textvorlage (POST /textvorlagen, Recht textvorlagen.verwalten) */
+export type TextvorlageNeu = Omit<Textvorlage, 'id' | 'aktiv' | 'ist_standard'> & { aktiv?: boolean; ist_standard?: boolean };
 
 // [K-20]
 export interface DublettenHinweis {

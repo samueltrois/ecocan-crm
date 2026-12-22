@@ -5,11 +5,11 @@ import { BrowserRouter } from 'react-router';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { Wurzel } from './Wurzel';
+import { serviceWorkerErlaubt } from './werkzeuge/serviceWorker';
 
 // [T-01] PWA: Service Worker für Installation am Handy.
-// [A-08] Nicht auf der öffentlichen Annahmeseite: Kunden bekommen keinen Service Worker des CRM installiert,
-// die Seite kommt immer frisch vom Server und nie aus einem Cache hinter der Anmeldung.
-if (!window.location.pathname.startsWith('/annahme/')) {
+// [A-08] Nicht auf der öffentlichen Annahmeseite (siehe serviceWorkerErlaubt).
+if (serviceWorkerErlaubt(window.location.pathname)) {
   registerSW({ immediate: true });
 }
 

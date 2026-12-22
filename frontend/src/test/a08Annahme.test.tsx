@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { AnnahmeSeite } from '../api/typenAngebot';
+import { serviceWorkerErlaubt } from '../werkzeuge/serviceWorker';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 
 const TOKEN = '6f1c2a9e-1111-4222-8333-944455556666';
@@ -190,5 +191,14 @@ describe('a08: Öffentliche Annahmeseite', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(within(karten[0] as HTMLElement).getByText(/12 Stk × 122,53/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: de.annahme.annehmen })).toBeInTheDocument();
+  });
+});
+
+describe('a08: Service Worker nicht auf der Annahmeseite', () => {
+  it('[A-08] [T-01] kein Service Worker für /annahme/…, in der App weiterhin', () => {
+    expect(serviceWorkerErlaubt(`/annahme/${TOKEN}`)).toBe(false);
+    expect(serviceWorkerErlaubt('/')).toBe(true);
+    expect(serviceWorkerErlaubt('/angebote/5')).toBe(true);
+    expect(serviceWorkerErlaubt('/anmelden')).toBe(true);
   });
 });

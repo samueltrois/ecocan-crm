@@ -736,7 +736,14 @@
       "artikel": {
         "verknuepfen": "Artikel: mit vorhandenem Artikel #{{id}} verknüpfen",
         "neu": "Artikel: wird neu im Artikelstamm angelegt",
-        "keiner": "Artikel: keine Verknüpfung"
+        "keiner": "Artikel: keine Verknüpfung",
+        "wahl": "Artikel",
+        "vorhanden": "mit vorhandenem Artikel #{{id}} verknüpfen",
+        "vorhandenKurz": "vorhandener Artikel #{{id}}",
+        "mit": "verknüpfen mit {{name}}",
+        "mitAehnlichkeit": "verknüpfen mit {{name}} ({{pct}} % ähnlich)",
+        "neuAnlegen": "neu im Artikelstamm anlegen",
+        "ohne": "ohne Artikel"
       },
       "kandidaten": "Ähnliche Artikel im Stamm:",
       "aehnlicheBestaetigen": "Ich habe die ähnlichen Artikel geprüft: trotzdem neue Artikel anlegen",
@@ -752,7 +759,8 @@
       "freigeben_one": "Eine Position übernehmen",
       "freigeben_other": "{{count}} Positionen übernehmen",
       "freigegebenMeldung": "Die Positionen sind im Angebot {{nummer}}.",
-      "zumAngebot": "Zum Angebot"
+      "zumAngebot": "Zum Angebot",
+      "preisAktualisieren": "Listen-EK des Artikels auf den EK aus dem PDF setzen"
     }
   },
   "konzerne": {

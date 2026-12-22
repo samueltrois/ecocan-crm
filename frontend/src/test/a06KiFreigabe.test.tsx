@@ -49,7 +49,7 @@ describe('a06: KI-Freigabe aus Lieferanten-PDF', () => {
     expect(z1.getByLabelText(de.freigaben.ki.vk)).toHaveValue('122,53');
     const z2 = within(zeilen[1] as HTMLElement);
     expect(z2.getByText(de.angebote.ki.hinweise.faktor_fehlt)).toBeInTheDocument();
-    expect(z2.getByText(/Montagebügel Universal/)).toBeInTheDocument();
+    expect(z2.getAllByText(/Montagebügel Universal/).length).toBeGreaterThan(0);
     expect(k.getByTestId('ki-lieferant')).toHaveTextContent('Leuchten Muster GmbH');
     expect(k.getByText('Seite 3 nicht lesbar')).toBeInTheDocument();
   });
@@ -126,15 +126,78 @@ describe('a06: KI-Freigabe aus Lieferanten-PDF', () => {
     const user = userEvent.setup();
     appRendern('/freigaben');
     const k = await karte();
-    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
-    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await user.type(within(k.getAllByTestId('ki-position')[1] as HTMLElement).getByLabelText(de.freigaben.ki.faktor), '1,5');
+    await user.click(k.getByRole('button', { name: freigebenKnopf(2) }));
     expect(await k.findByTestId('ki-aehnliche-artikel')).toBeInTheDocument();
     expect(k.getByText('Betroffen: Zeile 2')).toBeInTheDocument();
-    expect(k.getByRole('button', { name: freigebenKnopf(1) })).toBeDisabled();
+    expect(k.getByRole('button', { name: freigebenKnopf(2) })).toBeDisabled();
     await user.click(k.getByLabelText(de.freigaben.ki.aehnlicheBestaetigen));
-    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(2) }));
     await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(2));
     expect(entscheidungen(protokoll)[1]?.body).toMatchObject({ aehnliche_bestaetigt: true });
+  });
+
+  it('[A-04] [A-06] Artikel-Aktion je Zeile: ähnlichen Kandidaten verknüpfen statt neu anlegen (keine Doppeleinträge)', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, [testKiFreigabe(90)]) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    const z2 = within(k.getAllByTestId('ki-position')[1] as HTMLElement);
+    expect(z2.getByLabelText(de.freigaben.ki.artikel.wahl)).toHaveValue('neu');
+    await user.selectOptions(z2.getByLabelText(de.freigaben.ki.artikel.wahl), 'v:11');
+    await user.type(z2.getByLabelText(de.freigaben.ki.faktor), '1,5');
+    await user.click(k.getByRole('button', { name: freigebenKnopf(2) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    const zeilen = (entscheidungen(protokoll)[0]?.body as { positionen: Record<string, unknown>[] }).positionen;
+    expect(zeilen[1]).toMatchObject({ zeile: 2, artikel_aktion: 'verknuepfen', artikel_id: 11, artikel_preis_aktualisieren: false });
+    expect(zeilen[0]).toMatchObject({ zeile: 1, artikel_aktion: 'verknuepfen', artikel_id: 9 });
+  });
+
+  it('[A-04] [A-06] 409 artikel_doppelt: vorhandenen Artikel der Zeile anbieten, verknüpfen, zweiter Versuch gelingt', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    let n = 0;
+    const f = testKiFreigabe(90);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, [f], () => {
+        n += 1;
+        return n === 1
+          ? [409, { code: 'artikel_doppelt', meldung: 'x', details: { zeile: 2, artikel_id: 44 } }]
+          : [200, { ...f, status: 'freigegeben', ergebnis_tabelle: 'angebot', ergebnis_id: 5 }];
+      }),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    const z2 = within(k.getAllByTestId('ki-position')[1] as HTMLElement);
+    await user.type(z2.getByLabelText(de.freigaben.ki.faktor), '1,5');
+    await user.click(k.getByRole('button', { name: freigebenKnopf(2) }));
+    expect(await k.findByText(de.fehler.api.artikel_doppelt)).toBeInTheDocument();
+    await user.selectOptions(z2.getByLabelText(de.freigaben.ki.artikel.wahl), 'v:44');
+    await user.click(k.getByRole('button', { name: freigebenKnopf(2) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(2));
+    expect((entscheidungen(protokoll)[1]?.body as { positionen: Record<string, unknown>[] }).positionen[1]).toMatchObject({ artikel_aktion: 'verknuepfen', artikel_id: 44 });
+    expect(await screen.findByText(de.freigaben.ki.freigegebenMeldung.replace('{{nummer}}', 'A-2627-005'))).toBeInTheDocument();
+  });
+
+  it('[A-06] Listen-EK aktualisieren nur beim Verknüpfen wählbar und im Body', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, [testKiFreigabe(90)]) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    const z1 = within(k.getAllByTestId('ki-position')[0] as HTMLElement);
+    await user.click(z1.getByLabelText(de.freigaben.ki.preisAktualisieren));
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    expect((entscheidungen(protokoll)[0]?.body as { positionen: Record<string, unknown>[] }).positionen[0]).toMatchObject({ artikel_preis_aktualisieren: true });
+    const z2 = within(k.getAllByTestId('ki-position')[1] as HTMLElement);
+    expect(z2.queryByLabelText(de.freigaben.ki.preisAktualisieren)).not.toBeInTheDocument();
   });
 
   it('[A-06] 409 angebot_gesperrt verständlich, Freigabe bleibt offen', async () => {

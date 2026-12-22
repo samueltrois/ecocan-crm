@@ -3,9 +3,11 @@
 // (Text, Menge, Faktor, VK, weglassen) und gibt frei; danach hängen die Positionen hinten am Angebot.
 // [R-02] EK und Faktor nur, wenn die API sie liefert UND die Person preise.ek_sehen hat. Entscheiden nur mit
 // angebot.bearbeiten UND preise.ek_sehen (beide Rechte, nicht nur erforderliches_recht).
+// [A-04] Artikel-Aktion je Zeile wählbar (verknüpfen mit vorhandenem/ähnlichem Artikel, neu, ohne), damit keine
+// Doppeleinträge im Artikelstamm entstehen; nach 409 artikel_doppelt/aehnliche_artikel werden die Treffer angeboten.
 // Annahme (Vertrag offen): Ein geänderter Faktor rechnet den VK = EK × Faktor (2 Stellen) neu; ein direkt
 // geänderter VK setzt den Faktor auf leer (manueller Preis). Zeilen ohne VK müssen ergänzt oder weggelassen werden.
-import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, List, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, List, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,10 +36,31 @@ interface Bearbeitung {
   faktor: string;
   vk: string;
   weglassen: boolean;
+  /** [A-04] [A-06] Artikel-Aktion (§12.9): `neu`, `keiner` oder `v:<artikel_id>` (verknüpfen) */
+  artikel: string;
+  /** nur beim Verknüpfen: Listen-EK des Artikels auf den EK aus dem PDF setzen */
+  preisAktualisieren: boolean;
+}
+
+function artikelWahl(p: KiPosition): string {
+  return p.artikel_aktion === 'verknuepfen' && p.artikel_id !== null ? `v:${p.artikel_id}` : p.artikel_aktion === 'neu' ? 'neu' : 'keiner';
+}
+
+function artikelLesen(wahl: string): { artikel_aktion: KiPosition['artikel_aktion']; artikel_id: number | null } {
+  if (wahl.startsWith('v:')) return { artikel_aktion: 'verknuepfen', artikel_id: Number(wahl.slice(2)) };
+  return { artikel_aktion: wahl === 'neu' ? 'neu' : 'keiner', artikel_id: null };
 }
 
 function startBearbeitung(p: KiPosition): Bearbeitung {
-  return { text: p.text, menge: zahlFuerEingabe(p.menge), faktor: zahlFuerEingabe(p.faktor ?? null), vk: zahlFuerEingabe(p.vk_einzel), weglassen: false };
+  return {
+    text: p.text,
+    menge: zahlFuerEingabe(p.menge),
+    faktor: zahlFuerEingabe(p.faktor ?? null),
+    vk: zahlFuerEingabe(p.vk_einzel),
+    weglassen: false,
+    artikel: artikelWahl(p),
+    preisAktualisieren: false,
+  };
 }
 
 /** Eingaben lesen; `null` = ungültig. */
@@ -53,6 +76,7 @@ function geaendert(p: KiPosition, b: Bearbeitung): boolean {
   const z = zeileLesen(p, b);
   if (b.weglassen) return true;
   if (!z) return true;
+  if (b.artikel !== artikelWahl(p) || b.preisAktualisieren) return true;
   return z.text !== p.text || z.menge !== p.menge || z.vk !== p.vk_einzel || (p.ek_einzel !== undefined && z.faktor !== (p.faktor ?? null));
 }
 
@@ -72,12 +96,15 @@ function PositionKarte({
   b,
   ekSehen,
   bearbeitbar,
+  zusatz,
   aendern,
 }: {
   p: KiPosition;
   b: Bearbeitung;
   ekSehen: boolean;
   bearbeitbar: boolean;
+  /** Artikel aus einer 409-Antwort (artikel_doppelt / aehnliche_artikel) für diese Zeile */
+  zusatz: Treffer[];
   aendern: (neu: Bearbeitung) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -85,6 +112,18 @@ function PositionKarte({
   const zeigeEk = ekSehen && p.ek_einzel !== undefined;
   const ungueltig = bearbeitbar && !b.weglassen && zeileLesen(p, b) === null;
   const ohneVk = bearbeitbar && !b.weglassen && zahlLesen(b.vk, 4) === null;
+  const name = (x: { artikelnummer: string | null; bezeichnung: string }) => [x.artikelnummer, x.bezeichnung].filter(Boolean).join(' · ');
+  const artikelOptionen = [
+    ...(p.artikel_id !== null ? [{ value: `v:${p.artikel_id}`, label: t('freigaben.ki.artikel.vorhanden', { id: p.artikel_id }) }] : []),
+    ...[...p.artikel_kandidaten, ...zusatz]
+      .filter((k, i, alle) => k.id !== p.artikel_id && alle.findIndex((x) => x.id === k.id) === i)
+      .map((k) => ({
+        value: `v:${k.id}`,
+        label: k.aehnlichkeit ? t('freigaben.ki.artikel.mitAehnlichkeit', { name: name(k), pct: zahlAnzeigen(k.aehnlichkeit * 100, sprache, 0) }) : t('freigaben.ki.artikel.mit', { name: name(k) }),
+      })),
+    { value: 'neu', label: t('freigaben.ki.artikel.neuAnlegen') },
+    { value: 'keiner', label: t('freigaben.ki.artikel.ohne') },
+  ];
 
   function faktorAendern(text: string) {
     const f = zahlLesen(text, 3, true);
@@ -166,7 +205,24 @@ function PositionKarte({
             <Zeile label={t('freigaben.ki.vk')} wert={p.vk_einzel === null ? t('freigaben.ki.keinVk') : betragAnzeigen(p.vk_einzel, sprache)} />
           </Stack>
         )}
-        <Text size="xs" data-testid="ki-artikel">
+        {bearbeitbar && !b.weglassen && (
+          <NativeSelect
+            label={t('freigaben.ki.artikel.wahl')}
+            value={b.artikel}
+            onChange={(e) => aendern({ ...b, artikel: e.currentTarget.value, preisAktualisieren: e.currentTarget.value.startsWith('v:') && b.preisAktualisieren })}
+            data={artikelOptionen}
+            data-testid="ki-artikel-wahl"
+          />
+        )}
+        {bearbeitbar && !b.weglassen && b.artikel.startsWith('v:') && zeigeEk && typeof p.ek_einzel === 'number' && (
+          <Checkbox
+            size="xs"
+            label={t('freigaben.ki.preisAktualisieren')}
+            checked={b.preisAktualisieren}
+            onChange={(e) => aendern({ ...b, preisAktualisieren: e.currentTarget.checked })}
+          />
+        )}
+        <Text size="xs" data-testid="ki-artikel" hidden={bearbeitbar}>
           {p.artikel_aktion === 'verknuepfen'
             ? t('freigaben.ki.artikel.verknuepfen', { id: p.artikel_id ?? '' })
             : p.artikel_aktion === 'neu'
@@ -218,11 +274,13 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
   const [lieferantBestaetigt, setLieferantBestaetigt] = useState(d.lieferant?.firma_id != null);
   const [aehnlicheBestaetigt, setAehnlicheBestaetigt] = useState(false);
   const [treffer, setTreffer] = useState<Treffer[]>([]);
+  const [zusatz, setZusatz] = useState<Record<number, Treffer[]>>({});
   const [kommentar, setKommentar] = useState('');
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState<'freigeben' | 'ablehnen' | null>(null);
 
   const aktiv = positionen.filter((_, i) => !bearbeitung[i]?.weglassen);
+  const nochNeu = bearbeitung.some((b) => !b.weglassen && b.artikel === 'neu');
   const fehlerhaft = positionen.some((p, i) => {
     const b = bearbeitung[i];
     if (!b || b.weglassen) return false;
@@ -240,7 +298,12 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
           eingabe.positionen = positionen.map((p, i): KiPositionEingabe => {
             const b = bearbeitung[i] as Bearbeitung;
             const z = zeileLesen(p, b);
-            const zeile: KiPositionEingabe = { ...p, weglassen: b.weglassen, artikel_preis_aktualisieren: false };
+            const zeile: KiPositionEingabe = {
+              ...p,
+              ...artikelLesen(b.artikel),
+              weglassen: b.weglassen,
+              artikel_preis_aktualisieren: b.artikel.startsWith('v:') && b.preisAktualisieren,
+            };
             if (z && !b.weglassen) {
               zeile.text = z.text;
               zeile.menge = z.menge;
@@ -259,9 +322,18 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
         veraltet();
         return;
       }
+      const details = fehlerDetails(err);
       if (fehlerCode(err) === 'aehnliche_artikel') {
-        setTreffer(trefferLesen(fehlerDetails(err)));
+        setTreffer(trefferLesen(details));
         setAehnlicheBestaetigt(false);
+      }
+      // [A-04] Zeile mit vorhandenem oder ähnlichem Artikel: diese Artikel in der Auswahl der Zeile anbieten (verknüpfen statt neu)
+      if (typeof details.zeile === 'number' && (fehlerCode(err) === 'aehnliche_artikel' || fehlerCode(err) === 'artikel_doppelt')) {
+        const neu: Treffer[] =
+          fehlerCode(err) === 'artikel_doppelt' && typeof details.artikel_id === 'number'
+            ? [{ id: details.artikel_id, artikelnummer: null, bezeichnung: t('freigaben.ki.artikel.vorhandenKurz', { id: details.artikel_id }), aehnlichkeit: 0 }]
+            : trefferLesen(details);
+        setZusatz((alt) => ({ ...alt, [details.zeile as number]: neu }));
       }
       setFehler(err);
     } finally {
@@ -349,6 +421,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
               b={bearbeitung[i] ?? startBearbeitung(p)}
               ekSehen={ekSehen}
               bearbeitbar={darfEntscheiden}
+              zusatz={zusatz[p.zeile] ?? []}
               aendern={(neu) => setBearbeitung((alt) => alt.map((x, j) => (j === i ? neu : x)))}
             />
           ))}
@@ -398,7 +471,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
                 leftSection={<IconCheck size={18} />}
                 onClick={() => void entscheiden('freigeben')}
                 loading={sendet === 'freigeben'}
-                disabled={sendet !== null || fehlerhaft || aktiv.length === 0 || (treffer.length > 0 && !aehnlicheBestaetigt)}
+                disabled={sendet !== null || fehlerhaft || aktiv.length === 0 || (treffer.length > 0 && !aehnlicheBestaetigt && nochNeu)}
               >
                 {t('freigaben.ki.freigeben', { count: aktiv.length })}
               </Button>

@@ -192,6 +192,44 @@ async def projekt_details(projekt_id: int, ctx: Context) -> dict:
 
 
 @server.tool(annotations=LESEN)
+async def angebote_suchen(ctx: Context, firma: str | None = None, status: str | None = None) -> dict:
+    """[T-08] [A-01] Angebote suchen: `firma` = Teil von Firmenname, Angebots- oder Lexware-Nummer; `status` z. B.
+    entwurf, freigabe_noetig, freigegeben, versendet, angenommen, abgelehnt, storniert. Liefert Nummer (id), Firma,
+    Datum, gültig bis, Status und Nettosumme, nur Angebote sichtbarer Firmen (R-02)."""
+    params: dict[str, Any] = {"pro_seite": 20}
+    if firma:
+        params["suche"] = firma
+    if status:
+        params["status"] = status
+    daten = await _api(ctx, "GET", "/angebote", params=params)
+    return {
+        "gesamt": daten["gesamt"],
+        "treffer": [
+            {"id": a["id"], "nummer": a["nummer"], "lexware_nummer": a.get("lexware_nummer"), "firma": a["firma"]["name"],
+             "datum": a["datum"], "gueltig_bis": a.get("gueltig_bis"), "status": a["status"], "summe_netto": a["summe_netto"]}
+            for a in daten["eintraege"]
+        ],
+    }
+
+
+@server.tool(annotations=LESEN)
+async def angebot_lesen(angebot_id: int, ctx: Context) -> dict:
+    """[T-08] [A-01] [A-03] Ein Angebot mit Positionen und Kalkulation. Einkaufspreise, Faktor und Marge nur,
+    wenn der Nutzer Einkaufspreise sehen darf (R-02); sie fehlen sonst ganz. Ändern geht über MCP nicht."""
+    a = await _api(ctx, "GET", f"/angebote/{angebot_id}")
+    return {
+        "id": a["id"], "nummer": a["nummer"], "lexware_nummer": a.get("lexware_nummer"), "firma": a["firma"]["name"],
+        "projekt": (a.get("projekt") or {}).get("name"), "vertriebsweg": a["vertriebsweg"]["bezeichnung"],
+        "datum": a["datum"], "gueltig_bis": a.get("gueltig_bis"), "status": a["status"], "abgelaufen": a["abgelaufen"],
+        "ersteller": (a.get("ersteller") or {}).get("kuerzel"),
+        "positionen": [{k: v for k, v in p.items() if k not in ("id", "artikel")} for p in a["positionen"]],
+        "kalkulation": a["kalkulation"],
+        "freigabe": a.get("freigabe") and {"status": a["freigabe"]["status"],
+                                           "gilt_fuer_aktuellen_stand": a["freigabe"]["gilt_fuer_aktuellen_stand"]},
+    }
+
+
+@server.tool(annotations=LESEN)
 async def meine_wiedervorlagen(ctx: Context, datum: str | None = None) -> dict:
     """[T-08] [P-08] Eigene Wiedervorlagen offener Projekte, fällig bis heute (überfällige zuerst).
     Optional `datum` (JJJJ-MM-TT): fällig bis zu diesem Tag."""

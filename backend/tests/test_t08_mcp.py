@@ -67,7 +67,8 @@ def test_t08_mcp_werkzeuge_aufgelistet_mit_hinweisen(mcp):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
     )
     tools = {t["name"]: t for t in _antwort(r)["result"]["tools"]}
-    lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden", "projekt_suchen", "meine_wiedervorlagen", "projekt_details"}  # P-08, P-03, P-19 ab Block P
+    lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden", "projekt_suchen", "meine_wiedervorlagen", "projekt_details",  # P-08, P-03, P-19 ab Block P
+              "angebote_suchen", "angebot_lesen"}  # A-01 ab Block A
     schreibend = {
         "notiz_anlegen", "ansprechpartner_vorschlagen", "lead_anlegen", "naechsten_kontakt_setzen", "besuch_erfassen",
         "entwurf_bestaetigen", "entwurf_verwerfen", "entwurf_korrigieren",
@@ -247,3 +248,29 @@ def test_t08_p19_mcp_projekt_details_mit_forecast_und_ki_schaetzung(client, test
     token = mcp_token(client, "TVK")
     fehler, _ = werkzeug(mcp, token, "projekt_details", {"projekt_id": fremd["id"]})
     assert fehler  # R-02: nicht sichtbar
+
+
+@pytest.mark.anforderung("A-01")
+@pytest.mark.anforderung("R-02")
+def test_t08_a01_mcp_angebote_suchen_und_lesen_mit_rechten_des_nutzers(client, testnutzer, mcp):
+    from tests.hilfen_angebote import angebot_anlegen, ek_schluessel_in, grunddaten, pos, positionen
+
+    d = grunddaten(client)
+    a = angebot_anlegen(client, d["firma"]["id"])
+    positionen(client, a["id"], [pos("LED-Panel", 2, ek_einzel=84.5, produktgruppe="leuchten")])
+    token = mcp_token(client, "TVK")
+    fehler, daten = werkzeug(mcp, token, "angebote_suchen", {"firma": "Angebot Kunde", "status": "entwurf"})
+    assert not fehler and daten["gesamt"] == 1 and daten["treffer"][0]["nummer"] == a["nummer"]
+    assert daten["treffer"][0]["summe_netto"] == 245.06
+    fehler, daten = werkzeug(mcp, token, "angebot_lesen", {"angebot_id": a["id"]})
+    assert not fehler and daten["positionen"][0]["ek_einzel"] == 84.5 and daten["kalkulation"]["marge_pct"] == 31.04
+    recht_entziehen(client, "TVK", "preise.ek_sehen")
+    token = mcp_token(client, "TVK")
+    fehler, daten = werkzeug(mcp, token, "angebot_lesen", {"angebot_id": a["id"]})
+    assert not fehler and ek_schluessel_in(daten) == [] and daten["positionen"][0]["vk_einzel"] == 122.53
+    recht_entziehen(client, "TVK", "firma.lesen_alle")
+    token = mcp_token(client, "TVK")
+    fehler, daten = werkzeug(mcp, token, "angebote_suchen", {})
+    assert not fehler and daten["gesamt"] == 0
+    fehler, text_ = werkzeug(mcp, token, "angebot_lesen", {"angebot_id": a["id"]})
+    assert fehler and "404" in text_

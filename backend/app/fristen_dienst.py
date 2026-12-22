@@ -86,3 +86,34 @@ def wiedervorlagen_pruefen(sitzung: Session, stichtag: date | None = None) -> di
                     bezug_tabelle="projekt", bezug_id=pid, schluessel=f"wv_warnung:{pid}:{wv_am.isoformat()}:{eid}",
                 )
     return {"faellig": neu_faellig, "warnungen": neu_warnungen}
+
+
+def ausschreibungen_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
+    """[P-12] Erinnerung an den Verantwortlichen des Projekts, sobald Fristdatum - Stichtag <= n für ein
+    n aus erinnerung_tage_vorher. Bei mehreren erreichten Stufen nur die kleinste (ausgefallener Lauf).
+    Nicht nach Abgabe, nicht nach der Frist. Schlüssel ausschreibung:{id}:{frist_datum}:{n}:{empfaenger}."""
+    tag = stichtag_oder_heute(sitzung, stichtag)
+    zeilen = sitzung.execute(
+        text(
+            "SELECT a.id, a.bezeichnung, a.abgabefrist, a.abgabefrist::date AS frist, a.erinnerung_tage_vorher, "
+            "p.verantwortlich_id, p.nummer, p.name "
+            "FROM ausschreibung a JOIN projekt p ON p.id = a.projekt_id JOIN benutzer b ON b.id = p.verantwortlich_id AND b.aktiv "
+            "WHERE a.abgegeben_am IS NULL AND a.abgabefrist::date >= :t ORDER BY a.abgabefrist, a.id"
+        ),
+        {"t": tag},
+    ).all()
+    neu = 0
+    for aid, bezeichnung, frist_zeit, frist, stufen, bid, nummer, name in zeilen:
+        rest = (frist - tag).days
+        erreicht = [n for n in (stufen or []) if rest <= n]
+        if not erreicht:
+            continue
+        n = min(erreicht)
+        wann = "heute" if rest == 0 else ("morgen" if rest == 1 else f"in {rest} Tagen")
+        neu += _einfuegen(
+            sitzung, benutzer_id=bid, art="ausschreibung_frist",
+            titel=f"Abgabefrist {wann}: {bezeichnung}",
+            text=f"Ausschreibung „{bezeichnung}“ zu {nummer} {name}: Abgabe bis {frist:%d.%m.%Y}.",
+            bezug_tabelle="ausschreibung", bezug_id=aid, schluessel=f"ausschreibung:{aid}:{frist.isoformat()}:{n}:{bid}",
+        )
+    return neu

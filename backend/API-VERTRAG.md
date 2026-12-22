@@ -1386,7 +1386,7 @@ Ohne Provision und ohne Verantwortlichen ist `aufteilung` leer (Marge „nicht z
 // AusschreibungNeu (POST)
 {"projekt_id": 7, "bezeichnung": "LV Beleuchtung Halle 3", "ausschreibende_firma_id": 5|null,
  "abgabefrist": "2027-01-20T12:00:00+01:00",
- "erinnerung_tage_vorher": [7, 2],      // optional, Standard [7, 2]; je 0–365, ohne Doppelte (0 = am Tag der Frist)
+ "erinnerung_tage_vorher": [7, 2],      // optional, Standard [7, 2]; je 0–365, ohne Doppelte (0 = am Tag der Frist), absteigend gespeichert
  "notiz": null}
 // AusschreibungAenderung (PATCH): bezeichnung, ausschreibende_firma_id, abgabefrist, erinnerung_tage_vorher,
 //   abgegeben_am ("2027-01-19T10:00:00+01:00" | null), notiz. projekt_id ist fest.

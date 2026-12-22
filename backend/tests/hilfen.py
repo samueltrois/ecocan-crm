@@ -78,3 +78,26 @@ def alembic_head() -> str:
     from app.config import BACKEND_DIR
 
     return ScriptDirectory.from_config(Config(str(BACKEND_DIR / "alembic.ini"))).get_current_head()
+
+
+def tag(delta: int) -> str:
+    from datetime import timedelta
+
+    return (date.today() + timedelta(days=delta)).isoformat()
+
+
+def projekt_daten(name: str, verantwortlich_kuerzel: str | None = "TVK", **weitere) -> dict:
+    """Gültiges offenes Projekt [P-03] [P-08]: Phase anfrage, Verantwortlicher, Wiedervorlage in 7 Tagen."""
+    daten = {"name": name, "phase": "anfrage", "wiedervorlage_am": tag(7)}
+    if verantwortlich_kuerzel:
+        daten["verantwortlich_id"] = benutzer_id(verantwortlich_kuerzel)
+    daten.update(weitere)
+    return daten
+
+
+def projekt_anlegen_api(client, name: str, kuerzel: str = "TVK", **weitere) -> dict:
+    """Projekt über POST /projekte anlegen (Standard: als Verkauf, selbst verantwortlich)."""
+    als(client, kuerzel)
+    r = client.post(f"{API}/projekte", json=projekt_daten(name, **weitere))
+    assert r.status_code == 201, r.text
+    return r.json()

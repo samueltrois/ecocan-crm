@@ -50,3 +50,59 @@ def umgebung():
         else:
             os.environ[k] = v
     einstellungen.cache_clear()
+
+
+# ---------------------------------------------------------------- Block P [T-07]
+
+
+def benutzer(kuerzel: str) -> int:
+    from tests.hilfen import benutzer_id
+
+    return benutzer_id(kuerzel)
+
+
+def projekt_neu(client, name: str, kuerzel: str = "TVK", verantwortlich: str | None = "TVK", **weitere) -> dict:
+    """Offenes Projekt über die API (Phase Anfrage, Verantwortlicher, Wiedervorlage in 7 Tagen) – Pflichtfelder P-03/P-08."""
+    als(client, kuerzel)
+    daten = {"name": name, "phase": "anfrage", "wiedervorlage_am": tag(7)}
+    if verantwortlich:
+        daten["verantwortlich_id"] = benutzer(verantwortlich)
+    daten.update(weitere)
+    r = client.post(f"{API}/projekte", json=daten)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def rechte_setzen(client, kuerzel: str, rechte: dict[str, bool]) -> None:
+    """Abweichungen von der Rollenvorlage setzen (ersetzt alle), z. B. rechte_setzen(c, "TEA", {"firma.lesen_alle": False})."""
+    from tests.hilfen import als_admin
+
+    als_admin(client)
+    abw = [{"recht_code": k, "erlaubt": v} for k, v in rechte.items()]
+    r = client.put(f"{API}/benutzer/{benutzer(kuerzel)}/rechte", json={"abweichungen": abw})
+    assert r.status_code == 200, r.text
+
+
+def auswahlwerte(client, liste: str) -> list[dict]:
+    listen = {l["code"]: l for l in client.get(f"{API}/auswahllisten").json()}
+    return listen[liste]["werte"]
+
+
+def benachrichtigungen(client, kuerzel: str, art: str | None = None) -> list[dict]:
+    als(client, kuerzel)
+    e = client.get(f"{API}/benachrichtigungen", params={"filter": "alle", "pro_seite": 200}).json()["eintraege"]
+    return [b for b in e if art is None or b["art"] == art]
+
+
+def protokoll(tabelle: str, datensatz_id) -> list[dict]:
+    """Änderungsprotokoll (T-06) direkt aus der Datenbank – es gibt keinen Lese-Endpunkt."""
+    from sqlalchemy import text
+
+    from app.db import neue_sitzung
+
+    with neue_sitzung() as s:
+        zeilen = s.execute(
+            text("SELECT aktion, alt, neu, benutzer_id FROM aenderungsprotokoll WHERE tabelle = :t AND datensatz_id = :i ORDER BY id"),
+            {"t": tabelle, "i": str(datensatz_id)},
+        ).mappings().all()
+    return [dict(z) for z in zeilen]

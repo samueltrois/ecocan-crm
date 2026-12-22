@@ -94,6 +94,21 @@ class ReklamationAenderung(BaseModel):
     verantwortlich_id: int | None = None
 
 
+class LieferungBestellung(BaseModel):
+    id: int
+    nummer: str
+
+
+class ReklamationLieferung(BaseModel):
+    """[P-18] [B-02] Lieferung einer Reklamation (13.9)."""
+
+    id: int
+    lieferdatum: date
+    lieferschein_nr: str | None
+    bestellung: LieferungBestellung
+    garantie_bis: date
+
+
 class ReklamationAusgabe(BaseModel):
     id: int
     art: Literal["reklamation", "garantiefall"]
@@ -101,6 +116,9 @@ class ReklamationAusgabe(BaseModel):
     projekt: ProjektKurz | None
     lieferung_id: int | None
     lieferant: FirmaKurz | None
+    aus_lieferung: bool = Field(default=False, description="[P-18] projekt und lieferant kommen aus der Lieferung (13.9)")
+    lieferung: ReklamationLieferung | None = None
+    in_garantie: bool | None = Field(default=None, description="[P-18] garantie_monate > 0 und gemeldet_am <= garantie_bis; null ohne Lieferung")
     gemeldet_am: date
     beschreibung: str
     status: ReklamationsStatus

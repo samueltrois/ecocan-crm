@@ -19,6 +19,7 @@ from app.routers import (
     auth,
     benachrichtigungen,
     benutzer,
+    bestellungen,
     dokumente,
     emails,
     erfassung,
@@ -30,6 +31,7 @@ from app.routers import (
     konzerne,
     leads,
     lexware,
+    lieferungen,
     mailings,
     oeffentlich,
     produktgruppen,
@@ -130,6 +132,8 @@ def app_erzeugen() -> FastAPI:
     api.include_router(lexware.router)  # [A-01]
     api.include_router(artikel.router)  # [A-04] [A-06]
     api.include_router(oeffentlich.router)  # [A-08] ohne Login: /t/{token}.gif, /annahme/{token}
+    api.include_router(bestellungen.router)  # [B-01] [B-02] [B-03] [A-01]
+    api.include_router(lieferungen.router)  # [B-02] [P-18]
     app.include_router(api)
     return app
 

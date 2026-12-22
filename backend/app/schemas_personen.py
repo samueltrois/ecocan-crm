@@ -210,5 +210,6 @@ class DokumentAusgabe(BaseModel):
     projekt_id: int | None
     reklamation_id: int | None = None  # [P-18]
     angebot_id: int | None = None  # [A-07] z. B. Kategorie angebot_pdf (Anhang beim Versand)
+    bestellung_id: int | None = None  # [B-01] Dokument einer Bestellung (sichtbar wie die Bestellung)
     hochgeladen_von: BenutzerKurz | None
     hochgeladen_am: datetime

@@ -29,3 +29,23 @@ def eintraege(sitzung: Session, tabelle: str, datensatz_id: int | str | None = N
         werte["d"] = str(datensatz_id)
     sql += " ORDER BY id DESC"
     return [dict(z._mapping) for z in sitzung.execute(text(sql), werte)]
+
+
+# [R-02] (Architektur 13.10) EK-Felder, die ohne preise.ek_sehen aus alt/neu entfernt werden. Gilt für jede Ausgabe
+# des Protokolls (ein Lese-Endpunkt GET /protokoll ist noch nicht gebaut, siehe Architektur §5).
+EK_FELDER_JE_TABELLE: dict[str, tuple[str, ...]] = {
+    "bestellung": ("ek_netto",),
+    "lieferung": ("ek_netto",),
+}
+
+
+def ohne_ek(eintrag: dict[str, Any], darf_ek: bool) -> dict[str, Any]:
+    """Protokolleintrag für die Ausgabe: ohne preise.ek_sehen fehlen die EK-Felder in alt und neu ganz [R-02]."""
+    felder = EK_FELDER_JE_TABELLE.get(eintrag.get("tabelle"), ())
+    if darf_ek or not felder:
+        return eintrag
+    aus = dict(eintrag)
+    for seite in ("alt", "neu"):
+        if isinstance(aus.get(seite), dict):
+            aus[seite] = {k: v for k, v in aus[seite].items() if k not in felder}
+    return aus

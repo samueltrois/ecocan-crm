@@ -200,6 +200,19 @@ class AngebotAusgabe(BaseModel):
     erstellt_am: datetime
     geaendert_am: datetime
     geaendert: list[int] | None = Field(default=None, description="nur bei faktoren-anwenden: neu gerechnete pos_nr")
+    bestellungen: list["AngebotBestellung"] = Field(default_factory=list, description="[B-01] Bestellungen zu diesem Angebot (13.11)")
+
+
+class AngebotBestellung(BaseModel):
+    """[B-01] [A-01] Bestellung zu einem Angebot (13.11)."""
+
+    id: int
+    nummer: str
+    lieferant: FirmaKurz
+    lieferstatus: str
+
+
+AngebotAusgabe.model_rebuild()
 
 
 class NachfassKurz(BaseModel):

@@ -25,7 +25,7 @@ from app.config import einstellungen
 from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.firmen_dienst import auswahlwerte_je_id
-from app.modelle import Dokument, Reklamation
+from app.modelle import Bestellung, Dokument, Reklamation
 from app.rechte import RECHT_ANGEBOT_BEARBEITEN, RECHT_PROJEKT_BEARBEITEN, Angemeldet
 from app.schemas import Fehler
 from app.schemas_firmen import Seite, WertKurz
@@ -50,14 +50,17 @@ def _dateiname(roh: str | None) -> str:
 
 def dokument_sichtbar(angemeldet: Angemeldet):
     """[R-02] sichtbar, wenn die Firma sichtbar ist; ohne Firma, wenn das Projekt sichtbar ist;
-    [P-18] außerdem, wenn die Reklamation sichtbar ist."""
+    [P-18] außerdem, wenn die Reklamation sichtbar ist; [B-01] wenn die Bestellung sichtbar ist."""
+    from app.bestellung_dienst import bestellung_sichtbar
     from app.routers.reklamationen import reklamation_sichtbar
 
     rekl = select(Reklamation.id).where(Reklamation.id == Dokument.reklamation_id, reklamation_sichtbar(angemeldet)).exists()
+    best = select(Bestellung.id).where(Bestellung.id == Dokument.bestellung_id, bestellung_sichtbar(angemeldet)).exists()
     return or_(
         Dokument.firma_id.is_not(None) & firma_sichtbar(angemeldet, Dokument.firma_id),
         Dokument.firma_id.is_(None) & Dokument.projekt_id.is_not(None) & projekt_sichtbar(angemeldet, Dokument.projekt_id),
         Dokument.reklamation_id.is_not(None) & rekl,
+        Dokument.bestellung_id.is_not(None) & best,
     )
 
 
@@ -79,6 +82,7 @@ def _ausgaben(sitzung: Session, dokumente: list[Dokument]) -> list[DokumentAusga
                 projekt_id=d.projekt_id,
                 reklamation_id=d.reklamation_id,
                 angebot_id=d.angebot_id,
+                bestellung_id=d.bestellung_id,
                 hochgeladen_von=benutzer_kurz(sitzung, d.hochgeladen_von),
                 hochgeladen_am=d.hochgeladen_am,
             )
@@ -113,6 +117,7 @@ def post_dokument(
     projekt_id: int | None = Form(default=None, description="[P-13] Projekt (optional zusätzlich)"),
     reklamation_id: int | None = Form(default=None, description="[P-18] Reklamation/Garantiefall (optional zusätzlich)"),
     angebot_id: int | None = Form(default=None, description="[A-07] Angebot (z. B. Kategorie angebot_pdf); Firma = Firma des Angebots"),
+    bestellung_id: int | None = Form(default=None, description="[B-01] Bestellung (allein, ohne weiteren Bezug); Recht bestellung.bearbeiten"),
     kategorie: str | None = Form(default=None, description="Code der Liste dokumentkategorie"),
     beschreibung: str | None = Form(default=None),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
@@ -130,9 +135,21 @@ def post_dokument(
             raise ApiFehler(422, "validierung", "Die Firma passt nicht zum Angebot.",
                             [{"feld": "firma_id", "fehler": "falsche_firma", "hinweis": "Firma weglassen oder die des Angebots angeben."}])
         firma_id = angebot.firma_id
-    if firma_id is None and projekt_id is None and reklamation_id is None:
+    if bestellung_id is not None:
+        # [B-01] Dokument einer Bestellung: sichtbar wie die Bestellung, deshalb ohne weiteren Bezug
+        from app.bestellung_dienst import bestellung_holen
+
+        if any(x is not None for x in (firma_id, projekt_id, reklamation_id, angebot_id)):
+            raise ApiFehler(422, "validierung", "Ein Dokument einer Bestellung hat keinen weiteren Bezug.",
+                            [{"feld": "bestellung_id", "fehler": "weiterer_bezug", "hinweis": "Nur bestellung_id angeben."}])
+        if not angemeldet.hat("bestellung.bearbeiten"):
+            raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "bestellung.bearbeiten"})
+        bestellung_holen(sitzung, angemeldet, bestellung_id)
+    elif firma_id is None and projekt_id is None and reklamation_id is None:
         raise ApiFehler(422, "bezug_fehlt", "Bitte eine Firma oder ein Projekt angeben.", {"feld": "firma_id"})
-    if angebot_id is not None:
+    if bestellung_id is not None:
+        recht = "bestellung.bearbeiten"
+    elif angebot_id is not None:
         recht = RECHT_ANGEBOT_BEARBEITEN
     else:
         recht = RECHT_FIRMA_BEARBEITEN if firma_id is not None else RECHT_PROJEKT_BEARBEITEN
@@ -179,6 +196,7 @@ def post_dokument(
                 Dokument.projekt_id.is_not_distinct_from(projekt_id),
                 Dokument.reklamation_id.is_not_distinct_from(reklamation_id),
                 Dokument.angebot_id.is_not_distinct_from(angebot_id),
+                Dokument.bestellung_id.is_not_distinct_from(bestellung_id),
             )
         ).first()
         if doppelt is not None:
@@ -207,6 +225,7 @@ def post_dokument(
         projekt_id=projekt_id,
         reklamation_id=reklamation_id,
         angebot_id=angebot_id,
+        bestellung_id=bestellung_id,
         hochgeladen_von=angemeldet.benutzer.id,
     )
     try:
@@ -225,6 +244,7 @@ def get_dokumente(
     projekt_id: int | None = None,
     reklamation_id: int | None = Query(default=None, description="[P-18] Dokumente einer Reklamation"),
     angebot_id: int | None = Query(default=None, description="[A-07] Dokumente eines Angebots"),
+    bestellung_id: int | None = Query(default=None, description="[B-01] Dokumente einer Bestellung"),
     seite: int = Query(default=1, ge=1),
     pro_seite: int = Query(default=50, ge=1, le=200),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
@@ -248,6 +268,11 @@ def get_dokumente(
 
         angebot_holen(sitzung, angemeldet, angebot_id)
         q = q.where(Dokument.angebot_id == angebot_id)
+    if bestellung_id is not None:
+        from app.bestellung_dienst import bestellung_holen
+
+        bestellung_holen(sitzung, angemeldet, bestellung_id)
+        q = q.where(Dokument.bestellung_id == bestellung_id)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     dokumente = sitzung.scalars(
         q.order_by(Dokument.hochgeladen_am.desc(), Dokument.id.desc()).offset((seite - 1) * pro_seite).limit(pro_seite)

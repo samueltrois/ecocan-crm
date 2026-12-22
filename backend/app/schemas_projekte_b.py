@@ -89,6 +89,7 @@ class RechnungNeu(BaseModel):
     nummer: str = Field(min_length=1)
     firma_id: int
     projekt_id: int | None = None
+    bestellung_id: int | None = Field(default=None, description="[B-01] [P-10] Bestellung (ausgang: Kunde, eingang: Lieferant der Bestellung)")
     rechnungsdatum: date
     betrag_netto: BetragRechnung = Field(description="negativ = Gutschrift, 0 nicht erlaubt")
 
@@ -98,8 +99,14 @@ class RechnungAenderung(BaseModel):
     nummer: str | None = Field(default=None, min_length=1)
     firma_id: int | None = None
     projekt_id: int | None = None
+    bestellung_id: int | None = None
     rechnungsdatum: date | None = None
     betrag_netto: BetragRechnung | None = None
+
+
+class BestellungNummer(BaseModel):
+    id: int
+    nummer: str
 
 
 class RechnungAusgabe(BaseModel):
@@ -108,6 +115,7 @@ class RechnungAusgabe(BaseModel):
     nummer: str
     firma: FirmaKurz
     projekt: ProjektKurz | None
+    bestellung: BestellungNummer | None = None
     rechnungsdatum: date
     betrag_netto: Zahl
     ist_gutschrift: bool

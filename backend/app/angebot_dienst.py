@@ -599,7 +599,15 @@ def angebot_ausgeben(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> di
         "zusatzfelder": a.zusatzfelder or {},
         "erstellt_am": a.erstellt_am,
         "geaendert_am": a.geaendert_am,
+        "bestellungen": _bestellungen(sitzung, angemeldet, a.id),
     }
+
+
+def _bestellungen(sitzung: Session, angemeldet: Angemeldet, angebot_id: int) -> list[dict[str, Any]]:
+    """[B-01] [A-01] Bestellungen zum Angebot (13.11); das Angebot selbst ändert sich nicht."""
+    from app.bestellung_dienst import bestellungen_zum_angebot
+
+    return [{k: v for k, v in b.items() if k != "vk_netto"} for b in bestellungen_zum_angebot(sitzung, angemeldet, angebot_id)]
 
 
 def angebote_kurz_ausgeben(sitzung: Session, angebote: list[Angebot]) -> list[dict[str, Any]]:

@@ -225,3 +225,71 @@ def test_a08_t08_mcp_token_darf_nachfass_nicht_steuern(client, testnutzer, start
         r = client.post(f"{API}/angebote/{a['id']}/{pfad}", headers=h)
         assert r.status_code == 403 and r.json()["code"] == "mcp_nur_ueber_entwurf"
     assert _angebot(a["id"])["naechstes_nachfassen_am"] is not None
+
+
+# ---------------------------------------------------------------- Nachfass-Mail im Firmenverlauf (12.16, Befund B-A2)
+
+
+def _system_eintraege(aid: int) -> list[dict]:
+    return sql("SELECT coalesce(json_agg(v ORDER BY v.id), '[]') FROM (SELECT v.id, v.firma_id, v.projekt_id, v.person_id, "
+               "w.code AS art, v.betreff, v.quelle, v.email_nachricht_id, v.erfasst_von, v.zeitpunkt = m.gesendet_am AS zeit_ok "
+               "FROM verlaufseintrag v JOIN auswahlwert w ON w.id = v.art_id JOIN email_nachricht m ON m.id = v.email_nachricht_id "
+               "WHERE m.angebot_id = :a AND m.internet_message_id LIKE '%nachfass%') v", a=aid)
+
+
+@pytest.mark.anforderung("K-14")
+def test_k14_a08_nachfass_mail_steht_im_firmenverlauf_und_in_emails(client, testnutzer, startvorlagen):
+    a = versendet(client, mit_projekt=True)
+    fid = a["firma"]["id"]
+    person_id = sql("SELECT person_id FROM beschaeftigung WHERE id = :b", b=a["ansprechpartner"]["id"])
+    assert nachfass_versenden(tag(7))["gesendet"] == 1
+    mail_id = sql("SELECT id FROM email_nachricht WHERE internet_message_id LIKE '%nachfass-1%'")
+    betreff_mail = sql("SELECT betreff FROM email_nachricht WHERE id = :m", m=mail_id)
+    projekt_id = sql("SELECT projekt_id FROM angebot WHERE id = :a", a=a["id"])
+    assert projekt_id is not None
+    [e] = _system_eintraege(a["id"])
+    assert e == {"id": e["id"], "firma_id": fid, "projekt_id": projekt_id, "person_id": person_id, "art": "email",
+                 "betreff": f"Angebot {a['nummer']} Nachfass (Stufe 1): {betreff_mail}", "quelle": "system",
+                 "email_nachricht_id": mail_id, "erfasst_von": benutzer_id("TVK"), "zeit_ok": True}
+    # [T-06] protokolliert mit Kanal job
+    assert sql("SELECT count(*) FROM aenderungsprotokoll WHERE tabelle = 'verlaufseintrag' AND kanal = 'job' "
+               "AND (neu ->> 'quelle') = 'system'") == 1
+    # sichtbar über die API: GET /emails?firma_id= und Firmenverlauf
+    als(client, "TVK")
+    mails = client.get(f"{API}/emails", params={"firma_id": fid}).json()["eintraege"]
+    assert mail_id in [m["id"] for m in mails]
+    verlauf = client.get(f"{API}/firmen/{fid}/verlauf").json()["eintraege"]
+    v = next(e for e in verlauf if e["email_nachricht_id"] == mail_id)
+    assert v["quelle"] == "system" and v["art"]["code"] == "email" and v["person"]["id"] == person_id
+    assert v["erfasst_von"]["kuerzel"] == "TVK"
+    # der automatische Eintrag stoppt den Nachfass nicht (gestoppt_grund bleibt leer)
+    g = client.get(f"{API}/angebote/{a['id']}").json()
+    assert g["nachfass"]["gestoppt_grund"] is None and g["nachfass"]["stufe"] == 1
+
+
+@pytest.mark.anforderung("K-14")
+def test_k14_a08_nachfass_doppelter_lauf_ergibt_einen_eintrag(client, testnutzer, startvorlagen):
+    a = versendet(client)
+    assert nachfass_versenden(tag(7))["gesendet"] == 1
+    assert nachfass_versenden(tag(7))["gesendet"] == 0
+    assert len(_system_eintraege(a["id"])) == 1
+    # Stufe 2: genau ein weiterer Eintrag, mit eigener Stufe im Betreff
+    assert nachfass_versenden(tag(14))["gesendet"] == 1
+    assert [e["betreff"].split(":")[0] for e in _system_eintraege(a["id"])] == [
+        f"Angebot {a['nummer']} Nachfass (Stufe 1)", f"Angebot {a['nummer']} Nachfass (Stufe 2)"]
+    assert sql("SELECT count(*) FROM verlaufseintrag WHERE quelle = 'system'") == 2
+
+
+@pytest.mark.anforderung("K-14")
+def test_k14_a08_nachfass_fehlversand_ergibt_weder_mail_noch_eintrag(client, testnutzer, startvorlagen, monkeypatch):
+    a = versendet(client)
+    TestVersand.GESENDET.clear()
+
+    def senden(self, n):
+        raise RuntimeError("SMTP nicht erreichbar")
+
+    monkeypatch.setattr(TestVersand, "senden", senden)
+    e = nachfass_versenden(tag(7))
+    assert e["fehler"] == 1 and e["gesendet"] == 0
+    assert _nachfass_mails(a["id"]) == [] and sql("SELECT count(*) FROM verlaufseintrag WHERE quelle = 'system'") == 0
+    assert _angebot(a["id"])["nachfass_stufe"] == 0

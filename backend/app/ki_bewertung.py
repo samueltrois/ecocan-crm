@@ -4,6 +4,8 @@
   Der Zeitstempel-Trigger setzt geaendert_am auf dieselbe Transaktionszeit; die eigene Bewertung löst
   daher keine neue aus. wahrscheinlichkeit_pct (Schätzung des Verkäufers) wird nie geändert.
 * An den Adapter gehen nur Kennzahlen ohne Namen (Datenschutz).
+* Letzter Kontakt und Kontakte in 90 Tagen ohne Einträge mit quelle = system (automatische Nachfass-Mail ist
+  kein Kontakt, 12.16). quelle ist NOT NULL, daher reicht <>.
 * Nachts nur Pipeline-Projekte (Anfrage bis Verhandlung), die nie bewertet wurden oder seit der letzten
   Bewertung geändert wurden (jüngerer Wert aus projekt.geaendert_am und letztem Verlaufseintrag);
   nur wenn einstellung.ki_bewertung_nachts = true.
@@ -22,8 +24,9 @@ log = logging.getLogger("ecocan.ki")
 
 KENNZAHLEN = text(
     "SELECT ph.code AS phase, (current_date - p.phase_seit) AS tage_in_phase, "
-    "  (SELECT current_date - max(v.zeitpunkt)::date FROM verlaufseintrag v WHERE v.projekt_id = p.id) AS tage_kontakt, "
-    "  (SELECT count(*) FROM verlaufseintrag v WHERE v.projekt_id = p.id AND v.zeitpunkt >= now() - interval '90 days') AS kontakte_90, "
+    "  (SELECT current_date - max(v.zeitpunkt)::date FROM verlaufseintrag v WHERE v.projekt_id = p.id AND v.quelle <> 'system') AS tage_kontakt, "
+    "  (SELECT count(*) FROM verlaufseintrag v WHERE v.projekt_id = p.id AND v.quelle <> 'system' "
+    "     AND v.zeitpunkt >= now() - interval '90 days') AS kontakte_90, "
     "  greatest(0, current_date - p.wiedervorlage_am) AS wv_ueberfaellig, "
     "  p.budgetpreis IS NOT NULL AS budget, "
     "  EXISTS (SELECT 1 FROM ausschreibung a WHERE a.projekt_id = p.id AND a.abgegeben_am IS NULL) AS ausschreibung "

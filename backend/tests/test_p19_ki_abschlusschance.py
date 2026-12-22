@@ -93,3 +93,29 @@ def test_p19_nachts_ohne_konfigurierten_ki_dienst_kein_absturz(client, testnutze
     monkeypatch.setattr(einstellungen(), "ki_adapter", "anthropic")
     e = ki_abschlusschance_bewerten()
     assert e["bewertet"] == 0 and e["hinweis"] == "ki_nicht_konfiguriert"
+
+
+def test_p19_k14_nachfass_mail_quelle_system_ist_kein_kontakt(client, testnutzer):
+    """(12.16) Eine automatische Nachfass-Mail (quelle system) ändert weder die Tage seit dem letzten Kontakt
+    noch die Zahl der Kontakte in 90 Tagen."""
+    from app.ki_bewertung import kennzahlen
+
+    p = projekt_anlegen_api(client, "KI Nachfass", phase="angebot")
+    with neue_sitzung(kanal="job") as s:
+        for quelle, art, tage in (("manuell", "telefon", 20), ("system", "email", 0), ("system", "email", 3)):
+            s.execute(text(
+                "INSERT INTO verlaufseintrag (projekt_id, art_id, zeitpunkt, betreff, quelle, erfasst_von) VALUES "
+                "(:p, (SELECT id FROM auswahlwert WHERE liste = 'verlaufsart' AND code = :art), now() - make_interval(days => :t), "
+                "'Eintrag', :q, :b)"), {"p": p["id"], "art": art, "t": tage, "q": quelle, "b": benutzer_id("TVK")})
+        s.commit()
+        k = kennzahlen(s, p["id"])
+    assert k.tage_seit_letztem_kontakt == 20 and k.kontakte_90_tage == 1
+    # nur automatische Einträge: noch kein Kontakt
+    q = projekt_anlegen_api(client, "KI nur Nachfass", phase="angebot")
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("INSERT INTO verlaufseintrag (projekt_id, art_id, zeitpunkt, betreff, quelle) VALUES "
+                       "(:p, (SELECT id FROM auswahlwert WHERE liste = 'verlaufsart' AND code = 'email'), now(), 'Nachfass', 'system')"),
+                  {"p": q["id"]})
+        s.commit()
+        k = kennzahlen(s, q["id"])
+    assert k.tage_seit_letztem_kontakt is None and k.kontakte_90_tage == 0

@@ -4,6 +4,8 @@
   naechstes_nachfassen_am <= heute.
 * Je Angebot eine eigene Transaktion mit FOR UPDATE SKIP LOCKED. Ein Fehler (Mail-Adapter, Daten) bricht
   den Lauf für die anderen Angebote nicht ab.
+* Je Nachfass-Mail genau ein Verlaufseintrag (Art email, Quelle system) an Firma und Projekt, damit sie im
+  Firmenverlauf und in GET /emails?firma_id= steht [K-14] (12.16).
 * Je Stufe genau eine Mail: internet_message_id <angebot-{id}-nachfass-{stufe}@{domain}> ist eindeutig, die
   Zeile wird vor dem Versand in derselben Transaktion angelegt. Läuft der Job zweimal, entsteht keine zweite Mail.
 * Nächster Termin = erster Versandtag + nachfass_tage[stufe], frühestens morgen (nie zwei Stufen am selben Tag);
@@ -103,17 +105,28 @@ def ein_angebot_nachfassen(sitzung: Session, angebot_id: int, tag: date, adapter
                   message_id=f"<angebot-{a.id}-nachfass-{stufe}@{domain}>",
                   antwort_an=(ersteller.email if ersteller and ersteller.email else None))
     jetzt = datetime.now(UTC)
-    sitzung.add(EmailNachricht(
+    mail = EmailNachricht(
         internet_message_id=n.message_id, postfach_benutzer_id=a.ersteller_id, richtung="ausgehend", herkunft="crm",
         absender=absender(), empfaenger=[m.an], betreff=m.betreff, inhalt_text=m.text, gesendet_am=jetzt,
         angebot_id=a.id, textvorlage_id=m.textvorlage_id, tracking_token=tracking, oeffnungen=0,
-    ))
+    )
+    sitzung.add(mail)
     try:
         sitzung.flush()   # UNIQUE internet_message_id: dieselbe Stufe nie zweimal
     except IntegrityError:
         sitzung.rollback()
         log.info("Nachfass Stufe %s zu Angebot %s gab es schon", stufe, angebot_id)
         return "uebersprungen"
+    # [K-14] [A-08] (12.16, Befund B-A2) Zuordnung zur Firma über den Verlauf, wie beim Erstversand. Quelle system:
+    # vom Job erzeugt; im Namen des Erstellers (die Mail geht in seinem Namen hinaus). Gleiche Transaktion wie Mail
+    # und Versand: scheitert der Versand, gibt es weder Mail noch Eintrag.
+    sitzung.add(Verlaufseintrag(
+        firma_id=a.firma_id, projekt_id=a.projekt_id, person_id=m.empfaenger.person.id,
+        art_id=wert_id(sitzung, "verlaufsart", "email", "art"), zeitpunkt=jetzt,
+        betreff=f"Angebot {a.nummer} Nachfass (Stufe {stufe}): {m.betreff}", quelle="system", email_nachricht_id=mail.id,
+        erfasst_von=a.ersteller_id,
+    ))
+    sitzung.flush()
     a.nachfass_stufe = stufe
     a.naechstes_nachfassen_am = _naechster_termin(sitzung, a, stufen, stufe, tag)
     if a.naechstes_nachfassen_am is None:

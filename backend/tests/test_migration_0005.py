@@ -45,11 +45,6 @@ def _grunddaten_0004(s) -> dict:
     return {"benutzer": b, "firma": f, "angebot": a, "vertriebsweg": vw}
 
 
-@pytest.mark.anforderung("T-02")
-def test_t02_kopf_ist_0005():
-    assert alembic_head() == "0005"
-
-
 @pytest.mark.anforderung("T-06")
 def test_t06_a03_migration_0005_hin_zurueck_hin():
     cfg = _cfg()
@@ -148,4 +143,4 @@ def test_a01_migration_0005_vorpruefung_bricht_ab(fall):
             s.commit()
     finally:
         command.upgrade(cfg, "head")
-    assert alembic_head() == "0005"
+    assert _wert("SELECT version_num FROM alembic_version") == alembic_head()

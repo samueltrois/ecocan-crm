@@ -118,7 +118,7 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
               {r.art === 'verkaeufer' ? (
                 <NativeSelect
-                  label={t('projekte.provisionen.verkaeufer')}
+                  label={t('projekte.provisionen.verkaeuferWahl')}
                   data={personOptionen(r)}
                   value={r.benutzer_id}
                   onChange={(e) => aendern(r.schluessel, { benutzer_id: e.currentTarget.value })}
@@ -127,7 +127,7 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
                 <FirmaWahl
                   wert={r.partner_firma}
                   aendern={(f) => aendern(r.schluessel, { partner_firma: f })}
-                  label={t('projekte.provisionen.partner')}
+                  label={t('projekte.provisionen.partnerWahl')}
                 />
               )}
               <TextInput

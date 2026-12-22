@@ -58,7 +58,7 @@ function Wiedervorlage({ p }: { p: ProjektAusgabe }) {
 }
 
 function ProjektKarte({ p, geaendert }: { p: ProjektAusgabe; geaendert: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const kunde = auftraggeber(p);
   return (
     <Card withBorder padding="sm" radius="md" data-testid="projekt-karte" data-projekt-id={p.id}>

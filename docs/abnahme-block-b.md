@@ -2,8 +2,8 @@
 
 Unabhängige Prüfung durch den **tester** gegen den Wortlaut von `ANFORDERUNGEN.md`, Stand 22.12.2026.
 Prüfmaßstab zusätzlich: die verbindlichen Entscheidungen in `docs/architektur.md` §13 und der Vertrag
-`backend/API-VERTRAG.md`, Abschnitt „# Block B“ mit „Ergänzungen aus Block B, backend“. Wo sie den Wortlaut abschwächen,
-stünde unten ein Befund (es gibt keinen solchen).
+`backend/API-VERTRAG.md`, Abschnitt „# Block B“ mit „Ergänzungen aus Block B, backend“. Keine Entscheidung schwächt den Wortlaut ab;
+die Befunde B-B1 und B-B2 betreffen die Robustheit.
 
 Wortlaut der geprüften Anforderungen:
 
@@ -33,8 +33,9 @@ Die Fachlogik unter `backend/app` (Router, `bestellung_dienst`, Migration 0007) 
 - Ort: `backend/tests/abnahme/`, nur erfundene Daten, jeder Testname enthält die Kennung.
 - Ausführung: `cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests/abnahme -q`.
   Das Schema wird je Lauf neu aus `alembic upgrade head` (0007) aufgebaut.
-- Alle Datumswerte sind fest (Bestelldatum, `stichtag` im Vergleich, Stichtag des Jobs). Nur die Nummer ohne Datum und
-  `in_garantie` (Stichtag heute) hängen vom Tag ab; die Daten sind so gewählt, dass das Ergebnis bis Mitte 2027 gleich bleibt.
+- Alle Datumswerte sind fest (Bestelldatum, `stichtag` im Vergleich, Stichtag des Jobs). Vom heutigen Tag hängen nur ab:
+  `in_garantie` von Lieferungen und Reklamationen (Garantieenden ab 5.12.2028, die Tests bleiben bis dahin stabil) sowie
+  die Bestellung ohne Datum und der MCP-Test (Bestelldatum heute; unabhängig vom Tag).
 - **Ergebnis Block B: 24 Tests, 23 grün, 1 strikt als xfail markiert (Befund B-B1).**
 
 Abkürzungen der Testdateien:
@@ -49,7 +50,7 @@ Abkürzungen der Testdateien:
 | B-01 | API grün, Prüfschritt Frontend offen | Eigene Nummer `B-JJJJ-NNN` je GJ fortlaufend, vom Server vergeben, unveränderlich, kein Löschen (Storno mit Grund). Alle sieben Angaben gespeichert, in Detail und Liste. Bestellung aus angenommenem Angebot ohne Doppeleintrag |
 | B-02 | API grün, Prüfschritt Frontend offen | Projekt optional, Nachbestellung ohne Projekt, Teillieferungen mit eigenem Projekt und Anteil, Wert je Projekt richtig, Projektwechsel folgt |
 | B-03 | API grün, **mit Befund B-B1** (nie 500, nur unplausible Jahre) | GJ 1.7.–30.6. mit allen Grenztagen, Vorjahresvergleich (gleicher Zeitraum und ganzes Jahr) von Hand nachgerechnet, Monatsreihe, 29.2. |
-| P-18 | **grün** (Garantieablauf je Lieferung jetzt nachgewiesen) | Garantieende je Lieferung abgeleitet, Erinnerung vor Ablauf genau einmal an den richtigen Empfänger, Reklamation mit Lieferung (Erben, Prüfungen, in/außer Garantie). Zusammen mit Block P vollständig |
+| P-18 | **grün** (Garantieablauf je Lieferung jetzt nachgewiesen), **mit Befund B-B1** (Lieferdatum 9999 → 500) | Garantieende je Lieferung abgeleitet, Erinnerung vor Ablauf genau einmal an den richtigen Empfänger, Reklamation mit Lieferung (Erben, Prüfungen, in/außer Garantie). Zusammen mit Block P vollständig |
 | R-02 (Block B) | grün | Ohne `preise.ek_sehen` kein EK und keine Marge in 17 geprüften Antworten (auch Vergleich, Monatsreihe, Wert je Projekt, Bestellvorschlag, MCP). Sortierung und Eingabe 403. Ohne `firma.lesen_alle` nur eigene Bestellungen, auch im Vergleich |
 | T-06 (Block B) | grün | Anlage, Betrags- und Projektwechsel, Storno mit Grund, gelöschte Lieferung im Protokoll, mit Benutzer |
 | T-08 (Block B) | grün | Drei lesende Werkzeuge mit `readOnlyHint`, Rechte des Token-Inhabers; alle schreibenden Endpunkte 403 `mcp_nur_ueber_entwurf` |
@@ -73,7 +74,7 @@ Abkürzungen der Testdateien:
 | B-03 | **Ganzes Jahr, Filter, Grenzfälle:** 4 / 25.000 / 17.000 / 6.000 = 26,09 % gegen 4 / 14.000 / 10.000 / 4.000 = 28,57 %; Veränderung 0 (0 %), +11.000 (78,57 %), +2.000 (50 %), −2,48 Punkte; 12 Monate. Abgeschlossenes GJ standardmäßig ganzes Jahr. Neukunde ohne Vorjahr: Prozent `null`, Marge 0 und `marge_pct null` ohne EK. `lieferstatus=storniert` leer. Summe der Liste = Vergleich. 29.2.2028 → 28.2.2027. Ungültige Eingaben 422 | b `test_abnahme_b03_vorjahresvergleich_ganzes_jahr_filter_und_grenzfaelle` | grün | |
 | B-03, B-01 | **Liste:** Filter Lieferant, Kunde, Verkäufer, Suche (Konditionen, Lieferantenname, Nummer), `firma_id` mit Rolle, Standard nach Datum absteigend, Sortierung VK und Marge, wiederholbarer `lieferstatus`; unbekannte Sortierung/Status 422 | b `test_abnahme_b03_liste_filter_und_sortierung` | grün | |
 | T-06 | Protokoll `bestellung`: Anlage, VK 1.000 → 1.100, Projekt NULL → P, Storno mit Grund, alles mit Benutzer TVK. `lieferung`: Anlage und Löschung, alte Zeile bleibt | b `test_abnahme_t06_aenderungsprotokoll_bestellung_und_lieferung` | grün | Hinweis H-B2 |
-| P-18 | **Garantieende je Lieferung:** Standard 24 Monate → 10.12.2028; 31.1. + 1 Monat → 28.2.2027 bzw. 29.2.2028; 0 Monate → Ende = Lieferdatum, `in_garantie` false. `garantie_bis` nicht eingebbar (POST/PATCH 422), Monate negativ/gebrochen/`null` 422. Änderung rechnet neu (36 Monate → 20.12.2029). Ende je Lieferung in der Bestellung. Abgelaufene Garantie, Filter `in_garantie`. Standard einstellbar (12), leer → 422 `garantie_monate_fehlt` | q `test_abnahme_p18_garantieende_je_lieferung` | grün | Frage 35 (Beginn) offen |
+| P-18 | **Garantieende je Lieferung:** Standard 24 Monate → 10.12.2028; 31.1. + 1 Monat → 28.2.2031 bzw. 29.2.2032; 0 Monate → Ende = Lieferdatum, `in_garantie` false. `garantie_bis` nicht eingebbar (POST/PATCH 422), Monate negativ/gebrochen/`null` 422. Änderung rechnet neu (36 Monate → 20.12.2029). Ende je Lieferung in der Bestellung. Abgelaufene Garantie, Filter `in_garantie`. Standard einstellbar (12), leer → 422 `garantie_monate_fehlt` | q `test_abnahme_p18_garantieende_je_lieferung` | grün | Frage 35 (Beginn) offen |
 | P-18 | **Erinnerung vor Ablauf:** 0 Monate nie; 31 Tage vorher nichts; 30 Tage vorher genau eine je Lieferung, auch bei drei Läufen. Empfänger: Verantwortlicher des Projekts (TID), bei abweichendem Projekt dessen Verantwortlicher (TGF), ohne Projekt der Verkäufer (TVK); `bezug_tabelle = lieferung`. Vorlauf 60 Tage einstellbar (61 nein, 60 ja) | q `test_abnahme_p18_erinnerung_vor_garantieablauf_je_lieferung` | grün | Rückfall `bericht.empfangen` nicht geprüft (H-B4) |
 | P-18 | **Reklamation mit Lieferung:** Auswahl der Lieferung für Endkunde (am Projekt beteiligt) und Elektriker (Kunde), nicht für Fremde. Projekt und Lieferant **aus der Lieferung**, in der DB `NULL`; gleiche Werte verworfen; abweichende 422 `lieferung_passt_nicht` mit `feld`; unbeteiligte Firma 422 (`firma_id`); unbekannte Lieferung 422. Lieferung mit Reklamation nicht löschbar (409), Zähler 2. Projektwechsel der Lieferung: Reklamation folgt, auch im Filter. Lieferung entfernt: Projekt und Lieferant bleiben | q `test_abnahme_p18_reklamation_mit_lieferung` | grün | |
 | P-18 | **In/außer Garantie:** gemeldet am letzten Garantietag → `true`; am Tag danach `false`, Garantiefall **nicht abgelehnt**; 0 Monate `false`; ohne Lieferung `null` | q `test_abnahme_p18_garantiefall_innerhalb_und_ausserhalb_der_garantie` | grün | |
@@ -110,6 +111,8 @@ Abkürzungen der Testdateien:
   gesperrt, §13.5).
 - Vorschlag: Bestelldatum auf einen Bereich begrenzen (z. B. höchstens ein Jahr in der Zukunft) oder einen Hinweis zeigen.
   Entscheidung Samuel, ob eine Grenze gewünscht ist.
+- Beleg: nur der Sondenlauf (Antwort 201 mit `nummer: "B-9900-001"`, `geschaeftsjahr: 9999`), kein eigener Test, weil die
+  gewünschte Grenze erst festzulegen ist.
 
 ## Hinweise (kein Befund gegen eine Anforderung)
 

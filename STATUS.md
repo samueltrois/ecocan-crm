@@ -78,6 +78,16 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Block K gebaut · 
     - Wie lange bleiben die Texte von Sprachnotizen als Entwurf gespeichert (Löschfrist)?
     - Vorlesen der Sprachnotiz-Zusammenfassung: Angeboten wird es nur mit einer Stimme, die lokal auf dem Gerät läuft, damit kein Text an einen Online-Dienst geht. In manchen Browsern fehlt der Knopf deshalb. Passt das so?
 
+11. **Fragen aus Block P** (Startwerte gelten bis zur Antwort, Details in `docs/architektur.md` §9 Nr. 17–22 und §11):
+    - Neue Projektnummern im Format `P-JJJJ-NNN` (Geschäftsjahr, fortlaufend), importierte Nummern bleiben unverändert (Frage 5).
+    - Einstellungen: Ampel rot ab 3 überfälligen Wiedervorlagen, Warnung an die Geschäftsführung ab 3 Tagen Überfälligkeit, Standard-Garantie 24 Monate. CO₂-Standardfaktor bleibt leer, bis eine Quelle feststeht (Frage 19).
+    - Startliste Verlustgründe und Förderprogramm „Sonstiges“ (Frage 21).
+    - Neuer Mitbewerber beim Verlust: als Vorschlag mit Freigabe. Wer bekommt `felder.verwalten` (Frage 17)?
+    - Rechnungen erfassen: Geschäftsführung und Innendienst; Provisionen ändern: nur Geschäftsführung (Frage 18).
+    - Outlook-Kalender: nur CRM-Termine, jüngere Änderung gewinnt (Frage 20).
+    - KI-Bewertung der Abschlusschance auch nachts (Frage 22, hängt an Frage 8).
+    - Anzeige P-06: gewichteter Umsatz, erwartete Marge ungewichtet und gewichtet; Pipeline ohne Auftrag/Lieferung (Fragen 3, 13).
+
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.
 - Personenseite: Werbeeinwilligung (K-19) und DSGVO-Löschung (T-06) sind dort noch nicht eingebaut.

@@ -44,7 +44,7 @@ Gemeinsames Muster: Python-Protokoll (Interface) in `backend/app/integrationen/<
 
 | Integration | Kennungen | Adapter-Schnittstelle (Methoden) | Umgebungsvariablen | Testmodus |
 |---|---|---|---|---|
-| **Outlook / Microsoft Graph** | K-14, P-15, A-07, A-08 | `mails_abgleichen(benutzer, delta) -> [Mail]`, `mail_senden(nachricht)`, `kalender_abgleichen(benutzer, delta) -> [Termin]`, `termin_schreiben(aufgabe)` | `M365_ADAPTER=test\|graph`, `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, `EMAIL_ABLAGE=nur_crm\|alle` (Standard `nur_crm`) | JSON-Postfach und -Kalender mit Beispiel-Mails (Absender aus Beispielfirmen) |
+| **Outlook / Microsoft Graph** | K-14, P-15, A-07, A-08 | `mails_abgleichen(benutzer, delta) -> [Mail]`, `mail_senden(nachricht)`, `kalender_abgleichen(benutzer, delta) -> [Termin]`, `termin_schreiben(aufgabe)`, `termin_loeschen(benutzer, event_id)` (ab Block P, 11.7) | `M365_ADAPTER=test\|graph`, `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, `EMAIL_ABLAGE=nur_crm\|alle` (Standard `nur_crm`) | JSON-Postfach und -Kalender mit Beispiel-Mails (Absender aus Beispielfirmen) |
 | **Telefonanlage** | K-17 | eingehend: `POST /api/v1/integrationen/telefon/ereignis` (allgemeines JSON: richtung, rufnummer, nebenstelle, zeitpunkt, anlage_ref); ausgehend: `waehlen(nebenstelle, rufnummer)` | `TELEFON_ADAPTER=test\|tel_link\|<anlagenname>`, `TELEFON_URL`, `TELEFON_TOKEN` | Knopf „Testanruf simulieren“; `tel_link` öffnet `tel:` am Handy/PC |
 | **Website-Formular** | K-20 | `POST /api/v1/integrationen/website/anfrage` mit HMAC-Signatur; Feldzuordnung konfigurierbar (JSON) | `WEBSITE_SECRET`, `WEBSITE_FELDZUORDNUNG` | Beispielanfragen per Skript `integrationen/beispieldaten/website_anfrage.sh` |
 | **Lexware-Export** | A-01 | `exportieren(angebot, profil) -> Datei` (CSV oder XLSX) | keine; Profile liegen in `lexware_exportprofil` | Beispielprofil „Lexware Standard (Annahme)“ und Testangebot |
@@ -100,7 +100,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 
 **einstellung** – [A-03] [P-08] [P-09] [P-16] [P-18] [A-08] [T-06]
 - `schluessel` PK · `wert` jsonb (NULL = noch nicht festgelegt) · `beschreibung` · `kennungen`
-- Schlüssel: `mindestmarge_pct`, `ampel_rot_ab_ueberfaellig`, `wiedervorlage_warnung_tage`, `co2_faktor_g_kwh_standard`, `nachfass_tage`, `garantie_monate_standard`, `backup_aufbewahrung_tage`
+- Schlüssel: `mindestmarge_pct`, `ampel_rot_ab_ueberfaellig`, `wiedervorlage_warnung_tage`, `co2_faktor_g_kwh_standard`, `nachfass_tage`, `garantie_monate_standard`, `backup_aufbewahrung_tage`, ab 0003 `ki_bewertung_nachts` (P-19). Startwerte siehe 11.2; „noch nicht bestätigt“ = `wert` gesetzt und `geaendert_von` leer
 
 **nummernkreis** – [B-01]
 - PK (`kreis`, `geschaeftsjahr`) · `letzte_nummer`. Die Funktion `naechste_nummer()` zieht die nächste Nummer atomar. Der Import setzt `letzte_nummer` auf die höchste vorhandene Nummer
@@ -169,7 +169,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 
 | Feld | Regel | Kennung |
 |---|---|---|
-| `nummer` text | **UK**, Pflicht (Liste 1: 3-stellige Nummern, „PN380“) | Z-01 |
+| `nummer` text | **UK**, Pflicht (Liste 1: 3-stellige Nummern, „PN380“). Ab 0003 vergibt ein Trigger neue Nummern im Format `P-JJJJ-NNN` (siehe 11.1) | Z-01 |
 | `fremdreferenz` | Kunden- oder Lieferantenreferenz aus Liste 1 | Z-01 |
 | `name`, `beschreibung` | | P-03 |
 | `phase_id` FK (`projektphase`), `phase_seit` | Pflicht | P-03 |
@@ -244,7 +244,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 - `benutzer_id` · `kanal` (mcp, app_sprachnotiz) · `werkzeug` · `eingabe_text` (Transkript; Audio wird nicht gespeichert) · `erkannt_firma_id` · `zusammenfassung` (wird vorgelesen) · `aktionen` jsonb (Liste geplanter Schritte, z. B. `notiz`, `person_vorschlag`, `person_aenderung_vorschlag`, `lead`, `naechster_kontakt`) · `status` (entwurf, bestaetigt, verworfen, ausgefuehrt, fehler, abgelaufen) · `ablauf_am` (30 min) · `bestaetigt_am` · `ergebnis`
 
 **freigabe** – [K-04] [K-16] [K-21] [A-03] [A-06]
-- `typ` (firma_anlage, person_anlage, person_aenderung, mindestmarge, ki_angebot) · `status` (offen, freigegeben, abgelehnt, zurueckgezogen) · `erforderliches_recht` FK recht · `daten` jsonb (Vorschlag) · `bezug_tabelle`/`bezug_id` (z. B. Angebot) · `ergebnis_tabelle`/`ergebnis_id` (angelegter Datensatz) · `entwurf_id` · `beantragt_von`/`_am` · `entschieden_von`/`_am` (Pflicht bei freigegeben/abgelehnt) · `kommentar`
+- `typ` (firma_anlage, person_anlage, person_aenderung, mindestmarge, ki_angebot, ab 0003 auswahlwert_anlage für R-03/P-07, siehe 11.3) · `status` (offen, freigegeben, abgelehnt, zurueckgezogen) · `erforderliches_recht` FK recht · `daten` jsonb (Vorschlag) · `bezug_tabelle`/`bezug_id` (z. B. Angebot) · `ergebnis_tabelle`/`ergebnis_id` (angelegter Datensatz) · `entwurf_id` · `beantragt_von`/`_am` · `entschieden_von`/`_am` (Pflicht bei freigegeben/abgelehnt) · `kommentar`
 
 **uid_pruefung** – [K-16] [K-02]: Ergebnis jeder VIES-Abfrage als Nachweis
 
@@ -314,6 +314,8 @@ Vorgeschlagene Zuordnung (steht als Startwert in `schema.sql`, Bestätigung durc
 | mailing.versenden (K-19) | x | – | x | – |
 | benutzer.verwalten, einstellungen.verwalten, dsgvo.ausfuehren, protokoll.lesen | x | – | – | – |
 | import.ausfuehren (Z-01, Z-02) | – | – | x | – |
+| rechnung.bearbeiten (P-10, W-01, W-02; ab 0003, Lieferantenrechnungen zusätzlich nur mit preise.ek_sehen) | x | – | x | – |
+| provision.bearbeiten (P-11, W-02; ab 0003) | x | – | – | – |
 | felder.verwalten (R-03) | offen | offen | offen | offen |
 
 ### 4.2 Freigabe-Workflows
@@ -324,6 +326,7 @@ Vorgeschlagene Zuordnung (steht als Startwert in `schema.sql`, Bestätigung durc
 | **Mindestmarge** (A-03) | Angebot soll versendet/exportiert werden, Marge < `mindestmarge_pct` | `freigabe` typ `mindestmarge`, Bezug `angebot` | Recht `angebot.marge_freigeben` (GF) | `angebot.status` freigegeben; ohne Freigabe sperrt die API Versand und Export |
 | **Vorschläge aus Sprachnotiz** (K-21) | bestätigter `erfassung_entwurf` mit neuem oder geändertem Ansprechpartner | `freigabe` typ `person_anlage` / `person_aenderung`, `entwurf_id` gesetzt | Recht `person.freigeben` | `person` + `beschaeftigung` angelegt bzw. geändert |
 | **KI-Angebot aus PDF** (A-06) | Lieferanten-PDF hochgeladen und ausgelesen | `freigabe` typ `ki_angebot`, `daten` = Positionen mit Faktor | Recht `angebot.bearbeiten` | Positionen werden ins Angebot übernommen |
+| **Auswahlwert-Vorschlag** (R-03, P-07; ab 0003) | Person ohne `felder.verwalten` tippt einen neuen Wert in eine erweiterbare Liste, z. B. einen neuen Mitbewerber beim Verlust | `freigabe` typ `auswahlwert_anlage`, `daten` = Liste, Bezeichnung, Zielspalte; Bezug `projekt`; je Liste und normalisiertem Namen nur eine offene Freigabe | Recht `felder.verwalten`; hat es niemand, geht der Hinweis an `benutzer.verwalten` | Wert angelegt **oder** vorhandener zugeordnet, Zielspalte in den bezogenen Projekten gesetzt (11.3) |
 
 Notiz, nächster Kontakt und Lead aus einer Sprachnotiz werden nach der Bestätigung durch den Nutzer direkt gespeichert. Nur neue oder geänderte Ansprechpartner gehen in die Freigabe, wie K-21 es verlangt. Eine neue Firma aus einem Tipp wird zunächst ein `lead`.
 
@@ -474,18 +477,18 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **P-04** | projekt.vertriebsweg_id, projekt_beteiligung.ist_rechnungsempfaenger | /projekte | Projekt-Detail | – |
 | **P-05** | projekt.budgetpreis, wahrscheinlichkeit_pct, marge_pct, vergabemonat, umsetzung_von/bis | /projekte | Projekt-Detail | – |
 | **P-06** | v_projekt_forecast (gewichteter_umsatz, erwartete_marge) | GET /projekte/{id}, /auswertungen/forecast | Projekt-Detail, Dashboard | – |
-| **P-07** | projekt.verlustgrund_id, mitbewerber_id, vergabepreis, Trigger | PATCH /projekte/{id} | Projekt-Detail | – |
-| **P-08** | projekt.wiedervorlage_am, verantwortlich_id, Trigger, v_wiedervorlage, benachrichtigung | GET /wiedervorlagen | Meine Wiedervorlagen | täglicher Warn-Job |
-| **P-09** | v_pipeline_ampel, einstellung ampel_rot_ab_ueberfaellig | GET /auswertungen/pipeline-ampel | Dashboard | – |
-| **P-10** | rechnung, v_nachkalkulation, v_nachkalkulation_verkaeufer | GET /projekte/{id}/nachkalkulation, /rechnungen | Projekt-Detail | – |
-| **P-11** | projekt_provision (Summe 100 %, Constraint-Trigger) | PUT /projekte/{id}/provisionen | Projekt-Detail | – |
+| **P-07** | projekt.verlustgrund_id, mitbewerber_id, vergabepreis, Trigger, Startwerte verlustgrund, freigabe auswahlwert_anlage (neuer Mitbewerber, 11.3) | PATCH /projekte/{id}, /freigaben | Projekt-Detail | – |
+| **P-08** | projekt.wiedervorlage_am, verantwortlich_id, Trigger, v_wiedervorlage, benachrichtigung, einstellung wiedervorlage_warnung_tage | GET /wiedervorlagen | Meine Wiedervorlagen | täglicher Warn-Job |
+| **P-09** | v_pipeline_ampel (ab 0003 mit anzahl_pipeline, volumen_pipeline_gewichtet), einstellung ampel_rot_ab_ueberfaellig | GET /auswertungen/pipeline-ampel | Dashboard | – |
+| **P-10** | rechnung, v_nachkalkulation, v_nachkalkulation_verkaeufer (ab 0003 mit Rückfall auf den Verantwortlichen), recht rechnung.bearbeiten | GET /projekte/{id}/nachkalkulation, /rechnungen | Projekt-Detail | – |
+| **P-11** | projekt_provision (Summe 100 %, Constraint-Trigger), recht provision.bearbeiten | PUT /projekte/{id}/provisionen | Projekt-Detail | – |
 | **P-12** | ausschreibung, benachrichtigung | /ausschreibungen | Projekt-Detail | Fristen-Job |
 | **P-13** | dokument.projekt_id, auswahlwert (dokumentkategorie) | /dokumente | Projekt-Detail Dokumente | Backup Volume |
 | **P-14** | aufgabe | /aufgaben | Meine Aufgaben, Firma/Projekt | – |
 | **P-15** | aufgabe.outlook_*, benutzer_verbindung | /integrationen/outlook/verbinden | Meine Aufgaben | Kalender-Abgleich |
 | **P-16** | projekt.verbrauch_*, einsparung_* (generiert), als_referenz_freigegeben | GET /referenzliste | Projekt-Detail, Auswertungen | – |
 | **P-17** | foerderung | /foerderungen | Projekt-Detail | Fristen-Job |
-| **P-18** | lieferung.garantie_bis, reklamation | /reklamationen, /bestellungen/{id}/lieferungen | Projekt-Detail | Garantie-Job |
+| **P-18** | lieferung.garantie_bis, reklamation | /reklamationen, /bestellungen/{id}/lieferungen | Projekt-Detail | Garantie-Job. **Teilweise bis Block B** (Reklamationen/Garantiefälle in Block P, Garantieablauf je Lieferung mit Block B, siehe 11.5) |
 | **P-19** | projekt.ki_wahrscheinlichkeit_pct, ki_begruendung | POST /projekte/{id}/ki-bewertung | Projekt-Detail | nächtlicher KI-Job |
 | **A-01** | lexware_exportprofil, lexware_export, angebot.lexware_nummer, angebot_position | GET /angebote/{id}/export | Angebot-Editor, Verwaltung | Lexware-Adapter |
 | **A-02** | produktgruppe, aufschlagsfaktor, projekt_faktor, angebot_position.faktor | /produktgruppen/{id}/faktoren, /projekte/{id}/faktoren | Angebot-Editor, Verwaltung | – |
@@ -554,6 +557,21 @@ Neue Fragen aus Phase 4, Block K (Startwert vorgegeben, Umsetzung mit Migration 
 15. **K-17 Telefonnotiz zu einem unbekannten Anrufer:** Startwert: Eine Notiz im Verlauf verlangt weiterhin eine Firma (oder ein Projekt). Ist der Anrufer unbekannt, bietet die Oberfläche „Firma zuordnen“ oder „Als Lead erfassen“ an (Lead mit Kanal `telefon`, Rufnummer und Notiz, Verweis auf den Anruf). Passt das, oder soll eine Notiz ohne Firma möglich sein?
 16. **K-12 Lead-Quelle für telefonische Anfragen:** Startwert: neuer Auswahlwert `telefon` („Telefonische Anfrage“) in der Liste `lead_quelle`. Die Liste ist erweiterbar, der Wert lässt sich umbenennen oder durch einen vorhandenen ersetzen.
 
+Startwerte aus Phase 4, Block P für **bestehende** Fragen (gelten, bis Samuel entscheidet; Details in Abschnitt 11):
+- **Frage 3 (P-06):** Beide Margen werden angezeigt und klar beschriftet: „Erwartete Marge (ungewichtet)“ und „Erwartete Marge gewichtet (× Wahrscheinlichkeit)“ (11.4).
+- **Frage 5 (Projektnummern):** Neue Projekte bekommen `P-JJJJ-NNN` je Geschäftsjahr, z. B. `P-2627-001`. Importierte Nummern bleiben unverändert (11.1). Der Teil der Frage zur Angebotsnummer bleibt offen.
+- **Frage 6 (Einstellungen):** Ampel rot ab 3 überfälligen Wiedervorlagen, Warnung an die Geschäftsführung ab mehr als 3 Tagen Überfälligkeit, Standard-Garantie 24 Monate. Der CO₂-Faktor bleibt leer (11.2).
+- **Frage 13 (Pipeline):** Pipeline-Volumen und Anzahl zählen standardmäßig **ohne** Auftrag/Lieferung. Die API liefert beide Summen (11.4).
+
+Neue Fragen aus Phase 4, Block P (Startwert vorgegeben, Umsetzung mit Migration 0003):
+
+17. **Neuer Mitbewerber beim Verlust (P-07 gegen R-03):** R-03 erlaubt neue Auswahlwerte nur mit einer eigenen Berechtigung (`felder.verwalten`). Startwert: Ein Verkäufer speichert den Verlust mit Grund und reicht den neuen Mitbewerber als **Vorschlag** ein (`freigabe` Typ `auswahlwert_anlage`). Wer `felder.verwalten` hat, legt den Wert an oder ordnet einen vorhandenen zu, dann wird er im Projekt eingetragen. `felder.verwalten` steckt in keiner Rollenvorlage. Bis jemand das Recht bekommt, geht der Hinweis an alle mit `benutzer.verwalten`. Frage: Wer bekommt `felder.verwalten`? Oder sollen Mitbewerber von R-03 ausgenommen sein, mit einem eigenen Recht für Verkäufer?
+18. **Rechte für Rechnungen und Provisionen (P-10, P-11):** Startwert: `rechnung.bearbeiten` haben Geschäftsführung und Innendienst, `provision.bearbeiten` hat nur die Geschäftsführung. Verkäufer sollen die Zahlen, aus denen ihre eigene Marge und Provision entstehen, nicht selbst ändern. Lesen dürfen alle, die das Projekt sehen; Lieferantenrechnungen nur mit `preise.ek_sehen`. Bekannte Lücke: Hat ein Projekt keine Provisionszeilen, geht die Marge zu 100 % an den Verantwortlichen (11.6). Den Verantwortlichen kann der Verkauf über `projekt.bearbeiten` ändern. Soll der Wechsel des Verantwortlichen auch `provision.bearbeiten` verlangen? Passt das?
+19. **CO₂-Faktor (P-16):** Welcher Standardfaktor in g CO₂/kWh soll gelten, und aus welcher Quelle (z. B. Strommix Österreich, Jahr)? Startwert: kein Standard. Die CO₂-Einsparung erscheint nur bei Projekten, für die ein Faktor eingetragen ist; die kWh-Einsparung erscheint immer.
+20. **Outlook-Kalenderabgleich (P-15):** Startwert: Nur Aufgaben und Termine aus dem CRM werden in beide Richtungen abgeglichen. Termine, die nur in Outlook entstehen, kommen nicht ins CRM. Wurde ein Termin in beiden Systemen geändert, gewinnt die jüngere Änderung. Der überschriebene Stand bleibt im Änderungsprotokoll, und der Verantwortliche bekommt einen Hinweis. Passt das?
+21. **Verlustgründe (P-07, W-04):** Startliste: Preis, Technik/Produkt, Termin, Projekt gestoppt/kein Bedarf, Beziehung zum Mitbewerber, Sonstiges. Für Förderprogramme gibt es nur den Wert „Sonstiges Förderprogramm“ (Name in der Notiz), bis echte Programme eingetragen sind. Bitte Liste bestätigen oder ergänzen.
+22. **Nächtliche KI-Bewertung (P-19):** Startwert: auf Knopfdruck und jede Nacht für offene Pipeline-Projekte, die sich seit der letzten Bewertung geändert haben (abschaltbar über `einstellung.ki_bewertung_nachts`). Bei einem externen KI-Dienst gehen dabei jede Nacht Projektdaten hinaus. Diese Frage gehört zur offenen KI-Dienst-Frage (STATUS Nr. 8). Bis dahin läuft nur der Testadapter.
+
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
 ---
@@ -576,6 +594,7 @@ Agent: architekt · Stand 22.12.2026 · Anlass: Meldungen des backend-Agenten au
 | `tour` | ja | `route` | Anlage und Löschung von Touren (K-18). `route` ist das Ergebnis des Routing-Adapters, groß und jederzeit neu berechenbar |
 | `tour_stopp` | ja | – | Reihenfolge der besuchten Firmen (K-18) |
 | `benutzer_verbindung` | ja | `token_verschluesselt`, `delta_mail`, `delta_kalender` | **Keine Geheimnisse ins Protokoll.** Protokolliert werden Verbinden (INSERT), Trennen (DELETE) und ein Kontowechsel (`konto`). Der Delta-Stand ändert sich bei jedem Abgleich alle 10 Minuten und erzeugt dank Ausblenden keinen Eintrag |
+| `aufgabe` (ab 0003) | ja | `outlook_sync_am`, `outlook_aenderung`, `geaendert_am`, `geaendert_von` | Ein reiner Kalenderabgleich erzeugt keinen Eintrag (P-15, siehe 11.7) |
 | `benachrichtigung` | **nein** | – | Wird vom System aus Änderungen erzeugt, die schon protokolliert sind (Freigabe, Lead, Fristen). `gelesen_am` wechselt ständig. Keine fachlichen Daten |
 
 **Tabellen ohne Protokoll-Trigger (vollständige Liste, Stand 0002):**
@@ -776,3 +795,289 @@ ON CONFLICT (liste, code) DO NOTHING;
 - `routers/website.py`: Dublettensuche über `extern_ref` mit `ON CONFLICT` statt Lesen vor dem Schreiben (10.4).
 - `routers/telefon.py`: `herkunft` bei Ereignis, Wählen und Testanruf setzen; `von_anlage` aus `herkunft` ableiten; Lead aus unbekanntem Anrufer (10.3).
 - Tests mit Kennung: `[T-06]` Trigger-Abdeckung gegen die Ausnahmeliste, ausgeblendete Spalten, unbekannter Kanal scheitert; `[K-20]` zwei gleichzeitige identische Anfragen ergeben einen Lead und eine Benachrichtigung je Empfänger, `submission_id` wird erkannt; `[K-17]` Herkunft je Weg, Lead aus unbekanntem Anrufer, Umwandlung übernimmt `anruf_id`.
+
+---
+
+## 11. Nachträge Phase 4 (Block P)
+
+Agent: architekt · Stand 22.12.2026 · Anlass: Start von Block P (P-01 bis P-19).
+Grundsatz: Die Projekttabellen und Sichten aus 0001 bleiben. Es gibt **keine neue Tabelle**. Der Pflicht-Test zur Trigger-Abdeckung (10.1) ist daher nicht betroffen. Alle Änderungen kommen als **Revision 0003** (`backend/alembic/versions/0003_block_p_nachtraege.py`), geschrieben vom backend-Agenten nach der Vorgabe in 11.10. Jeder Startwert gilt, bis Samuel entscheidet (Fragen in Abschnitt 9).
+
+### 11.1 Projektnummer bei Neuanlage [Z-01] [P-03] – Frage 5, Startwert
+
+**Entscheidung:** Neue Projekte bekommen eine Nummer mit eigenem Präfix: **`P-JJJJ-NNN`** je Geschäftsjahr, z. B. `P-2627-001`. Das ist dasselbe Verfahren wie bei der Bestellnummer (B-01): Ein BEFORE-INSERT-Trigger `projektnummer_vergeben()` setzt die Nummer, wenn `nummer` leer ist. Dabei zieht er `naechste_nummer('projekt', geschaeftsjahr(current_date))`. `nummernkreis.kreis` erlaubt `projekt` schon seit 0001. Es gibt keine neue Sequenz und keine neue Tabelle.
+
+**Warum ein Präfix und keine Sequenz über der höchsten importierten Nummer:** Eine Sequenz ab z. B. 505 kollidiert, sobald ein späterer Import (Liste 2, Liste 3 oder eine überarbeitete Liste 1, Z-01) eine Nummer bringt, die das CRM schon vergeben hat. Da beim Import „gleiche Nummer = gleiches Projekt“ gilt (3.3), würden dann zwei verschiedene Projekte stillschweigend zusammengeführt. Das widerspricht Z-02. Importierte Nummern sind Ziffern oder `PN…`. Sie können das Format `P-JJJJ-NNN` nie haben, also gibt es **keine Kollision**.
+
+**Regeln:**
+- `POST /projekte` nimmt **keine** Nummer an. Die Nummer ist in der API nur lesbar und wird nie geändert.
+- Eine mitgegebene Nummer kommt nur vom Import (Kanal `import`). Sie wird unverändert übernommen. Ob „PN380“ und „380“ dieselbe Nummer sind, entscheidet die Datenanalyse-Frage 2. Das wird hier nicht festgelegt.
+- **Das Format `P-JJJJ-NNN` ist dem System vorbehalten.** Der Trigger lehnt eine mitgegebene Nummer in diesem Format ab, ebenso eine Änderung von `nummer` auf dieses Format. Der Import legt eine solche Zeile nicht an. Sie kommt in `pruefliste_eintrag` (`wert_unklar`).
+- Ein späterer Import (Z-01) ändert den Zähler nicht, weil Import- und CRM-Nummern getrennte Bereiche sind.
+- Trigger-Reihenfolge: `projekt_nummer_trg` läuft alphabetisch vor `projekt_pflicht_trg`. Die Fehlermeldungen von P-07/P-08 enthalten damit schon die Nummer.
+- ORM (backend): `Projekt.nummer` mit `server_default=FetchedValue()` bzw. ohne Wert einfügen und nach dem Insert lesen (`RETURNING`).
+- Entscheidet Samuel bei Frage 5 für „dreistellig weiter“, ändert sich nur der Rumpf von `projektnummer_vergeben()`. Vergebene `P-…`-Nummern bleiben gültig. Das Kollisionsrisiko mit späteren Importen müsste dann über die Prüfliste abgefangen werden.
+
+### 11.2 Startwerte der Einstellungen [P-08] [P-09] [P-16] [P-18] [P-19] – Frage 6, Startwert
+
+| Schlüssel | Startwert | Bedeutung | Status |
+|---|---|---|---|
+| `ampel_rot_ab_ueberfaellig` | `3` | Ampel eines Verkäufers ist rot, wenn er **3 oder mehr** überfällige Wiedervorlagen hat (`>=` wie in `v_pipeline_ampel`) | bitte bestätigen |
+| `wiedervorlage_warnung_tage` | `3` | Warnung an alle mit `bericht.empfangen`, wenn `current_date - wiedervorlage_am > 3` ist, also mehr als 3 Tage überfällig (überbrückt ein Wochenende). `0` = Warnung am ersten Tag der Überfälligkeit | bitte bestätigen |
+| `garantie_monate_standard` | `24` | Vorschlag für `lieferung.garantie_monate` bei neuen Lieferungen (wirksam ab Block B, 11.5) | bitte bestätigen |
+| `co2_faktor_g_kwh_standard` | **bleibt NULL** | kein erfundener Wert, Frage 19 | offen |
+| `ki_bewertung_nachts` (neu) | `true` | nächtliche KI-Bewertung an/aus (11.8) | bitte bestätigen |
+
+- Die Migration setzt Werte **nur, wo `wert IS NULL` ist**. Werte, die schon von Hand eingetragen wurden, bleiben.
+- **Markierung „Startwert, bitte bestätigen“ ohne neue Spalte:** Die Migration läuft ohne `app.benutzer_id`. Deshalb bleibt `einstellung.geaendert_von` leer. Die Verwaltung zeigt bei `wert IS NOT NULL AND geaendert_von IS NULL` den Hinweis „Startwert – noch nicht bestätigt“. Speichert jemand mit `einstellungen.verwalten` den Wert (auch unverändert), setzt der Zeitstempel-Trigger `geaendert_von`, und das Protokoll hält die Bestätigung fest (T-06). Ein Hinweis in `beschreibung` würde nach der Bestätigung stehen bleiben und ist daher nicht vorgesehen.
+- **Warnung P-08 ohne Wiederholung:** Schlüssel der Benachrichtigung `wv_warnung:{projekt_id}:{wiedervorlage_am}:{empfaenger_id}`. Je Wiedervorlage-Datum und Empfänger gibt es also genau eine Warnung. Wird die Wiedervorlage verschoben und ist sie wieder überfällig, kommt eine neue Warnung. Die tägliche Liste je Verkäufer (`v_wiedervorlage`) bleibt davon unberührt.
+- **CO₂ ohne Standardfaktor (P-16):**
+  - `projekt.einsparung_co2_kg_jahr` ist schon heute NULL, wenn `projekt.co2_faktor_g_kwh` fehlt (generierte Spalte). Es braucht keine Änderung.
+  - Bei `POST /projekte` übernimmt die API den Standardfaktor in `projekt.co2_faktor_g_kwh` **nur, wenn einer festgelegt ist**. Das ist gewollt eine Momentaufnahme je Projekt: Der Wert, mit dem das Projekt gerechnet wurde, bleibt gleich, auch wenn sich der Standard später ändert. Er ist also keine Kopie derselben Information.
+  - Der Faktor ist je Projekt eintragbar. Die Referenzliste zeigt immer die kWh-Einsparung. Die CO₂-Spalte erscheint nur bei Projekten mit Faktor, sonst steht dort „Faktor fehlt“. Summen über CO₂ zeigen „n von m Projekten“.
+
+### 11.3 Auswahllisten Verlustgrund, Mitbewerber, Förderprogramm [P-07] [P-17] [W-04] [R-03]
+
+**Verlustgrund (Startwerte, Frage 21):** `preis` „Preis zu hoch“, `technik` „Technik/Produkt passt nicht“, `termin` „Liefer- oder Umsetzungstermin“, `kein_bedarf` „Projekt gestoppt / kein Bedarf“, `beziehung_mitbewerber` „Beziehung zum Mitbewerber“, `sonstiges` „Sonstiges“. Alle mit `system = false`, weil kein Code im Programm darauf verweist. Damit ist der Verlust nach P-07 sofort speicherbar.
+- Eine Erläuterung zum Verlust bekommt **keine neue Spalte**. Die Oberfläche bietet beim Wechsel auf „Verloren“ ein Feld „Bemerkung“ an. Daraus wird ein `verlaufseintrag` am Projekt (Art `notiz`). Der Verlauf ist der Ort für Freitext (3.1).
+
+**Mitbewerber:** Die Liste startet leer. `projekt.mitbewerber_id` bleibt optional, leer heißt „unbekannt“.
+
+**Förderprogramm:** `foerderung.programm_id` ist **NOT NULL**. Mit einer leeren Liste wäre P-17 gar nicht erfassbar. Deshalb gibt es genau einen neutralen Startwert, `sonstiges` „Sonstiges Förderprogramm (Name in der Notiz)“, mit `system = false`. Echte Programme werden nicht erfunden, sie kommen über die Verwaltung dazu.
+
+**Wer neue Werte anlegt (R-03 hat Vorrang):** R-03 erlaubt neue Auswahlwerte nur mit der eigenen Berechtigung `felder.verwalten`. Ein Verkäufer legt deshalb **keinen** Auswahlwert direkt an. Stattdessen:
+1. Er speichert den Verlust mit Grund. Das reicht für P-07, denn der Trigger verlangt nur `verlustgrund_id`.
+2. Im Feld „Mitbewerber“ kann er einen Namen eintippen, den es noch nicht gibt. Die Oberfläche zeigt vorher ähnliche vorhandene Werte (Trigramm auf `lower(bezeichnung)`), damit keine Doppeleinträge entstehen.
+3. Aus dem neuen Namen wird eine `freigabe` mit **Typ `auswahlwert_anlage`** (neu in 0003), `erforderliches_recht = 'felder.verwalten'`, `bezug_tabelle = 'projekt'`, `bezug_id` = Projekt und `daten = {"liste": "mitbewerber", "bezeichnung": "…", "ziel_spalte": "mitbewerber_id"}`. Gibt es schon eine offene Freigabe mit gleicher Liste und gleichem normalisierten Namen, wird keine zweite angelegt. Stattdessen kommt das Projekt in `daten.weitere_bezuege` hinzu.
+4. Bei der Freigabe legt die berechtigte Person den Wert an **oder ordnet einen vorhandenen zu** (`ergebnis_tabelle = 'auswahlwert'`, `ergebnis_id`). Danach setzt die API `projekt.mitbewerber_id` bei allen bezogenen Projekten, deren Feld noch leer ist. Bis dahin zeigt das Projekt „Mitbewerber vorgeschlagen: … (Freigabe offen)“ aus der offenen Freigabe. Der Name steht also nur einmal im System.
+5. Derselbe Weg gilt für alle Listen mit `auswahlliste.erweiterbar = true` (z. B. `foerderprogramm`, `projektrolle`, `verlustgrund`). Wer `felder.verwalten` hat, legt Werte direkt an (`POST /auswahllisten/{code}/werte`).
+6. `felder.verwalten` steckt in keiner Rollenvorlage (R-03, offen). Die Benachrichtigung über eine offene Freigabe geht daher an alle mit `felder.verwalten`. Hat niemand dieses Recht, geht sie an alle mit `benutzer.verwalten`, mit dem Hinweis, das Recht zu vergeben. Es entsteht also keine Sackgasse. Frage 17.
+
+### 11.4 Anzeige Forecast und Pipeline [P-06] [P-09] [W-03] – Fragen 3 und 13, Startwert
+
+- **`v_projekt_forecast` reicht für P-06 ohne Änderung.** Sie liefert `gewichteter_umsatz` (Budget × Wahrscheinlichkeit), `erwartete_marge` (Budget × Marge %, ungewichtet) und `gewichtete_marge` (Budget × Wahrscheinlichkeit × Marge %), dazu `ist_pipeline` und `ki_wahrscheinlichkeit_pct`.
+- **Anzeige im Projekt (Startwert Frage 3):** drei getrennte, beschriftete Werte:
+  - „Gewichteter Umsatz (Budget × Wahrscheinlichkeit)“
+  - „Erwartete Marge (Budget × Marge %)“
+  - „Erwartete Marge gewichtet (× Wahrscheinlichkeit)“
+
+  Daneben steht die KI-Schätzung, klar als solche gekennzeichnet (P-19). Texte in `de.json`.
+- **Pipeline (Startwert Frage 13):** Die Ampel und das Dashboard zeigen standardmäßig nur Projekte mit `ist_pipeline` (Anfrage bis Verhandlung). „Auftrag/Lieferung“ steht als eigene Zeile darunter. Die rote Ampel zählt weiter die überfälligen Wiedervorlagen **aller offenen** Projekte, denn P-08 verlangt die Wiedervorlage auch bei Auftrag und Lieferung.
+- **Lücke in `v_pipeline_ampel`:** `anzahl_offen` und `volumen_gewichtet` enthalten Auftrag/Lieferung. Für den Startwert fehlen zwei Spalten. 0003 legt die Sicht neu an und hängt **am Ende** an:
+  - `anzahl_pipeline`
+  - `volumen_pipeline_gewichtet`
+
+  Die vorhandenen Spalten bleiben unverändert. Die API liefert beide Sichtweisen, die Oberfläche wählt per Startwert die Pipeline-Werte.
+
+### 11.5 Reklamationen und Garantie [P-18] – bestätigt: teilweise bis Block B
+
+- **Block P baut:** `reklamation` vollständig (Reklamation und Garantiefall, Status, Verantwortlicher, Bezug Firma/Projekt/Lieferant, Dokumente über `dokument.reklamation_id`, `GET/POST/PATCH /reklamationen`). `lieferung_id` bleibt leer, solange es keine Lieferungen gibt.
+- **Mit Block B kommt:** `lieferung` (braucht `bestellung_id NOT NULL`), Garantieablauf je Lieferung, Vorschlag `garantie_monate` aus `garantie_monate_standard`, Garantie-Job (Benachrichtigung vor Ablauf) und die Auswahl der Lieferung in der Reklamation.
+- P-18 gilt bis dahin als **teilweise erfüllt** (Matrix in Abschnitt 8 angepasst). `ABNAHME.md` darf P-18 erst nach Block B als erfüllt führen.
+- **Vormerkung für Block B (keine Änderung in 0003):** `lieferung.garantie_bis` steht neben `lieferdatum` und `garantie_monate`. Das ist dieselbe Information zweimal (3.1). Mit Block B wird `garantie_bis` eine generierte Spalte `(lieferdatum + make_interval(months => garantie_monate))::date`, oder `garantie_monate` entfällt. Das entscheidet der architekt vor Block B.
+
+### 11.6 Nachkalkulation [P-10] [P-11] [W-02] – bestätigt, eine Ergänzung
+
+- **`rechnung` reicht für P-10**, unabhängig von Frage 4:
+  - Kundenrechnungen (`art = 'ausgang'`, `firma_id` = Kunde) und Lieferantenrechnungen (`art = 'eingang'`, `firma_id` = Lieferant) werden von Hand mit `quelle = 'manuell'` und `projekt_id` erfasst.
+  - `v_nachkalkulation` bildet daraus die Materialmarge.
+  - Frage 4 entscheidet nur, ob W-01/W-02 auf Rechnungen oder Auftragseingang beruhen und ob später `quelle = 'lexware'`/`'import'` dazukommt. P-10 ändert sich dadurch nicht.
+  - Gutschriften werden negativ erfasst.
+- **`v_nachkalkulation_verkaeufer` berücksichtigt die Provisionsaufteilung (P-11):** Die Materialmarge wird nach `anteil_pct` je Verkäufer bzw. Partner aufgeteilt.
+- **Lücke:** Die Sicht verbindet per Inner Join mit `projekt_provision`. Ein Projekt **ohne** Provisionszeilen fehlt dann ganz, und seine Marge ist keinem Verkäufer zugeordnet. Das widerspricht P-10.
+  - 0003: Ohne Provisionszeilen bekommt `projekt.verantwortlich_id` 100 %.
+  - Neue Spalte am Ende: `zuordnung` (`provision` / `verantwortlich`).
+  - Projekte ohne Provision und ohne Verantwortlichen (nur geschlossene Projekte, P-08) erscheinen nicht. Die Auswertung W-02 weist ihre Summe als „nicht zugeordnet“ aus (aus `v_nachkalkulation`).
+- **Zuordnung zum Projekt:** `rechnung.projekt_id` ist die einzige Zuordnung für P-10. Die Zuordnung über `bestellung_id`, `bestellung.projekt_id` und Teillieferungen klärt der architekt mit Block B. 0003 ändert `v_nachkalkulation` nicht.
+- **Rechte (R-02):** Ohne `preise.ek_sehen` entfernt die API `lieferantenrechnungen`, `materialmarge`, `materialmarge_anteil` und alle Rechnungen mit `art = 'eingang'`. Schreiben ist mit `rechnung.bearbeiten` möglich (11.9). Für `art = 'eingang'` braucht es zusätzlich `preise.ek_sehen`.
+
+### 11.7 Outlook-Kalenderabgleich [P-15] – Frage 20, Startwert
+
+**`aufgabe` reicht ohne neue Spalte.** `outlook_event_id` (UK), `outlook_aenderung` (changeKey/ETag) und `outlook_sync_am` decken den Abgleich ab. Den Delta-Stand je Nutzer hält `benutzer_verbindung.delta_kalender`. Der Testmodus arbeitet mit dem JSON-Kalender des Adapters `test` (Abschnitt 2), der changeKey, Änderungszeit und Löschung simuliert.
+
+**Regeln (Startwert):**
+- **Umfang:** Abgeglichen werden Aufgaben und Termine des CRM, deren Verantwortlicher eine Microsoft-365-Verbindung hat. Ein Termin wird ein Kalendereintrag. Eine Aufgabe mit `faellig_am` wird ein ganztägiger Eintrag. Termine, die nur in Outlook entstehen, kommen **nicht** ins CRM. Sie hätten weder Firma noch Projekt, und der CHECK an `aufgabe` verlangt eines davon.
+- **Änderung erkennen:**
+  - Im CRM geändert: `aufgabe.geaendert_am > outlook_sync_am`. Das gilt nur, wenn der Abgleich `outlook_sync_am = now()` in **derselben** Anweisung setzt wie das übrige Update (gleiche Transaktionszeit wie `geaendert_am`).
+  - In Outlook geändert: der changeKey weicht von `outlook_aenderung` ab.
+- **Konflikt (beide geändert):** Die **jüngere Änderung gewinnt**. Verglichen wird `lastModifiedDateTime` von Graph mit `aufgabe.geaendert_am`. Der überschriebene Stand bleibt im Änderungsprotokoll (T-06). Der Verantwortliche bekommt eine Benachrichtigung (`art = 'kalender_konflikt'`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`).
+- **Löschen:** Wird ein Eintrag in Outlook gelöscht, bleibt die Aufgabe im CRM. `outlook_event_id` wird geleert, und der Verantwortliche bekommt einen Hinweis. Wird eine Aufgabe im CRM gelöscht, wird auch der Outlook-Eintrag gelöscht. Erledigte Aufgaben bleiben in Outlook stehen.
+- **Wechsel des Verantwortlichen:** Der Eintrag wird im alten Kalender gelöscht und im neuen angelegt.
+- **Wie das Löschen ausgeführt wird (ohne neue Tabelle):**
+  - Der Outlook-Adapter (Abschnitt 2) bekommt die Methode `termin_loeschen(benutzer, event_id)`.
+  - Die API ruft sie **direkt** bei `DELETE /aufgaben/{id}` und beim Wechsel des Verantwortlichen auf, nach dem Commit, mit der alten `outlook_event_id` und dem alten Verantwortlichen.
+  - Schlägt der Aufruf fehl (Outlook nicht erreichbar), holt der Abgleich-Job das nach. Er liest `aenderungsprotokoll` mit `tabelle = 'aufgabe'` und `aktion = 'DELETE'` bzw. einem Wechsel von `verantwortlich_id` seit dem letzten Lauf. `alt ->> 'outlook_event_id'` bleibt dort erhalten, weil diese Spalte nicht ausgeblendet ist.
+  - Ein Event, das es nicht mehr gibt, gilt als erledigt. Der Vorgang ist also idempotent.
+- **Protokoll ohne Rauschen (T-06, wie 10.1):** Jede Abgleichrunde ändert `outlook_sync_am` und damit über den Zeitstempel-Trigger auch `geaendert_am`/`geaendert_von`. 0003 legt `aufgabe_protokoll_trg` neu an. Ausgeblendet werden `outlook_sync_am`, `outlook_aenderung`, `geaendert_am` und `geaendert_von`. Wer wann geändert hat, steht ohnehin in `aenderungsprotokoll.benutzer_id`/`zeitpunkt`. Ein reiner Abgleich ohne fachliche Änderung erzeugt keinen Eintrag. Eine aus Outlook übernommene Änderung (z. B. eine neue Uhrzeit) wird protokolliert.
+
+### 11.8 KI-Bewertung der Abschlusschance [P-19] – Frage 22, Startwert
+
+- **Auf Knopfdruck:** `POST /projekte/{id}/ki-bewertung` für jedes sichtbare Projekt mit Recht `projekt.bearbeiten`.
+- **Nachts:** Bewertet werden nur Projekte mit `ist_pipeline` (Anfrage bis Verhandlung), bei denen `ki_bewertet_am IS NULL` ist oder älter als die letzte Änderung. Die letzte Änderung ist der jüngere Wert von `projekt.geaendert_am` und dem letzten `verlaufseintrag` des Projekts. Der Job läuft nur, wenn `einstellung.ki_bewertung_nachts = true` ist.
+- Die KI-Bewertung schreibt `ki_wahrscheinlichkeit_pct`, `ki_begruendung` und `ki_bewertet_am = now()` in einer Anweisung. Weil der Zeitstempel-Trigger `geaendert_am` auf dieselbe Transaktionszeit setzt, löst die eigene Bewertung keine neue Bewertung aus.
+- `wahrscheinlichkeit_pct` (Schätzung des Verkäufers) wird **nie** von der KI überschrieben. Beide Werte stehen nebeneinander.
+- **Datenschutz:** Bis der KI-Dienst entschieden ist (STATUS Frage 8), läuft nur der Adapter `test` bzw. ein lokaler. Es gehen keine Projektdaten an externe Dienste.
+
+### 11.9 Rechte für Block P [R-01] [R-02] [P-10] [P-11]
+
+**Vorhanden und ausreichend:**
+- `projekt.bearbeiten` (GF, Verkauf, Innendienst) deckt Anlegen und Bearbeiten von Projekten ab, dazu Beteiligte, Phase, Forecast, Verlust, Wiedervorlage, Ausschreibung, Förderung, Dokumente, Aufgaben, Reklamationen, Energie/CO₂ und Referenzfreigabe. Ein eigenes `projekt.anlegen` braucht es nicht. Die externe Akquise legt keine Projekte an, sondern Leads.
+- **Lesen:** `sieht_alle()` prüft `firma.lesen_alle`. Ohne dieses Recht gilt `projekt_sichtbar` (Verantwortlicher, Provisionsempfänger, beteiligte sichtbare Firma). R-02 regelt nur Kunden und EK-Preise. Ein eigenes `projekt.lesen_alle` wäre eine zweite Regel für dieselbe Sache und ist nicht vorgesehen.
+- `einstellungen.verwalten` (GF) für Ampelgrenze, Warnfrist, CO₂-Standard, Garantie und `ki_bewertung_nachts`. `felder.verwalten` für neue Auswahlwerte (11.3). `preise.ek_sehen` für Lieferantenrechnungen und Marge.
+
+**Neu in 0003 (Startwert Frage 18):**
+
+| Recht | Bezeichnung | Kennungen | GF | Verkauf | Innendienst | Ext. Akquise |
+|---|---|---|---|---|---|---|
+| `rechnung.bearbeiten` | Kunden- und Lieferantenrechnungen erfassen und ändern (Lieferantenrechnungen zusätzlich nur mit preise.ek_sehen) | P-10, W-01, W-02 | x | – | x | – |
+| `provision.bearbeiten` | Provisionsaufteilung je Projekt festlegen | P-11, W-02 | x | – | – | – |
+
+- **Grund:** Rechnungen und Provisionsanteile bestimmen die Marge und Provision des Verkäufers selbst (W-02). Bisher hätte `projekt.bearbeiten` beides erlaubt.
+- `PUT /projekte/{id}/provisionen` verlangt `provision.bearbeiten`. Lesen dürfen alle, die das Projekt sehen.
+- `POST/PATCH /rechnungen` verlangt `rechnung.bearbeiten`, und bei `art = 'eingang'` zusätzlich `preise.ek_sehen`.
+- **Bekannte Lücke (Frage 18):** Ohne Provisionszeilen geht die Marge zu 100 % an `verantwortlich_id` (11.6). Diesen kann der Verkauf mit `projekt.bearbeiten` ändern. Das bleibt so, bis Samuel entscheidet. Das Recht wird hier nicht eigenmächtig verschärft.
+
+### 11.10 Vorgabe für Migration 0003 (SQL-Skizze)
+
+Alles in einer Transaktion, Kontext `app.kanal = 'job'`, ohne `app.benutzer_id` (wichtig für 11.2).
+
+```sql
+-- 0003_block_p_nachtraege  [Z-01] [P-06] [P-07] [P-08] [P-09] [P-10] [P-11] [P-15] [P-16] [P-17] [P-18] [P-19] [R-03] [T-06]
+
+-- 1. Projektnummer P-JJJJ-NNN [Z-01] (11.1)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM projekt WHERE nummer ~ '^P-[0-9]{4}-[0-9]{3,}$') THEN
+    RAISE EXCEPTION 'Migration 0003: Projekte mit Nummer im reservierten Format P-JJJJ-NNN vorhanden; bitte von Hand klären.';
+  END IF;
+END $$;
+
+CREATE FUNCTION projektnummer_vergeben() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_gj smallint;
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.nummer IS NULL THEN
+    v_gj := geschaeftsjahr(current_date);
+    NEW.nummer := 'P-' || geschaeftsjahr_kurz(v_gj) || '-'
+                  || lpad(naechste_nummer('projekt', v_gj)::text, 3, '0');
+  ELSIF NEW.nummer ~ '^P-[0-9]{4}-[0-9]{3,}$'
+        AND (TG_OP = 'INSERT' OR NEW.nummer IS DISTINCT FROM OLD.nummer) THEN
+    RAISE EXCEPTION 'Projektnummer % hat das Format der CRM-Nummern; diese vergibt nur das System [Z-01]', NEW.nummer
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER projekt_nummer_trg BEFORE INSERT OR UPDATE OF nummer ON projekt
+  FOR EACH ROW EXECUTE FUNCTION projektnummer_vergeben();
+COMMENT ON COLUMN projekt.nummer IS
+  'Projektnummer: importiert unverändert (Liste 1: 3-stellig, PN…), neu per Trigger P-JJJJ-NNN je Geschäftsjahr (Format dem System vorbehalten). [Z-01]';
+
+-- 2. Startwerte Einstellungen [P-08] [P-09] [P-18] [P-19] (11.2); co2_faktor_g_kwh_standard bleibt NULL
+UPDATE einstellung SET wert = '3'  WHERE schluessel = 'ampel_rot_ab_ueberfaellig'  AND wert IS NULL;
+UPDATE einstellung SET wert = '3'  WHERE schluessel = 'wiedervorlage_warnung_tage' AND wert IS NULL;
+UPDATE einstellung SET wert = '24' WHERE schluessel = 'garantie_monate_standard'   AND wert IS NULL;
+INSERT INTO einstellung (schluessel, wert, beschreibung, kennungen)
+VALUES ('ki_bewertung_nachts', 'true', 'Nächtliche KI-Bewertung der Abschlusschance offener Pipeline-Projekte', 'P-19')
+ON CONFLICT (schluessel) DO NOTHING;
+
+-- 3. Auswahlwerte [P-07] [W-04] [P-17] (11.3)
+INSERT INTO auswahlwert (liste, code, bezeichnung, sortierung, system, merkmale) VALUES
+  ('verlustgrund', 'preis',                 'Preis zu hoch',                 10, false, '{}'),
+  ('verlustgrund', 'technik',               'Technik/Produkt passt nicht',   20, false, '{}'),
+  ('verlustgrund', 'termin',                'Liefer- oder Umsetzungstermin', 30, false, '{}'),
+  ('verlustgrund', 'kein_bedarf',           'Projekt gestoppt / kein Bedarf', 40, false, '{}'),
+  ('verlustgrund', 'beziehung_mitbewerber', 'Beziehung zum Mitbewerber',     50, false, '{}'),
+  ('verlustgrund', 'sonstiges',             'Sonstiges',                     90, false, '{}'),
+  ('foerderprogramm', 'sonstiges', 'Sonstiges Förderprogramm (Name in der Notiz)', 90, false, '{}')
+ON CONFLICT (liste, code) DO NOTHING;
+
+-- 4. Freigabe-Typ für vorgeschlagene Auswahlwerte [R-03] [P-07] (11.3)
+ALTER TABLE freigabe DROP CONSTRAINT freigabe_typ_check;   -- unbenannter Spalten-CHECK aus 0001; Name vorher in pg_constraint prüfen
+ALTER TABLE freigabe ADD CONSTRAINT freigabe_typ_check CHECK (typ IN (
+  'firma_anlage', 'person_anlage', 'person_aenderung', 'mindestmarge', 'ki_angebot', 'auswahlwert_anlage'));
+
+-- 5. Pipeline-Ampel: Pipeline-Werte ohne Auftrag/Lieferung [P-09] [W-03] (11.4)
+--    DROP + CREATE statt REPLACE, damit Typänderungen nicht stören; keine abhängigen Sichten
+DROP VIEW v_pipeline_ampel;
+CREATE VIEW v_pipeline_ampel AS
+SELECT u.id AS benutzer_id, u.kuerzel,
+       count(f.projekt_id)                                                AS anzahl_offen,
+       coalesce(sum(f.budgetpreis), 0)                                    AS volumen,
+       coalesce(sum(f.gewichteter_umsatz), 0)                             AS volumen_gewichtet,
+       coalesce(sum(f.budgetpreis) FILTER (WHERE f.ist_pipeline), 0)      AS volumen_pipeline,
+       count(*) FILTER (WHERE w.ueberfaellig)                             AS anzahl_ueberfaellig,
+       (count(*) FILTER (WHERE w.ueberfaellig)
+          >= (SELECT (e.wert #>> '{}')::integer FROM einstellung e WHERE e.schluessel = 'ampel_rot_ab_ueberfaellig')) AS rot,
+       count(f.projekt_id) FILTER (WHERE f.ist_pipeline)                  AS anzahl_pipeline,
+       coalesce(sum(f.gewichteter_umsatz) FILTER (WHERE f.ist_pipeline), 0) AS volumen_pipeline_gewichtet
+FROM benutzer u
+LEFT JOIN v_projekt_forecast f ON f.verantwortlich_id = u.id AND f.ist_offen
+LEFT JOIN v_wiedervorlage w    ON w.projekt_id = f.projekt_id
+WHERE u.ist_verkaeufer
+GROUP BY u.id, u.kuerzel;
+COMMENT ON VIEW v_pipeline_ampel IS
+  'Pipeline-Ampel je Verkäufer; *_pipeline ohne Auftrag/Lieferung (Startwert Frage 13); rot zählt alle offenen. [P-09] [W-03]';
+
+-- 6. Nachkalkulation je Verkäufer mit Rückfall auf den Verantwortlichen [P-10] [P-11] [W-02] (11.6)
+DROP VIEW v_nachkalkulation_verkaeufer;
+CREATE VIEW v_nachkalkulation_verkaeufer AS
+SELECT n.projekt_id, n.nummer, pv.benutzer_id, pv.partner_firma_id, pv.anteil_pct,
+       round(n.materialmarge * pv.anteil_pct / 100, 2) AS materialmarge_anteil,
+       'provision'::text AS zuordnung
+FROM v_nachkalkulation n
+JOIN projekt_provision pv ON pv.projekt_id = n.projekt_id
+UNION ALL
+SELECT n.projekt_id, n.nummer, p.verantwortlich_id, NULL::bigint, 100::numeric(5,2),
+       n.materialmarge, 'verantwortlich'::text
+FROM v_nachkalkulation n
+JOIN projekt p ON p.id = n.projekt_id
+WHERE p.verantwortlich_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM projekt_provision pv WHERE pv.projekt_id = n.projekt_id);
+COMMENT ON VIEW v_nachkalkulation_verkaeufer IS
+  'Materialmarge je Verkäufer/Partner nach Provisionsaufteilung; ohne Provisionszeilen 100 % an den Verantwortlichen. [P-10] [P-11] [W-02]';
+
+-- 7. Protokoll der Aufgaben ohne Abgleich-Rauschen [T-06] [P-15] (11.7)
+DROP TRIGGER aufgabe_protokoll_trg ON aufgabe;
+CREATE TRIGGER aufgabe_protokoll_trg AFTER INSERT OR UPDATE OR DELETE ON aufgabe
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben('outlook_sync_am', 'outlook_aenderung', 'geaendert_am', 'geaendert_von');
+
+-- 8. Rechte [R-01] [P-10] [P-11] (11.9)
+INSERT INTO recht (code, bezeichnung, kennungen) VALUES
+  ('rechnung.bearbeiten',  'Kunden- und Lieferantenrechnungen erfassen und ändern (Lieferantenrechnungen zusätzlich nur mit preise.ek_sehen)', 'P-10, W-01, W-02'),
+  ('provision.bearbeiten', 'Provisionsaufteilung je Projekt festlegen', 'P-11, W-02');
+INSERT INTO rollenvorlage_recht (rollenvorlage_id, recht_code)
+SELECT v.id, z.recht
+FROM rollenvorlage v
+JOIN (VALUES ('geschaeftsfuehrung', 'rechnung.bearbeiten'),
+             ('geschaeftsfuehrung', 'provision.bearbeiten'),
+             ('innendienst',        'rechnung.bearbeiten')) AS z(vorlage, recht) ON z.vorlage = v.code
+ON CONFLICT DO NOTHING;
+```
+
+**Downgrade** (vollständig umkehrbar):
+- `rollenvorlage_recht`-Zeilen und `benutzer_recht`-Zeilen der zwei neuen Rechte löschen, dann die Rechte selbst.
+- `aufgabe_protokoll_trg` ohne Argumente neu anlegen (wie 0001).
+- `v_nachkalkulation_verkaeufer` und `v_pipeline_ampel` mit der Definition aus 0001 neu anlegen.
+- `freigabe_typ_check` auf die Werte aus 0001 zurücksetzen. Abbruch, wenn Freigaben vom Typ `auswahlwert_anlage` existieren.
+- Die sieben Auswahlwerte löschen, sofern unbenutzt, sonst Abbruch mit Meldung.
+- `einstellung.ki_bewertung_nachts` löschen. Die drei Startwerte auf NULL setzen, aber nur, wenn `geaendert_von IS NULL` ist (nicht von einer Person bestätigt).
+- `projekt_nummer_trg` und `projektnummer_vergeben()` entfernen, `COMMENT ON COLUMN projekt.nummer IS NULL`. Vergebene `P-…`-Nummern bleiben als Text gültig.
+
+**Code-Anpassungen, die zur Migration gehören (backend):**
+- `modelle.py`: `Projekt.nummer` vom Server vergeben (`FetchedValue`). `Freigabe.typ` um `auswahlwert_anlage` erweitert.
+- `rechte.py`: Konstanten `rechnung.bearbeiten` und `provision.bearbeiten`.
+- Freigabe-Router: Entscheidung für `auswahlwert_anlage`, also anlegen oder vorhandenen Wert zuordnen und Zielspalte setzen (11.3).
+- Worker: Warnung P-08 mit Schlüssel aus 11.2. Kalenderabgleich nach 11.7. Nächtliche KI-Bewertung nach 11.8.
+- **Tests mit Kennung:**
+  - `[Z-01]`: Neuanlage ergibt `P-2627-001`, `P-2627-002`. Die Nummer aus dem Import bleibt. Eine mitgegebene `P-…`-Nummer scheitert. `POST /projekte` ignoriert oder lehnt `nummer` ab.
+  - `[P-07]`: Verlust mit Startgrund speicherbar. Ein neuer Mitbewerber vom Verkäufer erzeugt eine Freigabe und keinen Auswahlwert. Nach der Freigabe ist `mitbewerber_id` gesetzt. Eine zweite gleiche Eingabe erzeugt keine zweite Freigabe.
+  - `[P-08]`: Die Warnung kommt genau einmal je Wiedervorlage-Datum.
+  - `[P-09]`: Die Ampel ist rot ab 3. `anzahl_pipeline` ohne Auftrag/Lieferung.
+  - `[P-10]`: Ein Projekt ohne Provision erscheint mit 100 % beim Verantwortlichen. Ohne `preise.ek_sehen` keine Eingangsrechnungen.
+  - `[P-11]`: `PUT /provisionen` ohne `provision.bearbeiten` ergibt 403.
+  - `[P-15]`: Konflikt, die jüngere Änderung gewinnt, mit Benachrichtigung. Ein reiner Abgleich erzeugt keinen Protokolleintrag.
+  - `[P-16]`: Ohne Faktor ist CO₂ leer und kWh sichtbar.
+  - `[P-17]`: Eine Förderung mit `sonstiges` lässt sich anlegen.
+  - `[P-19]`: Ein unverändertes Projekt wird nachts nicht erneut bewertet.
+  - `[T-06]`: Die Trigger-Abdeckung ist unverändert grün.

@@ -13,8 +13,12 @@
   outlook_aenderung, geaendert_am, geaendert_von aus); das erste Verknüpfen (outlook_event_id) wird
   einmal protokolliert, weil das Nachholen von Löschungen diese Spalte aus dem Protokoll liest.
 * Löschen im CRM bzw. Wechsel des Verantwortlichen: die API löscht direkt nach dem Commit
-  (eintrag_loeschen); schlägt das fehl, holt der Abgleich es nach (Protokoll der letzten
-  NACHHOLEN_TAGE Tage; ein Eintrag, den es nicht mehr gibt, gilt als gelöscht).
+  (eintrag_loeschen); schlägt das fehl, holt der Abgleich es nach: Protokoll seit
+  benutzer_verbindung.kalender_nachgeholt_bis (sonst verbunden_am) minus 15 Minuten Überlappung; ein
+  Eintrag, den es nicht mehr gibt, gilt als gelöscht. Der Stand wird nur bei vollem Erfolg auf die
+  Startzeit des Laufs gesetzt (11.11, Punkt 2).
+* In Outlook gelöscht: Verknüpfung leeren (outlook_event_id, outlook_aenderung = NULL, outlook_sync_am =
+  now()); neu eingetragen wird erst nach einer fachlichen Änderung im CRM (11.11, Punkt 1, ohne Merker).
 """
 
 import logging
@@ -31,9 +35,8 @@ from app.modelle import Aufgabe, BenutzerVerbindung
 
 log = logging.getLogger("ecocan.kalender")
 DIENST = "microsoft365"
-NACHHOLEN_TAGE = 2
-# outlook_aenderung nach Löschung in Outlook: nicht automatisch neu eintragen, erst nach einer CRM-Änderung
-IN_OUTLOOK_GELOESCHT = "in_outlook_geloescht"
+# Überlappung beim Nachholen: fängt Transaktionen ab, die erst nach dem letzten Lauf festgeschrieben wurden
+NACHHOLEN_UEBERLAPPUNG_MINUTEN = 15
 
 
 @dataclass
@@ -99,21 +102,31 @@ def _setzen(sitzung: Session, aufgabe_id: int, **werte) -> None:
 
 
 def _nachholen(sitzung: Session, adapter, verbindung: BenutzerVerbindung, e: KalenderErgebnis) -> None:
-    """Löschungen im alten Kalender nachholen: Aufgabe gelöscht oder Verantwortlicher gewechselt."""
+    """Löschungen im alten Kalender nachholen: Aufgabe gelöscht oder Verantwortlicher gewechselt (11.11, Punkt 2).
+    Eine Ausnahme (nicht erreichbar, nicht eingerichtet) bricht ab; der Stand bleibt dann unverändert."""
+    start = sitzung.scalar(select(func.clock_timestamp()))
+    ab = verbindung.kalender_nachgeholt_bis or verbindung.verbunden_am
     zeilen = sitzung.execute(
         text(
             "SELECT DISTINCT alt ->> 'outlook_event_id' FROM aenderungsprotokoll "
-            "WHERE tabelle = 'aufgabe' AND zeitpunkt > now() - make_interval(days => :tage) "
-            "AND alt ->> 'outlook_event_id' IS NOT NULL AND (alt ->> 'verantwortlich_id')::bigint = :b "
+            "WHERE tabelle = 'aufgabe' AND (alt ->> 'outlook_event_id') IS NOT NULL "
+            "AND zeitpunkt > CAST(:ab AS timestamptz) - make_interval(mins => :ueberlappung) "
+            "AND (alt ->> 'verantwortlich_id')::bigint = :b "
             "AND (aktion = 'DELETE' OR (aktion = 'UPDATE' AND (neu ->> 'verantwortlich_id') IS DISTINCT FROM (alt ->> 'verantwortlich_id')))"
         ),
-        {"tage": NACHHOLEN_TAGE, "b": verbindung.benutzer_id},
-    ).scalars()
-    for event_id in zeilen:
-        if sitzung.scalar(select(Aufgabe.id).where(Aufgabe.outlook_event_id == event_id)) is not None:
-            continue  # wieder verknüpft (sollte nicht vorkommen)
-        if adapter.termin_loeschen(verbindung.konto, event_id):
-            e.geloescht_nachgeholt += 1
+        {"ab": ab, "ueberlappung": NACHHOLEN_UEBERLAPPUNG_MINUTEN, "b": verbindung.benutzer_id},
+    ).scalars().all()
+    try:
+        for event_id in zeilen:
+            if sitzung.scalar(select(Aufgabe.id).where(Aufgabe.outlook_event_id == event_id)) is not None:
+                continue  # wieder verknüpft (sollte nicht vorkommen)
+            if adapter.termin_loeschen(verbindung.konto, event_id):
+                e.geloescht_nachgeholt += 1
+    except Exception:  # noqa: BLE001
+        log.warning("Nachholen der Outlook-Löschungen für %s abgebrochen; nächster Lauf versucht es erneut", verbindung.konto)
+        return
+    verbindung.kalender_nachgeholt_bis = start
+    sitzung.commit()
 
 
 def abgleichen(sitzung: Session, verbindung: BenutzerVerbindung) -> KalenderErgebnis:
@@ -135,7 +148,7 @@ def abgleichen(sitzung: Session, verbindung: BenutzerVerbindung) -> KalenderErge
             _hinweis(sitzung, bid, "kalender_geloescht", f"In Outlook gelöscht: {titel}",
                      "Der Kalendereintrag wurde in Outlook gelöscht. Die Aufgabe bleibt im CRM. Sie wird erst wieder in Outlook "
                      "eingetragen, wenn sie im CRM geändert wird.", aid, f"kal_geloescht:{aid}:{t.event_id}")
-            _setzen(sitzung, aid, outlook_event_id=None, outlook_aenderung=IN_OUTLOOK_GELOESCHT)
+            _setzen(sitzung, aid, outlook_event_id=None, outlook_aenderung=None)
             e.in_outlook_geloescht += 1
             erledigt.add(aid)
             continue
@@ -169,10 +182,7 @@ def abgleichen(sitzung: Session, verbindung: BenutzerVerbindung) -> KalenderErge
         Aufgabe.outlook_event_id.is_(None)
         & Aufgabe.erledigt_am.is_(None)
         & or_(Aufgabe.faellig_am.is_not(None), Aufgabe.beginn.is_not(None))
-        & or_(
-            Aufgabe.outlook_aenderung.is_(None),
-            (Aufgabe.outlook_aenderung == IN_OUTLOOK_GELOESCHT) & (Aufgabe.geaendert_am > Aufgabe.outlook_sync_am),
-        )
+        & (Aufgabe.outlook_sync_am.is_(None) | (Aufgabe.geaendert_am > Aufgabe.outlook_sync_am))
     )
     geaendert = Aufgabe.outlook_event_id.is_not(None) & (Aufgabe.outlook_sync_am.is_(None) | (Aufgabe.geaendert_am > Aufgabe.outlook_sync_am))
     for a in sitzung.scalars(select(Aufgabe).where(Aufgabe.verantwortlich_id == bid, or_(offen_neu, geaendert)).order_by(Aufgabe.id)).all():

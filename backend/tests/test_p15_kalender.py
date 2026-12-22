@@ -141,6 +141,9 @@ def test_p15_in_outlook_geloescht_aufgabe_bleibt_mit_hinweis(client, testnutzer,
     neu = client.get(f"{API}/aufgaben/{a['id']}").json()
     assert neu["outlook_event_id"] is None and neu["titel"] == "Rückruf"
     assert hinweise("kalender_geloescht")[0][2] == f"kal_geloescht:{a['id']}:{eid}"
+    with neue_sitzung() as s:  # kein Merker (11.11, Punkt 1): outlook_aenderung leer, Abgleichzeit = Änderungszeit
+        z = s.execute(text("SELECT outlook_aenderung, outlook_sync_am = geaendert_am FROM aufgabe WHERE id = :i"), {"i": a["id"]}).one()
+    assert z == (None, True)
     assert abgleich(client)["angelegt"] == 0  # nicht sofort wieder eingetragen
     client.patch(f"{API}/aufgaben/{a['id']}", json={"faellig_am": tag(3)})  # erst nach einer CRM-Änderung
     assert abgleich(client)["angelegt"] == 1
@@ -236,3 +239,58 @@ def test_p15_teilausfall_beim_schreiben_erzeugt_keine_doppelten_eintraege(client
     assert len(kalender.eintraege(konto)) == 3
     with neue_sitzung() as s:
         assert s.execute(text("SELECT count(*) FROM aufgabe WHERE outlook_event_id IS NOT NULL")).scalar_one() == 3
+
+
+
+def _verbindung(benutzer) -> tuple:
+    with neue_sitzung() as s:
+        return s.execute(
+            text("SELECT kalender_nachgeholt_bis, verbunden_am FROM benutzer_verbindung WHERE benutzer_id = :b"), {"b": benutzer}
+        ).one()
+
+
+def test_p15_nachholen_nach_ausfall_ueber_zwei_tage_und_stand_nur_bei_erfolg(client, testnutzer, kalender, monkeypatch):
+    """11.11, Punkt 2: Stand je Konto statt festem Fenster; bei Fehler bleibt er, nach Erfolg = Startzeit des Laufs."""
+    p = projekt_anlegen_api(client, "Langer Ausfall")
+    konto = verbinden(client)
+    tvk = benutzer_id("TVK")
+    a = aufgabe(client, titel="Bei Ausfall gelöscht", projekt_id=p["id"], faellig_am=tag(2))
+    abgleich(client)
+    stand_vorher = _verbindung(tvk)[0]
+    assert stand_vorher is not None
+    eid = client.get(f"{API}/aufgaben/{a['id']}").json()["outlook_event_id"]
+    TestKalender.NICHT_ERREICHBAR = True
+    assert client.delete(f"{API}/aufgaben/{a['id']}").status_code == 204
+    outlook_abgleichen()  # Outlook weiter weg: Stand bleibt
+    assert _verbindung(tvk)[0] == stand_vorher
+    # Ausfall dauert 3 Tage: Protokoll und Stand zurückdatieren
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE aenderungsprotokoll SET zeitpunkt = zeitpunkt - interval '3 days' WHERE tabelle = 'aufgabe'"))
+        s.execute(text("UPDATE benutzer_verbindung SET kalender_nachgeholt_bis = kalender_nachgeholt_bis - interval '3 days', "
+                       "verbunden_am = verbunden_am - interval '4 days' WHERE benutzer_id = :b"), {"b": tvk})
+        s.commit()
+    TestKalender.NICHT_ERREICHBAR = False
+    with neue_sitzung() as s:
+        vor_lauf = s.execute(text("SELECT clock_timestamp()")).scalar_one()
+    e = outlook_abgleichen()["kalender"][0]
+    assert e["geloescht_nachgeholt"] == 1 and kalender.eintrag(konto, eid) is None
+    nach = _verbindung(tvk)[0]
+    assert nach >= vor_lauf  # Startzeit des Laufs
+    # zweiter Lauf: nichts mehr in der Überlappung -> termin_loeschen wird nicht aufgerufen
+    aufrufe = []
+    original = TestKalender.termin_loeschen
+    monkeypatch.setattr(TestKalender, "termin_loeschen", lambda self, k, ev: aufrufe.append(ev) or original(self, k, ev))
+    outlook_abgleichen()
+    assert aufrufe == []
+
+
+@pytest.mark.anforderung("T-06")
+def test_p15_t06_nur_nachgeholt_bis_gesetzt_ergibt_keinen_protokolleintrag(client, testnutzer, kalender):
+    verbinden(client)
+    with neue_sitzung() as s:
+        vorher = s.execute(text("SELECT count(*) FROM aenderungsprotokoll WHERE tabelle = 'benutzer_verbindung'")).scalar_one()
+    abgleich(client)
+    abgleich(client)
+    with neue_sitzung() as s:
+        nachher = s.execute(text("SELECT count(*) FROM aenderungsprotokoll WHERE tabelle = 'benutzer_verbindung'")).scalar_one()
+    assert _verbindung(benutzer_id("TVK"))[0] is not None and nachher == vorher

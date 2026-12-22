@@ -223,3 +223,35 @@ export function codeVon(wert: string | { code: string } | null | undefined): str
   if (!wert) return '';
   return typeof wert === 'string' ? wert : wert.code;
 }
+
+// [A-01] Lexware-Export (Vertrag Block A, „Lexware-Export“, §12.11)
+export type ExportFormat = 'csv' | 'xlsx';
+
+export interface ExportSpalte {
+  ueberschrift: string;
+  quelle: string;
+  /** text (Standard) | zahl:N (N = 0..4) | datum | ja_nein */
+  format?: string | null;
+}
+
+export interface Exportprofil {
+  id: number;
+  name: string;
+  format: ExportFormat;
+  trennzeichen: string;
+  dezimaltrenner: string;
+  zeichensatz: string;
+  kopfzeile: boolean;
+  ist_standard: boolean;
+  spalten: ExportSpalte[];
+  /** abgeleitet: eine Spalte mit EK-Quelle (Export dann nur mit preise.ek_sehen) */
+  enthaelt_ek: boolean;
+}
+
+export type ExportprofilEingabe = Omit<Exportprofil, 'id' | 'enthaelt_ek'>;
+
+export interface ExportQuelle {
+  quelle: string;
+  bezeichnung: string;
+  ek: boolean;
+}

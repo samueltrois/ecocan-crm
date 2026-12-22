@@ -10,6 +10,7 @@ import {
   IconCalendarEvent,
   IconChartBar,
   IconChecklist,
+  IconFileExport,
   IconFileInvoice,
   IconFileReport,
   IconFileUpload,
@@ -374,6 +375,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'mehr',
     icon: IconAdjustments,
     kennungen: ['A-02', 'R-02'],
+  },
+  {
+    // [A-01] Lexware-Exportprofile (§12.1: einstellungen.verwalten)
+    code: 'exportprofile',
+    pfad: '/verwaltung/exportprofile',
+    titelSchluessel: 'ansichten.exportprofile.titel',
+    kurzSchluessel: 'ansichten.exportprofile.kurz',
+    beschreibungSchluessel: 'ansichten.exportprofile.beschreibung',
+    rechte: ['einstellungen.verwalten'],
+    nav: 'mehr',
+    icon: IconFileExport,
+    kennungen: ['A-01'],
   },
   {
     code: 'import',

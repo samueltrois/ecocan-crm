@@ -2,7 +2,7 @@
 // Vertriebsweg, Gültigkeit, „dupliziert aus“), Kopfdaten ändern, Summen/Marge/Freigabe, Positionen, Duplizieren.
 // [R-02] Ohne sichtbare Firma liefert die API 404; EK, Faktor und Marge nur mit preise.ek_sehen.
 import { Alert, Anchor, Badge, Button, Group, Loader, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core';
-import { IconCopy, IconPencil } from '@tabler/icons-react';
+import { IconCopy, IconFileExport, IconPencil } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router';
@@ -13,11 +13,12 @@ import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
-import { datumAnzeigen } from '../../werkzeuge/datum';
+import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { AngebotStatusBadge } from './AngebotStatusBadge';
 import { DuplizierenDialog } from './Duplizieren';
+import { EXPORT_STATUS, ExportDialog } from './ExportDialog';
 import { Kalkulation } from './Kalkulation';
 import { Positionen } from './Positionen';
 
@@ -132,6 +133,8 @@ export function AngebotEditor() {
   const [neu, setNeu] = useState<Angebot | null>(null);
   const [kopfBearbeiten, setKopfBearbeiten] = useState(false);
   const [duplizieren, setDuplizieren] = useState(false);
+  const [exportOffen, setExportOffen] = useState(false);
+  const [exportDatei, setExportDatei] = useState<string | null>(null);
   const [ungespeichert, setUngespeichert] = useState(false);
   const [neuBerechnet, setNeuBerechnet] = useState<number[] | null>(null);
 
@@ -167,9 +170,16 @@ export function AngebotEditor() {
         titel={t('angebote.titelMitNummer', { nummer: a.nummer })}
         aktionen={
           darfBearbeiten && a.positionen.length > 0 ? (
-            <Button variant="light" leftSection={<IconCopy size={16} />} onClick={() => setDuplizieren(true)}>
-              {t('angebote.duplizieren.knopf')}
-            </Button>
+            <Group gap="xs" wrap="wrap">
+              {EXPORT_STATUS.includes(a.status) && (
+                <Button variant="light" leftSection={<IconFileExport size={16} />} onClick={() => setExportOffen(true)} disabled={ungespeichert}>
+                  {t('angebote.export.knopf')}
+                </Button>
+              )}
+              <Button variant="light" leftSection={<IconCopy size={16} />} onClick={() => setDuplizieren(true)}>
+                {t('angebote.duplizieren.knopf')}
+              </Button>
+            </Group>
           ) : undefined
         }
       />
@@ -247,6 +257,16 @@ export function AngebotEditor() {
           }}
         />
       )}
+      {exportDatei && (
+        <Alert color="green" variant="light" role="status" withCloseButton onClose={() => setExportDatei(null)} data-testid="export-erfolg">
+          {t('angebote.export.erfolg', { datei: exportDatei })}
+        </Alert>
+      )}
+      {a.exportiert_am && (
+        <Text size="sm" c="dimmed" data-testid="exportiert-am">
+          {t('angebote.export.exportiertAm', { zeitpunkt: zeitpunktAnzeigen(a.exportiert_am, i18n.language) })}
+        </Text>
+      )}
       {!a.bearbeitbar && (
         <Alert color="gray" variant="light" role="note">
           {t('angebote.gesperrt')}
@@ -279,6 +299,21 @@ export function AngebotEditor() {
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} c="dimmed">
           {a.schlusstext}
         </Text>
+      )}
+      {exportOffen && (
+        <ExportDialog
+          angebot={a}
+          ekSehen={ekSehen}
+          offen={exportOffen}
+          schliessen={() => setExportOffen(false)}
+          exportiert={(datei) => {
+            setExportOffen(false);
+            setExportDatei(datei);
+            // Die Antwort ist eine Datei: Angebot neu laden (exportiert_am, Positionen gesperrt)
+            setNeu(null);
+            geladen.neuLaden();
+          }}
+        />
       )}
       {duplizieren && <DuplizierenDialog angebot={a} ekSehen={ekSehen} offen={duplizieren} schliessen={() => setDuplizieren(false)} />}
     </Stack>

@@ -414,6 +414,11 @@
       "titel": "Produktgruppen und Faktoren",
       "kurz": "Faktoren",
       "beschreibung": "Produktgruppen und Standard-Aufschlagsfaktoren je Vertriebsweg."
+    },
+    "exportprofile": {
+      "titel": "Lexware-Exportprofile",
+      "kurz": "Exportprofile",
+      "beschreibung": "Spalten und Format der Angebotsdatei für den Import in Lexware."
     }
   },
   "liste": {
@@ -1869,6 +1874,82 @@
       "erfolg": "Angebot {{nummer}} ist angelegt (dupliziert aus {{vorlage}}).",
       "ohneAnsprechpartner": "Ohne Ansprechpartner",
       "ohneProjekt": "Ohne Projekt"
+    },
+    "export": {
+      "knopf": "Lexware-Export",
+      "titel": "Angebot {{nummer}} für Lexware exportieren",
+      "profil": "Exportprofil",
+      "standard": "– Standard",
+      "nurMitEk": "– nur mit Recht „EK sehen“",
+      "keinProfil": "Es gibt noch kein Exportprofil. Die Verwaltung legt es unter „Lexware-Exportprofile“ an.",
+      "sperrHinweis": "Nach dem Export sind die Positionen gesperrt. Änderungen gehen dann nur noch über „Duplizieren“ und ein neues Angebot, damit CRM und Lexware gleich bleiben.",
+      "bereitsExportiert": "Dieses Angebot wurde schon am {{zeitpunkt}} exportiert.",
+      "bereitsExportiertVon": "Dieses Angebot wurde schon am {{zeitpunkt}} von {{name}} exportiert.",
+      "dublettenWarnung": "Ein zweiter Import in Lexware legt dort ein weiteres Angebot an. Nur erneut exportieren, wenn der erste Import nicht geklappt hat.",
+      "erneutBestaetigen": "Ja, erneut exportieren",
+      "senden": "Datei herunterladen",
+      "erneutSenden": "Erneut exportieren",
+      "mindestmargeHinweis": "Das Angebot liegt unter der Mindestmarge. Bitte zuerst die Freigabe der Geschäftsführung anfordern.",
+      "zeichenHinweis": "Bitte diese Zeichen im Positionstext ersetzen (Zeichensatz {{zeichensatz}}). Es wurde nichts exportiert.",
+      "zeichenZeile": "Position {{pos}}, Spalte „{{spalte}}“: Zeichen „{{zeichen}}“",
+      "erfolg": "Exportiert: {{datei}}. Die Positionen sind jetzt gesperrt.",
+      "exportiertAm": "Exportiert nach Lexware am {{zeitpunkt}}"
+    }
+  },
+  "exportprofile": {
+    "neu": "Neues Exportprofil",
+    "hinweis": "Ein Profil legt fest, wie die Angebotspositionen als Datei für Lexware aussehen. Ein anderes Lexware-Format ist einfach ein weiteres Profil.",
+    "leer": "Noch kein Exportprofil angelegt.",
+    "standard": "Standardprofil",
+    "mitEk": "enthält EK",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenVon": "{{name}} bearbeiten",
+    "loeschen": "Löschen",
+    "loeschenVon": "{{name}} löschen",
+    "loeschenFrage": "Exportprofil „{{name}}“ löschen? Ein Profil, mit dem schon exportiert wurde, lässt sich nicht löschen.",
+    "kurz": "{{format}} · Trennzeichen {{trennzeichen}} · Dezimaltrenner „{{dezimal}}“ · {{zeichensatz}}",
+    "spalten": "Spalten (in dieser Reihenfolge)",
+    "spalteNr": "Spalte {{nr}}",
+    "spalteHinzufuegen": "Spalte hinzufügen",
+    "spalteEntfernen": "Spalte {{nr}} entfernen",
+    "nachOben": "Spalte {{nr}} nach oben",
+    "nachUnten": "Spalte {{nr}} nach unten",
+    "feldVon": "{{feld}} Spalte {{nr}}",
+    "quelleWaehlen": "– Quelle wählen –",
+    "ekQuelle": "(EK – Export nur mit Recht „EK sehen“)",
+    "standardHinweis": "Das bisherige Standardprofil verliert dann diese Markierung.",
+    "felder": {
+      "name": "Name",
+      "format": "Dateiformat",
+      "trennzeichen": "Trennzeichen",
+      "dezimaltrenner": "Dezimaltrenner",
+      "zeichensatz": "Zeichensatz",
+      "kopfzeile": "Erste Zeile mit Überschriften",
+      "istStandard": "Standardprofil",
+      "ueberschrift": "Überschrift",
+      "quelle": "Inhalt (Quelle)",
+      "spaltenformat": "Format"
+    },
+    "trenn": {
+      "semikolon": "Semikolon ;",
+      "komma": "Komma ,",
+      "strich": "Senkrechter Strich |",
+      "tab": "Tabulator"
+    },
+    "dezimal": {
+      "komma": "Komma (1,50)",
+      "punkt": "Punkt (1.50)"
+    },
+    "spaltenformat": {
+      "text": "Text",
+      "zahl": "Zahl mit {{n}} Nachkommastellen",
+      "datum": "Datum (TT.MM.JJJJ)",
+      "ja_nein": "ja / nein"
+    },
+    "pruefung": {
+      "name": "Bitte einen Namen eingeben.",
+      "spalten": "Das Profil braucht mindestens eine Spalte.",
+      "spalte": "Jede Spalte braucht eine Überschrift und eine Quelle."
     }
   }
 }

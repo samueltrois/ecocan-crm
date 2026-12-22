@@ -107,3 +107,50 @@ export async function apiAnfrage<T>(
   }
   return (await antwort.json()) as T;
 }
+
+/** Datei aus einer Antwort mit `Content-Disposition` (z. B. Lexware-Export, A-01). */
+export interface ApiDatei {
+  blob: Blob;
+  dateiname: string | null;
+  kopf: Headers;
+}
+
+/** Dateiname aus `Content-Disposition`: zuerst `filename*=utf-8''…`, sonst `filename="…"`. */
+export function dateinameAusKopf(wert: string | null): string | null {
+  if (!wert) return null;
+  const erweitert = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/i.exec(wert);
+  if (erweitert?.[2]) {
+    try {
+      return decodeURIComponent(erweitert[2].trim().replace(/^"|"$/g, ''));
+    } catch {
+      // ungültige Kodierung: einfache Form versuchen
+    }
+  }
+  const einfach = /filename\s*=\s*("([^"]*)"|[^;]+)/i.exec(wert);
+  const name = einfach?.[2] ?? einfach?.[1];
+  return name ? name.trim() : null;
+}
+
+/**
+ * Wie apiAnfrage, aber die Antwort ist eine Datei (Blob). Fehler kommen wie immer als ApiFehler.
+ * Genutzt für POST /angebote/{id}/export [A-01]: der Export verändert etwas, daher POST mit JSON-Body.
+ */
+export async function apiDatei(pfad: string, optionen: { methode?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<ApiDatei> {
+  const kopf: Record<string, string> = { Accept: '*/*' };
+  if (optionen.body !== undefined) kopf['Content-Type'] = 'application/json';
+  const antwort = await fetch(`${API_BASIS}${pfad}`, {
+    method: optionen.methode ?? 'GET',
+    credentials: 'include',
+    headers: kopf,
+    body: optionen.body === undefined ? undefined : JSON.stringify(optionen.body),
+    signal: optionen.signal,
+  });
+  if (!antwort.ok) {
+    const fehler = new ApiFehler(antwort.status, await fehlerLesen(antwort));
+    if (antwort.status === 401) {
+      nichtAngemeldetBeobachter.forEach((b) => b(fehler));
+    }
+    throw fehler;
+  }
+  return { blob: await antwort.blob(), dateiname: dateinameAusKopf(antwort.headers.get('Content-Disposition')), kopf: antwort.headers };
+}

@@ -1,6 +1,6 @@
 // Endpunkte Block A, Scheibe A laut backend/API-VERTRAG.md. Nur dokumentierte Pfade.
 // [A-01] [A-02] [A-03] [A-04] [A-05] [R-02]
-import { apiAnfrage, mitParametern } from './client';
+import { apiAnfrage, apiDatei, mitParametern, type ApiDatei } from './client';
 import type { FreigabeAusgabe, Seite } from './typen';
 import type {
   AehnlichePosition,
@@ -9,6 +9,9 @@ import type {
   AngebotKurz,
   AngebotNeu,
   DuplizierenEingabe,
+  Exportprofil,
+  ExportprofilEingabe,
+  ExportQuelle,
   FaktorEintrag,
   PositionEingabe,
   Produktgruppe,
@@ -97,4 +100,33 @@ export function projektFaktorenLaden(projektId: number, signal?: AbortSignal): P
 
 export function projektFaktorenSetzen(projektId: number, faktoren: { produktgruppe: string; faktor: number }[]): Promise<unknown> {
   return apiAnfrage(`/projekte/${projektId}/faktoren`, { methode: 'PUT', body: faktoren });
+}
+
+// Lexware-Export [A-01] (§12.11)
+/**
+ * POST /angebote/{id}/export: liefert die Datei. profil_id null = Standardprofil. Ein zweiter Export nur mit
+ * erneut=true (sonst 409 bereits_exportiert). Danach sind die Positionen gesperrt.
+ */
+export function angebotExportieren(id: number, eingabe: { profil_id: number | null; erneut: boolean }): Promise<ApiDatei> {
+  return apiDatei(`/angebote/${id}/export`, { methode: 'POST', body: eingabe });
+}
+
+export function exportprofileLaden(signal?: AbortSignal): Promise<Exportprofil[]> {
+  return apiAnfrage('/lexware-exportprofile', { signal });
+}
+
+export function exportQuellenLaden(signal?: AbortSignal): Promise<ExportQuelle[]> {
+  return apiAnfrage('/lexware-exportprofile/quellen', { signal });
+}
+
+export function exportprofilAnlegen(daten: ExportprofilEingabe): Promise<Exportprofil> {
+  return apiAnfrage('/lexware-exportprofile', { methode: 'POST', body: daten });
+}
+
+export function exportprofilAendern(id: number, daten: Partial<ExportprofilEingabe>): Promise<Exportprofil> {
+  return apiAnfrage(`/lexware-exportprofile/${id}`, { methode: 'PATCH', body: daten });
+}
+
+export function exportprofilLoeschen(id: number): Promise<void> {
+  return apiAnfrage(`/lexware-exportprofile/${id}`, { methode: 'DELETE' });
 }

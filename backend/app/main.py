@@ -12,6 +12,7 @@ from app import fehler
 from app.db import engine_schliessen
 from app.routers import (
     angebote,
+    artikel,
     aufgaben,
     ausschreibungen,
     auswahl,
@@ -107,6 +108,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(produktgruppen.router)  # [A-02]
     api.include_router(textvorlagen.router)  # [A-07] [K-19]
     api.include_router(lexware.router)  # [A-01]
+    api.include_router(artikel.router)  # [A-04] [A-06]
     app.include_router(api)
     return app
 

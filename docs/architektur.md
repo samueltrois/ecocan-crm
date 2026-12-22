@@ -568,7 +568,7 @@ Neue Fragen aus Phase 4, Block P (Startwert vorgegeben, Umsetzung mit Migration 
 17. **Neuer Mitbewerber beim Verlust (P-07 gegen R-03):** R-03 erlaubt neue Auswahlwerte nur mit einer eigenen Berechtigung (`felder.verwalten`). Startwert: Ein Verkäufer speichert den Verlust mit Grund und reicht den neuen Mitbewerber als **Vorschlag** ein (`freigabe` Typ `auswahlwert_anlage`). Wer `felder.verwalten` hat, legt den Wert an oder ordnet einen vorhandenen zu, dann wird er im Projekt eingetragen. `felder.verwalten` steckt in keiner Rollenvorlage. Bis jemand das Recht bekommt, geht der Hinweis an alle mit `benutzer.verwalten`. Frage: Wer bekommt `felder.verwalten`? Oder sollen Mitbewerber von R-03 ausgenommen sein, mit einem eigenen Recht für Verkäufer?
 18. **Rechte für Rechnungen und Provisionen (P-10, P-11):** Startwert: `rechnung.bearbeiten` haben Geschäftsführung und Innendienst, `provision.bearbeiten` hat nur die Geschäftsführung. Verkäufer sollen die Zahlen, aus denen ihre eigene Marge und Provision entstehen, nicht selbst ändern. Lesen dürfen alle, die das Projekt sehen; Lieferantenrechnungen nur mit `preise.ek_sehen`. Bekannte Lücke: Hat ein Projekt keine Provisionszeilen, geht die Marge zu 100 % an den Verantwortlichen (11.6). Den Verantwortlichen kann der Verkauf über `projekt.bearbeiten` ändern. Soll der Wechsel des Verantwortlichen auch `provision.bearbeiten` verlangen? Passt das?
 19. **CO₂-Faktor (P-16):** Welcher Standardfaktor in g CO₂/kWh soll gelten, und aus welcher Quelle (z. B. Strommix Österreich, Jahr)? Startwert: kein Standard. Die CO₂-Einsparung erscheint nur bei Projekten, für die ein Faktor eingetragen ist; die kWh-Einsparung erscheint immer.
-20. **Outlook-Kalenderabgleich (P-15):** Startwert: Nur Aufgaben und Termine aus dem CRM werden in beide Richtungen abgeglichen. Termine, die nur in Outlook entstehen, kommen nicht ins CRM. Wurde ein Termin in beiden Systemen geändert, gewinnt die jüngere Änderung. Der überschriebene Stand bleibt im Änderungsprotokoll, und der Verantwortliche bekommt einen Hinweis. Passt das?
+20. **Outlook-Kalenderabgleich (P-15):** Startwert: Nur Aufgaben und Termine aus dem CRM werden in beide Richtungen abgeglichen. Termine, die nur in Outlook entstehen, kommen nicht ins CRM. Wurde ein Termin in beiden Systemen geändert, gewinnt die jüngere Änderung, und der Verantwortliche bekommt einen Hinweis. Gewinnt Outlook, bleibt der überschriebene CRM-Stand im Änderungsprotokoll. Gewinnt das CRM, steht der überschriebene Outlook-Stand nur im Text des Hinweises (11.11). Ein in Outlook gelöschter Termin bleibt im CRM und kommt erst nach einer Änderung im CRM wieder in den Kalender. Passt das?
 21. **Verlustgründe (P-07, W-04):** Startliste: Preis, Technik/Produkt, Termin, Projekt gestoppt/kein Bedarf, Beziehung zum Mitbewerber, Sonstiges. Für Förderprogramme gibt es nur den Wert „Sonstiges Förderprogramm“ (Name in der Notiz), bis echte Programme eingetragen sind. Bitte Liste bestätigen oder ergänzen.
 22. **Nächtliche KI-Bewertung (P-19):** Startwert: auf Knopfdruck und jede Nacht für offene Pipeline-Projekte, die sich seit der letzten Bewertung geändert haben (abschaltbar über `einstellung.ki_bewertung_nachts`). Bei einem externen KI-Dienst gehen dabei jede Nacht Projektdaten hinaus. Diese Frage gehört zur offenen KI-Dienst-Frage (STATUS Nr. 8). Bis dahin läuft nur der Testadapter.
 
@@ -900,13 +900,13 @@ Grundsatz: Die Projekttabellen und Sichten aus 0001 bleiben. Es gibt **keine neu
 - **Änderung erkennen:**
   - Im CRM geändert: `aufgabe.geaendert_am > outlook_sync_am`. Das gilt nur, wenn der Abgleich `outlook_sync_am = now()` in **derselben** Anweisung setzt wie das übrige Update (gleiche Transaktionszeit wie `geaendert_am`).
   - In Outlook geändert: der changeKey weicht von `outlook_aenderung` ab.
-- **Konflikt (beide geändert):** Die **jüngere Änderung gewinnt**. Verglichen wird `lastModifiedDateTime` von Graph mit `aufgabe.geaendert_am`. Der überschriebene Stand bleibt im Änderungsprotokoll (T-06). Der Verantwortliche bekommt eine Benachrichtigung (`art = 'kalender_konflikt'`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`).
+- **Konflikt (beide geändert):** Die **jüngere Änderung gewinnt**. Verglichen wird `lastModifiedDateTime` von Graph mit `aufgabe.geaendert_am`. Gewinnt Outlook, bleibt der überschriebene CRM-Stand im Änderungsprotokoll (T-06). Gewinnt das CRM, steht der überschriebene Outlook-Stand im Text der Benachrichtigung (präzisiert in 11.11). Der Verantwortliche bekommt eine Benachrichtigung (`art = 'kalender_konflikt'`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`).
 - **Löschen:** Wird ein Eintrag in Outlook gelöscht, bleibt die Aufgabe im CRM. `outlook_event_id` wird geleert, und der Verantwortliche bekommt einen Hinweis. Wird eine Aufgabe im CRM gelöscht, wird auch der Outlook-Eintrag gelöscht. Erledigte Aufgaben bleiben in Outlook stehen.
 - **Wechsel des Verantwortlichen:** Der Eintrag wird im alten Kalender gelöscht und im neuen angelegt.
 - **Wie das Löschen ausgeführt wird (ohne neue Tabelle):**
   - Der Outlook-Adapter (Abschnitt 2) bekommt die Methode `termin_loeschen(benutzer, event_id)`.
   - Die API ruft sie **direkt** bei `DELETE /aufgaben/{id}` und beim Wechsel des Verantwortlichen auf, nach dem Commit, mit der alten `outlook_event_id` und dem alten Verantwortlichen.
-  - Schlägt der Aufruf fehl (Outlook nicht erreichbar), holt der Abgleich-Job das nach. Er liest `aenderungsprotokoll` mit `tabelle = 'aufgabe'` und `aktion = 'DELETE'` bzw. einem Wechsel von `verantwortlich_id` seit dem letzten Lauf. `alt ->> 'outlook_event_id'` bleibt dort erhalten, weil diese Spalte nicht ausgeblendet ist.
+  - Schlägt der Aufruf fehl (Outlook nicht erreichbar), holt der Abgleich-Job das nach. Er liest `aenderungsprotokoll` mit `tabelle = 'aufgabe'` und `aktion = 'DELETE'` bzw. einem Wechsel von `verantwortlich_id` seit dem letzten erfolgreichen Lauf (Stand `benutzer_verbindung.kalender_nachgeholt_bis`, Migration 0004, siehe 11.11). `alt ->> 'outlook_event_id'` bleibt dort erhalten, weil diese Spalte nicht ausgeblendet ist.
   - Ein Event, das es nicht mehr gibt, gilt als erledigt. Der Vorgang ist also idempotent.
 - **Protokoll ohne Rauschen (T-06, wie 10.1):** Jede Abgleichrunde ändert `outlook_sync_am` und damit über den Zeitstempel-Trigger auch `geaendert_am`/`geaendert_von`. 0003 legt `aufgabe_protokoll_trg` neu an. Ausgeblendet werden `outlook_sync_am`, `outlook_aenderung`, `geaendert_am` und `geaendert_von`. Wer wann geändert hat, steht ohnehin in `aenderungsprotokoll.benutzer_id`/`zeitpunkt`. Ein reiner Abgleich ohne fachliche Änderung erzeugt keinen Eintrag. Eine aus Outlook übernommene Änderung (z. B. eine neue Uhrzeit) wird protokolliert.
 
@@ -1081,3 +1081,157 @@ ON CONFLICT DO NOTHING;
   - `[P-17]`: Eine Förderung mit `sonstiges` lässt sich anlegen.
   - `[P-19]`: Ein unverändertes Projekt wird nachts nicht erneut bewertet.
   - `[T-06]`: Die Trigger-Abdeckung ist unverändert grün.
+
+### 11.11 Nachträge Scheibe C [P-15] [P-17] [P-18] [P-19] [T-06]
+
+Agent: architekt · Stand 22.12.2026 · Anlass: Auslegungen des backend-Agenten in Scheibe C (`backend/API-VERTRAG.md` „# Block P, Scheibe C“, `app/kalender_dienst.py`, `app/fristen_dienst.py`, `app/ki_bewertung.py`).
+Ergebnis: Es gibt **eine** Revision **0004** (`backend/alembic/versions/0004_block_p_scheibe_c.py`) mit einer neuen Spalte, einem neu angelegten Protokoll-Trigger, einem Teilindex und zwei Einstellungen. Es gibt keine neue Tabelle. Dazu kommen Code-Anpassungen ohne Schemaänderung (Punkte 1 und 6). Es gibt keine neuen Fragen an Samuel. Frage 20 ist im Wortlaut präzisiert (Punkt 3).
+
+#### Punkt 1 – Merker `in_outlook_geloescht` in `aufgabe.outlook_aenderung` [P-15]: **weder Merker noch neue Spalte**
+
+- Der Merker speichert einen Zustand, der sich schon aus vorhandenen Spalten ergibt. Das wäre dieselbe Information zweimal (3.1). Außerdem würde eine Spalte zweckentfremdet, die laut Kommentar den changeKey hält.
+- **Regel (statt Merker):**
+  - Löschung in Outlook erkannt: `_setzen(outlook_event_id = NULL, outlook_aenderung = NULL)`. `_setzen` setzt `outlook_sync_am = now()` in derselben Anweisung, also gilt danach `geaendert_am = outlook_sync_am`.
+  - In Outlook neu anlegen, wenn `outlook_event_id IS NULL AND erledigt_am IS NULL AND (faellig_am IS NOT NULL OR beginn IS NOT NULL) AND (outlook_sync_am IS NULL OR geaendert_am > outlook_sync_am)`.
+  - Damit sind alle Fälle abgedeckt: noch nie abgeglichen (`outlook_sync_am IS NULL`), Wechsel des Verantwortlichen (der PATCH leert alle drei `outlook_*`-Spalten, so ist es in `routers/aufgaben.py` schon gebaut), in Outlook gelöscht (erst nach einer fachlichen Änderung im CRM wieder eintragen).
+- `outlook_aenderung` enthält danach nur noch echte changeKeys oder NULL.
+- Bestehende Merker räumt 0004 auf (Schritt 1 der Skizze). `outlook_sync_am = now()` muss dabei in **derselben** Anweisung stehen, sonst würde der Zeitstempel-Trigger alle diese Aufgaben als „im CRM geändert“ markieren und neu eintragen.
+
+#### Punkt 2 – Nachholen von Löschungen nur 2 Tage [P-15]: **nicht akzeptiert, Migration 0004**
+
+Das feste Fenster weicht von 11.7 ab („seit dem letzten Lauf“) und hat zwei Folgen:
+- **Verlust:** Ist Outlook länger als 2 Tage nicht erreichbar (z. B. Anmeldung abgelaufen, Urlaub), bleibt der Eintrag im alten Kalender stehen. Bei einem Wechsel des Verantwortlichen steht der Termin dann in zwei Kalendern. Das ist ein Doppeleintrag (Ziel 2).
+- **Last:** Jede Löschung im Fenster wird alle 10 Minuten erneut an Outlook geschickt, also etwa 288 Aufrufe je Eintrag.
+
+**Regel:**
+- Neue Spalte `benutzer_verbindung.kalender_nachgeholt_bis timestamptz`. Sie gibt an, bis wann die Löschungen dieses Kontos nachgeholt sind.
+- Der Job liest Protokollzeilen mit `zeitpunkt > coalesce(kalender_nachgeholt_bis, verbunden_am) - interval '15 minutes'`. Die Überlappung fängt Transaktionen ab, die erst nach dem letzten Lauf festgeschrieben wurden. Ein doppelter Löschversuch ist unschädlich, weil der Vorgang idempotent ist.
+  - Ein Eintrag gilt als erledigt, wenn `termin_loeschen` `True` (gelöscht) oder `False` (gibt es nicht mehr) liefert.
+  - Eine Ausnahme (nicht erreichbar, `AdapterNichtKonfiguriert`) bricht das Nachholen für dieses Konto ab.
+- Nur wenn **alle** Einträge erledigt sind, setzt der Job `kalender_nachgeholt_bis = <Startzeit des Laufs>`. Er nimmt nicht `now()` am Ende, damit nichts zwischen Lesen und Setzen verloren geht.
+- Bei einem Fehler bleibt der Stand. Der nächste Lauf versucht es ohne Zeitgrenze erneut, so geht nichts verloren.
+- Die Spalte ändert sich bei jedem Lauf. Deshalb blendet 0004 sie im Protokoll-Trigger von `benutzer_verbindung` aus (wie `delta_kalender`, 10.1). Sonst entstünde alle 10 Minuten ein Protokolleintrag.
+- **Abhängigkeit zur Löschfrist (T-06, Frage 7):** Eine künftige Löschfrist für `aenderungsprotokoll` darf Zeilen von `tabelle = 'aufgabe'` erst löschen, wenn sie älter sind als `min(kalender_nachgeholt_bis)` aller Verbindungen. Bei einer Frist in Monaten ist das praktisch immer erfüllt. Der Lösch-Job prüft es trotzdem.
+
+#### Punkt 3 – Gewinnt das CRM, steht der Outlook-Stand nur im Hinweis [P-15] [T-06]: **akzeptiert**
+
+- Das Änderungsprotokoll hält fest, wer **im CRM** was wann geändert hat (T-06). Gewinnt das CRM, ändert sich im CRM nichts. Der überschriebene Outlook-Stand war nie CRM-Datenbestand.
+- Ein künstlicher Protokolleintrag ohne Zeilenänderung widerspräche der Regel „Protokoll nur per Trigger“ (`app/protokoll.py`).
+- Der Text des Hinweises (`benachrichtigung.text`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`) ist der richtige Ort.
+- Gewinnt Outlook, steht der überschriebene CRM-Stand weiter im Protokoll (`alt`).
+- 11.7 hatte zu viel versprochen. 11.7 und Frage 20 in Abschnitt 9 sind entsprechend korrigiert.
+
+#### Punkt 4 – Vorlauf Förderfristen fest [7, 2] [P-17], Garantie 30 Tage [P-18]: **akzeptiert, als Einstellung in 0004**
+
+- P-17 verlangt keine Einstellbarkeit. [7, 2] entspricht dem Standard der Ausschreibungen.
+- Weil 0004 ohnehin kommt, werden beide Werte nach dem Muster aus 11.2 als Einstellung angelegt:
+  - `foerderung_erinnerung_tage` = `[7, 2]` (JSON-Liste ganzer Zahlen ≥ 0)
+  - `garantie_erinnerung_tage` = `30`
+- `geaendert_von IS NULL` zeigt in der Verwaltung „Startwert – noch nicht bestätigt“ an.
+- **Code:** `fristen_dienst.py` liest die Werte aus `einstellung`. Fehlt ein Wert oder ist er ungültig, gelten die bisherigen Konstanten (mit Log-Warnung). `PATCH /einstellungen/{schluessel}` prüft das Format (Liste bzw. Zahl ≥ 0, sonst 422).
+- Für die Förderung gibt es keine Stufen je Datensatz, anders als bei `ausschreibung.erinnerung_tage_vorher`. Das ist auch nicht nötig.
+
+#### Punkt 5 – Protokolleintrag je KI-Bewertung [P-19] [T-06]: **akzeptiert, nicht ausblenden**
+
+- Die KI-Schätzung ist eine angezeigte Fachinformation neben der Schätzung des Verkäufers (P-19). Ihr Verlauf („wann hat die KI was gesagt“) steht nur im Protokoll. Ausblenden würde diesen Nachweis löschen.
+- Die Menge ist begrenzt: höchstens eine Bewertung je Projekt und Nacht, und nur nach einer Änderung (11.8), dazu Knopfdruck.
+- Der nächtliche Eintrag trägt `kanal = 'job'` ohne `benutzer_id`. Auf Knopfdruck steht die auslösende Person drin. Damit ist die KI-Bewertung im Protokoll nachvollziehbar.
+- Hinweis für später: Wer das doch ausblenden will, muss am `projekt`-Trigger auch `geaendert_am` und `geaendert_von` ausblenden. Sonst entsteht der Eintrag trotzdem.
+
+#### Punkt 6 – Garantie-Erinnerung [P-18], gleiche Lücke bei Förderfristen [P-17]: **Regel akzeptiert, Code nachbessern (ohne Migration)**
+
+- **Akzeptiert:**
+  - Ende = `coalesce(garantie_bis, lieferdatum + garantie_monate)`. Das bleibt richtig, wenn `garantie_bis` mit Block B generiert wird. Die Entscheidung aus 11.5 bleibt vor Block B offen.
+  - Projekt aus `coalesce(lieferung.projekt_id, bestellung.projekt_id)`.
+  - Vorlauf 30 Tage, jetzt als Einstellung (Punkt 4).
+- **Lücke:** `coalesce(p.verantwortlich_id, bs.verkaeufer_id)` wählt den Verantwortlichen auch dann, wenn er **inaktiv** ist. Der anschließende `JOIN benutzer … AND b.aktiv` verwirft dann die Zeile, und niemand wird erinnert. Garantien laufen 24 Monate und länger. Ein Wechsel im Personal ist also der Normalfall.
+  - Dasselbe gilt für Förderfristen: Die Nachweisfrist liegt oft nach Projektabschluss, wenn `verantwortlich_id` leer sein darf (P-08 gilt nur für offene Projekte).
+- **Regel (Empfängerkette, nur aktive Nutzer):**
+  - Garantie: (1) Verantwortlicher des Projekts, (2) Verkäufer der Bestellung, (3) alle aktiven Nutzer mit `bericht.empfangen`.
+  - Förderung: (1) Verantwortlicher des Projekts, (2) alle aktiven Nutzer mit `bericht.empfangen`.
+  - Der Schlüssel enthält wie bisher `{empfaenger_id}`. Jeder Empfänger der Stufe (3) bekommt also genau einen Hinweis.
+  - Ist niemand da, wird das mit Warnung geloggt und nicht still verworfen. Das ist derselbe Gedanke wie „keine Sackgasse“ in 11.3.
+  - Das ist ein Startwert ohne neue Frage: `bericht.empfangen` ist schon der Empfänger für Warnungen (P-08).
+
+#### Vorgabe für Migration 0004 (SQL-Skizze)
+
+Alles in einer Transaktion, Kontext `app.kanal = 'job'`, ohne `app.benutzer_id` (wichtig für Punkt 4, wie 11.2).
+
+```sql
+-- 0004_block_p_scheibe_c  [P-15] [P-17] [P-18] [T-06]
+
+-- 1. Merker in outlook_aenderung auflösen [P-15] (Punkt 1)
+--    outlook_sync_am = now() in DERSELBEN Anweisung: geaendert_am (Trigger) = outlook_sync_am,
+--    sonst würden die Aufgaben als "im CRM geändert" gelten und wieder in Outlook eingetragen.
+UPDATE aufgabe SET outlook_aenderung = NULL, outlook_sync_am = now()
+ WHERE outlook_aenderung = 'in_outlook_geloescht' AND outlook_event_id IS NULL
+   AND outlook_sync_am IS NOT NULL AND geaendert_am <= outlook_sync_am;
+--    (Merker mit geaendert_am > outlook_sync_am: nur outlook_aenderung = NULL setzen, ohne outlook_sync_am;
+--     sie sind bereits zum erneuten Eintragen fällig und bleiben es.)
+UPDATE aufgabe SET outlook_aenderung = NULL
+ WHERE outlook_aenderung = 'in_outlook_geloescht';
+COMMENT ON COLUMN aufgabe.outlook_aenderung IS
+  'changeKey/ETag des verknüpften Outlook-Eintrags, sonst NULL. Keine Merker. [P-15]';
+
+-- 2. Stand des Nachholens je Konto [P-15] (Punkt 2)
+ALTER TABLE benutzer_verbindung ADD COLUMN kalender_nachgeholt_bis timestamptz;
+COMMENT ON COLUMN benutzer_verbindung.kalender_nachgeholt_bis IS
+  'Löschungen in Outlook (Aufgabe gelöscht / Verantwortlicher gewechselt) sind bis hier nachgeholt; NULL = ab verbunden_am. [P-15]';
+
+-- 3. Protokoll ohne Rauschen für benutzer_verbindung [T-06] (Punkt 2; Argumente aus 0002 + neue Spalte)
+DROP TRIGGER benutzer_verbindung_protokoll_trg ON benutzer_verbindung;
+CREATE TRIGGER benutzer_verbindung_protokoll_trg AFTER INSERT OR UPDATE OR DELETE ON benutzer_verbindung
+  FOR EACH ROW EXECUTE FUNCTION protokoll_schreiben('token_verschluesselt', 'delta_mail', 'delta_kalender', 'kalender_nachgeholt_bis');
+
+-- 4. Teilindex für das Nachholen [P-15]
+CREATE INDEX aenderungsprotokoll_aufgabe_outlook_idx ON aenderungsprotokoll (zeitpunkt)
+  WHERE tabelle = 'aufgabe' AND (alt ->> 'outlook_event_id') IS NOT NULL;   -- wortgleich zur Abfrage im Job
+
+-- 5. Vorlauf der Erinnerungen als Einstellung [P-17] [P-18] (Punkt 4)
+INSERT INTO einstellung (schluessel, wert, beschreibung, kennungen) VALUES
+  ('foerderung_erinnerung_tage', '[7, 2]', 'Erinnerung an Förderfristen so viele Tage vorher (Liste)', 'P-17'),
+  ('garantie_erinnerung_tage',   '30',     'Erinnerung vor Ablauf der Garantie einer Lieferung so viele Tage vorher', 'P-18')
+ON CONFLICT (schluessel) DO NOTHING;
+```
+
+**Downgrade** (vollständig umkehrbar):
+- Die zwei Einstellungen ohne Bedingung löschen, wie `ki_bewertung_nachts` im Downgrade von 0003. Der Code-Stand von 0003 liest sie nicht.
+- Den Teilindex `aenderungsprotokoll_aufgabe_outlook_idx` löschen.
+- `benutzer_verbindung_protokoll_trg` mit den Argumenten aus 0002 neu anlegen (`'token_verschluesselt', 'delta_mail', 'delta_kalender'`). **Danach** die Spalte `kalender_nachgeholt_bis` löschen.
+- Den Merker für den Code-Stand von 0003 wiederherstellen:
+  `UPDATE aufgabe SET outlook_aenderung = 'in_outlook_geloescht', outlook_sync_am = now() WHERE outlook_event_id IS NULL AND outlook_sync_am IS NOT NULL AND geaendert_am <= outlook_sync_am;`
+  Danach `COMMENT ON COLUMN aufgabe.outlook_aenderung IS NULL`.
+
+**Code-Anpassungen, die zur Migration gehören (backend):**
+- `modelle.py`: `BenutzerVerbindung.kalender_nachgeholt_bis`.
+- `kalender_dienst.py`:
+  - Konstanten `IN_OUTLOOK_GELOESCHT` und `NACHHOLEN_TAGE` entfallen.
+  - Neuanlage-Bedingung nach Punkt 1.
+  - `_nachholen` mit dem Stand nach Punkt 2: Startzeit merken, Ausnahme bricht ab, Stand nur bei vollem Erfolg weitersetzen.
+  - Die Abfrage behält die Bedingung `alt ->> 'outlook_event_id' IS NOT NULL` wortgleich, damit der Teilindex greift.
+- `fristen_dienst.py`: Vorlauf aus den Einstellungen (Punkt 4). Empfängerkette nur aktive Nutzer (Punkt 6), für Garantie und Förderung.
+- `API-VERTRAG.md`, Scheibe C anpassen:
+  - Nachholen „seit dem letzten erfolgreichen Lauf“ statt „letzte 2 Tage“.
+  - Empfängerkette.
+  - Die zwei Einstellungen.
+- **Tests mit Kennung:**
+  - `[P-15]`:
+    - Eine Löschung wird nach einem Ausfall von mehr als 2 Tagen nachgeholt.
+    - Bei Fehler bleibt `kalender_nachgeholt_bis` unverändert. Nach Erfolg wird es auf die Startzeit des Laufs gesetzt.
+    - Ein zweiter Lauf ohne neue Löschungen ruft `termin_loeschen` höchstens für Einträge in der Überlappung auf.
+    - Eine in Outlook gelöschte Aufgabe wird ohne CRM-Änderung nicht neu eingetragen, nach einer CRM-Änderung schon.
+    - `outlook_aenderung` ist danach NULL.
+    - Nach einem Wechsel des Verantwortlichen steht der Eintrag im neuen Kalender und nicht mehr im alten.
+    - Die bestehenden Tests zum Merker werden auf diese Regeln umgestellt.
+  - `[P-17]`:
+    - Der Vorlauf kommt aus `foerderung_erinnerung_tage`. Eine geänderte Einstellung wirkt.
+    - Ein ungültiger Wert ergibt [7, 2].
+    - Ein Projekt ohne aktiven Verantwortlichen geht an `bericht.empfangen`.
+  - `[P-18]`:
+    - Ist der Verantwortliche inaktiv, geht der Hinweis an den Verkäufer der Bestellung.
+    - Sind beide inaktiv oder leer, geht er an alle mit `bericht.empfangen`, je Empfänger genau einmal.
+    - Der Vorlauf kommt aus `garantie_erinnerung_tage`.
+  - `[T-06]`:
+    - Ein Abgleich, der nur `kalender_nachgeholt_bis` setzt, erzeugt keinen Protokolleintrag.
+    - Die Trigger-Abdeckung ist unverändert grün.
+  - **Migration:** `upgrade → downgrade → upgrade` läuft auf einer Datenbank mit Merker-Aufgaben und Verbindungen fehlerfrei. Die Anzahl der Aufgaben, die zum erneuten Eintragen fällig sind, ist vorher und nachher gleich.

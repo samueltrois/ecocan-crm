@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Exportprofil } from '../api/typenAngebot';
 import { angebotRouten, testAngebot } from './angebotdaten';
-import { apiAttrappe, appRendern, de, RECHTE_GF, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_GF, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 
 const OHNE_EK = RECHTE_VERKAUF.filter((r) => r !== 'preise.ek_sehen');
 
@@ -163,6 +163,32 @@ describe('a01: Lexware-Export im Angebot', () => {
     expect(option).toBeDisabled();
   });
 
+  it('[A-01] ohne Standardprofil wird das erste wählbare Profil vorgewählt und gesendet (nie null)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const a = { ...PROFIL_STANDARD, id: 7, name: 'Profil A', ist_standard: false };
+    const b = { ...PROFIL_STANDARD, id: 8, name: 'Profil B', ist_standard: false };
+    const basis = angebotRouten(protokoll, [testAngebot(5)], {
+      eigene: (x) => (x.pfad === '/lexware-exportprofile' && x.methode === 'GET' ? [200, [{ ...PROFIL_EK, ist_standard: true }, a, b]] : undefined),
+    });
+    apiAttrappe({
+      angemeldet: testBenutzer(OHNE_EK),
+      routen: (x) => {
+        if (x.pfad === '/angebote/5/export') {
+          protokoll.push(x);
+          return datei();
+        }
+        return basis(x);
+      },
+    });
+    const user = userEvent.setup();
+    appRendern('/angebote/5');
+    await user.click(await screen.findByRole('button', { name: de.angebote.export.knopf }));
+    const dialog = within(await screen.findByTestId('export-dialog'));
+    expect(await dialog.findByLabelText(de.angebote.export.profil)).toHaveValue('7');
+    await user.click(dialog.getByRole('button', { name: de.angebote.export.senden }));
+    await waitFor(() => expect(exporte(protokoll)[0]?.body).toEqual({ profil_id: 7, erneut: false }));
+  });
+
   it('[A-01] kein Export-Knopf bei freigabe_noetig und storniert', async () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], testAngebot(5, { status: 'storniert', bearbeitbar: false })) });
     appRendern('/angebote/5');
@@ -249,6 +275,17 @@ describe('a01: Exportprofile verwalten', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: de.exportprofile.loeschen }));
     expect(await within(dialog).findByText(de.fehler.api.profil_benutzt)).toBeInTheDocument();
+  });
+
+  it('[A-01] [T-01] am Handy (375 px): Formular im Vollbild, Spalte hinzufügen bedienbar', async () => {
+    bildschirmSetzen('handy');
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: verwaltung([]) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/exportprofile');
+    await user.click(await screen.findByRole('button', { name: de.exportprofile.neu }));
+    const form = within(await screen.findByTestId('exportprofil-formular'));
+    await user.click(form.getByRole('button', { name: de.exportprofile.spalteHinzufuegen }));
+    expect(form.getAllByTestId('exportprofil-spalte')).toHaveLength(2);
   });
 
   it('[A-01] [R-01] ohne einstellungen.verwalten keine Exportprofil-Verwaltung', async () => {

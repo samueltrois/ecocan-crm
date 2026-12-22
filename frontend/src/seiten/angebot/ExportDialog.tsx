@@ -57,9 +57,11 @@ export function ExportDialog({
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
   const profile = useAnfrage('lexware-exportprofile', (signal) => exportprofileLaden(signal));
   const liste = profile.daten ?? [];
-  const standard = liste.find((p) => p.ist_standard && (ekSehen || !p.enthaelt_ek));
+  // Vorwahl: Standardprofil, sonst das erste wählbare (nie null senden, wenn die Auswahl etwas anderes zeigt)
+  const waehlbar = liste.filter((p) => ekSehen || !p.enthaelt_ek);
+  const vorwahl = waehlbar.find((p) => p.ist_standard) ?? waehlbar[0];
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
-  const profilId = gewaehlt ?? (standard ? String(standard.id) : '');
+  const profilId = gewaehlt ?? (vorwahl ? String(vorwahl.id) : '');
   const profil = liste.find((p) => String(p.id) === profilId) ?? null;
   const [erneut, setErneut] = useState(false);
   const [fehler, setFehler] = useState<unknown>(null);
@@ -175,7 +177,7 @@ export function ExportDialog({
             leftSection={<IconFileExport size={16} />}
             onClick={() => void exportieren()}
             loading={sendet}
-            disabled={ekGesperrt || (bereitsExportiert && !erneut) || (profile.daten !== null && liste.length === 0)}
+            disabled={ekGesperrt || (bereitsExportiert && !erneut) || (profile.daten !== null && waehlbar.length === 0)}
           >
             {bereitsExportiert ? t('angebote.export.erneutSenden') : t('angebote.export.senden')}
           </Button>

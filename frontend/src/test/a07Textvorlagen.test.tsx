@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Textvorlage } from '../api/typen';
 import { angebotRouten, testAngebot } from './angebotdaten';
-import { apiAttrappe, appRendern, de, RECHTE_GF, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_GF, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 
 const VORLAGEN: Textvorlage[] = [
   { id: 1, art: 'email', name: 'Angebot', betreff: 'Ihr Angebot {{angebot.nummer}}', inhalt: '{{briefanrede}},\nanbei …', sprache: 'de', aktiv: true, ist_standard: true },
@@ -101,6 +101,22 @@ describe('a07: Textvorlagen verwalten', () => {
     expect(screen.getByText(de.textvorlagen.nurLesen)).toBeInTheDocument();
     expect(screen.queryByTestId('textvorlage-neu')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Angebot bearbeiten' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a07: Textvorlagen am Handy', () => {
+  it('[A-07] [T-01] am Handy (375 px): Liste und Formular bedienbar', async () => {
+    bildschirmSetzen('handy');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: vorlagenRouten(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/textvorlagen');
+    expect(await screen.findByTestId('textvorlage')).toHaveTextContent('Angebot');
+    const neu = within(screen.getByTestId('textvorlage-neu'));
+    await user.type(neu.getByLabelText(de.mailings.vorlagen.name), 'Kurz');
+    await user.type(neu.getByLabelText(de.mailings.felder.inhalt), 'Hallo');
+    await user.click(neu.getByRole('button', { name: de.mailings.vorlagen.anlegen }));
+    await waitFor(() => expect(protokoll.some((a) => a.methode === 'POST')).toBe(true));
   });
 });
 

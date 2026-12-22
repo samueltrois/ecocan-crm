@@ -203,7 +203,7 @@ export function PhasenAuswahl({
     <>
       <NativeSelect
         label={kompakt ? undefined : (label ?? t('projekte.phaseWechseln'))}
-        aria-label={kompakt ? t('projekte.phaseVon', { name: projekt.name }) : undefined}
+        aria-label={t('projekte.phaseVon', { name: projekt.name })}
         size={kompakt ? 'xs' : 'sm'}
         data={daten}
         value={projekt.phase.code}

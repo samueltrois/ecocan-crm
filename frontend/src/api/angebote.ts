@@ -16,6 +16,8 @@ import type {
   PositionEingabe,
   Produktgruppe,
   ProjektFaktor,
+  VersandEingabe,
+  VersandVorschau,
 } from './typenAngebot';
 
 type Einzelwert = string | number | boolean | null | undefined;
@@ -129,4 +131,18 @@ export function exportprofilAendern(id: number, daten: Partial<ExportprofilEinga
 
 export function exportprofilLoeschen(id: number): Promise<void> {
   return apiAnfrage(`/lexware-exportprofile/${id}`, { methode: 'DELETE' });
+}
+
+// Versand [A-07] (§12.12)
+export function versandVorschau(
+  id: number,
+  parameter: { textvorlage_id?: number | null; an_beschaeftigung_id?: number | null },
+  signal?: AbortSignal,
+): Promise<VersandVorschau> {
+  return apiAnfrage(mitParametern(`/angebote/${id}/versand-vorschau`, parameter), { signal });
+}
+
+/** POST /angebote/{id}/versenden: Antwort ist das Angebot (status versendet, mails). */
+export function angebotVersenden(id: number, eingabe: VersandEingabe): Promise<Angebot> {
+  return apiAnfrage(`/angebote/${id}/versenden`, { methode: 'POST', body: eingabe });
 }

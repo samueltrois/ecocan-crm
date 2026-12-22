@@ -2,7 +2,7 @@
 // Vertriebsweg, Gültigkeit, „dupliziert aus“), Kopfdaten ändern, Summen/Marge/Freigabe, Positionen, Duplizieren.
 // [R-02] Ohne sichtbare Firma liefert die API 404; EK, Faktor und Marge nur mit preise.ek_sehen.
 import { Alert, Anchor, Badge, Button, Group, Loader, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core';
-import { IconCopy, IconFileExport, IconPencil } from '@tabler/icons-react';
+import { IconCopy, IconFileExport, IconMail, IconPencil } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router';
@@ -23,6 +23,8 @@ import { EXPORT_STATUS, ExportDialog } from './ExportDialog';
 import { Kalkulation } from './Kalkulation';
 import { Positionen } from './Positionen';
 import { bausteinEinfuegen, TextbausteinWahl } from './TextbausteinWahl';
+import { AngebotMails } from './AngebotMails';
+import { VERSAND_STATUS, VersandDialog } from './VersandDialog';
 
 const NACH_VERSAND = ['versendet', 'angenommen', 'abgelehnt', 'storniert'];
 const ENDSTATUS = ['angenommen', 'abgelehnt', 'storniert'];
@@ -151,6 +153,8 @@ export function AngebotEditor() {
   const [kopfBearbeiten, setKopfBearbeiten] = useState(false);
   const [duplizieren, setDuplizieren] = useState(false);
   const [exportOffen, setExportOffen] = useState(false);
+  const [versandOffen, setVersandOffen] = useState(false);
+  const [versendetHinweis, setVersendetHinweis] = useState(false);
   const [exportDatei, setExportDatei] = useState<string | null>(null);
   const [ungespeichert, setUngespeichert] = useState(false);
   const [neuBerechnet, setNeuBerechnet] = useState<number[] | null>(null);
@@ -188,6 +192,11 @@ export function AngebotEditor() {
         aktionen={
           darfBearbeiten && a.positionen.length > 0 ? (
             <Group gap="xs" wrap="wrap">
+              {VERSAND_STATUS.includes(a.status) && (
+                <Button leftSection={<IconMail size={16} />} onClick={() => setVersandOffen(true)} disabled={ungespeichert}>
+                  {a.status === 'versendet' ? t('angebote.versand.knopfErneut') : t('angebote.versand.knopf')}
+                </Button>
+              )}
               {EXPORT_STATUS.includes(a.status) && (
                 <Button variant="light" leftSection={<IconFileExport size={16} />} onClick={() => setExportOffen(true)} disabled={ungespeichert}>
                   {t('angebote.export.knopf')}
@@ -274,6 +283,11 @@ export function AngebotEditor() {
           }}
         />
       )}
+      {versendetHinweis && a.status === 'versendet' && (
+        <Alert color="green" variant="light" role="status" withCloseButton onClose={() => setVersendetHinweis(false)} data-testid="versand-erfolg">
+          {t('angebote.versand.erfolg', { nummer: a.nummer })}
+        </Alert>
+      )}
       {exportDatei && (
         <Alert color="green" variant="light" role="status" withCloseButton onClose={() => setExportDatei(null)} data-testid="export-erfolg">
           {t('angebote.export.erfolg', { datei: exportDatei })}
@@ -316,6 +330,20 @@ export function AngebotEditor() {
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} c="dimmed">
           {a.schlusstext}
         </Text>
+      )}
+      <AngebotMails angebot={a} />
+      {versandOffen && (
+        <VersandDialog
+          angebot={a}
+          ekSehen={ekSehen}
+          offen={versandOffen}
+          schliessen={() => setVersandOffen(false)}
+          versendet={(x) => {
+            setVersandOffen(false);
+            setVersendetHinweis(true);
+            uebernehmen(x);
+          }}
+        />
       )}
       {exportOffen && (
         <ExportDialog

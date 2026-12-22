@@ -255,3 +255,25 @@ export interface ExportQuelle {
   bezeichnung: string;
   ek: boolean;
 }
+
+// [A-07] Versand (Vertrag Block A, „Versand, Vorlagen, Nachfass“, §12.12)
+export interface VersandVorschau {
+  an: string;
+  betreff: string;
+  text: string;
+  /** wird in der Oberfläche nicht gerendert (nur Text-Vorschau) */
+  html?: string | null;
+}
+
+export interface VersandEingabe {
+  /** null = Standardvorlage art=email */
+  textvorlage_id: number | null;
+  betreff: string | null;
+  inhalt: string | null;
+  /** null = ansprechpartner_id des Angebots */
+  an_beschaeftigung_id: number | null;
+  /** dokument_ids dieses Angebots (z. B. Kategorie angebot_pdf) */
+  anhaenge: number[];
+  /** aus versendet nur mit true (sonst 409 bereits_versendet) */
+  erneut: boolean;
+}

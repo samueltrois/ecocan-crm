@@ -1904,6 +1904,37 @@
       "einfuegen": "Textbaustein einfügen …",
       "fuer": "Textbaustein einfügen in {{feld}}",
       "platzhalterHinweis": "Platzhalter wie {{beispiel}} werden erst beim Versand und auf der Annahmeseite ersetzt."
+    },
+    "versand": {
+      "knopf": "Per E-Mail versenden",
+      "knopfErneut": "Erneut versenden",
+      "titel": "Angebot {{nummer}} versenden",
+      "vorlage": "Vorlage",
+      "standard": "(Standard)",
+      "keineVorlage": "Standardvorlage",
+      "empfaenger": "Empfänger",
+      "empfaengerWaehlen": "– Empfänger wählen –",
+      "ohneEmail": "(keine E-Mail-Adresse)",
+      "vorschau": "Vorschau",
+      "an": "An: {{an}}",
+      "keineVorschau": "Ohne gültiges Gültigkeitsdatum gibt es keine Vorschau.",
+      "anhang": "Anhang (optional): PDF aus Lexware",
+      "keinPdf": "Kein PDF aus Lexware vorhanden. Die Mail enthält auf jeden Fall den Link zur Annahmeseite.",
+      "ohneGueltigkeit": "Das Angebot hat kein Gültigkeitsdatum. Bitte zuerst bei „Kopfdaten bearbeiten“ ein Datum „gültig bis“ eintragen.",
+      "abgelaufen": "Das Angebot ist abgelaufen. Bitte zuerst bei „Kopfdaten bearbeiten“ das Datum „gültig bis“ verlängern.",
+      "unterMarge": "Das Angebot liegt unter der Mindestmarge. Ohne Freigabe der Geschäftsführung lehnt der Server den Versand ab.",
+      "mindestmargeHinweis": "Bitte zuerst die Freigabe der Geschäftsführung anfordern.",
+      "schonVersendet": "Das Angebot wurde schon versendet. Ein erneuter Versand (z. B. an eine weitere Person) nutzt denselben Annahme-Link.",
+      "erneutBestaetigen": "Ja, erneut versenden",
+      "senden": "Jetzt versenden",
+      "erneutSenden": "Erneut versenden",
+      "erfolg": "Angebot {{nummer}} wurde versendet."
+    },
+    "mails": {
+      "titel": "Gesendete Mails",
+      "versendetAm": "Zuerst versendet am {{zeitpunkt}}",
+      "ohneBetreff": "(ohne Betreff)",
+      "zeile": "{{zeitpunkt}} an {{an}}"
     }
   },
   "exportprofile": {

@@ -242,3 +242,58 @@ def test_t06_projekt_aenderungen_ueber_die_api_im_protokoll(client, testnutzer):
     ]
     assert all(z[2] == "web" for z in zeilen)
     assert [z[3] for z in zeilen] == [benutzer_id("TVK")] * 2 + [benutzer_id("TGF")] * 2
+
+
+# ---------------------------------------------------------------- Block P, Scheibe B: Rechnung, Ausschreibung, Aufgabe [P-10] [P-12] [P-14]
+
+SCHEIBE_B_TABELLEN = {"rechnung": [], "ausschreibung": [], "aufgabe": ["outlook_sync_am", "outlook_aenderung", "geaendert_am", "geaendert_von"]}
+
+
+def test_t06_rechnung_ausschreibung_aufgabe_haben_protokoll_trigger():
+    trigger = _protokoll_trigger()
+    for tabelle, ohne in SCHEIBE_B_TABELLEN.items():
+        assert trigger.get(tabelle) == ohne, tabelle
+
+
+def test_t06_rechnung_ausschreibung_aufgabe_ueber_die_api_im_protokoll(client, testnutzer):
+    """POST/PATCH/DELETE /rechnungen, POST/PATCH /ausschreibungen, POST/PATCH /aufgaben und erledigt:
+    je Änderung ein Eintrag mit Kanal web und Benutzer; ein reiner Outlook-Abgleich erzeugt keinen Eintrag."""
+    from tests.hilfen import API, als, benutzer_id, firma_anlegen, projekt_anlegen_api
+
+    f = firma_anlegen(client, "Protokoll Scheibe B GmbH")
+    p = projekt_anlegen_api(client, "Protokoll Scheibe B")
+    als(client, "TID")
+    r = client.post(f"{API}/rechnungen", json={"art": "ausgang", "nummer": "PR-1", "firma_id": f["id"], "projekt_id": p["id"], "rechnungsdatum": "2026-12-01", "betrag_netto": 100})
+    rid = r.json()["id"]
+    client.patch(f"{API}/rechnungen/{rid}", json={"betrag_netto": 120})
+    client.patch(f"{API}/rechnungen/{rid}", json={"betrag_netto": 120})  # unverändert -> kein Eintrag
+    assert client.delete(f"{API}/rechnungen/{rid}").status_code == 204
+    aid = client.post(f"{API}/ausschreibungen", json={"projekt_id": p["id"], "bezeichnung": "LV", "abgabefrist": "2027-01-20T12:00:00+01:00"}).json()["id"]
+    client.patch(f"{API}/ausschreibungen/{aid}", json={"abgegeben_am": "2027-01-19T12:00:00+01:00"})
+    gid = client.post(f"{API}/aufgaben", json={"titel": "Protokollaufgabe", "projekt_id": p["id"]}).json()["id"]
+    client.patch(f"{API}/aufgaben/{gid}", json={"titel": "Protokollaufgabe neu"})
+    client.post(f"{API}/aufgaben/{gid}/erledigt")
+    client.post(f"{API}/aufgaben/{gid}/erledigt")  # zweites Mal -> keine Änderung
+    with neue_sitzung(kanal="integration") as s:  # reiner Abgleich (P-15): nur ausgeblendete Spalten
+        s.execute(text("UPDATE aufgabe SET outlook_sync_am = now(), outlook_aenderung = 'ck-1' WHERE id = :i"), {"i": gid})
+        s.commit()
+    with neue_sitzung() as s:
+        zeilen = s.execute(
+            text(
+                "SELECT tabelle, aktion, kanal, benutzer_id, alt, neu FROM aenderungsprotokoll "
+                "WHERE tabelle IN ('rechnung', 'ausschreibung', 'aufgabe') ORDER BY id"
+            )
+        ).all()
+    assert [(z[0], z[1]) for z in zeilen] == [
+        ("rechnung", "INSERT"),
+        ("rechnung", "UPDATE"),
+        ("rechnung", "DELETE"),
+        ("ausschreibung", "INSERT"),
+        ("ausschreibung", "UPDATE"),
+        ("aufgabe", "INSERT"),
+        ("aufgabe", "UPDATE"),
+        ("aufgabe", "UPDATE"),
+    ]
+    assert all(z[2] == "web" and z[3] == benutzer_id("TID") for z in zeilen)
+    assert zeilen[2][4]["nummer"] == "PR-1" and float(zeilen[2][4]["betrag_netto"]) == 120.0  # gelöschte Rechnung bleibt nachvollziehbar
+    assert zeilen[7][4]["erledigt_am"] is None and zeilen[7][5]["erledigt_am"] is not None

@@ -60,8 +60,8 @@ export function ProjektAnlegen() {
         ...projektDaten(werte),
         name: werte.name.trim(),
         phase: werte.phase,
-        firma_id: firma?.id ?? null,
-        firma_rolle: firma ? rolle : null,
+        // firma_rolle ist laut Vertrag ein Code (Standard auftraggeber), daher nur zusammen mit einer Firma senden
+        ...(firma ? { firma_id: firma.id, firma_rolle: rolle } : {}),
       });
       navigate(`/projekte/${projekt.id}`, { state: { angelegt: projekt.nummer } });
     } catch (err) {

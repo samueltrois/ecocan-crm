@@ -855,7 +855,7 @@ export interface ProjektNeu extends ProjektAenderung {
   name: string;
   phase: string;
   firma_id?: number | null;
-  firma_rolle?: string | null;
+  firma_rolle?: string;
 }
 
 /** GET /firmen/{id}/projekte [P-02] */

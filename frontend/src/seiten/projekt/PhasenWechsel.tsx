@@ -45,8 +45,8 @@ function PflichtDialog({
 }) {
   const { t } = useTranslation();
   const auswahl = useAuswahl();
-  const personen = useAnfrage(bedarf.verantwortlich ? 'benutzer-auswahl' : null, (signal) => benutzerAuswahlLaden(false, signal));
   const [noetig, setNoetig] = useState<Bedarf>(bedarf);
+  const personen = useAnfrage(noetig.verantwortlich ? 'benutzer-auswahl' : null, (signal) => benutzerAuswahlLaden(false, signal));
   const [verantwortlich, setVerantwortlich] = useState('');
   const [wiedervorlage, setWiedervorlage] = useState('');
   const [notiz, setNotiz] = useState('');

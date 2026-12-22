@@ -60,7 +60,8 @@ describe('p03 z01: Projekt anlegen', () => {
     await user.type(screen.getByLabelText(de.projekte.felder.budgetpreis), '125000');
     await user.type(screen.getByLabelText(de.projekte.felder.wahrscheinlichkeit), '40');
     await user.type(screen.getByLabelText(de.projekte.felder.marge), '22,5');
-    fireEvent.change(screen.getByLabelText(de.projekte.felder.vergabemonat), { target: { value: '2027-03' } });
+    await user.selectOptions(screen.getByLabelText('Geplanter Vergabemonat: Monat'), '03');
+    await user.selectOptions(screen.getByLabelText('Geplanter Vergabemonat: Jahr'), '2027');
     await user.type(screen.getByLabelText(de.projekte.felder.firma), 'Testbau');
     await user.click(await screen.findByRole('listitem', { name: /Testbau Nord GmbH/ }));
     await user.selectOptions(screen.getByLabelText(de.projekte.felder.firmaRolle), 'elektriker');
@@ -99,6 +100,9 @@ describe('p03 z01: Projekt anlegen', () => {
     fireEvent.change(screen.getByLabelText(de.projekte.felder.wiedervorlageAm, { exact: false }), { target: { value: '2027-01-15' } });
     await user.click(screen.getByRole('button', { name: de.projekte.anlegen }));
     expect((await screen.findAllByText(de.fehler.api.verantwortlich_fehlt)).length).toBeGreaterThan(0);
+    // ohne Firma weder firma_id noch firma_rolle (firma_rolle ist ein Code, nie null)
+    expect(posts(protokoll)[0]?.body).not.toHaveProperty('firma_id');
+    expect(posts(protokoll)[0]?.body).not.toHaveProperty('firma_rolle');
   });
 
   it('r01: ohne projekt.bearbeiten ist „Projekt anlegen“ gesperrt', async () => {
@@ -173,7 +177,12 @@ describe('p06: Projekt-Detail', () => {
     const wk = formular.getByLabelText(de.projekte.felder.wahrscheinlichkeit);
     await user.clear(wk);
     await user.type(wk, '60');
-    fireEvent.change(formular.getByLabelText(de.projekte.felder.vergabemonat), { target: { value: '2027-05' } });
+    // nur das Jahr gewählt -> Hinweis, nichts gesendet (kein stilles Löschen des Monats)
+    await user.selectOptions(formular.getByLabelText('Geplanter Vergabemonat: Monat'), '');
+    await user.click(formular.getByRole('button', { name: de.projekte.speichern }));
+    expect(formular.getByText(de.projekte.pflicht.monat)).toBeInTheDocument();
+    expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(0);
+    await user.selectOptions(formular.getByLabelText('Geplanter Vergabemonat: Monat'), '05');
     await user.click(formular.getByRole('button', { name: de.projekte.speichern }));
     await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(1));
     expect(protokoll.find((a) => a.methode === 'PATCH')?.body).toEqual({ wahrscheinlichkeit_pct: 60, vergabemonat: '2027-05-01' });

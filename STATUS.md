@@ -110,6 +110,8 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
     - Textvorlagen pflegen: Geschäftsführung und Innendienst (Frage 30).
     - Lexware: Welche Version, und gibt es eine Beispiel-Importdatei? Bis dahin ein angenommenes Standardprofil (Frage 31).
     - Eine Annahme durch den Kunden stellt das Projekt nicht automatisch auf „Auftrag“, der Verantwortliche bekommt eine Nachricht (Frage 32).
+    - [A-02] „Faktoren neu anwenden“: Gibt es für eine Position inzwischen keinen Standard- bzw. Projektfaktor mehr, bleibt sie unverändert (alter Faktor und VK). Soll sie stattdessen „VK direkt“ werden oder ein Hinweis erscheinen? (Startwert: unverändert, backend Scheibe A)
+    - [A-01] an den architekt: Die Vorgabe für Migration 0005 (§12.14) bricht ab, wenn Angebote mit `A-JJJJ-NNN` existieren, der Downgrade lässt diese Nummern aber stehen. Upgrade → Downgrade → Upgrade scheitert deshalb, sobald ein Angebot im CRM angelegt wurde. Soll die Vorprüfung nach einem Downgrade solche Nummern zulassen? (Bis dahin wie vorgegeben.)
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

@@ -12,6 +12,7 @@
 import re
 import unicodedata
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
@@ -146,6 +147,12 @@ def projekt_anlegen(
     werte = vorbereiten(sitzung, daten)
     pflicht_pruefen(sitzung, werte)
     bemerkung = _bemerkung_pruefen(sitzung, werte, bemerkung)
+    if werte.get("als_referenz_freigegeben") is None:
+        werte.pop("als_referenz_freigegeben", None)
+    if werte.get("co2_faktor_g_kwh") is None:  # [P-16] Standardfaktor nur, wenn festgelegt (11.2), als Momentaufnahme
+        standard = co2_faktor_standard(sitzung)
+        if standard is not None:
+            werte["co2_faktor_g_kwh"] = standard
     projekt = Projekt(**werte, erstellt_von=angemeldet.benutzer.id, zusatzfelder={})
     sitzung.add(projekt)
     sitzung.flush()
@@ -159,6 +166,12 @@ def projekt_anlegen(
     return projekt
 
 
+def co2_faktor_standard(sitzung: Session):
+    """[P-16] einstellung.co2_faktor_g_kwh_standard (NULL = nicht festgelegt, Frage 19)."""
+    wert = sitzung.execute(text("SELECT wert #>> '{}' FROM einstellung WHERE schluessel = 'co2_faktor_g_kwh_standard'")).scalar()
+    return None if wert in (None, "", "null") else Decimal(wert)
+
+
 def projekt_aendern(sitzung: Session, angemeldet: Angemeldet, projekt: Projekt, daten: dict) -> Projekt:
     """[P-03] [P-04] [P-05] [P-07] Teiländerung (nur gesendete Felder, ohne commit)."""
     daten = dict(daten)
@@ -166,6 +179,8 @@ def projekt_aendern(sitzung: Session, angemeldet: Angemeldet, projekt: Projekt, 
         raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "phase"})
     if "name" in daten and daten["name"] is None:
         raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "name"})
+    if "als_referenz_freigegeben" in daten and daten["als_referenz_freigegeben"] is None:
+        raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "als_referenz_freigegeben"})
     bemerkung = daten.pop("verlust_bemerkung", None)
     vorschlag = _text(daten.pop("mitbewerber_vorschlag", None))
     werte = vorbereiten(sitzung, daten)

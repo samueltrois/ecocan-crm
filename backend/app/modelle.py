@@ -8,7 +8,7 @@ geaendert_*), tragen FetchedValue; nach dem Schreiben sitzung.refresh() aufrufen
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, FetchedValue, ForeignKey, Integer, LargeBinary, Numeric, SmallInteger, Text
+from sqlalchemy import BigInteger, Boolean, Computed, Date, DateTime, FetchedValue, ForeignKey, Integer, LargeBinary, Numeric, SmallInteger, Text
 from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -485,6 +485,15 @@ class Projekt(Basis):
     verlustgrund_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
     mitbewerber_id: Mapped[int | None] = mapped_column(ForeignKey("auswahlwert.id"))
     vergabepreis: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    verbrauch_alt_kwh_jahr: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    verbrauch_neu_kwh_jahr: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    co2_faktor_g_kwh: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    einsparung_kwh_jahr: Mapped[Decimal | None] = mapped_column(
+        Numeric(14, 2), Computed("verbrauch_alt_kwh_jahr - verbrauch_neu_kwh_jahr", persisted=True)
+    )
+    einsparung_co2_kg_jahr: Mapped[Decimal | None] = mapped_column(
+        Numeric(14, 2), Computed("round((verbrauch_alt_kwh_jahr - verbrauch_neu_kwh_jahr) * co2_faktor_g_kwh / 1000, 2)", persisted=True)
+    )
     als_referenz_freigegeben: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
     ki_wahrscheinlichkeit_pct: Mapped[int | None] = mapped_column(Integer)
     ki_begruendung: Mapped[str | None] = mapped_column(Text)

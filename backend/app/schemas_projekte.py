@@ -62,12 +62,26 @@ class ProjektLeadNeu(_ProjektFelder):
     phase: str = Field(description="[P-03] Liste projektphase")
 
 
-class ProjektNeu(ProjektLeadNeu):
+Verbrauch = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
+
+
+class _EnergieFelder(BaseModel):
+    """[P-16] Energie und CO₂ (nicht bei der Lead-Umwandlung)."""
+
+    verbrauch_alt_kwh_jahr: Verbrauch | None = Field(default=None, description="[P-16] Verbrauch vorher, kWh/Jahr")
+    verbrauch_neu_kwh_jahr: Verbrauch | None = Field(default=None, description="[P-16] Verbrauch nachher, kWh/Jahr")
+    co2_faktor_g_kwh: Annotated[Decimal, Field(ge=0, max_digits=8, decimal_places=2)] | None = Field(
+        default=None, description="[P-16] g CO₂ je kWh; bei Neuanlage Standard aus einstellung, wenn festgelegt"
+    )
+    als_referenz_freigegeben: bool | None = Field(default=None, description="[P-16] darf in der Referenzliste stehen")
+
+
+class ProjektNeu(ProjektLeadNeu, _EnergieFelder):
     firma_id: int | None = Field(default=None, description="optional: diese Firma gleich als Beteiligte eintragen")
     firma_rolle: str = Field(default="auftraggeber", description="[P-01] Rolle zu firma_id, Liste projektrolle")
 
 
-class ProjektAenderung(_ProjektFelder):
+class ProjektAenderung(_ProjektFelder, _EnergieFelder):
     name: str | None = Field(default=None, min_length=1, max_length=300)
     phase: str | None = Field(default=None, description="[P-03] Phasenwechsel")
 
@@ -156,6 +170,12 @@ class ProjektAusgabe(BaseModel):
     gewichteter_umsatz: Zahl | None = Field(description="[P-06] Gewichteter Umsatz (Budget × Wahrscheinlichkeit)")
     erwartete_marge: Zahl | None = Field(description="[P-06] Erwartete Marge (Budget × Marge %), ungewichtet")
     erwartete_marge_gewichtet: Zahl | None = Field(description="[P-06] Erwartete Marge gewichtet (× Wahrscheinlichkeit)")
+    verbrauch_alt_kwh_jahr: Zahl | None = None
+    verbrauch_neu_kwh_jahr: Zahl | None = None
+    co2_faktor_g_kwh: Zahl | None = None
+    einsparung_kwh_jahr: Zahl | None = Field(default=None, description="[P-16] alt − neu (berechnet)")
+    einsparung_co2_kg_jahr: Zahl | None = Field(default=None, description="[P-16] nur mit CO₂-Faktor, sonst null")
+    als_referenz_freigegeben: bool = False
     ki_wahrscheinlichkeit_pct: int | None = Field(description="[P-19] KI-Schätzung, zusätzlich zur Schätzung des Verkäufers")
     ki_begruendung: str | None
     ki_bewertet_am: datetime | None

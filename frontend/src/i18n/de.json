@@ -2022,5 +2022,55 @@
     "beispiel": "Beispiel: {{beispiel}}",
     "platzhalterUnbekannt": "Nicht erlaubt: {{liste}}",
     "platzhalterErlaubt": "Erlaubt sind: {{liste}}"
+  },
+  "annahme": {
+    "titel": "Angebot {{nummer}}",
+    "fuer": "für {{firma}}",
+    "datumGueltig": "vom {{datum}}, gültig bis {{gueltig}}",
+    "lexware": "Belegnummer {{nummer}}",
+    "optional": "optional",
+    "mengeMalPreis": "{{menge}} × {{preis}}",
+    "rabatt": "Rabatt {{pct}} %",
+    "spalte": {
+      "pos": "Pos.",
+      "text": "Beschreibung",
+      "menge": "Menge",
+      "einzelpreis": "Einzelpreis",
+      "rabatt": "Rabatt",
+      "gesamt": "Gesamt"
+    },
+    "summe": "Summe netto",
+    "hinweisPreise": "Alle Preise netto zuzüglich USt.",
+    "optionalHinweis": "Optionale Positionen sind nicht in der Summe enthalten. Wünsche dazu können Sie unten in der Bemerkung angeben.",
+    "formularTitel": "Angebot annehmen",
+    "formularHinweis": "Sie nehmen das Angebot als Ganzes an. Wir melden uns danach bei Ihnen.",
+    "name": "Ihr Name",
+    "nameHinweis": "Vor- und Nachname der Person, die das Angebot annimmt",
+    "bemerkung": "Bemerkung (optional)",
+    "bemerkungHinweis": "z. B. welche optionalen Positionen Sie wünschen",
+    "bestaetigen": "Ich nehme dieses Angebot verbindlich an.",
+    "annehmen": "Angebot annehmen",
+    "pruef": {
+      "name": "Bitte geben Sie Ihren Namen ein.",
+      "bestaetigt": "Bitte bestätigen Sie die Annahme."
+    },
+    "fehler": {
+      "validierung": "Bitte prüfen Sie Ihre Eingaben.",
+      "allgemein": "Die Annahme hat leider nicht geklappt. Bitte versuchen Sie es später noch einmal oder wenden Sie sich an Ihren Ansprechpartner.",
+      "ladenTitel": "Angebot nicht erreichbar",
+      "laden": "Das Angebot kann gerade nicht geladen werden. Bitte versuchen Sie es später noch einmal."
+    },
+    "nochmal": "Erneut versuchen",
+    "kontakt": "Ihr Ansprechpartner bei EcoCan: {{name}}",
+    "zustand": {
+      "angenommenTitel": "Vielen Dank!",
+      "angenommen": "Das Angebot wurde am {{zeitpunkt}} von {{name}} angenommen.",
+      "abgelaufenTitel": "Angebot abgelaufen",
+      "abgelaufen": "Dieses Angebot war bis {{datum}} gültig und kann nicht mehr online angenommen werden. Bitte wenden Sie sich an Ihren Ansprechpartner.",
+      "nichtMehrGueltigTitel": "Angebot nicht mehr gültig",
+      "nichtMehrGueltig": "Dieses Angebot ist nicht mehr gültig und kann nicht angenommen werden. Bitte wenden Sie sich an Ihren Ansprechpartner.",
+      "unbekanntTitel": "Link unbekannt",
+      "unbekannt": "Zu diesem Link gibt es kein Angebot. Bitte prüfen Sie, ob der Link vollständig ist, oder wenden Sie sich an Ihren Ansprechpartner."
+    }
   }
 }

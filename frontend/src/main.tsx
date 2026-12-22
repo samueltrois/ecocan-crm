@@ -7,7 +7,11 @@ import { App } from './App';
 import { Wurzel } from './Wurzel';
 
 // [T-01] PWA: Service Worker für Installation am Handy.
-registerSW({ immediate: true });
+// [A-08] Nicht auf der öffentlichen Annahmeseite: Kunden bekommen keinen Service Worker des CRM installiert,
+// die Seite kommt immer frisch vom Server und nie aus einem Cache hinter der Anmeldung.
+if (!window.location.pathname.startsWith('/annahme/')) {
+  registerSW({ immediate: true });
+}
 
 const wurzelElement = document.getElementById('root');
 if (!wurzelElement) {

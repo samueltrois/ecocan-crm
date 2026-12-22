@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ANSICHTEN, type Ansicht } from './ansichten';
 import { useAuth } from './auth/kontext';
 import { Hauptlayout } from './layout/Hauptlayout';
+import { Annahmeseite } from './seiten/Annahmeseite';
 import { Anmeldung } from './seiten/Anmeldung';
 import { Hinweisseite } from './seiten/Hinweisseite';
 import { Laden } from './seiten/Laden';
@@ -11,6 +12,8 @@ import { Platzhalter } from './seiten/Platzhalter';
 import { SEITEN } from './seiten/register';
 
 export const ANMELDE_PFAD = '/anmelden';
+/** [A-08] Öffentliche Annahmeseite: ohne Anmeldung, außerhalb von Hauptlayout (keine Navigation, kein Testmodus-Band). */
+export const ANNAHME_PFAD = '/annahme/:token';
 
 function NurAngemeldet({ children }: { children: ReactNode }) {
   const { zustand } = useAuth();
@@ -44,6 +47,7 @@ export function App() {
   return (
     <Routes>
       <Route path={ANMELDE_PFAD} element={zustand === 'laden' ? <Laden /> : <Anmeldung />} />
+      <Route path={ANNAHME_PFAD} element={<Annahmeseite />} />
       <Route
         element={
           <NurAngemeldet>

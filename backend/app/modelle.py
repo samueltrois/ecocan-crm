@@ -734,3 +734,34 @@ class AngebotPosition(Basis):
     ist_optional: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
     vk_gesamt: Mapped[Decimal] = mapped_column(Numeric(14, 2), Computed("round(menge * vk_einzel * (1 - rabatt_pct / 100), 2)", persisted=True))
     ek_gesamt: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), Computed("round(menge * ek_einzel, 2)", persisted=True))
+
+
+class LexwareExportprofil(Basis):
+    """Exportprofil für Lexware [A-01] (Tabelle aus 0001, Beispielprofil aus 0005, Architektur 12.11)."""
+
+    __tablename__ = "lexware_exportprofil"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    format: Mapped[str] = mapped_column(Text)
+    trennzeichen: Mapped[str] = mapped_column(Text, server_default=sa_text("';'"))
+    dezimaltrenner: Mapped[str] = mapped_column(Text, server_default=sa_text("','"))
+    zeichensatz: Mapped[str] = mapped_column(Text, server_default=sa_text("'windows-1252'"))
+    kopfzeile: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("true"))
+    spalten: Mapped[list] = mapped_column(JSONB)
+    ist_standard: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class LexwareExport(Basis):
+    """Protokoll der Exporte [A-01] (ohne Protokoll-Trigger, die Tabelle ist selbst das Protokoll, 10.1)."""
+
+    __tablename__ = "lexware_export"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    angebot_id: Mapped[int] = mapped_column(ForeignKey("angebot.id"))
+    profil_id: Mapped[int] = mapped_column(ForeignKey("lexware_exportprofil.id"))
+    dateiname: Mapped[str] = mapped_column(Text)
+    zeilen: Mapped[int] = mapped_column(Integer)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))

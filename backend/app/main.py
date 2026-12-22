@@ -28,6 +28,7 @@ from app.routers import (
     karte,
     konzerne,
     leads,
+    lexware,
     mailings,
     produktgruppen,
     personen,
@@ -105,6 +106,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(angebote.router)  # [A-01] bis [A-05]
     api.include_router(produktgruppen.router)  # [A-02]
     api.include_router(textvorlagen.router)  # [A-07] [K-19]
+    api.include_router(lexware.router)  # [A-01]
     app.include_router(api)
     return app
 

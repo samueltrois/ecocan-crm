@@ -449,6 +449,18 @@ def marge_ok(sitzung: Session, angebot_id: int) -> bool:
     return bool(sitzung.execute(text("SELECT angebot_marge_ok(:a)"), {"a": angebot_id}).scalar())
 
 
+def marge_pruefen(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> None:
+    """[A-03] (12.5, 12.10) Vor Versand und Export: ohne gültige Freigabe 409 mindestmarge_freigabe_noetig.
+    `details.gruende` nur mit preise.ek_sehen (kein Margen-Orakel). Die DB prüft dasselbe im Trigger."""
+    if marge_ok(sitzung, a.id):
+        return
+    details: dict[str, Any] = {"status": a.status}
+    if ek_recht(angemeldet):
+        details["gruende"] = list(kalkulation_roh(sitzung, a.id).get("gruende") or [])
+    raise ApiFehler(409, "mindestmarge_freigabe_noetig",
+                    "Das Angebot braucht eine Freigabe der Geschäftsführung (Mindestmarge). Bitte die Freigabe anfordern.", details)
+
+
 # ---------------------------------------------------------------- Ausgabe [R-02]
 
 

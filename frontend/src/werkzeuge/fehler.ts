@@ -179,6 +179,16 @@ function betragText(wert: number): string {
   return new Intl.NumberFormat(i18next.language || 'de', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(wert);
 }
 
+/** Felder mit Jahresgrenzen (Ergänzung backend Block B) -> Text */
+const JAHR_GRENZEN: Readonly<Record<string, string>> = {
+  gj: 'fehler.grenzen.gj',
+  stichtag: 'fehler.grenzen.stichtag',
+  lieferdatum: 'fehler.grenzen.lieferdatum',
+  bestelldatum: 'fehler.grenzen.bestelldatum',
+  datum_von: 'fehler.grenzen.datumFilter',
+  datum_bis: 'fehler.grenzen.datumFilter',
+};
+
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */
 const STATUS_CODE: Readonly<Record<number, string>> = {
   403: 'keine_berechtigung',
@@ -250,6 +260,17 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
     const nummer = fehlerDetails(fehler).nummer;
     if (typeof nummer === 'string') {
       return t('fehler.api.bestellung_vorhanden_mit', { nummer });
+    }
+  }
+  // [B-01] [B-02] [B-03] Jahresgrenzen der API: 422 validierung an Datums-/Jahresfeldern verständlich
+  if (code === 'validierung' && fehler instanceof ApiFehler && Array.isArray(fehler.details)) {
+    for (const eintrag of fehler.details as unknown[]) {
+      const e = (eintrag ?? {}) as { feld?: unknown; fehler?: unknown };
+      const feld = typeof e.feld === 'string' ? e.feld.replace(/^(query|body)\./, '') : '';
+      const grenze = JAHR_GRENZEN[feld];
+      if (grenze && (e.fehler === 'greater_than_equal' || e.fehler === 'less_than_equal')) {
+        return t(grenze);
+      }
     }
   }
   const schluessel = code ? FEHLER_SCHLUESSEL[code] : undefined;

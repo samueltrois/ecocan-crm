@@ -305,6 +305,13 @@
       "firma_id": "Kunde",
       "status": "Status",
       "angebot_id": "Angebot"
+    },
+    "grenzen": {
+      "gj": "Das Geschäftsjahr muss zwischen 2000/01 und 2098/99 liegen.",
+      "stichtag": "Der Stichtag muss zwischen 01.01.2000 und 31.12.2099 liegen.",
+      "lieferdatum": "Das Lieferdatum muss zwischen 01.01.2000 und 31.12.2099 liegen.",
+      "bestelldatum": "Das Bestelldatum muss zwischen 01.07.2000 und 30.06.2099 liegen.",
+      "datumFilter": "Das Datum muss zwischen 01.01.2000 und 31.12.2099 liegen."
     }
   },
   "ansichten": {

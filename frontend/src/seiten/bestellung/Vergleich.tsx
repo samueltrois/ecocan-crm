@@ -8,7 +8,7 @@ import { bestellVergleichLaden, type BestellParameter } from '../../api/bestellu
 import type { Vergleich as VergleichDaten } from '../../api/typenBestellung';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { datumAnzeigen } from '../../werkzeuge/datum';
-import { geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
+import { DATUM_MAX, DATUM_MIN, datumImBereich, geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen, zahlAnzeigen } from '../projekt/werkzeug';
 
@@ -125,7 +125,7 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
   const { t, i18n } = useTranslation();
   // Stichtag (optional, Standard heute beim Server): Zeitraum „bis zum selben Tag“ (Ergänzung backend)
   const [stichtag, setStichtag] = useState('');
-  const parameter = { ...filter, vergleich: modus ?? undefined, stichtag: stichtag || undefined };
+  const parameter = { ...filter, vergleich: modus ?? undefined, stichtag: datumImBereich(stichtag) ? stichtag : undefined };
   const vergleich = useAnfrage(`bestell-vergleich|${JSON.stringify(parameter)}`, (signal) => bestellVergleichLaden(parameter, signal));
   const v = vergleich.daten;
   const s = i18n.language;
@@ -141,7 +141,16 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
           {t('bestellungen.vergleich.titel')}
         </Title>
         <Group gap="xs" align="flex-end" wrap="wrap">
-          <TextInput type="date" size="xs" label={t('bestellungen.vergleich.stichtag')} value={stichtag} onChange={(e) => setStichtag(e.currentTarget.value)} />
+          <TextInput
+            type="date"
+            size="xs"
+            label={t('bestellungen.vergleich.stichtag')}
+            value={stichtag}
+            min={DATUM_MIN}
+            max={DATUM_MAX}
+            onChange={(e) => setStichtag(e.currentTarget.value)}
+            error={stichtag && !datumImBereich(stichtag) ? t('fehler.grenzen.stichtag') : undefined}
+          />
         {v && (
           <SegmentedControl
             size="xs"

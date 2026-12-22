@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiFehler } from '../api/client';
 import i18n from '../i18n';
 import { fehlerText } from '../werkzeuge/fehler';
-import { garantieBisVorschau, geschaeftsjahrAusText, geschaeftsjahrGrenzen, geschaeftsjahrKurz, geschaeftsjahrVon } from '../werkzeuge/geschaeftsjahr';
+import { BESTELLDATUM_MAX, BESTELLDATUM_MIN, datumImBereich, garantieBisVorschau, geschaeftsjahrAusText, geschaeftsjahrGrenzen, geschaeftsjahrKurz, geschaeftsjahrVon } from '../werkzeuge/geschaeftsjahr';
 
 describe('b03: Geschäftsjahr 1.7. bis 30.6.', () => {
   it('b03: 30.6. gehört zum alten, 1.7. zum neuen Geschäftsjahr (lokales Datum)', () => {
@@ -58,5 +58,30 @@ describe('b01 b02: Fehlertexte Block B', () => {
     ]) {
       expect(fehlerText(t, new ApiFehler(409, { code, meldung: 'server' }))).toBe(i18n.t(`fehler.api.${code}`, { lng: 'de' }));
     }
+  });
+});
+
+describe('b01 b02 b03: Jahresgrenzen der API', () => {
+  const t = i18n.getFixedT('de');
+  it('b03: Datum im Bereich 2000-01-01 bis 2099-12-31, Bestelldatum 2000-07-01 bis 2099-06-30', () => {
+    expect(datumImBereich('2000-01-01')).toBe(true);
+    expect(datumImBereich('2099-12-31')).toBe(true);
+    expect(datumImBereich('1999-12-31')).toBe(false);
+    expect(datumImBereich('2100-01-01')).toBe(false);
+    expect(datumImBereich('0202-01-01')).toBe(false);
+    expect(datumImBereich('')).toBe(false);
+    expect(datumImBereich('2000-06-30', BESTELLDATUM_MIN, BESTELLDATUM_MAX)).toBe(false);
+    expect(datumImBereich('2099-06-30', BESTELLDATUM_MIN, BESTELLDATUM_MAX)).toBe(true);
+  });
+
+  it('b01 b02 b03: 422 validierung an query.gj, query.stichtag, bestelldatum, lieferdatum ergibt eine verständliche Meldung', () => {
+    const fall = (feld: string, fehler = 'less_than_equal') =>
+      fehlerText(t, new ApiFehler(422, { code: 'validierung', meldung: 'x', details: [{ feld, fehler, hinweis: 'Input should be less than or equal' }] }));
+    expect(fall('query.gj')).toBe(i18n.t('fehler.grenzen.gj', { lng: 'de' }));
+    expect(fall('query.stichtag', 'greater_than_equal')).toBe(i18n.t('fehler.grenzen.stichtag', { lng: 'de' }));
+    expect(fall('bestelldatum')).toBe(i18n.t('fehler.grenzen.bestelldatum', { lng: 'de' }));
+    expect(fall('lieferdatum')).toBe(i18n.t('fehler.grenzen.lieferdatum', { lng: 'de' }));
+    expect(fall('query.datum_von')).toBe(i18n.t('fehler.grenzen.datumFilter', { lng: 'de' }));
+    expect(fall('nummer')).toBe(i18n.t('fehler.api.validierung', { lng: 'de' }));
   });
 });

@@ -203,4 +203,35 @@ describe('b01: Bestellliste', () => {
     expect(screen.getByLabelText(de.bestellungen.filter.lieferant)).toBeInTheDocument();
     expect(protokoll.some((a) => a.pfad === '/lieferanten')).toBe(false);
   });
+  it('b03: Stichtag und Datumsfilter außerhalb 2000–2099 werden nicht gesendet und am Feld erklärt; 422 an query.gj verständlich', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: (a) => {
+        if (a.pfad === '/bestellungen/vergleich') {
+          protokoll.push(a);
+          return [422, { code: 'validierung', meldung: 'x', details: [{ feld: 'query.gj', fehler: 'less_than_equal', hinweis: 'x' }] }];
+        }
+        return routen(protokoll)(a);
+      },
+    });
+    const user = userEvent.setup();
+    appRendern('/bestellungen');
+    expect(await screen.findByText(de.fehler.grenzen.gj)).toBeInTheDocument();
+    const stichtag = screen.getByLabelText(de.bestellungen.vergleich.stichtag);
+    expect(stichtag).toHaveAttribute('min', '2000-01-01');
+    expect(stichtag).toHaveAttribute('max', '2099-12-31');
+    await user.type(stichtag, '2100-01-01');
+    expect(await screen.findByText(de.fehler.grenzen.stichtag)).toBeInTheDocument();
+    const von = screen.getByLabelText(de.bestellungen.filter.datumVon);
+    expect(von).toHaveAttribute('max', '2099-12-31');
+    await user.type(von, '1999-12-31');
+    expect(await screen.findByText(de.fehler.grenzen.datumFilter)).toBeInTheDocument();
+    expect(protokoll.some((a) => a.parameter.get('stichtag') === '2100-01-01')).toBe(false);
+    expect(protokoll.some((a) => a.parameter.get('datum_von') === '1999-12-31')).toBe(false);
+    const gj = screen.getByLabelText(de.bestellungen.filter.geschaeftsjahr);
+    const jahre = within(gj).getAllByRole('option').map((o) => Number((o as HTMLOptionElement).value)).filter(Boolean);
+    expect(jahre.every((j) => j >= 2000 && j <= 2098)).toBe(true);
+  });
 });

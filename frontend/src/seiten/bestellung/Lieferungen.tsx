@@ -13,7 +13,7 @@ import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { datumAnzeigen, lokalesDatum } from '../../werkzeuge/datum';
 import { feldFehler } from '../../werkzeuge/fehler';
-import { garantieBisVorschau } from '../../werkzeuge/geschaeftsjahr';
+import { DATUM_MAX, datumImBereich, garantieBisVorschau } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen, zahlFuerEingabe, zahlLesen } from '../projekt/werkzeug';
 
@@ -109,6 +109,7 @@ function LieferungFormular({
     e.preventDefault();
     const neu: Record<string, string> = {};
     if (!werte.lieferdatum) neu.lieferdatum = 'lieferungen.pflicht.datum';
+    else if (!datumImBereich(werte.lieferdatum)) neu.lieferdatum = 'fehler.grenzen.lieferdatum';
     else if (werte.lieferdatum < b.bestelldatum) neu.lieferdatum = 'lieferungen.pflicht.vorBestellung';
     const vk = zahlLesen(werte.vk);
     const ek = zahlLesen(werte.ek);
@@ -172,6 +173,7 @@ function LieferungFormular({
             label={t('lieferungen.felder.lieferdatum')}
             value={werte.lieferdatum}
             min={b.bestelldatum}
+            max={DATUM_MAX}
             onChange={(e) => setzen({ lieferdatum: e.currentTarget.value })}
             error={feld('lieferdatum')}
             withAsterisk

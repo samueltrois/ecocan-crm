@@ -16,7 +16,7 @@ import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { datumAnzeigen } from '../../werkzeuge/datum';
-import { geschaeftsjahrKurz, geschaeftsjahrVon } from '../../werkzeuge/geschaeftsjahr';
+import { DATUM_MAX, DATUM_MIN, datumImBereich, GJ_MAX, GJ_MIN, geschaeftsjahrKurz, geschaeftsjahrVon } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen } from '../projekt/werkzeug';
 import { EkBetrag, LieferantName, LieferstatusBadge, LIEFERSTATUS_SCHLUESSEL, margeText } from './teile';
@@ -200,7 +200,10 @@ function gjOptionen(alleText: string): { value: string; label: string }[] {
   const aktuell = geschaeftsjahrVon(new Date());
   return [
     { value: '', label: alleText },
-    ...Array.from({ length: 10 }, (_, i) => aktuell - i).map((gj) => ({ value: String(gj), label: geschaeftsjahrKurz(gj) })),
+    // Grenzen der API: 2000 bis 2098 (sonst 422 validierung)
+    ...Array.from({ length: 10 }, (_, i) => aktuell - i)
+      .filter((gj) => gj >= GJ_MIN && gj <= GJ_MAX)
+      .map((gj) => ({ value: String(gj), label: geschaeftsjahrKurz(gj) })),
   ];
 }
 
@@ -253,8 +256,9 @@ export function BestellListe({ bezug, hauptseite = false, aktionen, zusatz, stan
     lieferant_id: lieferant?.id ?? lieferantFirma?.id,
     verkaeufer_id: verkaeufer || undefined,
     konzern_id: konzern?.id,
-    datum_von: datumVon || undefined,
-    datum_bis: datumBis || undefined,
+    // nur gültige Daten im erlaubten Bereich senden (Eingabe am Handy kann unvollständig sein)
+    datum_von: datumImBereich(datumVon) ? datumVon : undefined,
+    datum_bis: datumImBereich(datumBis) ? datumBis : undefined,
     lieferstatus: status,
     suche: entprellt || undefined,
   };
@@ -314,8 +318,24 @@ export function BestellListe({ bezug, hauptseite = false, aktionen, zusatz, stan
             />
           </Stack>
           <KonzernWahl wert={konzern} aendern={zurueck(setKonzern)} label={t('bestellungen.filter.konzern')} />
-          <TextInput type="date" label={t('bestellungen.filter.datumVon')} value={datumVon} onChange={(e) => zurueck(setDatumVon)(e.currentTarget.value)} />
-          <TextInput type="date" label={t('bestellungen.filter.datumBis')} value={datumBis} onChange={(e) => zurueck(setDatumBis)(e.currentTarget.value)} />
+          <TextInput
+            type="date"
+            label={t('bestellungen.filter.datumVon')}
+            value={datumVon}
+            min={DATUM_MIN}
+            max={DATUM_MAX}
+            onChange={(e) => zurueck(setDatumVon)(e.currentTarget.value)}
+            error={datumVon && !datumImBereich(datumVon) ? t('fehler.grenzen.datumFilter') : undefined}
+          />
+          <TextInput
+            type="date"
+            label={t('bestellungen.filter.datumBis')}
+            value={datumBis}
+            min={DATUM_MIN}
+            max={DATUM_MAX}
+            onChange={(e) => zurueck(setDatumBis)(e.currentTarget.value)}
+            error={datumBis && !datumImBereich(datumBis) ? t('fehler.grenzen.datumFilter') : undefined}
+          />
         </SimpleGrid>
       )}
       {hauptseite && <Vergleich filter={filter} modus={modus} modusAendern={setModus} />}

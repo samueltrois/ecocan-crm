@@ -40,3 +40,18 @@ export function garantieBisVorschau(lieferdatum: string, monate: number): string
   const tag = Math.min(Number(d[3]), letzterTag);
   return `${jahr}-${String(monat + 1).padStart(2, '0')}-${String(tag).padStart(2, '0')}`;
 }
+
+// Grenzen der API (Ergänzung backend, Block B): außerhalb 422 validierung.
+export const GJ_MIN = 2000;
+export const GJ_MAX = 2098;
+/** stichtag, lieferdatum, Filter datum_von/datum_bis */
+export const DATUM_MIN = '2000-01-01';
+export const DATUM_MAX = '2099-12-31';
+/** bestelldatum: Geschäftsjahre 2000/01 bis 2098/99 */
+export const BESTELLDATUM_MIN = '2000-07-01';
+export const BESTELLDATUM_MAX = '2099-06-30';
+
+/** JJJJ-MM-TT und innerhalb [min, max] (Textvergleich genügt bei gleichem Format). */
+export function datumImBereich(wert: string, min: string = DATUM_MIN, max: string = DATUM_MAX): boolean {
+  return DATUM.test(wert) && wert >= min && wert <= max;
+}

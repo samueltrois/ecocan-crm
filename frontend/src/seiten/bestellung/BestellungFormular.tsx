@@ -16,7 +16,7 @@ import { FirmaWahl } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { lokalesDatum } from '../../werkzeuge/datum';
 import { fehlerCode, feldFehler } from '../../werkzeuge/fehler';
-import { geschaeftsjahrAusText, geschaeftsjahrGrenzen, geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
+import { BESTELLDATUM_MAX, BESTELLDATUM_MIN, datumImBereich, geschaeftsjahrAusText, geschaeftsjahrGrenzen, geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { zahlFuerEingabe, zahlLesen } from '../projekt/werkzeug';
 import { LieferantWahl, ProjektWahl, projektTitel, type WahlEintrag } from './Wahl';
@@ -175,6 +175,7 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
     const ek = zahlLesen(werte.ek);
     if (ekSehen && (ek === undefined || (ek !== null && ek < 0))) neu.ek_netto = 'bestellungen.pflicht.betrag';
     if (!werte.bestelldatum) neu.bestelldatum = 'bestellungen.pflicht.datum';
+    else if (!datumImBereich(werte.bestelldatum, BESTELLDATUM_MIN, BESTELLDATUM_MAX)) neu.bestelldatum = 'fehler.grenzen.bestelldatum';
     if (gjGrenzen && werte.bestelldatum && (werte.bestelldatum < gjGrenzen.von || werte.bestelldatum > gjGrenzen.bis)) {
       neu.bestelldatum = 'bestellungen.pflicht.geschaeftsjahr';
     }
@@ -294,8 +295,8 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
               bestellung ? t('bestellungen.formular.datumImGj', { gj: geschaeftsjahrKurz(bestellung.geschaeftsjahr) }) : t('bestellungen.formular.datumBestimmtGj', { gj: geschaeftsjahrKurz(geschaeftsjahrAusText(werte.bestelldatum) ?? 0) })
             }
             value={werte.bestelldatum}
-            min={gjGrenzen?.von}
-            max={gjGrenzen?.bis}
+            min={gjGrenzen?.von ?? BESTELLDATUM_MIN}
+            max={gjGrenzen?.bis ?? BESTELLDATUM_MAX}
             onChange={(e) => setzen({ bestelldatum: e.currentTarget.value })}
             error={feld('bestelldatum')}
             withAsterisk

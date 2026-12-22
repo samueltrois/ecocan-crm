@@ -232,4 +232,28 @@ describe('b02 p18: Lieferungen', () => {
     expect(karten[1]).toHaveAttribute('data-hervorgehoben', 'true');
     expect(karten[0]).not.toHaveAttribute('data-hervorgehoben');
   });
+  it('b02: Lieferdatum nach 2099 wird abgefangen (Grenze der API), Feld hat max 2099-12-31; 422 an lieferdatum verständlich', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, { antworten: { 'POST /bestellungen/3/lieferungen': [422, { code: 'validierung', meldung: 'x', details: [{ feld: 'lieferdatum', fehler: 'greater_than_equal', hinweis: 'x' }] }] } }),
+    });
+    const user = userEvent.setup();
+    appRendern('/bestellungen/3');
+    await user.click(await screen.findByRole('button', { name: de.lieferungen.anlegen }));
+    const dialog = within(await screen.findByTestId('lieferung-formular'));
+    const datum = dialog.getByLabelText(de.lieferungen.felder.lieferdatum, { exact: false });
+    expect(datum).toHaveAttribute('max', '2099-12-31');
+    await user.clear(datum);
+    await user.type(datum, '2100-01-05');
+    await user.click(dialog.getByRole('button', { name: de.lieferungen.anlegen }));
+    expect(await dialog.findByText(de.fehler.grenzen.lieferdatum)).toBeInTheDocument();
+    expect(anfragen(protokoll, 'POST', '/bestellungen/3/lieferungen')).toHaveLength(0);
+    await user.clear(datum);
+    await user.type(datum, '2027-01-10');
+    await user.click(dialog.getByRole('button', { name: de.lieferungen.anlegen }));
+    expect(await dialog.findByText(de.fehler.grenzen.lieferdatum)).toBeInTheDocument();
+    expect(anfragen(protokoll, 'POST', '/bestellungen/3/lieferungen')).toHaveLength(1);
+  });
 });

@@ -169,6 +169,22 @@ describe('b01: Bestellung anlegen', () => {
     await screen.findByText(de.bestellungen.leer);
     expect(screen.queryByRole('button', { name: de.bestellungen.anlegen })).not.toBeInTheDocument();
   });
+
+  it('b01: Bestelldatum außerhalb 2000/01–2098/99 wird abgefangen; Feld hat min/max', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    const dialog = await dialogOeffnen(user);
+    const datum = dialog.getByLabelText(de.bestellungen.felder.bestelldatum, { exact: false });
+    expect(datum).toHaveAttribute('min', '2000-07-01');
+    expect(datum).toHaveAttribute('max', '2099-06-30');
+    await user.clear(datum);
+    await user.type(datum, '2099-07-01');
+    await user.click(dialog.getByRole('button', { name: de.bestellungen.anlegen }));
+    expect(await dialog.findByText(de.fehler.grenzen.bestelldatum)).toBeInTheDocument();
+    expect(posts(protokoll, '/bestellungen')).toHaveLength(0);
+  });
 });
 
 describe('b01: Bestellung-Detail', () => {

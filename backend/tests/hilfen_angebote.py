@@ -93,3 +93,13 @@ def artikel_anlegen(bezeichnung: str, ek=None, gruppe: str | None = None, nummer
         "(:n, :b, :e, :einheit, (SELECT id FROM produktgruppe WHERE code = :g)) RETURNING id",
         n=nummer, b=bezeichnung, e=ek, einheit=einheit, g=gruppe,
     )
+
+
+def rechte_entziehen(client, kuerzel: str, *rechte: str) -> None:
+    """Mehrere Rechte in EINEM Aufruf entziehen (PUT /benutzer/{id}/rechte ersetzt die Abweichungen)."""
+    from tests.hilfen import als_admin, benutzer_id
+
+    als_admin(client)
+    r = client.put(f"{API}/benutzer/{benutzer_id(kuerzel)}/rechte",
+                   json={"abweichungen": [{"recht_code": c, "erlaubt": False} for c in rechte]})
+    assert r.status_code == 200, r.text

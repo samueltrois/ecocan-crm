@@ -9,7 +9,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { aehnlicheFirmen, freigabeEntscheiden, freigabenLaden } from '../api/crm';
+import { aehnlicheFirmen, freigabeEntscheiden, freigabeLaden, freigabenLaden } from '../api/crm';
 import type { AehnlicheFirma, FreigabeAusgabe, FreigabeStatus } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
@@ -229,7 +229,9 @@ export function Freigaben() {
   const { t } = useTranslation();
   const { hatEinesDerRechte } = useAuth();
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
-  const [suchParameter] = useSearchParams();
+  const [suchParameter, setSuchParameter] = useSearchParams();
+  // [A-06] /freigaben?typ=ki_angebot&id=12: direkt eine Freigabe (z. B. aus 409 pdf_vorhanden im Angebot)
+  const einzelId = Number(suchParameter.get('id')) || null;
   const [typ, setTyp] = useState<string>(() => {
     // z. B. /freigaben?typ=mindestmarge aus dem Angebot [A-03]
     const gewuenscht = TYPEN.find((x) => x.typ === suchParameter.get('typ'));
@@ -240,10 +242,20 @@ export function Freigaben() {
   const [seite, setSeite] = useState(1);
   const [meldung, setMeldung] = useState<FreigabeAusgabe | null>(null);
   const [veraltetHinweis, setVeraltetHinweis] = useState(false);
-  const liste = useAnfrage(`freigaben|${typ}|${status}|${seite}`, (signal) =>
+  const liste = useAnfrage(einzelId ? null : `freigaben|${typ}|${status}|${seite}`, (signal) =>
     freigabenLaden({ status, typ, seite, pro_seite: PRO_SEITE }, signal),
   );
-  const eintraege = liste.daten?.eintraege ?? [];
+  const einzel = useAnfrage(einzelId ? `freigabe|${einzelId}` : null, (signal) => freigabeLaden(einzelId as number, signal));
+  const eintraege = einzelId ? (einzel.daten ? [einzel.daten] : []) : (liste.daten?.eintraege ?? []);
+  const aktuell = einzelId ? einzel : liste;
+
+  function alleZeigen() {
+    setSuchParameter((alt) => {
+      const neu = new URLSearchParams(alt);
+      neu.delete('id');
+      return neu;
+    });
+  }
 
   return (
     <Stack gap="md" data-ansicht="freigaben">
@@ -254,6 +266,7 @@ export function Freigaben() {
           setTyp(v);
           setSeite(1);
           setMeldung(null);
+          if (einzelId) alleZeigen();
         }}
         data={TYPEN.map((x) => ({ value: x.typ, label: t(x.schluessel) }))}
         aria-label={t('freigaben.typFilter')}
@@ -269,6 +282,7 @@ export function Freigaben() {
         onChange={(v) => {
           setStatus(v as FreigabeStatus);
           setSeite(1);
+          if (einzelId) alleZeigen();
         }}
         data={[
           { value: 'offen', label: t('freigaben.status.offen') },
@@ -315,9 +329,19 @@ export function Freigaben() {
           {t('fehler.api.freigabe_entschieden')}
         </Alert>
       )}
-      <Fehlerhinweis fehler={liste.fehler} />
-      {liste.laden && !liste.daten && <Loader aria-label={t('allgemein.laden')} />}
-      {liste.daten && eintraege.length === 0 && <Text c="dimmed">{t('freigaben.leer')}</Text>}
+      {einzelId && (
+        <Group gap="xs" data-testid="freigabe-einzeln">
+          <Text size="sm" c="dimmed">
+            {t('freigaben.einzeln')}
+          </Text>
+          <Button size="compact-sm" variant="subtle" onClick={alleZeigen}>
+            {t('freigaben.alleZeigen')}
+          </Button>
+        </Group>
+      )}
+      <Fehlerhinweis fehler={aktuell.fehler} />
+      {aktuell.laden && !aktuell.daten && <Loader aria-label={t('allgemein.laden')} />}
+      {!einzelId && liste.daten && eintraege.length === 0 && <Text c="dimmed">{t('freigaben.leer')}</Text>}
       <Stack gap="sm">
         {eintraege.map((f) => (
           <FreigabeKarte
@@ -326,17 +350,17 @@ export function Freigaben() {
             fertig={(ergebnis) => {
               setVeraltetHinweis(false);
               setMeldung(ergebnis);
-              liste.neuLaden();
+              aktuell.neuLaden();
             }}
             veraltet={() => {
               setMeldung(null);
               setVeraltetHinweis(true);
-              liste.neuLaden();
+              aktuell.neuLaden();
             }}
           />
         ))}
       </Stack>
-      {liste.daten && <Seitenblaettern gesamt={liste.daten.gesamt} seite={seite} proSeite={PRO_SEITE} aendern={setSeite} />}
+      {!einzelId && liste.daten && <Seitenblaettern gesamt={liste.daten.gesamt} seite={seite} proSeite={PRO_SEITE} aendern={setSeite} />}
     </Stack>
   );
 }

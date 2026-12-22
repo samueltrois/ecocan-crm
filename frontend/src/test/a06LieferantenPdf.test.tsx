@@ -52,7 +52,7 @@ describe('a06: Lieferanten-PDF im Angebot-Editor', () => {
     expect(ergebnis.getByText('2 Positionen erkannt.')).toBeInTheDocument();
     expect(ergebnis.getByText(de.angebote.ki.menschGibtFrei)).toBeInTheDocument();
     expect(ergebnis.getByText('Seite 3 nicht lesbar')).toBeInTheDocument();
-    expect(ergebnis.getByRole('link', { name: de.angebote.ki.zurFreigabe })).toHaveAttribute('href', '/freigaben?typ=ki_angebot');
+    expect(ergebnis.getByRole('link', { name: de.angebote.ki.zurFreigabe })).toHaveAttribute('href', '/freigaben?typ=ki_angebot&id=90');
   });
 
   it('[A-06] ohne Datei: Hinweis, kein Aufruf', async () => {
@@ -112,22 +112,56 @@ describe('a06: Lieferanten-PDF im Angebot-Editor', () => {
     await waitFor(() => expect(screen.queryByTestId('ki-extern-gesperrt')).not.toBeInTheDocument());
   });
 
-  it('[A-06] 409 pdf_vorhanden: Hinweis mit Link zur offenen Freigabe', async () => {
+  it('[A-06] 409 pdf_vorhanden mit details.freigabe_id: Link direkt auf diese Freigabe', async () => {
     bildschirmSetzen('pc');
-    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], { hochladen: () => [409, { code: 'pdf_vorhanden', meldung: 'x', details: { freigabe_id: 90 } }] }) });
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen([], { hochladen: () => [409, { code: 'pdf_vorhanden', meldung: 'x', details: { dokument_id: 31, freigabe_id: 90 } }] }),
+    });
     const user = userEvent.setup();
     appRendern('/angebote/5');
     const bereich = await hochladen(user);
-    expect(await bereich.findByText(de.fehler.api.pdf_vorhanden)).toBeInTheDocument();
-    expect(bereich.getByRole('link', { name: de.angebote.ki.zurFreigabe })).toBeInTheDocument();
+    const hinweis = within(await bereich.findByTestId('ki-pdf-vorhanden'));
+    expect(hinweis.getByText(de.fehler.api.pdf_vorhanden, { exact: false })).toBeInTheDocument();
+    expect(hinweis.getByRole('link', { name: de.angebote.ki.zurFreigabe })).toHaveAttribute('href', '/freigaben?typ=ki_angebot&id=90');
   });
 
-  it('[A-06] offene KI-Freigabe zu diesem Angebot wird angezeigt (andere Angebote nicht)', async () => {
+  it('[A-06] 409 pdf_vorhanden mit freigabe_id null: schon entschieden, kein Link', async () => {
     bildschirmSetzen('pc');
-    const fremd = testKiFreigabe(91, { bezug_id: 6, bezug: { tabelle: 'angebot', id: 6, nummer: 'A-2627-006', firma: { id: 12, name: 'Muster Licht GmbH' } } });
-    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], { offene: [testKiFreigabe(90), fremd] }) });
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen([], { hochladen: () => [409, { code: 'pdf_vorhanden', meldung: 'x', details: { dokument_id: 31, freigabe_id: null } }] }),
+    });
+    const user = userEvent.setup();
     appRendern('/angebote/5');
-    expect(await screen.findByTestId('ki-offen')).toHaveTextContent(de.angebote.ki.offen_one);
+    const bereich = await hochladen(user);
+    const hinweis = await bereich.findByTestId('ki-pdf-vorhanden');
+    expect(hinweis).toHaveTextContent(de.angebote.ki.pdfSchonEntschieden);
+    expect(within(hinweis).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('[A-06] offene KI-Freigaben des Angebots über GET /freigaben mit bezug_tabelle=angebot und bezug_id', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, { offene: [testKiFreigabe(90)] }) });
+    appRendern('/angebote/5');
+    const offen = await screen.findByTestId('ki-offen');
+    expect(offen).toHaveTextContent(de.angebote.ki.offen_one);
+    expect(within(offen).getByRole('link', { name: de.angebote.ki.zurFreigabe })).toHaveAttribute('href', '/freigaben?typ=ki_angebot&id=90');
+    const abfrage = protokoll.find((x) => x.pfad === '/freigaben' && x.methode === 'GET');
+    expect(abfrage?.parameter.get('typ')).toBe('ki_angebot');
+    expect(abfrage?.parameter.get('status')).toBe('offen');
+    expect(abfrage?.parameter.get('bezug_tabelle')).toBe('angebot');
+    expect(abfrage?.parameter.get('bezug_id')).toBe('5');
+  });
+
+  it('[A-06] mehrere offene KI-Freigaben: Anzahl aus gesamt, Link zur gefilterten Liste', async () => {
+    bildschirmSetzen('pc');
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], { offene: [testKiFreigabe(90), testKiFreigabe(91)] }) });
+    appRendern('/angebote/5');
+    const offen = await screen.findByTestId('ki-offen');
+    expect(offen).toHaveTextContent(de.angebote.ki.offen_other.replace('{{count}}', '2'));
+    expect(within(offen).getByRole('link', { name: de.angebote.ki.zurFreigabe })).toHaveAttribute('href', '/freigaben?typ=ki_angebot');
   });
 
   it('[A-06] [R-02] ohne preise.ek_sehen kein Hochladen', async () => {

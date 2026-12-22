@@ -2,7 +2,8 @@
 // preise.ek_sehen (das PDF enthält Einkaufspreise, R-02) und solange das Angebot bearbeitbar ist.
 // Ergebnis ist eine Freigabe `ki_angebot`: Erst wenn ein Mensch sie in „Freigaben“ prüft und freigibt, stehen die
 // Positionen im Angebot. Datenschutz: externer KI-Dienst nur mit KI_DOKUMENTE_EXTERN=true (sonst 503).
-// Vertragslücke: /freigaben kennt keinen Filter nach Angebot; offene KI-Freigaben werden geladen und hier gefiltert.
+// Offene KI-Freigaben des Angebots: GET /freigaben mit bezug_tabelle/bezug_id (Vertrag, Klärung 2).
+// 409 pdf_vorhanden: details.freigabe_id führt direkt zur Freigabe (null = schon entschieden, Klärung 7).
 import { Alert, Anchor, Button, Card, FileInput, Group, List, Stack, Text, Title } from '@mantine/core';
 import { IconFileTypePdf, IconRobot, IconUpload } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -14,13 +15,18 @@ import type { FreigabeAusgabe } from '../../api/typen';
 import type { Angebot, KiDaten } from '../../api/typenAngebot';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { TestmodusHinweis, useAdapterStatus } from '../../komponenten/Testmodus';
-import { fehlerCode } from '../../werkzeuge/fehler';
+import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 
 const MAX_MB = 20;
 /** Lokale KI-Adapter (§12.8): für sie gilt die Sperre KI_DOKUMENTE_EXTERN nicht. */
 const LOKALE_KI = ['test', 'ollama'];
 export const KI_FREIGABEN_PFAD = '/freigaben?typ=ki_angebot';
+
+/** Direkt zu einer KI-Freigabe (Freigaben-Ansicht zeigt dann nur diese). */
+export function kiFreigabePfad(id: number): string {
+  return `${KI_FREIGABEN_PFAD}&id=${id}`;
+}
 
 /** Hinweise der KI (Codes) als Text; unbekannte Hinweise unverändert (z. B. „Seite 3 nicht lesbar“ vom Adapter). */
 export function kiHinweisText(t: (s: string) => string, code: string): string {
@@ -44,9 +50,10 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
   const ki = adapter.daten?.adapter.find((x) => x.dienst === 'ki') ?? null;
   const externGesperrt = ki !== null && ki.dokumente_extern === false && !LOKALE_KI.includes(ki.adapter);
   const offene = useAnfrage(`ki-freigaben|${a.id}|${ergebnis?.id ?? ''}`, (signal) =>
-    freigabenLaden({ typ: 'ki_angebot', status: 'offen', pro_seite: 200 }, signal),
+    freigabenLaden({ typ: 'ki_angebot', status: 'offen', bezug_tabelle: 'angebot', bezug_id: a.id }, signal),
   );
-  const offenFuerAngebot = (offene.daten?.eintraege ?? []).filter((f) => (f.bezug?.id ?? f.bezug_id) === a.id);
+  const offenAnzahl = offene.daten?.gesamt ?? 0;
+  const ersteOffene = offene.daten?.eintraege[0] ?? null;
 
   async function hochladen() {
     if (!datei) {
@@ -72,6 +79,7 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
   }
 
   const code = fehlerCode(fehler);
+  const vorhandeneFreigabe = code === 'pdf_vorhanden' ? fehlerDetails(fehler).freigabe_id : undefined;
   const daten = ergebnis ? kiDaten(ergebnis) : null;
 
   return (
@@ -98,10 +106,10 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
             {t('angebote.ki.nichtBereit')}
           </Alert>
         )}
-        {offenFuerAngebot.length > 0 && !ergebnis && (
+        {offenAnzahl > 0 && !ergebnis && (
           <Alert color="blue" variant="light" role="status" data-testid="ki-offen">
-            {t('angebote.ki.offen', { count: offenFuerAngebot.length })}{' '}
-            <Anchor component={Link} to={KI_FREIGABEN_PFAD}>
+            {t('angebote.ki.offen', { count: offenAnzahl })}{' '}
+            <Anchor component={Link} to={offenAnzahl === 1 && ersteOffene ? kiFreigabePfad(ersteOffene.id) : KI_FREIGABEN_PFAD}>
               {t('angebote.ki.zurFreigabe')}
             </Anchor>
           </Alert>
@@ -135,11 +143,15 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
             {t('angebote.ki.adapterGesperrt')}
           </Alert>
         ) : code === 'pdf_vorhanden' ? (
-          <Alert color="orange" variant="light" role="alert">
+          <Alert color="orange" variant="light" role="alert" data-testid="ki-pdf-vorhanden">
             {t('fehler.api.pdf_vorhanden')}{' '}
-            <Anchor component={Link} to={KI_FREIGABEN_PFAD}>
-              {t('angebote.ki.zurFreigabe')}
-            </Anchor>
+            {typeof vorhandeneFreigabe === 'number' ? (
+              <Anchor component={Link} to={kiFreigabePfad(vorhandeneFreigabe)}>
+                {t('angebote.ki.zurFreigabe')}
+              </Anchor>
+            ) : (
+              t('angebote.ki.pdfSchonEntschieden')
+            )}
           </Alert>
         ) : (
           <Fehlerhinweis fehler={fehler} />
@@ -158,7 +170,7 @@ export function LieferantenPdf({ angebot: a }: { angebot: Angebot }) {
                   ))}
                 </List>
               )}
-              <Anchor component={Link} to={KI_FREIGABEN_PFAD} size="sm">
+              <Anchor component={Link} to={kiFreigabePfad(ergebnis.id)} size="sm">
                 {t('angebote.ki.zurFreigabe')}
               </Anchor>
             </Stack>

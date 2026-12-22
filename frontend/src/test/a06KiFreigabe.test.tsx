@@ -32,6 +32,24 @@ async function karte() {
 }
 
 describe('a06: KI-Freigabe aus Lieferanten-PDF', () => {
+  it('[A-06] direkter Link /freigaben?typ=ki_angebot&id=90 zeigt nur diese Freigabe (GET /freigaben/90), „Alle anzeigen“ führt zur Liste', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    const basis = routen(protokoll, [testKiFreigabe(90), testKiFreigabe(91)]);
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: (x) => (x.pfad === '/freigaben/90' && x.methode === 'GET' ? (protokoll.push(x), [200, testKiFreigabe(90)]) : basis(x)),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben?typ=ki_angebot&id=90');
+    expect(await screen.findByTestId('freigabe-einzeln')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByTestId('freigabe')).toHaveLength(1));
+    expect(screen.getByTestId('freigabe')).toHaveAttribute('data-freigabe-id', '90');
+    expect(protokoll.some((x) => x.pfad === '/freigaben' && x.methode === 'GET')).toBe(false);
+    await user.click(screen.getByRole('button', { name: de.freigaben.alleZeigen }));
+    await waitFor(() => expect(screen.getAllByTestId('freigabe')).toHaveLength(2));
+  });
+
   it('[A-06] Verkauf (angebot.bearbeiten + preise.ek_sehen) kommt in die Freigaben, Typ KI vorgewählt, Vorschau roh und geglättet mit EK, Faktor, VK', async () => {
     bildschirmSetzen('pc');
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], [testKiFreigabe(90)]) });

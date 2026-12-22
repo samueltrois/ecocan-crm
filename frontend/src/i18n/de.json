@@ -631,6 +631,8 @@
     "hinweis": "Firmenvorschläge aus dem Verkauf. Beim Freigeben wird die Firma mit denselben Dublettenprüfungen angelegt wie bei einer direkten Anlage.",
     "filter": "Status der Freigaben",
     "leer": "Keine Freigaben in dieser Auswahl.",
+    "einzeln": "Angezeigt wird nur die gewählte Freigabe.",
+    "alleZeigen": "Alle Freigaben anzeigen",
     "status": {
       "offen": "Offen",
       "freigegeben": "Freigegeben",
@@ -2063,6 +2065,7 @@
       "offen_one": "Ein ausgelesenes PDF wartet auf Freigabe.",
       "offen_other": "{{count}} ausgelesene PDFs warten auf Freigabe.",
       "zurFreigabe": "Zur Freigabe",
+      "pdfSchonEntschieden": "Die Freigabe zu diesem PDF ist schon entschieden. Die Positionen finden Sie im Angebot oder unter „Freigaben“ (Filter „freigegeben“ oder „abgelehnt“).",
       "hinweise": {
         "faktor_fehlt": "Kein Faktor für diese Produktgruppe: bitte Faktor oder VK eintragen.",
         "glaettung_verworfen": "Geglätteter Text verworfen (Zahlen hätten sich geändert): Originaltext bleibt.",

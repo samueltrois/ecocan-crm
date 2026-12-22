@@ -25,6 +25,7 @@ import { Positionen } from './Positionen';
 import { bausteinEinfuegen, TextbausteinWahl } from './TextbausteinWahl';
 import { AngebotMails } from './AngebotMails';
 import { AngebotNachfass } from './AngebotNachfass';
+import { LieferantenPdf } from './LieferantenPdf';
 import { VERSAND_STATUS, VersandDialog } from './VersandDialog';
 
 const NACH_VERSAND = ['versendet', 'angenommen', 'abgelehnt', 'storniert'];
@@ -329,6 +330,8 @@ export function AngebotEditor() {
         gespeichert={uebernehmen}
         geaendertMelden={setUngespeichert}
       />
+      {/* [A-06] [R-02] beide Rechte nötig: angebot.bearbeiten UND preise.ek_sehen */}
+      {darfBearbeiten && ekSehen && a.bearbeitbar && <LieferantenPdf angebot={a} />}
       {a.schlusstext && (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} c="dimmed">
           {a.schlusstext}

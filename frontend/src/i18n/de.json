@@ -1979,6 +1979,34 @@
       "linkHinweis": "Diesen Link kann der Kunde ohne Anmeldung öffnen und das Angebot annehmen.",
       "kopieren": "Link kopieren",
       "kopiert": "Kopiert"
+    },
+    "ki": {
+      "titel": "Positionen aus Lieferanten-PDF (KI)",
+      "erklaerung": "Die KI liest das Angebot des Lieferanten aus, glättet die Texte und rechnet den VK mit dem Faktor. Die Positionen kommen erst ins Angebot, wenn ein Mensch sie unter „Freigaben“ geprüft und freigegeben hat.",
+      "datenschutz": "Datenschutz: Lieferanten-PDFs enthalten Einkaufspreise und Kontaktdaten. Sie gehen nur an einen lokalen KI-Dienst oder den Testmodus, an einen externen KI-Dienst nur, wenn die Verwaltung das ausdrücklich erlaubt hat.",
+      "nichtBereit": "Der KI-Dienst ist noch nicht eingerichtet. Das Auslesen ist derzeit nicht möglich.",
+      "adapterGesperrt": "Das PDF wurde nicht ausgelesen: Ein externer KI-Dienst ist eingestellt, aber Lieferanten-PDFs dürfen aus Datenschutzgründen nicht an externe Dienste gehen (KI_DOKUMENTE_EXTERN ist nicht erlaubt) oder der KI-Dienst ist nicht eingerichtet. Bitte die Verwaltung fragen.",
+      "datei": "Lieferanten-PDF",
+      "dateiWaehlen": "PDF wählen (höchstens 20 MB)",
+      "auslesen": "Auslesen lassen",
+      "liest": "Das PDF wird ausgelesen …",
+      "pruef": {
+        "datei": "Bitte ein PDF wählen.",
+        "groesse": "Die Datei ist größer als {{mb}} MB."
+      },
+      "erkannt": "{{count}} Positionen erkannt.",
+      "erkannt_one": "Eine Position erkannt.",
+      "erkannt_other": "{{count}} Positionen erkannt.",
+      "menschGibtFrei": "Noch nicht im Angebot: Bitte die Positionen unter „Freigaben“ prüfen und freigeben.",
+      "offen": "{{count}} ausgelesene PDFs warten auf Freigabe.",
+      "offen_one": "Ein ausgelesenes PDF wartet auf Freigabe.",
+      "offen_other": "{{count}} ausgelesene PDFs warten auf Freigabe.",
+      "zurFreigabe": "Zur Freigabe",
+      "hinweise": {
+        "faktor_fehlt": "Kein Faktor für diese Produktgruppe: bitte Faktor oder VK eintragen.",
+        "glaettung_verworfen": "Geglätteter Text verworfen (Zahlen hätten sich geändert): Originaltext bleibt.",
+        "menge_unklar": "Menge unklar: bitte prüfen."
+      }
     }
   },
   "exportprofile": {

@@ -183,6 +183,8 @@ def get_freigaben(
         default=None, description="wiederholbar: ?typ=person_anlage&typ=person_aenderung"
     ),
     meine: bool = Query(default=False, description="true = nur selbst beantragte (z. B. Verkäufer: eigene Firmenvorschläge)"),
+    bezug_tabelle: str | None = Query(default=None, description="[A-06] z. B. angebot (Editor sucht die offene KI-Freigabe)"),
+    bezug_id: int | None = Query(default=None, description="[A-06] Id des Bezugs, z. B. des Angebots"),
     seite: int = Query(default=1, ge=1),
     pro_seite: int = Query(default=50, ge=1, le=200),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
@@ -198,6 +200,10 @@ def get_freigaben(
         q = q.where(Freigabe.status == status_)
     if typ:
         q = q.where(Freigabe.typ.in_(typ))
+    if bezug_tabelle is not None:
+        q = q.where(Freigabe.bezug_tabelle == bezug_tabelle)
+    if bezug_id is not None:
+        q = q.where(Freigabe.bezug_id == bezug_id)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     eintraege = sitzung.scalars(q.order_by(Freigabe.beantragt_am, Freigabe.id).offset((seite - 1) * pro_seite).limit(pro_seite))
     return Seite[FreigabeAusgabe](

@@ -158,6 +158,45 @@ def nachfass_ausfuehren(stichtag: date | None = None) -> dict[str, Any]:
     return ergebnis
 
 
+# ---------------------------------------------------------------- Warum läuft kein Nachfass? [A-08]
+
+GRUND_STATUS = {"angenommen": "angenommen", "abgelehnt": "abgelehnt", "storniert": "storniert"}
+
+
+def hand_stopp_betreff(a: Angebot) -> str:
+    return f"Nachfass zu Angebot {a.nummer} von Hand gestoppt"
+
+
+def gestoppt_grund(sitzung: Session, a: Angebot, stufen: list[int] | None = None) -> str | None:
+    """Abgeleitet (keine eigene Spalte): angenommen | abgelehnt | storniert | alle_stufen | abgelaufen | von_hand |
+    keine_email; None, solange ein Nachfass geplant ist oder das Angebot noch nicht versendet wurde.
+    Bei versendet ohne Termin gewinnt das jüngste Ereignis (Benachrichtigung bzw. Verlaufseintrag)."""
+    if a.status in GRUND_STATUS:
+        return GRUND_STATUS[a.status]
+    if a.status != "versendet" or a.naechstes_nachfassen_am is not None:
+        return None
+    stufen = nachfass_stufen(sitzung) if stufen is None else stufen
+    if a.nachfass_stufe >= len(stufen):
+        return "alle_stufen"
+    from app.modelle import Benachrichtigung
+
+    ereignisse: list[tuple[datetime, str]] = []
+    for art, grund in (("angebot_nachfass_fehler", "keine_email"), ("angebot_abgelaufen", "abgelaufen")):
+        t = sitzung.scalar(select(func.max(Benachrichtigung.erstellt_am)).where(
+            Benachrichtigung.art == art, Benachrichtigung.bezug_tabelle == "angebot", Benachrichtigung.bezug_id == a.id))
+        if t is not None:
+            ereignisse.append((t, grund))
+    t = sitzung.scalar(select(func.max(Verlaufseintrag.erstellt_am)).where(
+        Verlaufseintrag.firma_id == a.firma_id, Verlaufseintrag.betreff == hand_stopp_betreff(a)))
+    if t is not None:
+        ereignisse.append((t, "von_hand"))
+    if ereignisse:
+        return max(ereignisse)[1]
+    if a.gueltig_bis is not None and a.gueltig_bis < heute(sitzung):
+        return "abgelaufen"
+    return "von_hand"
+
+
 # ---------------------------------------------------------------- Von Hand stoppen und fortsetzen [A-08]
 
 
@@ -179,7 +218,7 @@ def nachfass_stoppen(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> No
     if a.naechstes_nachfassen_am is None:
         return
     a.naechstes_nachfassen_am = None
-    _verlauf(sitzung, angemeldet, a, f"Nachfass zu Angebot {a.nummer} von Hand gestoppt")
+    _verlauf(sitzung, angemeldet, a, hand_stopp_betreff(a))
 
 
 def nachfass_fortsetzen(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> None:

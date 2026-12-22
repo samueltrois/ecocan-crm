@@ -520,6 +520,12 @@ def mindestmarge_freigabe_letzte(sitzung: Session, angebot_id: int) -> Freigabe 
     ).first()
 
 
+def _nachfass_grund(sitzung: Session, a: Angebot) -> str | None:
+    from app.nachfass_dienst import gestoppt_grund
+
+    return gestoppt_grund(sitzung, a)
+
+
 def angebot_ausgeben(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> dict[str, Any]:
     """Angebot mit Positionen, Kalkulation, jüngster Mindestmarge-Freigabe und Mails [A-01] bis [A-05] [R-02]."""
     darf_ek = ek_recht(angemeldet)
@@ -578,7 +584,8 @@ def angebot_ausgeben(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> di
         "versendet_am": min(ausgehend, default=None),
         "bearbeitbar": ist_bearbeitbar(a),
         "nachfass": {"stufe": a.nachfass_stufe, "naechstes_am": a.naechstes_nachfassen_am,
-                     "stufen_gesamt": len(stufen) if isinstance(stufen, list) else 0},
+                     "stufen_gesamt": len(stufen) if isinstance(stufen, list) else 0,
+                     "gestoppt_grund": _nachfass_grund(sitzung, a)},
         "annahme": {"link": annahme_link(a), "angenommen_am": a.angenommen_am, "angenommen_name": a.angenommen_name,
                     "bemerkung": a.annahme_bemerkung},
         "oeffnung": {"erste_oeffnung_am": min(oeffnungen, default=None), "oeffnungen": sum(m.oeffnungen for m in mails)},

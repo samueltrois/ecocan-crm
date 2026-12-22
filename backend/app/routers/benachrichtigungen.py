@@ -51,6 +51,7 @@ PROJEKT_ZUM_BEZUG = {
     "foerderung": "SELECT id, projekt_id FROM foerderung WHERE id = ANY(:ids)",
     "reklamation": "SELECT id, projekt_id FROM reklamation WHERE id = ANY(:ids)",
     "aufgabe": "SELECT id, projekt_id FROM aufgabe WHERE id = ANY(:ids)",
+    "angebot": "SELECT id, projekt_id FROM angebot WHERE id = ANY(:ids)",   # [A-08] „Projekt auf Auftrag setzen“
     "lieferung": "SELECT l.id, coalesce(l.projekt_id, b.projekt_id) FROM lieferung l JOIN bestellung b ON b.id = l.bestellung_id WHERE l.id = ANY(:ids)",
 }
 

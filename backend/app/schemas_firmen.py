@@ -188,9 +188,10 @@ class FreigabeAusgabe(BaseModel):
 
 class KiPositionKorrektur(BaseModel):
     """[A-06] Korrektur einer vorgeschlagenen Zeile (Typ ki_angebot). Nicht gesendete Felder = Vorschlag;
-    nicht aufgeführte Zeilen werden wie vorgeschlagen übernommen."""
+    nicht aufgeführte Zeilen werden wie vorgeschlagen übernommen. Unbekannte Felder (z. B. die ganze Vorschlagszeile
+    mit artikel_kandidaten, hinweise, text_original, faktor_quelle) werden ignoriert."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
     zeile: int = Field(ge=1, description="Nummer der Zeile im Vorschlag (daten.positionen[].zeile)")
     weglassen: bool = False
     text: str | None = Field(default=None, min_length=1, max_length=2000)

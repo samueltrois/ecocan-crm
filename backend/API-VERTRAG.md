@@ -1522,6 +1522,7 @@ Dienste in dieser Reihenfolge: `m365` (test/graph), `mailversand` (test/smtp/gra
 `transkription` (test/whisper_lokal), `telefon` (test/tel_link/Anlage), `website` (`hmac`, bereit nur mit
 `WEBSITE_SECRET`, sonst `adapter: "nicht_konfiguriert"`), `vies` (test/vies), `recherche` (test/web),
 `geo` (test/nominatim), `routing` (test/osrm). Unbekannter Wert in der Umgebung → `bereit: false`, `testmodus: false`.
+- **[A-06] (Block A, Scheibe C):** Nur der Eintrag `ki` hat zusätzlich `"dokumente_extern": true|false` (Wert von `KI_DOKUMENTE_EXTERN`; Lieferanten-PDFs dürfen nur mit `true` an einen externen KI-Dienst). Bei allen anderen Einträgen fehlt das Feld. Die Kennungen von `ki` sind `K-15, K-21, P-19, A-06`.
 
 ## Outlook-Kalender [P-15] (§11.7)
 
@@ -2238,6 +2239,30 @@ Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmo
   - `freigabe_entschieden` an die beantragende Person nur, wenn jemand anderes entschieden hat.
 - Neue Umgebungsvariable `KI_DOKUMENTE_EXTERN` (Standard `false`, siehe `.env.example`). `GET /system/adapter` zeigt beim Eintrag `ki` zusätzlich `dokumente_extern: bool` und die Kennung A-06.
 - Beispiel-PDF: `backend/app/integrationen/beispieldaten/lieferantenangebot_beispiel.pdf` (fiktiver Lieferant), erzeugt mit `uv run python -m app.integrationen.beispieldaten.lieferantenangebot_erzeugen`.
+
+### Klärungen aus dem Frontend (Scheibe C)
+
+1. **[A-08] `Angebot.nachfass.gestoppt_grund`** (abgeleitet, keine neue Spalte): `null`, solange ein Nachfass geplant ist oder das Angebot noch nicht versendet wurde. Sonst:
+   - `angenommen` | `abgelehnt` | `storniert` aus dem Status;
+   - `alle_stufen`: alle Stufen aus `nachfass_tage` sind versendet;
+   - `keine_email`: der Job konnte nicht senden (Ansprechpartner ohne E-Mail, anonymisiert, falsche Firma oder keine Standardvorlage `nachfass`), Benachrichtigung `angebot_nachfass_fehler`;
+   - `abgelaufen`: nach `gueltig_bis` (Benachrichtigung `angebot_abgelaufen`);
+   - `von_hand`: `nachfass-stoppen`.
+   - Gibt es mehrere dieser Ereignisse, gilt das jüngste (z. B. Fehler, dann fortgesetzt, dann von Hand gestoppt: `von_hand`).
+   - `{"stufe", "naechstes_am", "stufen_gesamt", "gestoppt_grund"}`.
+2. **[A-06] `GET /freigaben`** hat zusätzlich die Filter `bezug_tabelle` und `bezug_id`. Beispiel: `?typ=ki_angebot&status=offen&bezug_tabelle=angebot&bezug_id=7`. Es gelten weiter die Sichtbarkeitsregeln (Firma sichtbar).
+3. **[A-06] `dokumente_extern`** steht im Abschnitt „Adapter-Status“ (Block P, Scheibe C).
+4. **[A-08] Annahme-Bemerkung:** Die Ausgabe heißt `Angebot.annahme.bemerkung` (Spalte `annahme_bemerkung`). Eingabe ist das Feld `bemerkung` im Body von `POST /annahme/{token}`. Die öffentliche `AnnahmeSeite` zeigt die Bemerkung nicht.
+5. **[A-06] Entscheiden über `ki_angebot`, Preisregeln je Zeile** (Vergleich mit dem Vorschlag):
+   - `faktor` anders als im Vorschlag: VK = EK × Faktor, `faktor_quelle = manuell`. Ein gleichzeitig gesendeter `vk_einzel` wird **ignoriert**.
+   - Sonst `vk_einzel` anders als im Vorschlag: VK direkt, Faktor leer (`faktor: null` darf mitkommen).
+   - Sonst rechnet der Server nach §12.3 (Faktor aus Projekt bzw. Produktgruppe, `standard`/`projekt`).
+   - Weder Faktor noch VK ermittelbar (z. B. `faktor_fehlt` und kein VK): 422 `preis_fehlt`, `details.pos_nr` = Zeile. Die Freigabe bleibt offen.
+   - **Unbekannte Felder in `positionen[]` werden ignoriert.** Die ganze Vorschlagszeile (mit `artikel_kandidaten`, `hinweise`, `text_original`, `faktor_quelle`, `artikelnummer`, `hersteller`) darf also gesendet werden. Ausgewertet werden nur die Felder aus dem Abschnitt oben. `artikelnummer` und `hersteller` sind beim Entscheiden nicht änderbar.
+6. **[A-06] `lieferant_firma_id` beim Entscheiden** ist immer erlaubt, auch wenn kein Lieferant erkannt wurde (`lieferant.firma_id = null`). Sie überschreibt den Vorschlag und gilt für den Abgleich und die Anlage neuer Artikel (§12.9). Ist die Firma nicht sichtbar oder unbekannt: 404.
+7. **[A-06] 409 `pdf_vorhanden`:** `details = {"dokument_id": 31, "freigabe_id": 12|null}` (`null`, wenn die Freigabe zu diesem PDF schon entschieden ist).
+8. **[A-08] Benachrichtigungen `angebot_angenommen`, `angebot_geoeffnet`, `angebot_abgelaufen`, `angebot_nachfass_ende`, `angebot_nachfass_fehler`** haben `bezug_tabelle = "angebot"` und `bezug_id` = Angebot. `GET /benachrichtigungen` liefert dazu `projekt_id` (Projekt des Angebots oder `null`).
+9. **[A-08] „Projekt auf Auftrag setzen“** (§12.12): Es gibt **keinen eigenen Endpunkt**. §12.12 sieht nur vor, dass die Benachrichtigung die Aktion anbietet. Die Phase ändert ein Mensch, weil P-03/P-08 beim Wechsel auf „Auftrag“ eine Wiedervorlage und einen Verantwortlichen verlangen. Die Oberfläche nimmt `projekt_id` aus der Benachrichtigung und ruft `PATCH /projekte/{projekt_id}` mit `{"phase": "auftrag", "wiedervorlage_am": …}` auf (Regeln und Fehler wie in Block P).
 
 ## Einstellungen (Ergänzung zu Block P, Scheibe B)
 

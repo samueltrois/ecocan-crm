@@ -79,7 +79,7 @@ def test_a08_nachfass_zwei_stufen_mit_vorlage_pixel_und_ende(client, testnutzer,
     # Anzeige im Angebot: Mails und Stufe
     als(client, "TVK")
     g = client.get(f"{API}/angebote/{a['id']}").json()
-    assert len(g["mails"]) == 3 and g["nachfass"] == {"stufe": 2, "naechstes_am": None, "stufen_gesamt": 2}
+    assert len(g["mails"]) == 3 and g["nachfass"] == {"stufe": 2, "naechstes_am": None, "stufen_gesamt": 2, "gestoppt_grund": "alle_stufen"}
 
 
 def test_a08_nachfass_nie_zwei_stufen_am_selben_tag(client, testnutzer, startvorlagen):

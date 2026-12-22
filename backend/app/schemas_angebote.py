@@ -84,6 +84,8 @@ class Nachfass(BaseModel):
     stufe: int
     naechstes_am: date | None
     stufen_gesamt: int
+    gestoppt_grund: Literal["angenommen", "abgelehnt", "storniert", "alle_stufen", "abgelaufen", "von_hand", "keine_email"] | None = Field(
+        default=None, description="[A-08] Warum kein Nachfass geplant ist; null, solange einer geplant ist oder vor dem Versand")
 
 
 class Annahme(BaseModel):

@@ -1609,7 +1609,10 @@
     "bereichFrei": "Zahl, leer = nicht festgelegt",
     "bereichListe": "ganze Zahlen, durch Komma getrennt, ohne Doppelte",
     "bereichListeVonBis": "ganze Zahlen von {{min}} bis {{max}}, durch Komma getrennt, ohne Doppelte",
-    "listeBeispiel": "z. B. 7, 2"
+    "listeBeispiel": "z. B. 7, 2",
+    "hinweise": {
+      "angebot_oeffnung_verfolgen": "Datenschutz: Ist diese Einstellung an, enthalten Angebots- und Nachfass-Mails ein unsichtbares Bild (Zählpixel). Gespeichert werden nur der Zeitpunkt der ersten Öffnung und die Anzahl, keine IP-Adresse und kein Mailprogramm. Ob das ohne Einwilligung des Empfängers zulässig ist und in die Datenschutzerklärung gehört, sollte rechtlich geprüft werden. „Nein“ schaltet das Zählpixel ab; Nachfass und digitale Annahme bleiben."
+    }
   },
   "referenzliste": {
     "titel": "Referenzliste",

@@ -229,3 +229,20 @@ describe('p08 p09: Einstellungen', () => {
     expect(leiste.getByRole('link', { name: de.ansichten.einstellungen.titel })).toHaveAttribute('href', '/verwaltung/einstellungen');
   });
 });
+
+describe('a08: Öffnungsverfolgung schaltbar', () => {
+  it('[A-08] angebot_oeffnung_verfolgen mit Datenschutzhinweis; „Nein“ speichert false', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const liste = [einstellung('angebot_oeffnung_verfolgen', true, { kennungen: 'A-08', typ: 'bool', min: null })];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen(protokoll, { liste }) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/einstellungen');
+    const zeile = within((await screen.findAllByTestId('einstellung'))[0] as HTMLElement);
+    expect(zeile.getByText(de.einstellungen.namen.angebot_oeffnung_verfolgen)).toBeInTheDocument();
+    expect(zeile.getByTestId('einstellung-hinweis')).toHaveTextContent(/Datenschutz/);
+    expect(zeile.getByTestId('einstellung-hinweis')).toHaveTextContent(/keine IP-Adresse/);
+    await user.selectOptions(zeile.getByLabelText(de.einstellungen.wert), 'false');
+    await user.click(zeile.getByRole('button', { name: `${de.einstellungen.namen.angebot_oeffnung_verfolgen} speichern` }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/angebot_oeffnung_verfolgen')[0]?.body).toEqual({ wert: false }));
+  });
+});

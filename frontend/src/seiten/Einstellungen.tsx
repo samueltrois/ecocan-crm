@@ -36,6 +36,11 @@ const NAMEN: Readonly<Record<string, string>> = {
   angebot_oeffnung_verfolgen: 'einstellungen.namen.angebot_oeffnung_verfolgen',
 };
 
+/** Zusätzliche Hinweise je Schlüssel (z. B. Datenschutz beim Öffnungspixel, A-08). */
+const HINWEISE: Readonly<Record<string, string>> = {
+  angebot_oeffnung_verfolgen: 'einstellungen.hinweise.angebot_oeffnung_verfolgen',
+};
+
 function textAusWert(typ: Typ, wert: unknown): string {
   if (wert === null || wert === undefined) return '';
   if (typ.typ === 'bool') return wert === true ? 'true' : wert === false ? 'false' : '';
@@ -161,6 +166,11 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
           <Text size="sm" c="dimmed">
             {e.beschreibung}
           </Text>
+        )}
+        {HINWEISE[e.schluessel] && (
+          <Alert color="blue" variant="light" role="note" data-testid="einstellung-hinweis" p="xs">
+            <Text size="sm">{t(HINWEISE[e.schluessel] ?? '')}</Text>
+          </Alert>
         )}
         {typ ? (
           <Group align="flex-end" gap="xs" wrap="wrap">

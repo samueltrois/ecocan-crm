@@ -78,9 +78,9 @@ def test_p12_rechte_und_sichtbarkeit(client, testnutzer):
 def test_p12_erinnerung_je_vorlauf_idempotent_nicht_nach_abgabe(client, testnutzer):
     p = projekt_anlegen_api(client, "Ausschreibung Erinnerung")
     a = _anlegen(client, p["id"]).json()  # Frist 20.1.2027, Erinnerung 7 und 2 Tage vorher
-    assert fristen_erinnern(date(2027, 1, 12)) == {"ausschreibungen": 0}  # 8 Tage vorher
-    assert fristen_erinnern(date(2027, 1, 13)) == {"ausschreibungen": 1}  # 7 Tage vorher
-    assert fristen_erinnern(date(2027, 1, 13)) == {"ausschreibungen": 0}  # zweimal -> keine Dublette
+    assert fristen_erinnern(date(2027, 1, 12))["ausschreibungen"] == 0  # 8 Tage vorher
+    assert fristen_erinnern(date(2027, 1, 13))["ausschreibungen"] == 1  # 7 Tage vorher
+    assert fristen_erinnern(date(2027, 1, 13))["ausschreibungen"] == 0  # zweimal -> keine Dublette
     fristen_erinnern(date(2027, 1, 15))  # 5 Tage: Stufe 7 schon erinnert
     assert len(_erinnerungen()) == 1
     fristen_erinnern(date(2027, 1, 18))  # 2 Tage vorher

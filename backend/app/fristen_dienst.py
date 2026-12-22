@@ -1,4 +1,5 @@
-"""Erinnerungen des Workers: Wiedervorlagen [P-08] und Ausschreibungsfristen [P-12].
+"""Erinnerungen des Workers: Wiedervorlagen [P-08], Ausschreibungsfristen [P-12], Förderfristen [P-17]
+und Garantieablauf je Lieferung [P-18] (vorbereitet, Lieferungen gibt es ab Block B).
 
 Jede Benachrichtigung hat einen eindeutigen `schluessel` (benachrichtigung.schluessel UNIQUE);
 eingefügt wird mit ON CONFLICT DO NOTHING. Mehrfaches Ausführen am selben Stichtag erzeugt
@@ -115,5 +116,79 @@ def ausschreibungen_pruefen(sitzung: Session, stichtag: date | None = None) -> i
             titel=f"Abgabefrist {wann}: {bezeichnung}",
             text=f"Ausschreibung „{bezeichnung}“ zu {nummer} {name}: Abgabe bis {frist:%d.%m.%Y}.",
             bezug_tabelle="ausschreibung", bezug_id=aid, schluessel=f"ausschreibung:{aid}:{frist.isoformat()}:{n}:{bid}",
+        )
+    return neu
+
+
+# Startwerte (API-Vertrag Block P, Scheibe C): Vorlauf wie bei Ausschreibungen, Garantie 30 Tage vorher
+FOERDERUNG_VORLAUF_TAGE = (7, 2)
+GARANTIE_VORLAUF_TAGE = 30
+
+
+def foerderungen_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
+    """[P-17] Erinnerung an den Verantwortlichen des Projekts an die aktive Frist (Antrag bei geplant,
+    Nachweis bei beantragt/bewilligt), sobald Frist - Stichtag <= n für n aus FOERDERUNG_VORLAUF_TAGE
+    (nur die kleinste erreichte Stufe), nicht nach der Frist.
+    Schlüssel foerderung:{id}:{antrag|nachweis}:{frist}:{n}:{empfaenger}."""
+    tag = stichtag_oder_heute(sitzung, stichtag)
+    zeilen = sitzung.execute(
+        text(
+            "SELECT f.id, f.status, f.frist_antrag, f.frist_nachweis, w.bezeichnung, p.verantwortlich_id, p.nummer, p.name "
+            "FROM foerderung f JOIN projekt p ON p.id = f.projekt_id JOIN auswahlwert w ON w.id = f.programm_id "
+            "JOIN benutzer b ON b.id = p.verantwortlich_id AND b.aktiv "
+            "WHERE f.status IN ('geplant', 'beantragt', 'bewilligt') ORDER BY f.id"
+        )
+    ).all()
+    neu = 0
+    for fid, status, frist_antrag, frist_nachweis, programm, bid, nummer, name in zeilen:
+        if status == "geplant":
+            art, frist = "antrag", frist_antrag
+        else:
+            art, frist = "nachweis", frist_nachweis
+        if frist is None or frist < tag:
+            continue
+        rest = (frist - tag).days
+        erreicht = [n for n in FOERDERUNG_VORLAUF_TAGE if rest <= n]
+        if not erreicht:
+            continue
+        n = min(erreicht)
+        wann = "heute" if rest == 0 else ("morgen" if rest == 1 else f"in {rest} Tagen")
+        was = "Antragsfrist" if art == "antrag" else "Nachweisfrist"
+        neu += _einfuegen(
+            sitzung, benutzer_id=bid, art="foerderung_frist",
+            titel=f"{was} {wann}: {programm}",
+            text=f"Förderung „{programm}“ zu {nummer} {name}: {was} bis {frist:%d.%m.%Y}.",
+            bezug_tabelle="foerderung", bezug_id=fid, schluessel=f"foerderung:{fid}:{art}:{frist.isoformat()}:{n}:{bid}",
+        )
+    return neu
+
+
+def garantie_pruefen(sitzung: Session, stichtag: date | None = None) -> int:
+    """[P-18] Erinnerung vor Ablauf der Garantie einer Lieferung (Ende = garantie_bis, sonst lieferdatum +
+    garantie_monate; so bleibt es richtig, falls garantie_bis mit Block B eine generierte Spalte wird, 11.5),
+    sobald das Ende in GARANTIE_VORLAUF_TAGE Tagen oder weniger erreicht ist, an den Verantwortlichen des
+    Projekts der Lieferung, sonst an den Verkäufer der Bestellung. Schlüssel garantie:{lieferung}:{ende}:{empfaenger}."""
+    tag = stichtag_oder_heute(sitzung, stichtag)
+    zeilen = sitzung.execute(
+        text(
+            "SELECT x.id, x.ende, x.empfaenger, x.lieferschein_nr, x.nummer, x.projekt FROM ("
+            "  SELECT l.id, coalesce(l.garantie_bis, (l.lieferdatum + make_interval(months => l.garantie_monate))::date) AS ende, "
+            "         coalesce(p.verantwortlich_id, bs.verkaeufer_id) AS empfaenger, l.lieferschein_nr, bs.nummer, "
+            "         p.nummer || ' ' || p.name AS projekt "
+            "  FROM lieferung l JOIN bestellung bs ON bs.id = l.bestellung_id LEFT JOIN projekt p ON p.id = coalesce(l.projekt_id, bs.projekt_id)"
+            ") x JOIN benutzer b ON b.id = x.empfaenger AND b.aktiv "
+            "WHERE x.ende IS NOT NULL AND x.ende >= :t AND x.ende - :t <= :vorlauf ORDER BY x.ende, x.id"
+        ),
+        {"t": tag, "vorlauf": GARANTIE_VORLAUF_TAGE},
+    ).all()
+    neu = 0
+    for lid, ende, bid, lieferschein, bestellnummer, projekt in zeilen:
+        rest = (ende - tag).days
+        bezug = f"Lieferung {lieferschein or lid} zu Bestellung {bestellnummer}" + (f" ({projekt})" if projekt else "")
+        neu += _einfuegen(
+            sitzung, benutzer_id=bid, art="garantie_ablauf",
+            titel=f"Garantie läuft in {rest} Tagen ab" if rest > 1 else ("Garantie läuft morgen ab" if rest == 1 else "Garantie läuft heute ab"),
+            text=f"{bezug}: Garantie bis {ende:%d.%m.%Y}.",
+            bezug_tabelle="lieferung", bezug_id=lid, schluessel=f"garantie:{lid}:{ende.isoformat()}:{bid}",
         )
     return neu

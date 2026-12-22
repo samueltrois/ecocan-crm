@@ -31,9 +31,9 @@ def test_T06_worker_registriert_alle_jobs_aus_architektur():
     assert backup.platzhalter is False and backup.parameter == {"hour": 2, "minute": 0}
     # umgesetzte Jobs (Prio 2: K-14, K-18, K-19) haben keine Platzhalter-Markierung, alle anderen schon
     umgesetzt = {"backup", "mailing_versand", "outlook_abgleich", "geocoding", "wiedervorlagen", "fristen"}  # P-08, P-12 ab Block P
-    # fristen: Ausschreibungen (P-12) umgesetzt, Förderungen (P-17) und Garantie (P-18) als offen markiert
+    # fristen: Ausschreibungen (P-12) und Förderungen (P-17) umgesetzt, Garantie (P-18) vorbereitet und bis Block B offen
     fristen = next(j for j in JOBS if j.id == "fristen")
-    assert "P-17" in fristen.beschreibung and "offen" in fristen.beschreibung
+    assert "P-17" in fristen.beschreibung and "P-18" in fristen.beschreibung and "offen bis Block B" in fristen.beschreibung
     for j in JOBS:
         assert j.kennungen
         if j.id in umgesetzt:

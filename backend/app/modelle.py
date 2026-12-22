@@ -589,3 +589,44 @@ class Aufgabe(Basis):
     erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
     geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
     geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+# ------------------------------------------------------------ Block P, Scheibe C [P-17] [P-18]
+
+
+class Foerderung(Basis):
+    """Förderung je Projekt mit Fristen für Antrag und Nachweis [P-17]."""
+
+    __tablename__ = "foerderung"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    projekt_id: Mapped[int] = mapped_column(ForeignKey("projekt.id"))
+    programm_id: Mapped[int] = mapped_column(ForeignKey("auswahlwert.id"))
+    status: Mapped[str] = mapped_column(Text, default="geplant")
+    frist_antrag: Mapped[date | None] = mapped_column(Date)
+    frist_nachweis: Mapped[date | None] = mapped_column(Date)
+    betrag_beantragt: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    betrag_bewilligt: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    notiz: Mapped[str | None] = mapped_column(Text)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())
+
+
+class Reklamation(Basis):
+    """Reklamation oder Garantiefall [P-18]; lieferung_id erst mit Block B auswählbar (11.5)."""
+
+    __tablename__ = "reklamation"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    art: Mapped[str] = mapped_column(Text)
+    firma_id: Mapped[int] = mapped_column(ForeignKey("firma.id"))
+    projekt_id: Mapped[int | None] = mapped_column(ForeignKey("projekt.id"))
+    lieferung_id: Mapped[int | None] = mapped_column(BigInteger)
+    lieferant_firma_id: Mapped[int | None] = mapped_column(ForeignKey("firma.id"))
+    gemeldet_am: Mapped[date] = mapped_column(Date, server_default=sa_text("current_date"))
+    beschreibung: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="offen")
+    erledigt_am: Mapped[date | None] = mapped_column(Date)
+    verantwortlich_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=FetchedValue(), server_onupdate=FetchedValue())
+    geaendert_von: Mapped[int | None] = mapped_column(BigInteger, server_default=FetchedValue(), server_onupdate=FetchedValue())

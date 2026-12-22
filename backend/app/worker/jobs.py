@@ -76,12 +76,17 @@ def wiedervorlagen_benachrichtigen(stichtag: date | None = None) -> dict:
 
 
 def fristen_erinnern(stichtag: date | None = None) -> dict:
-    """[P-12] Erinnerung an Abgabefristen von Ausschreibungen je konfiguriertem Vorlauf (idempotent).
-    Fristen der Förderungen (P-17) und der Garantie (P-18) sind hier noch nicht enthalten (folgen)."""
-    from app.fristen_dienst import ausschreibungen_pruefen
+    """[P-12] [P-17] [P-18] Erinnerung an Abgabefristen von Ausschreibungen, an Fristen der Förderungen
+    (Antrag/Nachweis) und an den Garantieablauf je Lieferung (idempotent). Garantie: vorbereitet,
+    Lieferungen entstehen erst mit Block B."""
+    from app.fristen_dienst import ausschreibungen_pruefen, foerderungen_pruefen, garantie_pruefen
 
     with neue_sitzung(kanal="job") as s:
-        ergebnis = {"ausschreibungen": ausschreibungen_pruefen(s, stichtag)}
+        ergebnis = {
+            "ausschreibungen": ausschreibungen_pruefen(s, stichtag),
+            "foerderungen": foerderungen_pruefen(s, stichtag),
+            "garantie": garantie_pruefen(s, stichtag),
+        }
         s.commit()
     log.info("Fristen: %s", ergebnis)
     return ergebnis
@@ -161,7 +166,7 @@ JOBS: list[JobDefinition] = [
                   "cron", {"hour": 6, "minute": 0}, "P-08", "Wiedervorlagen je Verkäufer, Überfälligkeitswarnung", False),
     JobDefinition("fristen", fristen_erinnern,
                   "cron", {"hour": 6, "minute": 5}, "P-12, P-17, P-18",
-                  "Fristerinnerungen (Ausschreibungen P-12 umgesetzt; Förderungen P-17 und Garantie P-18 offen)", False),
+                  "Fristerinnerungen: Ausschreibungen (P-12), Förderungen (P-17), Garantieablauf (P-18 vorbereitet, Lieferungen offen bis Block B)", False),
     JobDefinition("outlook_abgleich", outlook_abgleichen,
                   "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail (Kalender P-15 folgt)", False),
     JobDefinition("nachfass", _platzhalter("A-08", "Nachfass-Mails zu Angeboten"),

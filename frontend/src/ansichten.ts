@@ -281,7 +281,8 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kurzSchluessel: 'ansichten.freigaben.kurz',
     beschreibungSchluessel: 'ansichten.freigaben.beschreibung',
     // [R-03] [P-07] felder.verwalten entscheidet über neue Auswahlwerte (z. B. Mitbewerber)
-    rechte: ['firma.anlegen', 'angebot.marge_freigeben', 'person.freigeben', 'felder.verwalten'],
+    // [A-06] angebot.bearbeiten sieht KI-Freigaben aus Lieferanten-PDFs (entscheiden zusätzlich mit preise.ek_sehen)
+    rechte: ['firma.anlegen', 'angebot.marge_freigeben', 'person.freigeben', 'felder.verwalten', 'angebot.bearbeiten'],
     nav: 'mehr',
     icon: IconShieldCheck,
     kennungen: ['K-04', 'K-21', 'A-03', 'A-06'],

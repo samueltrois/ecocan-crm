@@ -653,7 +653,8 @@
       "person_anlage": "Neue Ansprechpartner",
       "person_aenderung": "Geänderte Ansprechpartner",
       "auswahlwert_anlage": "Neue Auswahlwerte",
-      "mindestmarge": "Mindestmarge"
+      "mindestmarge": "Mindestmarge",
+      "ki_angebot": "Positionen aus PDF (KI)"
     },
     "zuDenAnsprechpartnern": "Zu den Ansprechpartnern der Firma",
     "personFreigegeben": "„{{name}}“ ist freigegeben und gespeichert.",
@@ -703,6 +704,55 @@
       "ohneEk": "Positionen ohne EK",
       "freigegeben": "Angebot {{nummer}} ist freigegeben.",
       "begruendung": "Begründung des Antrags"
+    },
+    "hinweisKiAngebot": "Positionen, die die KI aus einem Lieferanten-PDF gelesen hat. Bitte prüfen, bei Bedarf korrigieren und freigeben: Erst dann stehen sie im Angebot. Entscheiden können nur Personen, die Einkaufspreise sehen dürfen.",
+    "ki": {
+      "angebot": "Angebot {{nummer}}",
+      "hochgeladen": "PDF hochgeladen von {{name}} am {{zeitpunkt}}",
+      "menschPrueft": "Von der KI gelesen: Bitte jede Zeile prüfen. Erst Ihre Freigabe übernimmt die Positionen ins Angebot (hinten angehängt).",
+      "lieferantErkannt": "Lieferant erkannt",
+      "lieferantBestaetigen": "Diesen Lieferanten für neue Artikel übernehmen",
+      "lieferantFirma": "Zum Lieferanten",
+      "lieferantUnbekannt": "Kein passender Lieferant im CRM gefunden. Neue Artikel werden ohne Lieferant angelegt.",
+      "nurMitEk": "Entscheiden können nur Personen mit dem Recht, Einkaufspreise zu sehen.",
+      "zeile": "Zeile {{zeile}}",
+      "weglassen": "weglassen",
+      "weglassenZeile": "Zeile {{zeile}} weglassen",
+      "textOriginal": "Original im PDF: {{text}}",
+      "textGeglaettet": "Text (geglättet)",
+      "artikelnummer": "Artikelnummer / Hersteller",
+      "produktgruppe": "Produktgruppe",
+      "ek": "EK je Einheit",
+      "menge": "Menge",
+      "mengeMitEinheit": "Menge ({{einheit}})",
+      "faktor": "Faktor",
+      "vk": "VK je Einheit",
+      "keinVk": "kein VK (Faktor fehlt)",
+      "faktorQuelle": {
+        "standard": "Standardfaktor",
+        "projekt": "Projektfaktor",
+        "manuell": "von Hand"
+      },
+      "artikel": {
+        "verknuepfen": "Artikel: mit vorhandenem Artikel #{{id}} verknüpfen",
+        "neu": "Artikel: wird neu im Artikelstamm angelegt",
+        "keiner": "Artikel: keine Verknüpfung"
+      },
+      "kandidaten": "Ähnliche Artikel im Stamm:",
+      "aehnlicheBestaetigen": "Ich habe die ähnlichen Artikel geprüft: trotzdem neue Artikel anlegen",
+      "fehlerZeile": "Betroffen: Zeile {{zeile}}",
+      "pruef": {
+        "text": "Bitte einen Text eingeben.",
+        "vk": "Bitte VK oder Faktor eintragen oder die Zeile weglassen.",
+        "zahl": "Bitte Menge, Faktor und VK prüfen.",
+        "zeilen": "Einige Zeilen sind unvollständig: bitte ergänzen oder weglassen."
+      },
+      "alleWeggelassen": "Alle Zeilen sind weggelassen. Zum Verwerfen bitte „Ablehnen“ wählen.",
+      "freigeben": "{{count}} Positionen übernehmen",
+      "freigeben_one": "Eine Position übernehmen",
+      "freigeben_other": "{{count}} Positionen übernehmen",
+      "freigegebenMeldung": "Die Positionen sind im Angebot {{nummer}}.",
+      "zumAngebot": "Zum Angebot"
     }
   },
   "konzerne": {

@@ -166,8 +166,8 @@ describe('k04: Freigaben von Firmenvorschlägen', () => {
     expect(screen.queryByRole('button', { name: de.freigaben.freigeben })).not.toBeInTheDocument();
   });
 
-  it('k04: Verkauf ohne Freigaberecht kommt nicht in die Ansicht', async () => {
-    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
+  it('k04: ohne Freigaberecht (auch ohne angebot.bearbeiten, A-06) kommt niemand in die Ansicht', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF.filter((r) => r !== 'angebot.bearbeiten')), routen: routen([]) });
     appRendern('/freigaben');
     expect(await screen.findByRole('heading', { name: de.fehler.keineBerechtigung.titel })).toBeInTheDocument();
   });

@@ -98,8 +98,8 @@ describe('r03 p07: Freigabe neuer Mitbewerber (auswahlwert_anlage)', () => {
     expect(entscheidungen(protokoll)[0]?.body).toEqual({ entscheidung: 'ablehnen', kommentar: null });
   });
 
-  it('r03: ohne felder.verwalten (Verkauf) keine Freigaben-Ansicht', async () => {
-    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF) });
+  it('r03: ohne felder.verwalten und ohne andere Freigaberechte keine Freigaben-Ansicht', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF.filter((r) => r !== 'angebot.bearbeiten')) });
     appRendern('/freigaben');
     expect(await screen.findByText(de.fehler.keineBerechtigung.titel)).toBeInTheDocument();
   });

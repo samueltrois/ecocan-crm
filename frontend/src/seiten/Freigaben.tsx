@@ -22,6 +22,7 @@ import { fehlerCode, fehlerDetails } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
 import { AuswahlwertFreigabeKarte } from './FreigabeAuswahlwert';
+import { KiAngebotFreigabeKarte } from './FreigabeKiAngebot';
 import { MindestmargeFreigabeKarte } from './FreigabeMindestmarge';
 import { PersonFreigabeKarte } from './FreigabePerson';
 import { STATUS_SCHLUESSEL, Zeile } from '../komponenten/FreigabeTeile';
@@ -203,6 +204,8 @@ const TYPEN = [
   { typ: 'auswahlwert_anlage', recht: 'felder.verwalten', schluessel: 'freigaben.typ.auswahlwert_anlage', hinweis: 'freigaben.hinweisAuswahlwert' },
   // [A-03] Angebote unter der Mindestmarge
   { typ: 'mindestmarge', recht: 'angebot.marge_freigeben', schluessel: 'freigaben.typ.mindestmarge', hinweis: 'freigaben.hinweisMindestmarge' },
+  // [A-06] Positionen aus Lieferanten-PDF (sichtbar mit angebot.bearbeiten, entscheiden zusätzlich mit preise.ek_sehen)
+  { typ: 'ki_angebot', recht: 'angebot.bearbeiten', schluessel: 'freigaben.typ.ki_angebot', hinweis: 'freigaben.hinweisKiAngebot' },
 ] as const;
 
 function FreigabeKarte(props: { f: FreigabeAusgabe; fertig: (f: FreigabeAusgabe) => void; veraltet: () => void }) {
@@ -211,6 +214,9 @@ function FreigabeKarte(props: { f: FreigabeAusgabe; fertig: (f: FreigabeAusgabe)
   }
   if (props.f.typ === 'mindestmarge') {
     return <MindestmargeFreigabeKarte {...props} />;
+  }
+  if (props.f.typ === 'ki_angebot') {
+    return <KiAngebotFreigabeKarte {...props} />;
   }
   return props.f.typ === 'person_anlage' || props.f.typ === 'person_aenderung' ? (
     <PersonFreigabeKarte {...props} />
@@ -281,13 +287,20 @@ export function Freigaben() {
                 ? t('freigaben.auswahlwert.freigegeben', { name: String(meldung.daten.bezeichnung ?? '') })
                 : meldung.typ === 'mindestmarge'
                   ? t('freigaben.mindestmarge.freigegeben', { nummer: String(meldung.bezug?.nummer ?? meldung.daten.angebot_nummer ?? '') })
-                  : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
+                  : meldung.typ === 'ki_angebot'
+                    ? t('freigaben.ki.freigegebenMeldung', { nummer: String(meldung.bezug?.nummer ?? '') })
+                    : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
             : t('freigaben.wurdeAbgelehnt', {
                 name: String(meldung.daten.name ?? meldung.daten.bezeichnung ?? meldung.bezug?.nummer ?? meldung.daten.angebot_nummer ?? ''),
               })}{' '}
           {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'firma' && meldung.ergebnis_id !== null && (
             <Anchor component={Link} to={`/firmen/${meldung.ergebnis_id}`}>
               {t('freigaben.zurFirma')}
+            </Anchor>
+          )}
+          {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'angebot' && meldung.ergebnis_id !== null && (
+            <Anchor component={Link} to={`/angebote/${meldung.ergebnis_id}`}>
+              {t('freigaben.ki.zumAngebot')}
             </Anchor>
           )}
           {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'beschaeftigung' && typeof meldung.daten.firma_id === 'number' && (

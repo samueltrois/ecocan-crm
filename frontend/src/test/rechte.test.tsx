@@ -40,12 +40,19 @@ describe('Menüpunkte nach Rechten [R-01]', () => {
     },
   );
 
-  it('[R-01] Freigaben und Import fehlen für Verkauf', async () => {
+  it('[R-01] Import fehlt für Verkauf; Freigaben nur wegen KI-Freigaben aus Lieferanten-PDF [A-06]', async () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF) });
     appRendern('/');
     const leiste = await seitenleiste();
-    expect(leiste.queryByRole('link', { name: de.ansichten.freigaben.titel })).not.toBeInTheDocument();
     expect(leiste.queryByRole('link', { name: de.ansichten.import.titel })).not.toBeInTheDocument();
+    expect(leiste.getByRole('link', { name: de.ansichten.freigaben.titel })).toBeInTheDocument();
+  });
+
+  it('[R-01] ohne Freigabe- und Angebotsrecht keine Freigaben im Menü', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF.filter((r) => r !== 'angebot.bearbeiten')) });
+    appRendern('/');
+    const leiste = await seitenleiste();
+    expect(leiste.queryByRole('link', { name: de.ansichten.freigaben.titel })).not.toBeInTheDocument();
   });
 
   it('[R-01] direkter Aufruf von /verwaltung ohne Recht zeigt „Keine Berechtigung“', async () => {

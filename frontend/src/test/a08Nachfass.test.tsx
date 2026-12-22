@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Angebot } from '../api/typenAngebot';
+import { benachrichtigungZiel } from '../layout/Benachrichtigungen';
 import { angebotRouten, testAngebot } from './angebotdaten';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 
@@ -145,4 +146,14 @@ describe('a08: Nachfass, Öffnung und Annahme im Angebot-Editor', () => {
     expect(b.getByRole('button', { name: de.angebote.annahme.kopieren })).toBeInTheDocument();
     expect(b.getByRole('button', { name: de.angebote.nachfass.stoppen })).toBeInTheDocument();
   });
+});
+
+describe('a08: Benachrichtigungen zum Angebot', () => {
+  it.each(['angebot_angenommen', 'angebot_geoeffnet', 'angebot_abgelaufen', 'angebot_nachfass_ende', 'angebot_nachfass_fehler'])(
+    '[A-08] %s führt zum Angebot',
+    (art) => {
+      const b = { id: 1, art, titel: 'x', text: null, bezug_tabelle: 'angebot', bezug_id: 5, gelesen_am: null, erstellt_am: '2026-12-22T08:00:00Z' };
+      expect(benachrichtigungZiel(b as never, false)).toBe('/angebote/5');
+    },
+  );
 });

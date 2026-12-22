@@ -55,6 +55,10 @@ export function benachrichtigungZiel(b: Benachrichtigung, darfFreigeben: boolean
   if (b.art === 'recht_vergeben') {
     return '/verwaltung';
   }
+  // [A-08] angebot_angenommen, angebot_geoeffnet, angebot_abgelaufen, angebot_nachfass_ende/-fehler -> Angebot
+  if (b.bezug_id !== null && (b.bezug_tabelle === 'angebot' || (!b.bezug_tabelle && b.art.startsWith('angebot_')))) {
+    return `/angebote/${b.bezug_id}`;
+  }
   // [P-08] fällige Wiedervorlagen -> tägliche Liste; Warnung zu einem Projekt -> Projekt
   if (b.art === 'wiedervorlage_faellig') {
     return '/wiedervorlagen';
@@ -86,7 +90,7 @@ function Liste({ schliessen, gezaehlt }: { schliessen: () => void; gezaehlt: () 
     benachrichtigungenLaden({ filter, seite: 1, pro_seite: 20 }, signal),
   );
   const eintraege = liste.daten?.eintraege ?? [];
-  const darfFreigeben = hatEinesDerRechte(['firma.anlegen', 'person.freigeben', 'angebot.marge_freigeben', 'felder.verwalten']);
+  const darfFreigeben = hatEinesDerRechte(['firma.anlegen', 'person.freigeben', 'angebot.marge_freigeben', 'felder.verwalten', 'angebot.bearbeiten']);
 
   async function oeffnen(b: Benachrichtigung) {
     try {

@@ -91,7 +91,7 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P ge
 
 11. **Fragen aus Block P** (Startwerte gelten bis zur Antwort, Details in `docs/architektur.md` §9 Nr. 17–22 und §11):
     - Neue Projektnummern im Format `P-JJJJ-NNN` (Geschäftsjahr, fortlaufend), importierte Nummern bleiben unverändert (Frage 5).
-    - Einstellungen: Ampel rot ab 3 überfälligen Wiedervorlagen, Warnung an die Geschäftsführung ab 3 Tagen Überfälligkeit, Standard-Garantie 24 Monate. CO₂-Standardfaktor bleibt leer, bis eine Quelle feststeht (Frage 19).
+    - Einstellungen: Ampel rot ab 3 überfälligen Wiedervorlagen, Warnung an die Geschäftsführung ab dem ersten überfälligen Tag (Wert 0, einstellbar; Befund B-1), Standard-Garantie 24 Monate. CO₂-Standardfaktor bleibt leer, bis eine Quelle feststeht (Frage 19).
     - Startliste Verlustgründe und Förderprogramm „Sonstiges“ (Frage 21).
     - Neuer Mitbewerber beim Verlust: als Vorschlag mit Freigabe. Wer bekommt `felder.verwalten` (Frage 17)?
     - Rechnungen erfassen: Geschäftsführung und Innendienst; Provisionen ändern: nur Geschäftsführung (Frage 18).

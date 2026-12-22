@@ -1047,7 +1047,9 @@
       "nummerAutomatisch": "Die Projektnummer vergibt das System beim Speichern.",
       "phaseSeit": "in dieser Phase seit {{datum}}",
       "rechnungsempfaenger": "Rechnungsempfänger",
-      "erstellt": "Angelegt von {{name}} am {{zeitpunkt}}"
+      "erstellt": "Angelegt von {{name}} am {{zeitpunkt}}",
+      "monat": "{{feld}}: Monat",
+      "jahr": "{{feld}}: Jahr"
     },
     "pflicht": {
       "name": "Bitte einen Projektnamen eingeben.",
@@ -1057,7 +1059,8 @@
       "zahl": "Bitte eine Zahl mit höchstens 2 Nachkommastellen eingeben.",
       "prozent": "Bitte eine ganze Zahl von 0 bis 100 eingeben.",
       "marge": "Bitte eine Zahl von −100 bis 100 eingeben.",
-      "umsetzung": "Das Ende der Umsetzung liegt vor dem Beginn."
+      "umsetzung": "Das Ende der Umsetzung liegt vor dem Beginn.",
+      "monat": "Bitte Monat und Jahr wählen (oder beides leer lassen)."
     },
     "abschnitte": {
       "uebersicht": "Übersicht",

@@ -9,6 +9,7 @@ import type { ProjektAenderung, ProjektAusgabe } from '../../api/typen';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { MonatFeld } from './MonatFeld';
 import { datumAusMonat, monatAusDatum, phaseIstOffen, zahlFuerEingabe, zahlLesen } from './werkzeug';
 
 export interface ProjektWerte {
@@ -85,6 +86,7 @@ export function projektPruefen(w: ProjektWerte, offen: boolean): Record<string, 
   if (wk === undefined || (wk !== null && (!Number.isInteger(wk) || wk < 0 || wk > 100))) f.wahrscheinlichkeit_pct = 'projekte.pflicht.prozent';
   const marge = zahlLesen(w.marge_pct);
   if (marge === undefined || (marge !== null && (marge < -100 || marge > 100))) f.marge_pct = 'projekte.pflicht.marge';
+  if (w.vergabemonat && datumAusMonat(w.vergabemonat) === null) f.vergabemonat = 'projekte.pflicht.monat';
   if (w.umsetzung_von && w.umsetzung_bis && w.umsetzung_bis < w.umsetzung_von) f.umsetzung_bis = 'projekte.pflicht.umsetzung';
   return f;
 }
@@ -268,12 +270,11 @@ export function ProjektFormular({
         />
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
-        <TextInput
-          type="month"
+        <MonatFeld
           label={t('projekte.felder.vergabemonat')}
-          value={werte.vergabemonat}
-          onChange={(e) => setzen({ vergabemonat: e.currentTarget.value })}
-          error={err('vergabemonat')}
+          wert={werte.vergabemonat}
+          setzen={(v) => setzen({ vergabemonat: v })}
+          fehler={err('vergabemonat')}
         />
         <TextInput
           type="date"

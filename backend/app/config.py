@@ -47,6 +47,7 @@ class Einstellungen(BaseSettings):
     ki_url: str | None = None               # z. B. http://ollama:11434 (Phase 6)
     ki_modell: str | None = None
     ki_api_key: str | None = None
+    ki_dokumente_extern: bool = False       # [A-06] Lieferanten-PDFs nur mit true an einen externen KI-Dienst (12.8)
     transkription_adapter: str = "test"     # test | whisper_lokal
     audio_max_bytes: int = 25 * 1024 * 1024  # Sprachnotiz: Audio wird nie gespeichert
 

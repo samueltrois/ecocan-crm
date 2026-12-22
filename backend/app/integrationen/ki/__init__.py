@@ -12,6 +12,7 @@ ordnet sie mit den Rechten des Nutzers (R-02) Firmen und Personen zu. Die Datens
 
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from typing import Protocol
 
 from app.config import einstellungen
@@ -81,6 +82,42 @@ class Abschlusschance:
     begruendung: str
 
 
+@dataclass
+class PdfZeile:
+    """[A-06] Eine Position aus einem Lieferanten-PDF (12.13)."""
+
+    bezeichnung: str
+    menge: Decimal
+    einheit: str = "Stk"
+    ek_einzel: Decimal | None = None     # Einkaufspreis netto je Einheit (nach Lieferantenrabatt)
+    artikelnummer: str | None = None
+    hersteller: str | None = None
+
+
+@dataclass
+class PdfAuswertung:
+    """[A-06] Ergebnis von pdf_auslesen: Zeilen und der erkannte Lieferant."""
+
+    zeilen: list[PdfZeile]
+    lieferant_name: str | None = None
+    lieferant_uid: str | None = None
+    hinweise: list[str] = field(default_factory=list)   # z. B. "Seite 3 nicht lesbar"
+
+
+DATENSCHUTZ_DOKUMENTE = (
+    "Lieferanten-PDFs werden nur an einen externen KI-Dienst geschickt, wenn KI_DOKUMENTE_EXTERN=true gesetzt ist "
+    "(Datenschutz)."
+)
+EXTERNE_ADAPTER = {"anthropic", "claude"}
+
+
+def dokumente_an_adapter_erlaubt(adapter_name: str) -> None:
+    """[A-06] (12.8) Datenschutz-Sperre: Ein externer KI-Dienst bekommt keine Dokumente (Lieferanten-PDF mit
+    Einkaufspreisen und Kontaktdaten), solange KI_DOKUMENTE_EXTERN nicht true ist. test und ollama (lokal) sind frei."""
+    if adapter_name in EXTERNE_ADAPTER and not einstellungen().ki_dokumente_extern:
+        raise AdapterNichtKonfiguriert("ki", adapter_name, DATENSCHUTZ_DOKUMENTE)
+
+
 class KiAdapter(Protocol):
     name: str
 
@@ -92,6 +129,14 @@ class KiAdapter(Protocol):
 
     def abschlusschance(self, kennzahlen: ProjektKennzahlen, kontext: KiKontext) -> Abschlusschance:
         """[P-19] Abschlusschance in Prozent mit kurzer Begründung (zusätzlich zur Schätzung des Verkäufers)."""
+        ...
+
+    def pdf_auslesen(self, pdf: bytes, kontext: KiKontext) -> PdfAuswertung:
+        """[A-06] Positionen (Artikelnummer, Bezeichnung roh, Menge, Einheit, EK) und Lieferant aus einem PDF."""
+        ...
+
+    def texte_glaetten(self, texte: list[str], kontext: KiKontext) -> list[str]:
+        """[A-06] Bezeichnungen lesbar machen; gleiche Länge und Reihenfolge, Zahlen und Maße unverändert."""
         ...
 
 
@@ -106,6 +151,14 @@ class _NichtKonfiguriert:
         self._fehlt()
 
     def abschlusschance(self, kennzahlen: ProjektKennzahlen, kontext: KiKontext) -> Abschlusschance:
+        self._fehlt()
+
+    def pdf_auslesen(self, pdf: bytes, kontext: KiKontext) -> PdfAuswertung:
+        dokumente_an_adapter_erlaubt(self.name)   # [A-06] Datenschutz vor jedem Versand eines Dokuments
+        self._fehlt()
+
+    def texte_glaetten(self, texte: list[str], kontext: KiKontext) -> list[str]:
+        dokumente_an_adapter_erlaubt(self.name)
         self._fehlt()
 
     def _fehlt(self):

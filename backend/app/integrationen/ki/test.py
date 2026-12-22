@@ -12,7 +12,15 @@ Die Notiz ist der (bereits datenschutzbereinigte) Text.
 
 import re
 
-from app.integrationen.ki import Abschlusschance, Auswertung, KiKontext, PersonAngabe, ProjektKennzahlen, TippAngabe
+from app.integrationen.ki import (
+    Abschlusschance,
+    Auswertung,
+    KiKontext,
+    PdfAuswertung,
+    PersonAngabe,
+    ProjektKennzahlen,
+    TippAngabe,
+)
 from app.datenschutz import satzteile
 from app.integrationen.ki.datum import datum_finden
 
@@ -201,6 +209,18 @@ class TestAdapter:
     def abschlusschance(self, kennzahlen: ProjektKennzahlen, kontext: KiKontext) -> Abschlusschance:
         """[P-19] Regelbasiert und deterministisch (siehe abschlusschance_regeln)."""
         return abschlusschance_regeln(kennzahlen)
+
+    def pdf_auslesen(self, pdf: bytes, kontext: KiKontext) -> PdfAuswertung:
+        """[A-06] Textebene mit pypdf, Zeilen per Regel (app/integrationen/ki/pdf.py)."""
+        from app.integrationen.ki.pdf import pdf_auslesen_regeln
+
+        return pdf_auslesen_regeln(pdf)
+
+    def texte_glaetten(self, texte: list[str], kontext: KiKontext) -> list[str]:
+        """[A-06] Deterministisch: Leerzeichen, Großschrift, feste Abkürzungsliste; gleiche Länge und Reihenfolge."""
+        from app.integrationen.ki.pdf import text_glaetten
+
+        return [text_glaetten(t) for t in texte]
 
     def zusammenfassen(self, text: str, kontext: KiKontext) -> str:
         """[K-15] Deterministische Kurzfassung: erster Satz (gekürzt) plus erkannte Fakten

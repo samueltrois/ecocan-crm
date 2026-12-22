@@ -1950,6 +1950,34 @@
       "ekListe": "Listen-EK {{ek}}",
       "uebernehmen": "Übernehmen",
       "uebernehmenVon": "{{name}} übernehmen"
+    },
+    "nachfass": {
+      "titel": "Nachfass und Annahme",
+      "geplant": "Nachfass: {{stufe}} von {{gesamt}} Erinnerungen gesendet, nächste am {{datum}}.",
+      "gestoppt": {
+        "angenommen": "Kein weiterer Nachfass: Das Angebot ist angenommen.",
+        "abgelehnt": "Kein weiterer Nachfass: Das Angebot ist abgelehnt.",
+        "storniert": "Kein weiterer Nachfass: Das Angebot ist storniert.",
+        "abgelaufen": "Kein weiterer Nachfass: Das Angebot ist abgelaufen.",
+        "alleStufen": "Kein weiterer Nachfass: Alle {{gesamt}} Erinnerungen sind gesendet. Bitte anrufen.",
+        "keinWeiterer": "Kein weiterer Nachfass geplant ({{stufe}} von {{gesamt}} Erinnerungen gesendet). Er wurde von Hand gestoppt oder der Ansprechpartner hat keine E-Mail-Adresse."
+      },
+      "stoppen": "Nachfass stoppen",
+      "fortsetzen": "Nachfass fortsetzen"
+    },
+    "oeffnung": {
+      "geoeffnet_one": "geöffnet (ungefähr): einmal, zuerst am {{zeitpunkt}}",
+      "geoeffnet_other": "geöffnet (ungefähr): {{count}}-mal, zuerst am {{zeitpunkt}}",
+      "nichtGeoeffnet": "noch nicht geöffnet (ungefähr)",
+      "ungefaehrHinweis": "Nur ungefähr: Mailprogramme laden Bilder vorab oder blockieren sie. Gezählt wird nur, wenn das Verfolgen in den Einstellungen eingeschaltet ist."
+    },
+    "annahme": {
+      "angenommen": "Digital angenommen am {{zeitpunkt}} von {{name}}.",
+      "bemerkung": "Bemerkung des Kunden: {{text}}",
+      "link": "Link zur Annahmeseite",
+      "linkHinweis": "Diesen Link kann der Kunde ohne Anmeldung öffnen und das Angebot annehmen.",
+      "kopieren": "Link kopieren",
+      "kopiert": "Kopiert"
     }
   },
   "exportprofile": {

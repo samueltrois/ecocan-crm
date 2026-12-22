@@ -24,6 +24,7 @@ import { Kalkulation } from './Kalkulation';
 import { Positionen } from './Positionen';
 import { bausteinEinfuegen, TextbausteinWahl } from './TextbausteinWahl';
 import { AngebotMails } from './AngebotMails';
+import { AngebotNachfass } from './AngebotNachfass';
 import { VERSAND_STATUS, VersandDialog } from './VersandDialog';
 
 const NACH_VERSAND = ['versendet', 'angenommen', 'abgelehnt', 'storniert'];
@@ -303,6 +304,8 @@ export function AngebotEditor() {
           {t('angebote.gesperrt')}
         </Alert>
       )}
+
+      <AngebotNachfass angebot={a} darf={darfBearbeiten} uebernehmen={uebernehmen} />
 
       <Kalkulation angebot={a} ekSehen={ekSehen} darf={darfBearbeiten} ungespeichert={ungespeichert} aktualisieren={() => {
         setNeu(null);

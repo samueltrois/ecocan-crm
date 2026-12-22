@@ -1,6 +1,5 @@
 // [A-07] Angebotshistorie: gesendete Mails zum Angebot (Betreff, Zeitpunkt, Empfänger) aus GET /angebote/{id} `mails`.
-// Vertragslücke: Die Form von `mails` steht nicht im Vertrag (nur „mit … Mails“); gelesen wird nur, was vorhanden ist.
-// Öffnungen und Nachfass zeigt erst Scheibe C.
+// [A-08] Je Mail die Öffnungen „geöffnet (ungefähr)“ (erste_oeffnung_am, oeffnungen).
 import { Card, Stack, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { Angebot } from '../../api/typenAngebot';
@@ -31,6 +30,13 @@ export function AngebotMails({ angebot }: { angebot: Angebot }) {
               an: Array.isArray(m.empfaenger) ? m.empfaenger.join(', ') : '',
             })}
           </Text>
+          {typeof m.oeffnungen === 'number' && (
+            <Text size="xs" c={m.oeffnungen > 0 ? 'green.8' : 'dimmed'} data-testid="mail-oeffnung">
+              {m.oeffnungen > 0
+                ? t('angebote.oeffnung.geoeffnet', { count: m.oeffnungen, zeitpunkt: zeitpunktAnzeigen(m.erste_oeffnung_am, i18n.language) })
+                : t('angebote.oeffnung.nichtGeoeffnet')}
+            </Text>
+          )}
         </Card>
       ))}
     </Stack>

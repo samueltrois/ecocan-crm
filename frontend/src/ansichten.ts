@@ -3,6 +3,7 @@
 // nur diese Liste. [R-01] Die Zuordnung Ansicht -> benötigtes Recht steht
 // ausschließlich hier im Feld `rechte`.
 import {
+  IconAdjustments,
   IconBuilding,
   IconBuildingCommunity,
   IconBuildingPlus,
@@ -325,6 +326,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'mehr',
     icon: IconSettings,
     kennungen: ['R-01', 'R-02', 'R-03', 'A-01', 'A-02', 'A-07', 'T-06'],
+  },
+  {
+    // [P-08] [P-09] Einstellungen (z. B. Ampelgrenze, Warnfrist); Teil der Verwaltung, eigenes Recht
+    code: 'einstellungen',
+    pfad: '/verwaltung/einstellungen',
+    titelSchluessel: 'ansichten.einstellungen.titel',
+    kurzSchluessel: 'ansichten.einstellungen.kurz',
+    beschreibungSchluessel: 'ansichten.einstellungen.beschreibung',
+    rechte: ['einstellungen.verwalten'],
+    nav: 'mehr',
+    icon: IconAdjustments,
+    kennungen: ['P-08', 'P-09', 'T-06'],
   },
   {
     code: 'import',

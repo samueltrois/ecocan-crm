@@ -8,7 +8,7 @@ import { apiAttrappe, appRendern, de, RECHTE_GF, testBenutzer } from './hilfen';
 const ALLE_RECHTE = [...RECHTE_GF, 'firma.anlegen', 'import.ausfuehren', 'felder.verwalten'];
 
 describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
-  it('[T-01] alle 21 Ansichten aus Abschnitt 6 plus Konzernliste (K-06) Meine Vorschläge (K-04), Anrufe (K-17) und Projekt anlegen (P-03) sind konfiguriert', () => {
+  it('[T-01] alle 21 Ansichten aus Abschnitt 6 plus Konzernliste (K-06) Meine Vorschläge (K-04), Anrufe (K-17), Projekt anlegen (P-03) und Einstellungen (P-08, P-09) sind konfiguriert', () => {
     expect(ANSICHTEN.map((a) => a.code).sort()).toEqual(
       [
         'heute',
@@ -36,6 +36,7 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
         'konzerne',
         'meineVorschlaege',
         'anrufe',
+        'einstellungen',
       ].sort(),
     );
   });

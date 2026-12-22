@@ -1,0 +1,144 @@
+// [P-09] Pipeline-Ampel je Verkäufer und [P-08] [P-09] Einstellungen (gegen API-Vertrag Block P, Scheibe B, gemockt).
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { Einstellung, PipelineAmpel } from '../api/typen';
+import { apiAttrappe, appRendern, de, RECHTE_GF, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+
+const AMPEL: PipelineAmpel = {
+  schwelle_rot: 3,
+  verkaeufer: [
+    { benutzer: { id: 2, kuerzel: 'AB', name: 'Anna Beispiel' }, anzahl_pipeline: 4, volumen_pipeline: 380000, volumen_pipeline_gewichtet: 152000, anzahl_offen: 6, volumen: 520000, volumen_gewichtet: 292000, anzahl_ueberfaellig: 3, rot: true },
+    { benutzer: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' }, anzahl_pipeline: 2, volumen_pipeline: 50000, volumen_pipeline_gewichtet: 20000, anzahl_offen: 2, volumen: 50000, volumen_gewichtet: 20000, anzahl_ueberfaellig: 1, rot: false },
+  ],
+};
+
+function einstellung(schluessel: string, wert: unknown, extra: Partial<Einstellung> = {}): Einstellung {
+  return { schluessel, wert, beschreibung: null, kennungen: 'P-09', geaendert_am: '2026-12-01T09:00:00Z', geaendert_von: null, startwert_unbestaetigt: false, ...extra };
+}
+
+const EINSTELLUNGEN = [
+  einstellung('ampel_rot_ab_ueberfaellig', 3, { startwert_unbestaetigt: true }),
+  einstellung('wiedervorlage_warnung_tage', 3, { kennungen: 'P-08', geaendert_von: { id: 9, kuerzel: 'GF', name: 'Gerda Führung' } }),
+  einstellung('ki_bewertung_nachts', true, { kennungen: 'P-19', startwert_unbestaetigt: true }),
+  einstellung('co2_faktor_g_kwh_standard', null, { kennungen: 'P-16' }),
+];
+
+function routen(protokoll: TestAnfrage[], o: { patch?: [number, unknown] } = {}) {
+  return (a: TestAnfrage): [number, unknown] | undefined => {
+    protokoll.push(a);
+    if (a.pfad === '/auswertungen/pipeline-ampel') return [200, AMPEL];
+    if (a.pfad === '/einstellungen' && a.methode === 'GET') return [200, EINSTELLUNGEN];
+    if (a.pfad.startsWith('/einstellungen/') && a.methode === 'PATCH') {
+      if (o.patch) return o.patch;
+      const schluessel = a.pfad.split('/')[2] ?? '';
+      const wert = (a.body as { wert: unknown }).wert;
+      return [200, einstellung(schluessel, wert, { geaendert_am: '2026-12-22T10:00:00Z', geaendert_von: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' } })];
+    }
+    return undefined;
+  };
+}
+
+const anfragen = (p: TestAnfrage[], methode: string, pfad: string) => p.filter((a) => a.methode === methode && a.pfad === pfad);
+const euro = (n: number) => new Intl.NumberFormat('de', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(n).replace(/\s/g, ' ');
+
+describe('p09: Pipeline-Ampel', () => {
+  it('p09: je Verkäufer Anzahl, Volumen und gewichtetes Volumen der Pipeline, Auftrag/Lieferung darunter, überfällige, rot ab Schwelle', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen([]) });
+    appRendern('/auswertungen');
+    const karten = await screen.findAllByTestId('ampel');
+    expect(karten).toHaveLength(2);
+    expect(karten[0]).toHaveAttribute('data-rot', 'true');
+    expect(karten[1]).toHaveAttribute('data-rot', 'false');
+    const erste = within(karten[0] as HTMLElement);
+    const pipeline = within(erste.getByTestId('ampel-pipeline'));
+    expect(pipeline.getByText('4')).toBeInTheDocument();
+    expect(pipeline.getByText(euro(380000))).toBeInTheDocument();
+    expect(pipeline.getByText(euro(152000))).toBeInTheDocument();
+    const auftrag = within(erste.getByTestId('ampel-auftrag'));
+    expect(auftrag.getByText('2')).toBeInTheDocument();
+    expect(auftrag.getAllByText(euro(140000))).toHaveLength(2);
+    expect(erste.getByTestId('ampel-ueberfaellig')).toHaveTextContent('3');
+    expect(screen.getByText('Rot ab 3 überfälligen Wiedervorlagen.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: de.ampel.schwelleAendern })).toHaveAttribute('href', '/verwaltung/einstellungen');
+  });
+
+  it('p09: mit auswertung.eigene wird die Ampel geladen (Server liefert nur die eigene Zeile), ohne Link zu den Einstellungen', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    appRendern('/auswertungen');
+    await screen.findAllByTestId('ampel');
+    expect(anfragen(protokoll, 'GET', '/auswertungen/pipeline-ampel')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: de.ampel.schwelleAendern })).not.toBeInTheDocument();
+  });
+
+  it('p09 r01: ohne auswertung.* kein Abruf, sondern Hinweis', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(['firma.lesen_alle']), routen: routen(protokoll) });
+    appRendern('/auswertungen');
+    expect(await screen.findByText(de.ampel.ohneRecht)).toBeInTheDocument();
+    expect(anfragen(protokoll, 'GET', '/auswertungen/pipeline-ampel')).toHaveLength(0);
+  });
+});
+
+describe('p08 p09: Einstellungen', () => {
+  it('p08 p09: unbestätigte Startwerte sind markiert; Bestätigen speichert den unveränderten Wert', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/einstellungen');
+    const zeilen = await screen.findAllByTestId('einstellung');
+    expect(zeilen).toHaveLength(4);
+    expect(within(zeilen[0] as HTMLElement).getByText(de.einstellungen.startwertUnbestaetigt)).toBeInTheDocument();
+    expect(within(zeilen[1] as HTMLElement).queryByText(de.einstellungen.startwertUnbestaetigt)).not.toBeInTheDocument();
+    expect(screen.getByText('2 Startwerte sind noch nicht bestätigt.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Startwert von ${de.einstellungen.namen.ampel_rot_ab_ueberfaellig} bestätigen` }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/ampel_rot_ab_ueberfaellig')).toHaveLength(1));
+    expect(anfragen(protokoll, 'PATCH', '/einstellungen/ampel_rot_ab_ueberfaellig')[0]?.body).toEqual({ wert: 3 });
+    await waitFor(() => expect(screen.getByText('1 Startwerte sind noch nicht bestätigt.')).toBeInTheDocument());
+  });
+
+  it('p09: Ampelgrenze ändern; ungültige Eingabe wird vor dem Senden gemeldet; leer = nicht festgelegt (null)', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/einstellungen');
+    const zeile = within((await screen.findAllByTestId('einstellung'))[0] as HTMLElement);
+    const feld = zeile.getByLabelText(de.einstellungen.wert);
+    await user.clear(feld);
+    await user.type(feld, '0');
+    await user.click(zeile.getByRole('button', { name: `${de.einstellungen.namen.ampel_rot_ab_ueberfaellig} speichern` }));
+    expect(await zeile.findByText(de.einstellungen.ungueltig.bereich)).toBeInTheDocument();
+    await user.clear(feld);
+    await user.type(feld, '2,5');
+    await user.click(zeile.getByRole('button', { name: `${de.einstellungen.namen.ampel_rot_ab_ueberfaellig} speichern` }));
+    expect(await zeile.findByText(de.einstellungen.ungueltig.ganz)).toBeInTheDocument();
+    expect(anfragen(protokoll, 'PATCH', '/einstellungen/ampel_rot_ab_ueberfaellig')).toHaveLength(0);
+    await user.clear(feld);
+    await user.type(feld, '4');
+    await user.click(zeile.getByRole('button', { name: `${de.einstellungen.namen.ampel_rot_ab_ueberfaellig} speichern` }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/ampel_rot_ab_ueberfaellig')[0]?.body).toEqual({ wert: 4 }));
+
+    const co2 = within((await screen.findAllByTestId('einstellung'))[3] as HTMLElement);
+    await user.click(co2.getByRole('button', { name: `${de.einstellungen.namen.co2_faktor_g_kwh_standard} speichern` }));
+    await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/co2_faktor_g_kwh_standard')[0]?.body).toEqual({ wert: null }));
+  });
+
+  it('p09: 422 validierung vom Server erscheint am Feld', async () => {
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_GF),
+      routen: routen([], { patch: [422, { code: 'validierung', meldung: 'x', details: { feld: 'wert', schluessel: 'wiedervorlage_warnung_tage' } }] }),
+    });
+    const user = userEvent.setup();
+    appRendern('/verwaltung/einstellungen');
+    const zeile = within((await screen.findAllByTestId('einstellung'))[1] as HTMLElement);
+    await user.click(zeile.getByRole('button', { name: `${de.einstellungen.namen.wiedervorlage_warnung_tage} speichern` }));
+    expect(await zeile.findByText(de.einstellungen.ungueltig.bereich)).toBeInTheDocument();
+  });
+
+  it('p08 p09 r01: ohne einstellungen.verwalten kein Zugang und kein Menüpunkt', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
+    appRendern('/verwaltung/einstellungen');
+    expect(await screen.findByRole('heading', { name: de.fehler.keineBerechtigung.titel })).toBeInTheDocument();
+  });
+});

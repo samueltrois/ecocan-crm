@@ -1,6 +1,8 @@
 // Gebaute Ansichten je Code aus ansichten.ts. Alle anderen zeigen noch den Platzhalter.
 import { lazy, type ComponentType } from 'react';
 import { Anrufe } from './Anrufe';
+import { Auswertungen } from './Auswertungen';
+import { Einstellungen } from './Einstellungen';
 import { FirmaAnlegen } from './FirmaAnlegen';
 import { FirmaDetail } from './firma/FirmaDetail';
 import { Freigaben } from './Freigaben';
@@ -38,4 +40,6 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   projektAnlegen: ProjektAnlegen,
   projektDetail: ProjektDetail,
   wiedervorlagen: Wiedervorlagen,
+  auswertungen: Auswertungen,
+  einstellungen: Einstellungen,
 };

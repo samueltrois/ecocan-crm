@@ -346,6 +346,11 @@
       "titel": "Anrufe",
       "kurz": "Anrufe",
       "beschreibung": "Anrufliste mit erkannten Anrufern, Rückruf per Klick und Telefonnotiz."
+    },
+    "einstellungen": {
+      "titel": "Einstellungen",
+      "kurz": "Einstellungen",
+      "beschreibung": "Ampelgrenze, Warnfrist für überfällige Wiedervorlagen und weitere Einstellungen. Startwerte bestätigen."
     }
   },
   "liste": {
@@ -1321,5 +1326,56 @@
     "abgabeZuruecknehmenFuer": "Abgabe von {{bezeichnung}} zurücknehmen",
     "bearbeiten": "Bearbeiten",
     "bearbeitenFuer": "{{bezeichnung}} bearbeiten"
+  },
+  "ampel": {
+    "titel": "Pipeline-Ampel je Verkäufer",
+    "erklaerung": "Pipeline = Projekte von Anfrage bis Verhandlung. Auftrag und Lieferung stehen darunter. Gewichtet = Budget × Wahrscheinlichkeit.",
+    "rot": "Rot",
+    "gruen": "Grün",
+    "anzahl": "Anzahl",
+    "volumen": "Volumen",
+    "gewichtet": "Gewichtet",
+    "pipeline": "Pipeline",
+    "auftragLieferung": "Auftrag/Lieferung",
+    "ueberfaellig": "Überfällige Wiedervorlagen: {{anzahl}}",
+    "schwelle": "Rot ab {{anzahl}} überfälligen Wiedervorlagen.",
+    "keineSchwelle": "Keine Grenze festgelegt: Die Ampel wird nie rot.",
+    "schwelleAendern": "Grenze ändern",
+    "leer": "Keine Verkäufer mit offenen Projekten.",
+    "ohneRecht": "Für Auswertungen fehlt Ihnen das Recht.",
+    "weitereFolgen": "Weitere Auswertungen (Ist-Soll, Umsatz und Marge, Forecast, Lead-Quellen, Verlustgründe, Referenzliste) folgen in Phase 4."
+  },
+  "einstellungen": {
+    "namen": {
+      "ampel_rot_ab_ueberfaellig": "Ampel rot ab … überfälligen Wiedervorlagen",
+      "wiedervorlage_warnung_tage": "Warnung an die Geschäftsführung nach … Tagen Überfälligkeit",
+      "garantie_monate_standard": "Garantie in Monaten (Standard)",
+      "nachfass_tage": "Angebot nachfassen nach … Tagen",
+      "backup_aufbewahrung_tage": "Sicherungen aufbewahren (Tage)",
+      "mindestmarge_pct": "Mindestmarge in %",
+      "co2_faktor_g_kwh_standard": "CO₂-Faktor (g/kWh, Standard)",
+      "ki_bewertung_nachts": "KI-Bewertung nachts"
+    },
+    "wert": "Wert",
+    "speichern": "Speichern",
+    "speichernFuer": "{{name}} speichern",
+    "bestaetigen": "Bestätigen",
+    "bestaetigenFuer": "Startwert von {{name}} bestätigen",
+    "startwertUnbestaetigt": "Startwert – noch nicht bestätigt",
+    "startwertHinweis": "Dieser Wert ist ein Vorschlag und wurde noch von niemandem gespeichert. Bitte prüfen und bestätigen.",
+    "offeneStartwerte": "{{anzahl}} Startwerte sind noch nicht bestätigt.",
+    "nichtFestgelegt": "nicht festgelegt",
+    "ja": "Ja",
+    "nein": "Nein",
+    "bereichGanz": "ganze Zahl ab {{min}}, leer = nicht festgelegt",
+    "bereichAb": "Zahl ab {{min}}, leer = nicht festgelegt",
+    "bereichVonBis": "Zahl von {{min}} bis {{max}}, leer = nicht festgelegt",
+    "ungueltig": {
+      "zahl": "Bitte eine Zahl eingeben.",
+      "ganz": "Bitte eine ganze Zahl eingeben.",
+      "bereich": "Der Wert liegt außerhalb des erlaubten Bereichs."
+    },
+    "nurAnzeige": "Wert: {{wert}}",
+    "geaendert": "Zuletzt gespeichert von {{name}} am {{zeitpunkt}}"
   }
 }

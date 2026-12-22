@@ -1,0 +1,213 @@
+// [P-08] [P-09] Einstellungen bearbeiten (Recht einstellungen.verwalten), z. B. Ampel rot ab N überfälligen
+// Wiedervorlagen und Warnfrist für die Geschäftsführung. Startwerte, die noch niemand gespeichert hat
+// (startwert_unbestaetigt), sind deutlich markiert und lassen sich mit „Bestätigen“ unverändert speichern (§11.2).
+import { Alert, Badge, Button, Card, Group, Loader, NativeSelect, Stack, Text, TextInput } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
+import { useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { einstellungAendern, einstellungenLaden } from '../api/projektarbeit';
+import type { Einstellung } from '../api/typen';
+import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
+import { Seitenkopf } from '../komponenten/Seitenkopf';
+import { zeitpunktAnzeigen } from '../werkzeuge/datum';
+import { fehlerCode, fehlerDetails, feldFehler } from '../werkzeuge/fehler';
+import { useAnfrage } from '../werkzeuge/useAnfrage';
+import { zahlFuerEingabe, zahlLesen } from './projekt/werkzeug';
+
+type Typ =
+  | { art: 'ganz'; min: number }
+  | { art: 'zahl'; min: number; max?: number }
+  | { art: 'janein' };
+
+/** Typ je Schlüssel laut API-Vertrag (Typprüfung des Servers). Unbekannte Schlüssel nur anzeigen. */
+export const EINSTELLUNG_TYP: Readonly<Record<string, Typ>> = {
+  ampel_rot_ab_ueberfaellig: { art: 'ganz', min: 1 },
+  wiedervorlage_warnung_tage: { art: 'ganz', min: 0 },
+  garantie_monate_standard: { art: 'ganz', min: 0 },
+  nachfass_tage: { art: 'ganz', min: 1 },
+  backup_aufbewahrung_tage: { art: 'ganz', min: 1 },
+  mindestmarge_pct: { art: 'zahl', min: -100, max: 100 },
+  co2_faktor_g_kwh_standard: { art: 'zahl', min: 0 },
+  ki_bewertung_nachts: { art: 'janein' },
+};
+
+/** Bekannte Schlüssel mit Namen aus der Sprachdatei. */
+const NAMEN: Readonly<Record<string, string>> = {
+  ampel_rot_ab_ueberfaellig: 'einstellungen.namen.ampel_rot_ab_ueberfaellig',
+  wiedervorlage_warnung_tage: 'einstellungen.namen.wiedervorlage_warnung_tage',
+  garantie_monate_standard: 'einstellungen.namen.garantie_monate_standard',
+  nachfass_tage: 'einstellungen.namen.nachfass_tage',
+  backup_aufbewahrung_tage: 'einstellungen.namen.backup_aufbewahrung_tage',
+  mindestmarge_pct: 'einstellungen.namen.mindestmarge_pct',
+  co2_faktor_g_kwh_standard: 'einstellungen.namen.co2_faktor_g_kwh_standard',
+  ki_bewertung_nachts: 'einstellungen.namen.ki_bewertung_nachts',
+};
+
+function textAusWert(typ: Typ, wert: unknown): string {
+  if (wert === null || wert === undefined) return '';
+  if (typ.art === 'janein') return wert === true ? 'true' : wert === false ? 'false' : '';
+  return typeof wert === 'number' ? zahlFuerEingabe(wert) : String(wert);
+}
+
+/** Eingabe -> Wert für PATCH; undefined = ungültig (Fehlertext-Schlüssel im zweiten Element). */
+export function wertLesen(typ: Typ, text: string): [unknown, string | null] {
+  if (text.trim() === '') return [null, null];
+  if (typ.art === 'janein') return [text === 'true', null];
+  const zahl = zahlLesen(text);
+  if (zahl === null || zahl === undefined) return [undefined, 'einstellungen.ungueltig.zahl'];
+  if (typ.art === 'ganz' && !Number.isInteger(zahl)) return [undefined, 'einstellungen.ungueltig.ganz'];
+  if (zahl < typ.min || (typ.art === 'zahl' && typ.max !== undefined && zahl > typ.max)) {
+    return [undefined, 'einstellungen.ungueltig.bereich'];
+  }
+  return [zahl, null];
+}
+
+function bereichText(typ: Typ, t: TFunction): string {
+  if (typ.art === 'janein') return '';
+  if (typ.art === 'zahl' && typ.max !== undefined) return t('einstellungen.bereichVonBis', { min: typ.min, max: typ.max });
+  return t(typ.art === 'ganz' ? 'einstellungen.bereichGanz' : 'einstellungen.bereichAb', { min: typ.min });
+}
+
+function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstellung) => void }) {
+  const { t, i18n } = useTranslation();
+  const typ = EINSTELLUNG_TYP[e.schluessel];
+  const [text, setText] = useState(() => (typ ? textAusWert(typ, e.wert) : ''));
+  const [pruef, setPruef] = useState<string | null>(null);
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+  const name = NAMEN[e.schluessel] ? t(NAMEN[e.schluessel] ?? '') : e.schluessel;
+  // 422 validierung mit details {feld: "wert", schluessel} (Vertrag) oder [{feld, hinweis}]
+  const server =
+    fehlerCode(fehler) === 'validierung' && fehlerDetails(fehler).feld === 'wert'
+      ? t('einstellungen.ungueltig.bereich')
+      : feldFehler(fehler).wert;
+
+  async function speichern(wert: unknown) {
+    setSendet(true);
+    setFehler(null);
+    try {
+      gespeichert(await einstellungAendern(e.schluessel, wert));
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  function speichernAusEingabe() {
+    if (!typ) return;
+    const [wert, problem] = wertLesen(typ, text);
+    setPruef(problem);
+    if (problem === null) void speichern(wert);
+  }
+
+  return (
+    <Card withBorder padding="sm" radius="md" data-testid="einstellung" data-schluessel={e.schluessel}
+      style={e.startwert_unbestaetigt ? { borderColor: 'var(--mantine-color-orange-6)', borderLeftWidth: 4 } : undefined}>
+      <Stack gap="xs">
+        <Group justify="space-between" wrap="wrap" gap="xs">
+          <Text fw={600}>{name}</Text>
+          <Group gap={4}>
+            {e.kennungen && (
+              <Badge variant="outline" color="gray" style={{ textTransform: 'none' }}>
+                {e.kennungen}
+              </Badge>
+            )}
+            {e.startwert_unbestaetigt && (
+              <Badge color="orange" variant="filled" style={{ textTransform: 'none' }}>
+                {t('einstellungen.startwertUnbestaetigt')}
+              </Badge>
+            )}
+          </Group>
+        </Group>
+        {e.beschreibung && (
+          <Text size="sm" c="dimmed">
+            {e.beschreibung}
+          </Text>
+        )}
+        {typ ? (
+          <Group align="flex-end" gap="xs" wrap="wrap">
+            {typ.art === 'janein' ? (
+              <NativeSelect
+                label={t('einstellungen.wert')}
+                value={text}
+                onChange={(ev) => setText(ev.currentTarget.value)}
+                data={[
+                  { value: '', label: t('einstellungen.nichtFestgelegt') },
+                  { value: 'true', label: t('einstellungen.ja') },
+                  { value: 'false', label: t('einstellungen.nein') },
+                ]}
+                error={server}
+              />
+            ) : (
+              <TextInput
+                label={t('einstellungen.wert')}
+                description={bereichText(typ, t)}
+                placeholder={t('einstellungen.nichtFestgelegt')}
+                inputMode="decimal"
+                value={text}
+                onChange={(ev) => {
+                  setText(ev.currentTarget.value);
+                  setPruef(null);
+                }}
+                error={pruef ? t(pruef) : server}
+                maw={220}
+              />
+            )}
+            <Button onClick={speichernAusEingabe} loading={sendet} variant="light" aria-label={t('einstellungen.speichernFuer', { name })}>
+              {t('einstellungen.speichern')}
+            </Button>
+            {e.startwert_unbestaetigt && (
+              <Button
+                color="orange"
+                leftSection={<IconCheck size={16} />}
+                onClick={() => void speichern(e.wert)}
+                loading={sendet}
+                aria-label={t('einstellungen.bestaetigenFuer', { name })}
+              >
+                {t('einstellungen.bestaetigen')}
+              </Button>
+            )}
+          </Group>
+        ) : (
+          <Text size="sm">{t('einstellungen.nurAnzeige', { wert: JSON.stringify(e.wert) })}</Text>
+        )}
+        {e.startwert_unbestaetigt && (
+          <Text size="xs" c="orange.8">
+            {t('einstellungen.startwertHinweis')}
+          </Text>
+        )}
+        {e.geaendert_von && (
+          <Text size="xs" c="dimmed">
+            {t('einstellungen.geaendert', { name: e.geaendert_von.name, zeitpunkt: zeitpunktAnzeigen(e.geaendert_am, i18n.language) })}
+          </Text>
+        )}
+        {!server && <Fehlerhinweis fehler={fehler} />}
+      </Stack>
+    </Card>
+  );
+}
+
+export function Einstellungen() {
+  const { t } = useTranslation();
+  const liste = useAnfrage('einstellungen', (signal) => einstellungenLaden(signal));
+  const [neu, setNeu] = useState<Record<string, Einstellung>>({});
+  const eintraege = (liste.daten ?? []).map((e) => neu[e.schluessel] ?? e);
+  const offen = eintraege.filter((e) => e.startwert_unbestaetigt).length;
+  return (
+    <Stack gap="md" data-ansicht="einstellungen">
+      <Seitenkopf titel={t('ansichten.einstellungen.titel')} />
+      <Fehlerhinweis fehler={liste.fehler} />
+      {liste.laden && !liste.daten && <Loader aria-label={t('allgemein.laden')} />}
+      {offen > 0 && (
+        <Alert color="orange" variant="light" role="note">
+          {t('einstellungen.offeneStartwerte', { anzahl: offen })}
+        </Alert>
+      )}
+      {eintraege.map((e) => (
+        <Zeile key={`${e.schluessel}|${e.geaendert_am ?? ''}`} e={e} gespeichert={(x) => setNeu((alt) => ({ ...alt, [x.schluessel]: x }))} />
+      ))}
+    </Stack>
+  );
+}

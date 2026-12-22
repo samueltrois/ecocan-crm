@@ -39,6 +39,11 @@ const TYP_SCHLUESSEL: Readonly<Record<string, string>> = {
 function ergebnisLink(f: FreigabeAusgabe): string | null {
   // [P-07] neuer Mitbewerber: zurück zum Projekt (auch solange die Freigabe offen ist)
   if (f.typ === 'auswahlwert_anlage' && f.bezug_tabelle === 'projekt' && f.bezug_id !== null) return `/projekte/${f.bezug_id}`;
+  // [A-03] Mindestmarge: zum Angebot (auch solange offen)
+  if (f.typ === 'mindestmarge') {
+    const id = f.bezug?.id ?? (f.bezug_tabelle === 'angebot' ? f.bezug_id : null);
+    return id ? `/angebote/${id}` : null;
+  }
   if (f.status !== 'freigegeben' || f.ergebnis_id === null) return null;
   if (f.ergebnis_tabelle === 'firma') return `/firmen/${f.ergebnis_id}`;
   if (typeof f.daten.firma_id === 'number') return `/firmen/${f.daten.firma_id}?abschnitt=ansprechpartner`;
@@ -78,8 +83,13 @@ export function MeineVorschlaege() {
       {liste.daten && eintraege.length === 0 && <Text c="dimmed">{t('meineVorschlaege.leer')}</Text>}
       <Stack gap="sm">
         {eintraege.map((f) => {
-          const name = typeof f.daten.name === 'string' ? f.daten.name : typeof f.daten.bezeichnung === 'string' ? f.daten.bezeichnung : '';
-          const firmaName = typeof f.daten.firma_name === 'string' ? f.daten.firma_name : null;
+          const name =
+            typeof f.daten.name === 'string'
+              ? f.daten.name
+              : typeof f.daten.bezeichnung === 'string'
+                ? f.daten.bezeichnung
+                : f.bezug?.nummer ?? (typeof f.daten.angebot_nummer === 'string' ? f.daten.angebot_nummer : '');
+          const firmaName = typeof f.daten.firma_name === 'string' ? f.daten.firma_name : (f.bezug?.firma?.name ?? null);
           const ziel = ergebnisLink(f);
           // [R-03] neuer Auswahlwert: zu welcher Liste (auch ohne Projektbezug)
           const liste = f.typ === 'auswahlwert_anlage' && typeof f.daten.liste === 'string' ? f.daten.liste : null;

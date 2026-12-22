@@ -1,0 +1,286 @@
+// [A-01] [A-02] [A-03] [A-04] [A-05] Angebot-Editor (architektur.md §6): Kopf (Nummer, Status, Firma, Projekt,
+// Vertriebsweg, Gültigkeit, „dupliziert aus“), Kopfdaten ändern, Summen/Marge/Freigabe, Positionen, Duplizieren.
+// [R-02] Ohne sichtbare Firma liefert die API 404; EK, Faktor und Marge nur mit preise.ek_sehen.
+import { Alert, Anchor, Badge, Button, Group, Loader, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { IconCopy, IconPencil } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useParams } from 'react-router';
+import { angebotAendern, angebotLaden, produktgruppenLaden } from '../../api/angebote';
+import { ansprechpartnerLaden } from '../../api/crm';
+import type { Angebot, AngebotAenderung } from '../../api/typenAngebot';
+import { useAuth } from '../../auth/kontext';
+import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { useAuswahl } from '../../werkzeuge/auswahlKontext';
+import { datumAnzeigen } from '../../werkzeuge/datum';
+import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
+import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { AngebotStatusBadge } from './AngebotStatusBadge';
+import { DuplizierenDialog } from './Duplizieren';
+import { Kalkulation } from './Kalkulation';
+import { Positionen } from './Positionen';
+
+const NACH_VERSAND = ['versendet', 'angenommen', 'abgelehnt', 'storniert'];
+const ENDSTATUS = ['angenommen', 'abgelehnt', 'storniert'];
+
+function KopfFormular({ a, fertig, abbrechen }: { a: Angebot; fertig: (neu: Angebot) => void; abbrechen: () => void }) {
+  const { t } = useTranslation();
+  const auswahl = useAuswahl();
+  const personen = useAnfrage(`angebot-ap|${a.firma.id}`, (signal) => ansprechpartnerLaden(a.firma.id, signal));
+  const versendet = NACH_VERSAND.includes(a.status);
+  const vertriebswegGesperrt = versendet || a.exportiert_am !== null;
+  const [ansprechpartner, setAnsprechpartner] = useState(a.ansprechpartner ? String(a.ansprechpartner.id) : '');
+  const [vertriebsweg, setVertriebsweg] = useState(a.vertriebsweg.code);
+  const [gueltigBis, setGueltigBis] = useState(a.gueltig_bis ?? '');
+  const [lexware, setLexware] = useState(a.lexware_nummer ?? '');
+  const [einleitung, setEinleitung] = useState(a.einleitung ?? '');
+  const [schlusstext, setSchlusstext] = useState(a.schlusstext ?? '');
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+
+  async function speichern() {
+    // Nur geänderte Felder senden (gesperrte Felder ergeben sonst 409 angebot_gesperrt)
+    const d: AngebotAenderung = {};
+    const ap = ansprechpartner ? Number(ansprechpartner) : null;
+    if (ap !== (a.ansprechpartner?.id ?? null)) d.ansprechpartner_id = ap;
+    if (vertriebsweg !== a.vertriebsweg.code) d.vertriebsweg = vertriebsweg;
+    if ((gueltigBis || null) !== a.gueltig_bis) d.gueltig_bis = gueltigBis || null;
+    if ((lexware.trim() || null) !== a.lexware_nummer) d.lexware_nummer = lexware.trim() || null;
+    if ((einleitung.trim() || null) !== (a.einleitung ?? null)) d.einleitung = einleitung.trim() || null;
+    if ((schlusstext.trim() || null) !== (a.schlusstext ?? null)) d.schlusstext = schlusstext.trim() || null;
+    if (Object.keys(d).length === 0) {
+      abbrechen();
+      return;
+    }
+    setSendet(true);
+    setFehler(null);
+    try {
+      fertig(await angebotAendern(a.id, d));
+    } catch (err) {
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  const gesperrtFeld = fehlerCode(fehler) === 'angebot_gesperrt' ? fehlerDetails(fehler).feld : null;
+
+  return (
+    <Stack gap="sm" data-testid="kopf-formular">
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <NativeSelect
+          label={t('angebote.felder.ansprechpartner')}
+          data={[
+            { value: '', label: t('allgemein.keineAngabe') },
+            ...(personen.daten ?? []).map((p) => ({ value: String(p.beschaeftigung_id), label: p.person.name })),
+            ...(a.ansprechpartner && !(personen.daten ?? []).some((p) => p.beschaeftigung_id === a.ansprechpartner?.id)
+              ? [{ value: String(a.ansprechpartner.id), label: a.ansprechpartner.name }]
+              : []),
+          ]}
+          value={ansprechpartner}
+          disabled={versendet}
+          onChange={(e) => setAnsprechpartner(e.currentTarget.value)}
+        />
+        <NativeSelect
+          label={t('angebote.felder.vertriebsweg')}
+          data={auswahl.optionen('vertriebsweg').length > 0 ? auswahl.optionen('vertriebsweg') : [{ value: a.vertriebsweg.code, label: a.vertriebsweg.bezeichnung }]}
+          value={vertriebsweg}
+          disabled={vertriebswegGesperrt}
+          description={vertriebswegGesperrt ? t('angebote.kopf.vertriebswegGesperrt') : undefined}
+          onChange={(e) => setVertriebsweg(e.currentTarget.value)}
+        />
+        <TextInput
+          type="date"
+          label={t('angebote.felder.gueltigBis')}
+          value={gueltigBis}
+          disabled={ENDSTATUS.includes(a.status)}
+          onChange={(e) => setGueltigBis(e.currentTarget.value)}
+        />
+        <TextInput
+          label={t('angebote.felder.lexwareNummer')}
+          description={t('angebote.kopf.lexwareHinweis')}
+          value={lexware}
+          onChange={(e) => setLexware(e.currentTarget.value)}
+        />
+      </SimpleGrid>
+      <Textarea label={t('angebote.felder.einleitung')} autosize minRows={2} value={einleitung} disabled={versendet} onChange={(e) => setEinleitung(e.currentTarget.value)} />
+      <Textarea label={t('angebote.felder.schlusstext')} autosize minRows={2} value={schlusstext} disabled={versendet} onChange={(e) => setSchlusstext(e.currentTarget.value)} />
+      <Fehlerhinweis fehler={fehler}>{typeof gesperrtFeld === 'string' && <Text size="sm">{t('angebote.kopf.gesperrtFeld', { feld: gesperrtFeld })}</Text>}</Fehlerhinweis>
+      <Group justify="flex-end">
+        <Button variant="default" onClick={abbrechen}>
+          {t('allgemein.abbrechen')}
+        </Button>
+        <Button onClick={() => void speichern()} loading={sendet}>
+          {t('allgemein.speichern')}
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
+export function AngebotEditor() {
+  const { t, i18n } = useTranslation();
+  const { id = '' } = useParams();
+  const location = useLocation();
+  const hinweis = location.state as { angelegt?: string; dupliziert?: string } | null;
+  const { hatEinesDerRechte } = useAuth();
+  const ekSehen = hatEinesDerRechte(['preise.ek_sehen']);
+  const darfBearbeiten = hatEinesDerRechte(['angebot.bearbeiten']);
+  const geladen = useAnfrage(`angebot|${id}`, (signal) => angebotLaden(id, signal));
+  const gruppen = useAnfrage(darfBearbeiten ? 'produktgruppen' : null, (signal) => produktgruppenLaden(signal));
+  const [neu, setNeu] = useState<Angebot | null>(null);
+  const [kopfBearbeiten, setKopfBearbeiten] = useState(false);
+  const [duplizieren, setDuplizieren] = useState(false);
+  const [ungespeichert, setUngespeichert] = useState(false);
+  const [neuBerechnet, setNeuBerechnet] = useState<number[] | null>(null);
+
+  const kandidat = neu && String(neu.id) === id && (!geladen.daten || neu.geaendert_am >= geladen.daten.geaendert_am) ? neu : geladen.daten;
+  const a = kandidat && String(kandidat.id) === id ? kandidat : null;
+
+  if (!a) {
+    return (
+      <Stack gap="md">
+        <Seitenkopf titel={t('ansichten.angebotEditor.titel')} />
+        <Fehlerhinweis fehler={geladen.fehler} />
+        {geladen.laden && <Loader aria-label={t('allgemein.laden')} />}
+        {fehlerCode(geladen.fehler) === 'nicht_gefunden' && (
+          <Button component={Link} to="/angebote" variant="light" w="fit-content">
+            {t('angebote.zurListe')}
+          </Button>
+        )}
+      </Stack>
+    );
+  }
+
+  const darf = darfBearbeiten && a.bearbeitbar;
+
+  function uebernehmen(x: Angebot) {
+    setNeu(x);
+    setNeuBerechnet(Array.isArray(x.geaendert) ? x.geaendert : null);
+    setUngespeichert(false);
+  }
+
+  return (
+    <Stack gap="md" data-ansicht="angebotEditor">
+      <Seitenkopf
+        titel={t('angebote.titelMitNummer', { nummer: a.nummer })}
+        aktionen={
+          darfBearbeiten && a.positionen.length > 0 ? (
+            <Button variant="light" leftSection={<IconCopy size={16} />} onClick={() => setDuplizieren(true)}>
+              {t('angebote.duplizieren.knopf')}
+            </Button>
+          ) : undefined
+        }
+      />
+      {hinweis?.angelegt === a.nummer && (
+        <Alert color="green" variant="light" role="status">
+          {t('angebote.angelegt', { nummer: a.nummer })}
+        </Alert>
+      )}
+      {hinweis?.dupliziert === a.nummer && a.vorlage_angebot && (
+        <Alert color="green" variant="light" role="status">
+          {t('angebote.duplizieren.erfolg', { nummer: a.nummer, vorlage: a.vorlage_angebot.nummer })}
+        </Alert>
+      )}
+      <Group gap="xs" wrap="wrap">
+        <AngebotStatusBadge status={a.status} abgelaufen={a.abgelaufen} />
+        <Badge variant="outline" color="gray" style={{ textTransform: 'none' }}>
+          {a.vertriebsweg.bezeichnung}
+        </Badge>
+        {a.lexware_nummer && (
+          <Badge variant="outline" color="gray" style={{ textTransform: 'none' }}>
+            {t('angebote.kopf.lexware', { nummer: a.lexware_nummer })}
+          </Badge>
+        )}
+        {a.vorlage_angebot && (
+          <Text size="sm" c="dimmed">
+            {t('angebote.kopf.dupliziertAus')}{' '}
+            <Anchor component={Link} to={`/angebote/${a.vorlage_angebot.id}`}>
+              {a.vorlage_angebot.nummer}
+            </Anchor>
+          </Text>
+        )}
+      </Group>
+      {!kopfBearbeiten ? (
+        <Stack gap={4}>
+          <Text size="sm">
+            {t('angebote.felder.firma')}:{' '}
+            <Anchor component={Link} to={`/firmen/${a.firma.id}`}>
+              {a.firma.name}
+            </Anchor>
+            {a.ansprechpartner ? ` · ${a.ansprechpartner.name}` : ''}
+          </Text>
+          {a.projekt && (
+            <Text size="sm">
+              {t('angebote.felder.projekt')}:{' '}
+              <Anchor component={Link} to={`/projekte/${a.projekt.id}`}>
+                {a.projekt.nummer} · {a.projekt.name}
+              </Anchor>
+            </Text>
+          )}
+          <Text size="sm">
+            {t('angebote.kopf.datumGueltig', {
+              datum: datumAnzeigen(a.datum, i18n.language),
+              gueltig: a.gueltig_bis ? datumAnzeigen(a.gueltig_bis, i18n.language) : '–',
+            })}{' '}
+            · {t('angebote.kopf.ersteller', { name: a.ersteller.name })}
+          </Text>
+          {a.einleitung && (
+            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} c="dimmed">
+              {a.einleitung}
+            </Text>
+          )}
+          {darfBearbeiten && (
+            <Button size="xs" variant="subtle" leftSection={<IconPencil size={14} />} w="fit-content" onClick={() => setKopfBearbeiten(true)}>
+              {t('angebote.kopf.bearbeiten')}
+            </Button>
+          )}
+        </Stack>
+      ) : (
+        <KopfFormular
+          a={a}
+          abbrechen={() => setKopfBearbeiten(false)}
+          fertig={(x) => {
+            uebernehmen(x);
+            setKopfBearbeiten(false);
+          }}
+        />
+      )}
+      {!a.bearbeitbar && (
+        <Alert color="gray" variant="light" role="note">
+          {t('angebote.gesperrt')}
+        </Alert>
+      )}
+
+      <Kalkulation angebot={a} ekSehen={ekSehen} darf={darfBearbeiten} ungespeichert={ungespeichert} aktualisieren={() => {
+        setNeu(null);
+        geladen.neuLaden();
+      }} />
+
+      <Title order={2} size="h4">
+        {t('angebote.pos.titel')}
+      </Title>
+      {neuBerechnet && (
+        <Alert color="blue" variant="light" role="status" withCloseButton onClose={() => setNeuBerechnet(null)} data-testid="faktoren-angewendet">
+          {neuBerechnet.length > 0 ? t('angebote.pos.neuBerechnet', { positionen: neuBerechnet.join(', ') }) : t('angebote.pos.nichtsNeuBerechnet')}
+        </Alert>
+      )}
+      <Positionen
+        key={`${a.id}|${a.geaendert_am}|${JSON.stringify(a.positionen)}`}
+        angebot={a}
+        ekSehen={ekSehen}
+        darf={darf}
+        produktgruppen={gruppen.daten ?? []}
+        gespeichert={uebernehmen}
+        geaendertMelden={setUngespeichert}
+      />
+      {a.schlusstext && (
+        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} c="dimmed">
+          {a.schlusstext}
+        </Text>
+      )}
+      {duplizieren && <DuplizierenDialog angebot={a} ekSehen={ekSehen} offen={duplizieren} schliessen={() => setDuplizieren(false)} />}
+    </Stack>
+  );
+}

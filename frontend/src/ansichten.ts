@@ -205,6 +205,30 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kennungen: ['P-08', 'P-14', 'P-15'],
   },
   {
+    // [A-01] Angebotsliste mit Filtern; Angebote sieht, wer die Firma sieht (R-02)
+    code: 'angebote',
+    pfad: '/angebote',
+    titelSchluessel: 'ansichten.angebote.titel',
+    kurzSchluessel: 'ansichten.angebote.kurz',
+    beschreibungSchluessel: 'ansichten.angebote.beschreibung',
+    rechte: [],
+    nav: 'mehr',
+    icon: IconFileInvoice,
+    kennungen: ['A-01', 'A-03', 'R-02'],
+  },
+  {
+    // [A-01] Angebot anlegen; Nummer vergibt das System (Z-01)
+    code: 'angebotAnlegen',
+    pfad: '/angebote/neu',
+    titelSchluessel: 'ansichten.angebotAnlegen.titel',
+    kurzSchluessel: 'ansichten.angebotAnlegen.kurz',
+    beschreibungSchluessel: 'ansichten.angebotAnlegen.beschreibung',
+    rechte: ['angebot.bearbeiten'],
+    nav: 'keine',
+    icon: IconFileInvoice,
+    kennungen: ['A-01', 'A-02', 'Z-01'],
+  },
+  {
     code: 'angebotEditor',
     pfad: '/angebote/:id',
     titelSchluessel: 'ansichten.angebotEditor.titel',
@@ -338,6 +362,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'mehr',
     icon: IconAdjustments,
     kennungen: ['P-08', 'P-09', 'T-06'],
+  },
+  {
+    // [A-02] Produktgruppen und Aufschlagsfaktoren; Faktoren zusätzlich nur mit preise.ek_sehen (R-02, §12.1)
+    code: 'produktgruppen',
+    pfad: '/verwaltung/produktgruppen',
+    titelSchluessel: 'ansichten.produktgruppen.titel',
+    kurzSchluessel: 'ansichten.produktgruppen.kurz',
+    beschreibungSchluessel: 'ansichten.produktgruppen.beschreibung',
+    rechte: ['einstellungen.verwalten'],
+    nav: 'mehr',
+    icon: IconAdjustments,
+    kennungen: ['A-02', 'R-02'],
   },
   {
     code: 'import',

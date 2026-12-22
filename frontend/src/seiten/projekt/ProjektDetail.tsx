@@ -22,12 +22,18 @@ import { ProjektVerlauf } from './ProjektVerlauf';
 import { Provisionen } from './Provisionen';
 import { Rechnungen } from './Rechnungen';
 import { Uebersicht } from './Uebersicht';
+import { AngebotListe } from '../angebot/AngeboteListe';
+import { Faktoren } from './Faktoren';
+import { useAuth } from '../../auth/kontext';
 
-const ABSCHNITTE = ['uebersicht', 'beteiligte', 'provisionen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf'] as const;
+const ABSCHNITTE = ['uebersicht', 'beteiligte', 'angebote', 'faktoren', 'provisionen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function ProjektDetail() {
   const { t, i18n } = useTranslation();
+  const { hatEinesDerRechte } = useAuth();
+  // [A-02] [R-02] Reiter „Faktoren“ nur mit preise.ek_sehen
+  const ekSehen = hatEinesDerRechte(['preise.ek_sehen']);
   const { id = '' } = useParams();
   const location = useLocation();
   const angelegt = (location.state as { angelegt?: string } | null)?.angelegt;
@@ -35,7 +41,8 @@ export function ProjektDetail() {
   const projekt = useAnfrage(`projekt|${id}`, (signal) => projektLaden(id, signal));
   const p = projekt.daten && String(projekt.daten.id) === id ? projekt.daten : null;
   const gewaehlt = suchParameter.get('abschnitt');
-  const abschnitt: Abschnitt = ABSCHNITTE.includes(gewaehlt as Abschnitt) ? (gewaehlt as Abschnitt) : 'uebersicht';
+  const abschnitte = ABSCHNITTE.filter((a) => a !== 'faktoren' || ekSehen);
+  const abschnitt: Abschnitt = abschnitte.includes(gewaehlt as Abschnitt) ? (gewaehlt as Abschnitt) : 'uebersicht';
 
   if (!p) {
     return (
@@ -106,7 +113,7 @@ export function ProjektDetail() {
         keepMounted={false}
       >
         <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
-          {ABSCHNITTE.map((a) => (
+          {abschnitte.map((a) => (
             <Tabs.Tab key={a} value={a}>
               {t(ABSCHNITT_SCHLUESSEL[a])}
             </Tabs.Tab>
@@ -118,6 +125,19 @@ export function ProjektDetail() {
         <Tabs.Panel value="beteiligte" pt="md">
           <Beteiligte p={p} gespeichert={projekt.neuLaden} />
         </Tabs.Panel>
+        <Tabs.Panel value="angebote" pt="md">
+          <AngebotListe
+            bezug={{
+              projekt: { id: p.id, nummer: p.nummer, name: p.name },
+              firma: p.beteiligte.find((b) => b.rolle.code === 'auftraggeber')?.firma ?? null,
+            }}
+          />
+        </Tabs.Panel>
+        {ekSehen && (
+          <Tabs.Panel value="faktoren" pt="md">
+            <Faktoren p={p} />
+          </Tabs.Panel>
+        )}
         <Tabs.Panel value="provisionen" pt="md">
           <Provisionen p={p} gespeichert={projekt.neuLaden} />
         </Tabs.Panel>
@@ -159,6 +179,8 @@ export function ProjektDetail() {
 const ABSCHNITT_SCHLUESSEL: Readonly<Record<Abschnitt, string>> = {
   uebersicht: 'projekte.abschnitte.uebersicht',
   beteiligte: 'projekte.abschnitte.beteiligte',
+  angebote: 'projekte.abschnitte.angebote',
+  faktoren: 'projekte.abschnitte.faktoren',
   provisionen: 'projekte.abschnitte.provisionen',
   rechnungen: 'projekte.abschnitte.rechnungen',
   ausschreibungen: 'projekte.abschnitte.ausschreibungen',

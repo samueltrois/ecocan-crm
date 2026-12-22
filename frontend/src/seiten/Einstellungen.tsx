@@ -31,6 +31,9 @@ const NAMEN: Readonly<Record<string, string>> = {
   ki_bewertung_nachts: 'einstellungen.namen.ki_bewertung_nachts',
   foerderung_erinnerung_tage: 'einstellungen.namen.foerderung_erinnerung_tage',
   garantie_erinnerung_tage: 'einstellungen.namen.garantie_erinnerung_tage',
+  // Block A [A-03] [A-08]
+  angebot_gueltig_tage: 'einstellungen.namen.angebot_gueltig_tage',
+  angebot_oeffnung_verfolgen: 'einstellungen.namen.angebot_oeffnung_verfolgen',
 };
 
 function textAusWert(typ: Typ, wert: unknown): string {

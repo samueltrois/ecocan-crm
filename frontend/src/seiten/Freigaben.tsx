@@ -8,7 +8,7 @@ import { IconCheck, IconX } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { aehnlicheFirmen, freigabeEntscheiden, freigabenLaden } from '../api/crm';
 import type { AehnlicheFirma, FreigabeAusgabe, FreigabeStatus } from '../api/typen';
 import { useAuth } from '../auth/kontext';
@@ -22,6 +22,7 @@ import { fehlerCode, fehlerDetails } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
 import { AuswahlwertFreigabeKarte } from './FreigabeAuswahlwert';
+import { MindestmargeFreigabeKarte } from './FreigabeMindestmarge';
 import { PersonFreigabeKarte } from './FreigabePerson';
 import { STATUS_SCHLUESSEL, Zeile } from '../komponenten/FreigabeTeile';
 
@@ -200,11 +201,16 @@ const TYPEN = [
   { typ: 'person_aenderung', recht: 'person.freigeben', schluessel: 'freigaben.typ.person_aenderung', hinweis: 'freigaben.hinweisPerson' },
   // [R-03] [P-07] neue Auswahlwerte, z. B. Mitbewerber
   { typ: 'auswahlwert_anlage', recht: 'felder.verwalten', schluessel: 'freigaben.typ.auswahlwert_anlage', hinweis: 'freigaben.hinweisAuswahlwert' },
+  // [A-03] Angebote unter der Mindestmarge
+  { typ: 'mindestmarge', recht: 'angebot.marge_freigeben', schluessel: 'freigaben.typ.mindestmarge', hinweis: 'freigaben.hinweisMindestmarge' },
 ] as const;
 
 function FreigabeKarte(props: { f: FreigabeAusgabe; fertig: (f: FreigabeAusgabe) => void; veraltet: () => void }) {
   if (props.f.typ === 'auswahlwert_anlage') {
     return <AuswahlwertFreigabeKarte {...props} />;
+  }
+  if (props.f.typ === 'mindestmarge') {
+    return <MindestmargeFreigabeKarte {...props} />;
   }
   return props.f.typ === 'person_anlage' || props.f.typ === 'person_aenderung' ? (
     <PersonFreigabeKarte {...props} />
@@ -217,7 +223,12 @@ export function Freigaben() {
   const { t } = useTranslation();
   const { hatEinesDerRechte } = useAuth();
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
-  const [typ, setTyp] = useState<string>(() => (TYPEN.find((x) => hatEinesDerRechte([x.recht])) ?? TYPEN[0]).typ);
+  const [suchParameter] = useSearchParams();
+  const [typ, setTyp] = useState<string>(() => {
+    // z. B. /freigaben?typ=mindestmarge aus dem Angebot [A-03]
+    const gewuenscht = TYPEN.find((x) => x.typ === suchParameter.get('typ'));
+    return (gewuenscht ?? TYPEN.find((x) => hatEinesDerRechte([x.recht])) ?? TYPEN[0]).typ;
+  });
   const typInfo = TYPEN.find((x) => x.typ === typ) ?? TYPEN[0];
   const [status, setStatus] = useState<FreigabeStatus>('offen');
   const [seite, setSeite] = useState(1);
@@ -268,8 +279,12 @@ export function Freigaben() {
               ? t('freigaben.personFreigegeben', { name: String(meldung.daten.name ?? '') })
               : meldung.typ === 'auswahlwert_anlage'
                 ? t('freigaben.auswahlwert.freigegeben', { name: String(meldung.daten.bezeichnung ?? '') })
-                : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
-            : t('freigaben.wurdeAbgelehnt', { name: String(meldung.daten.name ?? meldung.daten.bezeichnung ?? '') })}{' '}
+                : meldung.typ === 'mindestmarge'
+                  ? t('freigaben.mindestmarge.freigegeben', { nummer: String(meldung.bezug?.nummer ?? meldung.daten.angebot_nummer ?? '') })
+                  : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
+            : t('freigaben.wurdeAbgelehnt', {
+                name: String(meldung.daten.name ?? meldung.daten.bezeichnung ?? meldung.bezug?.nummer ?? meldung.daten.angebot_nummer ?? ''),
+              })}{' '}
           {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'firma' && meldung.ergebnis_id !== null && (
             <Anchor component={Link} to={`/firmen/${meldung.ergebnis_id}`}>
               {t('freigaben.zurFirma')}

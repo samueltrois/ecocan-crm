@@ -1966,6 +1966,7 @@
       "fortsetzen": "Nachfass fortsetzen"
     },
     "oeffnung": {
+      "geoeffnet": "geöffnet (ungefähr): {{count}}-mal, zuerst am {{zeitpunkt}}",
       "geoeffnet_one": "geöffnet (ungefähr): einmal, zuerst am {{zeitpunkt}}",
       "geoeffnet_other": "geöffnet (ungefähr): {{count}}-mal, zuerst am {{zeitpunkt}}",
       "nichtGeoeffnet": "noch nicht geöffnet (ungefähr)",

@@ -247,6 +247,39 @@ async def meine_wiedervorlagen(ctx: Context, datum: str | None = None) -> dict:
     }
 
 
+@server.tool(annotations=LESEN)
+async def bestellungen_suchen(
+    ctx: Context, text: str | None = None, firma_id: int | None = None, projekt_id: int | None = None, gj: int | None = None,
+    lieferstatus: str | None = None,
+) -> dict:
+    """[T-08] [B-01] [B-03] Bestellungen suchen: `text` = Teil von Bestellnummer, Konditionen, Kunde oder Lieferant;
+    `firma_id` als Kunde oder Lieferant; `projekt_id`; `gj` = Startjahr des Geschäftsjahres (2026 = 1.7.2026–30.6.2027);
+    `lieferstatus` offen, teilgeliefert, geliefert oder storniert. Höchstens 50 Treffer, nur sichtbare Bestellungen
+    (R-02). Einkaufspreise und Marge nur, wenn der Nutzer sie sehen darf. Ändern geht über MCP nicht."""
+    params: dict[str, Any] = {"pro_seite": 50}
+    for name, wert in (("suche", text), ("firma_id", firma_id), ("projekt_id", projekt_id), ("gj", gj), ("lieferstatus", lieferstatus)):
+        if wert not in (None, ""):
+            params[name] = wert
+    daten = await _api(ctx, "GET", "/bestellungen", params=params)
+    return {"gesamt": daten["gesamt"], "treffer": daten["eintraege"]}
+
+
+@server.tool(annotations=LESEN)
+async def bestellung_lesen(bestellung_id: int, ctx: Context) -> dict:
+    """[T-08] [B-01] [B-02] [P-18] Eine Bestellung mit Lieferungen (Projekt, Anteil, Garantie bis), Wert je Projekt und
+    Rechnungen. Einkaufspreise und Marge nur, wenn der Nutzer sie sehen darf (R-02). Ändern geht über MCP nicht."""
+    return await _api(ctx, "GET", f"/bestellungen/{bestellung_id}")
+
+
+@server.tool(annotations=LESEN)
+async def bestellungen_vergleich(ctx: Context, gj: int | None = None, firma_id: int | None = None, verkaeufer_id: int | None = None) -> dict:
+    """[T-08] [B-03] Vorjahresvergleich der Bestellungen: Anzahl, Verkaufswert und (wenn erlaubt) Einkauf und Marge im
+    Geschäftsjahr `gj` (Standard: laufendes, dann gleicher Zeitraum wie im Vorjahr) gegen das Vorjahr, mit Monatsreihe.
+    Stornierte zählen nicht. Optional nur eine Firma oder ein Verkäufer."""
+    params = {k: v for k, v in (("gj", gj), ("firma_id", firma_id), ("verkaeufer_id", verkaeufer_id)) if v is not None}
+    return await _api(ctx, "GET", "/bestellungen/vergleich", params=params)
+
+
 # ---------------------------------------------------------------- schreiben (nur als Entwurf)
 
 

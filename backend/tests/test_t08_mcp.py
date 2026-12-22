@@ -68,7 +68,8 @@ def test_t08_mcp_werkzeuge_aufgelistet_mit_hinweisen(mcp):
     )
     tools = {t["name"]: t for t in _antwort(r)["result"]["tools"]}
     lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden", "projekt_suchen", "meine_wiedervorlagen", "projekt_details",  # P-08, P-03, P-19 ab Block P
-              "angebote_suchen", "angebot_lesen"}  # A-01 ab Block A
+              "angebote_suchen", "angebot_lesen",  # A-01 ab Block A
+              "bestellungen_suchen", "bestellung_lesen", "bestellungen_vergleich"}  # B-01, B-03 ab Block B
     schreibend = {
         "notiz_anlegen", "ansprechpartner_vorschlagen", "lead_anlegen", "naechsten_kontakt_setzen", "besuch_erfassen",
         "entwurf_bestaetigen", "entwurf_verwerfen", "entwurf_korrigieren",

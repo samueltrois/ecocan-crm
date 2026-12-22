@@ -2608,3 +2608,25 @@ Es gibt **kein** `DELETE /bestellungen/{id}` (405). Fehleingaben werden stornier
 
 Hinweise (keine Fehler, Feld `hinweise` in der Antwort): `typ_kunde_ergaenzt`, `projekt_phase_pruefen`.
 Benachrichtigung `art`: unverändert `garantie_ablauf` (jetzt wirksam).
+
+## Ergänzungen aus Block B, backend
+
+Umgesetzt wie oben, mit diesen Präzisierungen und Ergänzungen (backend-Agent, 22.12.2026):
+
+- **`GET /bestellungen/vergleich?stichtag=JJJJ-MM-TT`** (optional, Standard heute): Stichtag für Zeitraum und Standardmodus. Bestimmt ohne `gj` auch das laufende Geschäftsjahr. Im Modus `zeitraum` wird der Stichtag-Tag auch in ein abgeschlossenes oder späteres GJ übertragen (z. B. `gj=2025&vergleich=zeitraum` → 1.7.2025–15.12.2025 bei Stichtag 15.12.2026).
+- **`veraenderung`** enthält zusätzlich `ek_netto`, `ek_pct` und `anzahl_ohne_ek` (Differenz), alle nur mit `preise.ek_sehen`. `marge_eur` in `aktuell`/`vorjahr_werte` ist `0` (nicht `null`), wenn keine Bestellung einen EK hat; `marge_pct` ist dann `null`.
+- **`sortierung`** zusätzlich `ek_netto` und `-ek_netto` (nur mit `preise.ek_sehen`, sonst 403 `ek_recht_noetig`). Unbekannte Sortierung oder unbekannter `lieferstatus`: 422 `validierung`.
+- **`BestellungKurz`** enthält zusätzlich `status` (gespeichert) und `lieferant.sichtbar` wie `Bestellung` (Frage frontend 2: ja).
+- **`BestellungKurz.projektwert`** (Frage frontend 1): nur bei Filter `projekt_id`: `{"vk_netto", "ek_netto"}` = Wert dieser Bestellung für dieses Projekt aus `v_bestellung_projekt` (Anteile der Lieferungen mit diesem wirksamen Projekt plus Rest, wenn die Bestellung selbst an diesem Projekt hängt). `ek_netto` nur mit `preise.ek_sehen`; `null`, wenn nichts aufgeteilt bzw. kein Bestellwert. Stornierte: `vk_netto: null`.
+- **Dokument-Upload** (Frage frontend 3): `bestellung_id` allein genügt, ohne `firma_id` (siehe unten).
+- **Rechnung** (Frage frontend 4): `POST`/`PATCH /rechnungen` nehmen `bestellung_id` an, wie oben im Abschnitt „Rechnung mit Bestellung“ beschrieben.
+- **`PATCH /bestellungen/{id}`**: `bestelldatum` nach dem frühesten Lieferdatum ergibt 422 `lieferdatum_vor_bestellung`. `verkaeufer_id: null` ergibt 422 `verkaeufer_fehlt`; `kunde_firma_id`, `lieferant_firma_id`, `bestelldatum`, `vk_netto`, `status` dürfen nicht `null` sein (422 `validierung`). Ohne `preise.ek_sehen` ergibt jedes gesendete `ek_netto` (auch `null`) 403 `ek_recht_noetig`; beim `POST` nur ein Wert ungleich `null`. Bei 409 `bestellung_storniert` steht das erste gesperrte Feld in `details.feld`.
+- **`kunde_beteiligen` ohne Projekt** und **`trotzdem` ohne `aus_angebot`**: 422 `validierung`.
+- **`aus_angebot`**: `lieferant_firma_id` ist Pflicht (422 `validierung`, wenn er fehlt). Bei einer Gruppe mit Lieferant muss er gleich `gruppe_lieferant_id` sein (sonst 422 `validierung`); bei `gruppe_lieferant_id: null` ist er frei wählbar. `anzahl_positionen` im Bestellvorschlag zählt die Pflichtpositionen der Gruppe.
+- **`POST /bestellungen/{id}/stornieren`** aus `geliefert`: 409 `status_wechsel_unzulaessig`.
+- **`GET /lieferanten`**: `suche` durchsucht Name und Ort; sortiert nach Name.
+- **`Angebot.bestellungen`**: nur nach R-02 sichtbare Bestellungen; ebenso `bestehende_bestellungen` im Bestellvorschlag.
+- **Rechnung `PATCH`**: Eine neu gesetzte `bestellung_id` übernimmt das Projekt der Bestellung nur, wenn die Rechnung noch kein Projekt hat und `projekt_id` nicht mitgesendet wird.
+- **Dokumente einer Bestellung** (`POST /dokumente` mit `bestellung_id`) haben **keinen weiteren Bezug** (zusammen mit `firma_id`, `projekt_id`, `angebot_id` oder `reklamation_id`: 422 `validierung`), damit sie genau wie die Bestellung sichtbar sind. Recht `bestellung.bearbeiten` (fehlt es: 403, auch vor der Prüfung, ob es die Bestellung gibt).
+- **Reklamation mit Lieferung, `PATCH`**: Die Prüfung der meldenden Firma läuft nur, wenn sich `lieferung_id` oder `firma_id` ändert. Benachrichtigungen mit `bezug_tabelle = reklamation` liefern das wirksame Projekt.
+- **`GET /protokoll`** gibt es noch nicht (Architektur §5). Die Regel „ohne `preise.ek_sehen` kein `ek_netto` in `alt`/`neu` für `bestellung`/`lieferung`“ steht als Funktion `app.protokoll.ohne_ek` bereit und ist getestet; ein künftiger Lese-Endpunkt muss sie nutzen.

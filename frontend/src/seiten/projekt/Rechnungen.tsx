@@ -3,10 +3,14 @@
 // bzw. Partner nach Provision; ohne Provision 100 % beim Verantwortlichen.
 // [R-02] Ohne preise.ek_sehen keine Lieferantenrechnungen und keine Margenwerte (der Server entfernt sie).
 // Schreiben mit rechnung.bearbeiten, Lieferantenrechnungen zusätzlich nur mit preise.ek_sehen.
-import { Alert, Badge, Button, Card, Group, Loader, Modal, NativeSelect, Paper, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+// [P-10] Block B: Bestellung zur Rechnung wählbar (Bestellungen des Projekts); Kundenrechnung an den Kunden,
+// Lieferantenrechnung an den Lieferanten der Bestellung (Firma wird vorgeschlagen, sonst 422 bestellung_passt_nicht).
+import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, NativeSelect, Paper, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { bestellungenLaden } from '../../api/bestellungen';
 import { nachkalkulationLaden, rechnungAendern, rechnungAnlegen, rechnungLoeschen } from '../../api/projektarbeit';
 import type { Nachkalkulation, ProjektAusgabe, Rechnung, RechnungAenderung, RechnungArt } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
@@ -23,6 +27,7 @@ interface Werte {
   firma: FirmaKurz | null;
   rechnungsdatum: string;
   betrag: string;
+  bestellung_id: string;
 }
 
 /** Prüfung vor dem Senden (Werte = i18n-Schlüssel). Betrag: nicht 0, höchstens 2 Nachkommastellen, negativ = Gutschrift. */
@@ -57,14 +62,27 @@ function Formular({
   const { t } = useTranslation();
   const [werte, setWerte] = useState<Werte>(() =>
     rechnung
-      ? { art: rechnung.art, nummer: rechnung.nummer, firma: rechnung.firma, rechnungsdatum: rechnung.rechnungsdatum, betrag: zahlFuerEingabe(rechnung.betrag_netto) }
-      : { art: 'ausgang', nummer: '', firma: p.rechnungsempfaenger, rechnungsdatum: lokalesDatum(), betrag: '' },
+      ? { art: rechnung.art, nummer: rechnung.nummer, firma: rechnung.firma, rechnungsdatum: rechnung.rechnungsdatum, betrag: zahlFuerEingabe(rechnung.betrag_netto), bestellung_id: rechnung.bestellung ? String(rechnung.bestellung.id) : '' }
+      : { art: 'ausgang', nummer: '', firma: p.rechnungsempfaenger, rechnungsdatum: lokalesDatum(), betrag: '', bestellung_id: '' },
   );
   const [pflicht, setPflicht] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
   const server = feldFehler(fehler);
   const code = fehlerCode(fehler);
+  const bestellungen = useAnfrage(`rechnung-bestellungen|${p.id}`, (signal) => bestellungenLaden({ projekt_id: p.id, pro_seite: 200 }, signal));
+  const bestellOptionen = (bestellungen.daten?.eintraege ?? []).filter((b) => b.lieferstatus !== 'storniert' || String(b.id) === werte.bestellung_id);
+  if (rechnung?.bestellung && !bestellOptionen.some((b) => b.id === rechnung.bestellung?.id)) {
+    bestellOptionen.push({ id: rechnung.bestellung.id, nummer: rechnung.bestellung.nummer } as (typeof bestellOptionen)[number]);
+  }
+  /** Firma passend zur Bestellung: Kunde (ausgang) bzw. Lieferant (eingang). */
+  const firmaZurBestellung = (id: string, art: RechnungArt): FirmaKurz | null => {
+    const b = bestellOptionen.find((x) => String(x.id) === id);
+    if (!b?.kunde || !b.lieferant) return null;
+    return art === 'eingang' ? { id: b.lieferant.id, name: b.lieferant.name } : b.kunde;
+  };
+  const passendeFirma = werte.bestellung_id ? firmaZurBestellung(werte.bestellung_id, werte.art) : null;
+  const firmaPasstNicht = passendeFirma !== null && werte.firma !== null && werte.firma.id !== passendeFirma.id;
   const feld = (name: string, serverName = name): string | undefined =>
     pflicht[name] ? t(pflicht[name]) : (server[serverName] ?? undefined);
 
@@ -89,6 +107,8 @@ function Formular({
         if (werte.firma.id !== rechnung.firma.id) daten.firma_id = werte.firma.id;
         if (werte.rechnungsdatum !== rechnung.rechnungsdatum) daten.rechnungsdatum = werte.rechnungsdatum;
         if (betrag !== rechnung.betrag_netto) daten.betrag_netto = betrag;
+        const bestellungId = werte.bestellung_id ? Number(werte.bestellung_id) : null;
+        if (bestellungId !== (rechnung.bestellung?.id ?? null)) daten.bestellung_id = bestellungId;
         if (Object.keys(daten).length > 0) await rechnungAendern(rechnung.id, daten);
       } else {
         await rechnungAnlegen({
@@ -98,6 +118,7 @@ function Formular({
           projekt_id: p.id,
           rechnungsdatum: werte.rechnungsdatum,
           betrag_netto: betrag,
+          ...(werte.bestellung_id ? { bestellung_id: Number(werte.bestellung_id) } : {}),
         });
       }
       fertig();
@@ -134,6 +155,28 @@ function Formular({
             </Text>
           )}
         </Stack>
+        {bestellOptionen.length > 0 && (
+          <NativeSelect
+            label={t('rechnungen.bestellung')}
+            description={t('rechnungen.bestellungHinweis')}
+            value={werte.bestellung_id}
+            onChange={(e) => {
+              const id = e.currentTarget.value;
+              const vorschlag = id ? firmaZurBestellung(id, werte.art) : null;
+              setzen({ bestellung_id: id, ...(vorschlag ? { firma: vorschlag } : {}) });
+            }}
+            data={[
+              { value: '', label: t('rechnungen.ohneBestellung') },
+              ...bestellOptionen.map((b) => ({ value: String(b.id), label: b.lieferant ? t('rechnungen.bestellungOption', { nummer: b.nummer, lieferant: b.lieferant.name }) : b.nummer })),
+            ]}
+            error={feld('bestellung_id')}
+          />
+        )}
+        {firmaPasstNicht && passendeFirma && (
+          <Text size="sm" c="orange.8" data-testid="bestellung-firma-hinweis">
+            {t(werte.art === 'eingang' ? 'rechnungen.bestellungLieferant' : 'rechnungen.bestellungKunde', { name: passendeFirma.name })}
+          </Text>
+        )}
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           <TextInput label={t('rechnungen.nummer')} value={werte.nummer} onChange={(e) => setzen({ nummer: e.currentTarget.value })} error={feld('nummer')} withAsterisk />
           <TextInput type="date" label={t('rechnungen.datum')} value={werte.rechnungsdatum} onChange={(e) => setzen({ rechnungsdatum: e.currentTarget.value })} error={feld('rechnungsdatum')} withAsterisk />
@@ -280,6 +323,11 @@ function RechnungKarte({
             )}
           </Group>
           <Text size="sm">{r.firma.name}</Text>
+          {r.bestellung && (
+            <Anchor component={Link} to={`/bestellungen/${r.bestellung.id}`} size="sm" data-testid="rechnung-bestellung">
+              {t('rechnungen.zurBestellung', { nummer: r.bestellung.nummer })}
+            </Anchor>
+          )}
           <Text size="xs" c="dimmed">
             {datumAnzeigen(r.rechnungsdatum, i18n.language)} · {t('rechnungen.geschaeftsjahr', { von: r.geschaeftsjahr, bis: r.geschaeftsjahr + 1 })}
           </Text>

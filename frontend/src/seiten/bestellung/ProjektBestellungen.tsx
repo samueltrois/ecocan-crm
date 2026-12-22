@@ -1,11 +1,13 @@
 // [B-02] [P-18] Projekt-Detail, Reiter „Bestellungen & Lieferungen“ (§13.13): Bestellungen des Projekts (auch solche,
 // deren Teillieferung diesem Projekt gehört), je Bestellung der Wert für dieses Projekt (aus projektwerte,
 // v_bestellung_projekt), dazu alle Lieferungen des Projekts mit Garantieende.
-// Annahme (Vertragslücke): BestellungKurz hat keinen Projektwert; er kommt aus GET /bestellungen/{id} je Zeile.
+// Der Wert kommt aus BestellungKurz.projektwert (Ergänzung backend, nur bei Filter projekt_id).
 import { Loader, Stack, Text, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { bestellungLaden, lieferungenLaden } from '../../api/bestellungen';
+import { lieferungenLaden } from '../../api/bestellungen';
 import type { ProjektAusgabe } from '../../api/typen';
+import type { BestellungKurz } from '../../api/typenBestellung';
+import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen } from '../projekt/werkzeug';
@@ -13,16 +15,18 @@ import { BestellListe } from './BestellListe';
 import { BestellungAnlegenKnopf } from './BestellungAnlegen';
 import { LieferungKarte } from './Lieferungen';
 
-/** Wert einer Bestellung für ein Projekt: Summe der projektwerte mit diesem Projekt. */
-function ProjektWert({ bestellungId, projektId }: { bestellungId: number; projektId: number }) {
+/** Wert einer Bestellung für dieses Projekt aus BestellungKurz.projektwert (nur bei Filter projekt_id). */
+function ProjektWert({ b }: { b: BestellungKurz }) {
   const { t, i18n } = useTranslation();
-  const b = useAnfrage(`bestellung|${bestellungId}`, (signal) => bestellungLaden(bestellungId, signal));
-  if (!b.daten) return b.laden ? <Loader size="xs" aria-label={t('allgemein.laden')} /> : null;
-  const werte = b.daten.projektwerte.filter((w) => w.projekt?.id === projektId);
-  const vk = werte.reduce((summe, w) => summe + (w.vk_netto ?? 0), 0);
+  const { hatEinesDerRechte } = useAuth();
+  const w = b.projektwert;
+  const ek = hatEinesDerRechte(['preise.ek_sehen']) && w?.ek_netto !== undefined && w?.ek_netto !== null ? w.ek_netto : null;
   return (
     <Text size="sm" span data-testid="projektwert-zelle">
-      {werte.length === 0 ? t('bestellungen.projektwerte.keiner') : t('bestellungen.projektwerte.fuerProjekt', { betrag: betragAnzeigen(vk, i18n.language) })}
+      {!w || w.vk_netto === null
+        ? t('bestellungen.projektwerte.keiner')
+        : t('bestellungen.projektwerte.fuerProjekt', { betrag: betragAnzeigen(w.vk_netto, i18n.language) }) +
+          (ek !== null ? ` · ${t('bestellungen.projektwerte.ek', { betrag: betragAnzeigen(ek, i18n.language) })}` : '')}
     </Text>
   );
 }
@@ -38,7 +42,7 @@ export function ProjektBestellungen({ p }: { p: ProjektAusgabe }) {
       <BestellListe
         bezug={{ projekt }}
         aktionen={<BestellungAnlegenKnopf vorlage={{ kunde: auftraggeber, projekt, verkaeufer: p.verantwortlich }} />}
-        zusatz={(b) => <ProjektWert bestellungId={b.id} projektId={p.id} />}
+        zusatz={(b) => <ProjektWert b={b} />}
       />
       <Stack gap="xs" data-testid="projekt-lieferungen">
         <Title order={2} size="h5">

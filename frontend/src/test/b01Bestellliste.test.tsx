@@ -59,6 +59,19 @@ describe('b01: Bestellliste', () => {
     expect(zeilen[1]).toHaveTextContent(de.bestellungen.lieferstatus.teilgeliefert);
   });
 
+  it('b01 r02: mit preise.ek_sehen Sortierung nach EK und Marge', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    const user = userEvent.setup();
+    appRendern('/bestellungen');
+    await screen.findAllByTestId('bestellung-zeile');
+    await user.selectOptions(screen.getByLabelText(de.bestellungen.filter.sortierung), '-ek_netto');
+    await waitFor(() => expect(letzte(protokoll, '/bestellungen')?.parameter.get('sortierung')).toBe('-ek_netto'));
+    await user.selectOptions(screen.getByLabelText(de.bestellungen.filter.sortierung), '-marge_pct');
+    await waitFor(() => expect(letzte(protokoll, '/bestellungen')?.parameter.get('sortierung')).toBe('-marge_pct'));
+  });
+
   it('b01 t01: Handy – Karten statt Tabelle', async () => {
     bildschirmSetzen('handy');
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
@@ -107,7 +120,7 @@ describe('b01: Bestellliste', () => {
     expect(letzte(protokoll, '/bestellungen/vergleich')?.parameter.get('sortierung')).toBeNull();
   });
 
-  it('b03: Vorjahresvergleich – Kacheln Anzahl, VK und Marge mit Vorjahr und Veränderung, Zeiträume, Monatsreihe; Umschalten auf ganzes Jahr', async () => {
+  it('b03: Vorjahresvergleich – Kacheln Anzahl, VK und Marge mit Vorjahr und Veränderung, Zeiträume, Monatsreihe; EK-Kachel, Umschalten auf ganzes Jahr, Stichtag', async () => {
     bildschirmSetzen('pc');
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
@@ -125,11 +138,19 @@ describe('b01: Bestellliste', () => {
     expect(marge).toHaveTextContent(/52\.100,00.*30,1 %/);
     expect(marge).toHaveTextContent(/-1,92/);
     expect(marge).toHaveTextContent(de.bestellungen.vergleich.ohneEk.replace('{{anzahl}}', '2'));
+    const ek = screen.getByTestId('kachel-ek');
+    expect(ek).toHaveTextContent(/121\.300,00/);
+    expect(ek).toHaveTextContent(/99\.800,00/);
+    expect(ek).toHaveTextContent(/\+21\.500,00.*\+21,5 %/);
     expect(screen.getByTestId('vergleich-zeitraum')).toHaveTextContent(/01\.07\.2026.*15\.12\.2026.*01\.07\.2025.*15\.12\.2025/);
     expect(within(screen.getByTestId('monatsreihe')).getAllByTestId('monat')).toHaveLength(2);
     expect(letzte(protokoll, '/bestellungen/vergleich')?.parameter.get('vergleich')).toBeNull();
     await user.click(screen.getByRole('radio', { name: de.bestellungen.vergleich.ganzesJahr }));
     await waitFor(() => expect(letzte(protokoll, '/bestellungen/vergleich')?.parameter.get('vergleich')).toBe('ganzes_jahr'));
+    expect(letzte(protokoll, '/bestellungen/vergleich')?.parameter.get('stichtag')).toBeNull();
+    await user.type(screen.getByLabelText(de.bestellungen.vergleich.stichtag), '2026-12-15');
+    await waitFor(() => expect(letzte(protokoll, '/bestellungen/vergleich')?.parameter.get('stichtag')).toBe('2026-12-15'));
+    expect(letzte(protokoll, '/bestellungen')?.parameter.get('stichtag')).toBeNull();
   });
 
   it('b03: Veränderung in Prozent bei Vorjahr 0 als „–“', async () => {
@@ -164,6 +185,8 @@ describe('b01: Bestellliste', () => {
     const sortierung = screen.getByLabelText(de.bestellungen.filter.sortierung);
     expect(within(sortierung).queryByRole('option', { name: de.bestellungen.sortierung.margeEur })).not.toBeInTheDocument();
     expect(within(sortierung).queryByRole('option', { name: de.bestellungen.sortierung.margePct })).not.toBeInTheDocument();
+    expect(within(sortierung).queryByRole('option', { name: de.bestellungen.sortierung.ekAb })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('kachel-ek')).not.toBeInTheDocument();
     expect(await screen.findByTestId('kachel-vk')).toBeInTheDocument();
     expect(screen.queryByTestId('kachel-marge')).not.toBeInTheDocument();
     expect(screen.getByTestId('monatsreihe')).not.toHaveTextContent(/Marge/);

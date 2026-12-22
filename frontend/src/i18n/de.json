@@ -1595,7 +1595,14 @@
     "lieferantenrechnungen": "Lieferantenrechnungen",
     "leer": "Noch keine Rechnungen erfasst.",
     "geschaeftsjahr": "Geschäftsjahr {{von}}/{{bis}}",
-    "doppeltAnderswo": "Diese Rechnung ist bei dieser Firma schon erfasst, aber bei einem anderen oder ohne Projekt. Bitte die Nummer prüfen."
+    "doppeltAnderswo": "Diese Rechnung ist bei dieser Firma schon erfasst, aber bei einem anderen oder ohne Projekt. Bitte die Nummer prüfen.",
+    "bestellung": "Bestellung",
+    "bestellungHinweis": "Optional: Bestellung zu dieser Rechnung (Bestellungen dieses Projekts).",
+    "ohneBestellung": "– ohne Bestellung –",
+    "bestellungOption": "{{nummer}} · {{lieferant}}",
+    "bestellungKunde": "Eine Kundenrechnung zu dieser Bestellung geht an den Kunden {{name}}.",
+    "bestellungLieferant": "Eine Lieferantenrechnung zu dieser Bestellung kommt vom Lieferanten {{name}}.",
+    "zurBestellung": "Bestellung {{nummer}}"
   },
   "ausschreibungen": {
     "anlegen": "Ausschreibung anlegen",
@@ -2356,7 +2363,9 @@
       "vkAb": "VK, höchster zuerst",
       "vkAuf": "VK, niedrigster zuerst",
       "margeEur": "Marge €, höchste zuerst",
-      "margePct": "Marge %, höchste zuerst"
+      "margePct": "Marge %, höchste zuerst",
+      "ekAb": "EK, höchster zuerst",
+      "ekAuf": "EK, niedrigster zuerst"
     },
     "vergleich": {
       "titel": "Vorjahresvergleich",
@@ -2377,7 +2386,10 @@
       "monatZeile": "{{vk}} ({{anzahl}}) · Vorjahr {{vkVorjahr}} ({{anzahlVorjahr}})",
       "monatMarge": "Marge {{marge}} · Vorjahr {{margeVorjahr}}",
       "balkenAktuell": "{{monat}} aktuelles Geschäftsjahr",
-      "balkenVorjahr": "{{monat}} Vorjahr"
+      "balkenVorjahr": "{{monat}} Vorjahr",
+      "stichtag": "Stichtag (leer = heute)",
+      "ek": "Einkauf (EK netto)",
+      "ohneEkVeraenderung": "Bestellungen ohne EK: {{anzahl}} (Vorjahr {{vorjahr}}, Veränderung {{veraenderung}})"
     },
     "wahl": {
       "aendern": "Ändern",

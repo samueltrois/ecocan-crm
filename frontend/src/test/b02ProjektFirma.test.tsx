@@ -3,7 +3,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { KUNDE, PROJEKT_KURZ, testBestellung, testBestellungKurz, testLieferung } from './bestelldaten';
+import { KUNDE, PROJEKT_KURZ, testBestellungKurz, testLieferung } from './bestelldaten';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { seite, testProjekt } from './projektdaten';
 import { testFirma } from './testdaten';
@@ -23,12 +23,8 @@ function routen(protokoll: TestAnfrage[]) {
       if (a.parameter.get('firma_id')) {
         return [200, seite([testBestellungKurz(1, { rolle: 'kunde' }), testBestellungKurz(2, { rolle: 'lieferant', kunde: { id: 20, name: 'Andere Kundin GmbH' } })])];
       }
-      return [200, seite([testBestellungKurz(1), testBestellungKurz(2, { projekt: ANDERES })])];
-    }
-    if (a.pfad === '/bestellungen/1') return [200, testBestellung(1)];
-    // Bestellung 2 gehört Projekt 8, eine Teillieferung (Anteil 4000) diesem Projekt
-    if (a.pfad === '/bestellungen/2') {
-      return [200, testBestellung(2, { projekt: ANDERES, projektwerte: [{ projekt: ANDERES, vk_netto: 14450, herkunft: 'rest' }, { projekt: PROJEKT_KURZ, vk_netto: 4000, herkunft: 'anteil' }] })];
+      // projektwert nur bei Filter projekt_id (Ergänzung backend): Bestellung 2 gehört Projekt 8, eine Teillieferung (4000) diesem
+      return [200, seite([testBestellungKurz(1, { projektwert: { vk_netto: 18450, ek_netto: 12900 } }), testBestellungKurz(2, { projekt: ANDERES, projektwert: { vk_netto: 4000, ek_netto: null } })])];
     }
     if (a.pfad === '/lieferungen') {
       return [200, seite([testLieferung(21, { bestellung: { id: 2, nummer: 'B-2627-002', kunde: KUNDE, lieferant: { id: 9, name: 'Leuchten Beispiel AG' } }, projekt_abweichend: true, vk_netto: 4000 })])];
@@ -54,8 +50,9 @@ describe('b02: Projekt- und Firmenreiter', () => {
     expect(p?.get('projekt_id')).toBe('7');
     expect(p?.get('gj')).toBeNull();
     expect(screen.getByRole('columnheader', { name: de.bestellungen.felder.projektwert })).toBeInTheDocument();
-    await waitFor(() => expect(within(zeilen[0] as HTMLElement).getByTestId('projektwert-zelle')).toHaveTextContent(/18\.450,00/));
-    await waitFor(() => expect(within(zeilen[1] as HTMLElement).getByTestId('projektwert-zelle')).toHaveTextContent(/4\.000,00/));
+    expect(within(zeilen[0] as HTMLElement).getByTestId('projektwert-zelle')).toHaveTextContent(/18\.450,00.*12\.900,00/);
+    expect(within(zeilen[1] as HTMLElement).getByTestId('projektwert-zelle')).toHaveTextContent(/4\.000,00/);
+    expect(protokoll.some((a) => /^\/bestellungen\/\d+$/.test(a.pfad))).toBe(false);
     expect(letzte(protokoll, '/lieferungen')?.parameter.get('projekt_id')).toBe('7');
     const lieferung = within((await screen.findAllByTestId('lieferung'))[0] as HTMLElement);
     expect(lieferung.getByTestId('garantie-bis')).toHaveTextContent('10.01.2029');

@@ -966,6 +966,8 @@ export interface Rechnung {
   nummer: string;
   firma: { id: number; name: string };
   projekt: { id: number; nummer: string; name: string } | null;
+  /** [P-10] Block B: Bestellung zur Rechnung */
+  bestellung?: { id: number; nummer: string } | null;
   rechnungsdatum: string;
   betrag_netto: number;
   ist_gutschrift: boolean;
@@ -982,6 +984,8 @@ export interface RechnungNeu {
   projekt_id: number | null;
   rechnungsdatum: string;
   betrag_netto: number;
+  /** [P-10] Block B: ausgang -> firma = Kunde der Bestellung, eingang -> firma = Lieferant (sonst 422 bestellung_passt_nicht) */
+  bestellung_id?: number | null;
 }
 
 /** PATCH /rechnungen/{id}: art ist fest */

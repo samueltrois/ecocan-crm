@@ -33,6 +33,7 @@ export function testBestellungKurz(id: number, extra: Partial<BestellungKurz> = 
     konditionen: '30 Tage netto',
     vk_netto: 18450,
     lieferstatus: 'offen',
+    status: 'offen',
     anzahl_lieferungen: 0,
     ek_netto: 12900,
     marge_eur: 5550,
@@ -108,7 +109,7 @@ export function testVergleich(extra: Partial<Vergleich> = {}): Vergleich {
     vorjahr_zeitraum: { von: '2025-07-01', bis: '2025-12-15' },
     aktuell: { anzahl: 14, vk_netto: 182400, ek_netto: 121300, marge_eur: 52100, marge_pct: 30.05, anzahl_ohne_ek: 2 },
     vorjahr_werte: { anzahl: 11, vk_netto: 150200, ek_netto: 99800, marge_eur: 46900, marge_pct: 31.97, anzahl_ohne_ek: 0 },
-    veraenderung: { anzahl: 3, anzahl_pct: 27.27, vk_netto: 32200, vk_pct: 21.44, marge_eur: 5200, marge_eur_pct: 11.09, marge_pct_punkte: -1.92 },
+    veraenderung: { anzahl: 3, anzahl_pct: 27.27, vk_netto: 32200, vk_pct: 21.44, marge_eur: 5200, marge_eur_pct: 11.09, marge_pct_punkte: -1.92, ek_netto: 21500, ek_pct: 21.54, anzahl_ohne_ek: 2 },
     monate: [
       { monat: '2026-07', aktuell: { anzahl: 2, vk_netto: 24000, marge_eur: 7100 }, vorjahr_werte: { anzahl: 1, vk_netto: 9000, marge_eur: 2500 } },
       { monat: '2026-08', aktuell: { anzahl: 0, vk_netto: 0, marge_eur: 0 }, vorjahr_werte: { anzahl: 2, vk_netto: 15000, marge_eur: 4000 } },

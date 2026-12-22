@@ -1,7 +1,8 @@
 // [B-03] Vorjahresvergleich: Kacheln Anzahl, VK und Marge (aktuell, Vorjahr, Veränderung) und die Monatsreihe Juli–Juni.
 // [R-02] Marge und EK nur, wenn die API sie liefert (preise.ek_sehen); sonst keine Marge-Kachel und keine Marge-Angabe.
 // Stornierte Bestellungen zählen nie (rechnet der Server, §13.7).
-import { Card, Group, Loader, Progress, SegmentedControl, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Card, Group, Loader, Progress, SegmentedControl, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bestellVergleichLaden, type BestellParameter } from '../../api/bestellungen';
 import type { Vergleich as VergleichDaten } from '../../api/typenBestellung';
@@ -122,11 +123,14 @@ interface VergleichProps {
 
 export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
   const { t, i18n } = useTranslation();
-  const parameter = { ...filter, vergleich: modus ?? undefined };
+  // Stichtag (optional, Standard heute beim Server): Zeitraum „bis zum selben Tag“ (Ergänzung backend)
+  const [stichtag, setStichtag] = useState('');
+  const parameter = { ...filter, vergleich: modus ?? undefined, stichtag: stichtag || undefined };
   const vergleich = useAnfrage(`bestell-vergleich|${JSON.stringify(parameter)}`, (signal) => bestellVergleichLaden(parameter, signal));
   const v = vergleich.daten;
   const s = i18n.language;
   const mitMarge = v ? v.aktuell.marge_eur !== undefined : false;
+  const mitEk = v ? v.aktuell.ek_netto !== undefined && v.veraenderung.ek_netto !== undefined : false;
   const margeMitPct = (eur: number | undefined, pct: number | null | undefined) =>
     `${betragAnzeigen(eur ?? 0, s)} (${pct === null || pct === undefined ? '–' : zahlAnzeigen(pct, s, 1)} %)`;
 
@@ -136,6 +140,8 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
         <Title order={2} size="h4">
           {t('bestellungen.vergleich.titel')}
         </Title>
+        <Group gap="xs" align="flex-end" wrap="wrap">
+          <TextInput type="date" size="xs" label={t('bestellungen.vergleich.stichtag')} value={stichtag} onChange={(e) => setStichtag(e.currentTarget.value)} />
         {v && (
           <SegmentedControl
             size="xs"
@@ -148,6 +154,7 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
             aria-label={t('bestellungen.vergleich.art')}
           />
         )}
+        </Group>
       </Group>
       <Fehlerhinweis fehler={vergleich.fehler} />
       {vergleich.laden && !v && <Loader size="sm" aria-label={t('allgemein.laden')} />}
@@ -161,7 +168,7 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
               bisVorjahr: datumAnzeigen(v.vorjahr_zeitraum.bis, s),
             })}
           </Text>
-          <SimpleGrid cols={{ base: 1, sm: mitMarge ? 3 : 2 }}>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: mitMarge ? (mitEk ? 4 : 3) : 2 }}>
             <Kachel
               testId="kachel-anzahl"
               titel={t('bestellungen.vergleich.anzahl')}
@@ -178,6 +185,25 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
               aenderung={vorzeichen(betragAnzeigen(v.veraenderung.vk_netto, s), v.veraenderung.vk_netto)}
               aenderungPct={prozent(v.veraenderung.vk_pct, s)}
             />
+            {mitEk && (
+              <Kachel
+                testId="kachel-ek"
+                titel={t('bestellungen.vergleich.ek')}
+                aktuell={betragAnzeigen(v.aktuell.ek_netto, s)}
+                vorjahr={betragAnzeigen(v.vorjahr_werte.ek_netto, s)}
+                aenderung={vorzeichen(betragAnzeigen(v.veraenderung.ek_netto ?? 0, s), v.veraenderung.ek_netto ?? 0)}
+                aenderungPct={prozent(v.veraenderung.ek_pct, s)}
+                zusatz={
+                  v.veraenderung.anzahl_ohne_ek !== undefined
+                    ? t('bestellungen.vergleich.ohneEkVeraenderung', {
+                        anzahl: v.aktuell.anzahl_ohne_ek ?? 0,
+                        vorjahr: v.vorjahr_werte.anzahl_ohne_ek ?? 0,
+                        veraenderung: vorzeichen(String(v.veraenderung.anzahl_ohne_ek), v.veraenderung.anzahl_ohne_ek),
+                      })
+                    : null
+                }
+              />
+            )}
             {mitMarge && (
               <Kachel
                 testId="kachel-marge"

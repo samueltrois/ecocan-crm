@@ -40,7 +40,11 @@ export interface BestellungKurz {
   konditionen: string | null;
   vk_netto: number | null;
   lieferstatus: Lieferstatus;
+  /** gespeicherter Status (Ergänzung backend) */
+  status?: BestellStatus;
   anzahl_lieferungen: number;
+  /** nur bei Filter projekt_id: Wert dieser Bestellung für dieses Projekt (v_bestellung_projekt); ek_netto nur mit preise.ek_sehen */
+  projektwert?: { vk_netto: number | null; ek_netto?: number | null };
   /** nur bei Filter firma_id */
   rolle?: 'kunde' | 'lieferant';
   ek_netto?: number | null;
@@ -203,6 +207,10 @@ export interface Vergleich {
     marge_eur?: number;
     marge_eur_pct?: number | null;
     marge_pct_punkte?: number | null;
+    /** nur mit preise.ek_sehen (Ergänzung backend) */
+    ek_netto?: number;
+    ek_pct?: number | null;
+    anzahl_ohne_ek?: number;
   };
   monate: {
     monat: string;

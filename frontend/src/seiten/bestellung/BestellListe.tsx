@@ -26,7 +26,7 @@ import { KonzernWahl, LieferantWahl, ProjektWahl, type WahlEintrag } from './Wah
 const PRO_SEITE = 50;
 const SORTIERUNGEN = ['-bestelldatum', 'bestelldatum', '-nummer', 'nummer', '-vk_netto', 'vk_netto'] as const;
 /** [R-02] nur mit preise.ek_sehen */
-const SORTIERUNGEN_EK = ['-marge_eur', '-marge_pct'] as const;
+const SORTIERUNGEN_EK = ['-marge_eur', '-marge_pct', '-ek_netto', 'ek_netto'] as const;
 const SORTIERUNG_SCHLUESSEL: Readonly<Record<string, string>> = {
   '-bestelldatum': 'bestellungen.sortierung.datumAb',
   bestelldatum: 'bestellungen.sortierung.datumAuf',
@@ -36,6 +36,8 @@ const SORTIERUNG_SCHLUESSEL: Readonly<Record<string, string>> = {
   vk_netto: 'bestellungen.sortierung.vkAuf',
   '-marge_eur': 'bestellungen.sortierung.margeEur',
   '-marge_pct': 'bestellungen.sortierung.margePct',
+  '-ek_netto': 'bestellungen.sortierung.ekAb',
+  ek_netto: 'bestellungen.sortierung.ekAuf',
 };
 const ROLLE_SCHLUESSEL: Readonly<Record<string, string>> = {
   kunde: 'bestellungen.rolle.kunde',

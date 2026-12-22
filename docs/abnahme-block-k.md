@@ -17,7 +17,7 @@ Der Code unter `backend/app` und die Tests der Entwickler wurden nicht gelesen.
 - Die Test-Datenbank `ecocan_test` wird von mehreren Agenten gleichzeitig benutzt; parallele Läufe stören sich
   (TRUNCATE je Test). Verlässliche Läufe daher mit eigener Datenbank:
   `TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests/abnahme -q`.
-- Gesamtlauf `backend` (eigene Datenbank): 345 grün, 4 rot = die 2 offenen Abnahmetests (K-06, K-12) und 2 Entwicklertests
+- Gesamtlauf `backend` (eigene Datenbank, Stand vor Block P): 345 grün, 4 rot = die 2 offenen Abnahmetests (K-06, K-12) und 2 Entwicklertests
   (`test_system.py::test_T02_migration_0001…`, `test_worker_backup.py::test_T06_T02_backup…`: erwarten Migration `0001`,
   Stand ist `0002`; schlagen auch ohne die Abnahmetests fehl).
 

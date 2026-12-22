@@ -14,14 +14,23 @@ stammen aus dem Wortlaut der Anforderungen.
   Umgebungsvariablen in `app/config.py`.
 - `backend/app/seed_test.py`: die Testnutzer und wer als Verkäufer gekennzeichnet ist (TVK, TEA).
 - `backend/tests/test_p15_kalender.py`, Zeilen 1–60: nur das Muster der Kalender-Fixture.
+- Per grep die Aufrufstellen der Jobs in den Entwicklertests `test_p08`, `test_p12`, `test_p15`, `test_p17`, `test_p18`,
+  `test_p19`, `test_p_scheibe_c_luecken`. Dabei waren einzelne Erwartungswerte zu sehen, z. B. „8 Tage vorher → 0, 7 → 1“
+  und „2 Tage → keine Warnung, 4 Tage → Warnung“.
+- Per psql `\d einstellung` und die Zeilen von `aenderungsprotokoll` zu `einstellung`. Daher sucht der T-06-Test über
+  `neu->>'schluessel'` (Hinweis H-1).
 
-Die Fachlogik unter `backend/app` und die übrigen Entwicklertests wurden nicht gelesen.
+Die Unabhängigkeit bleibt gewahrt: Dieselben Werte (Erinnerung [7, 2], Warnfrist 3, Pflichtfelder) stehen in
+`backend/API-VERTRAG.md` Scheibe B/C und in `docs/architektur.md` §11.2. Die Erwartungen der Tests stammen von dort und
+aus dem Wortlaut. Die Fachlogik unter `backend/app` und die übrigen Entwicklertests wurden nicht gelesen.
 
 **Rahmen der Tests**
 - Ort: `backend/tests/abnahme/`, nur erfundene Daten. Jeder Testname enthält die Kennung.
 - Ausführung: `cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests/abnahme -q`.
   Das Schema wird je Lauf neu aus `alembic upgrade head` aufgebaut.
 - Ergebnis Block P: **41 Tests, alle grün.** Dazu ist der angepasste K-12-Test grün.
+- Achtung: Ein grüner Test belegt nicht immer, dass die Anforderung erfüllt ist. Der Test
+  `…p08_befund_warnung_im_startwert_erst_ab_dem_vierten_tag` belegt den Befund B-1 und nicht die Erfüllung von P-08.
 - Ergebnis gesamt `tests/abnahme`: 129 grün, 1 rot. Rot ist K-06 (Konzernumsatz, folgt mit W-02).
 - Gesamtlauf `backend/tests` (eigene Datenbank): 526 grün, 1 rot (dasselbe K-06). Der Arbeitsstand enthielt bereits die noch nicht committete Migration 0004 eines anderen Agenten.
 
@@ -41,7 +50,7 @@ Abkürzungen der Testdateien:
 | P-05 | grün | – |
 | P-06 | API grün, Prüfschritt Frontend offen | Berechnung geprüft. Die getrennte Anzeige im Browser ist noch nicht geprüft |
 | P-07 | grün | – |
-| P-08 | grün, **mit Befund B-1** | Mit Warnfrist 0 entspricht es dem Wortlaut. Der Startwert 3 warnt erst ab dem 4. Tag (Entscheidung Samuel) |
+| P-08 | **grün nur mit Warnfrist 0**; mit dem ausgelieferten Startwert 3 nicht wörtlich erfüllt. **Offen bis zur Entscheidung Samuels (B-1)** | Pflicht-Wiedervorlage und tägliche Liste grün. Die Warnung „bei Überfälligkeit“ kommt mit dem Startwert erst ab dem 4. Tag |
 | P-09 | grün | Anzeige der Ampel ist ein Prüfschritt im Frontend |
 | P-10 | grün, **mit Befund B-2** | Zuordnung zum Verkäufer bei Projekten ohne Verantwortlichen offen, Frage 18 |
 | P-11 | grün | – |
@@ -78,7 +87,7 @@ Abkürzungen der Testdateien:
 | P-08 | Wiedervorlage Pflicht in allen 6 offenen Phasen (Anlage, Entfernen, Phasenwechsel, Wiedereröffnung); Verantwortlicher Pflicht; geschlossene ohne | b `test_abnahme_p08_pflicht_wiedervorlage_je_offenem_projekt` | grün | |
 | P-08 | Tägliche Liste je Verkäufer: nur eigene, nur fällige (bis heute), überfällige zuerst mit Tagen und Notiz, geschlossene nicht; Vorschau; Verschieben erledigt | b `test_abnahme_p08_taegliche_liste_je_verkaeufer` | grün | |
 | P-08 | Warnung an die Geschäftsführung bei Überfälligkeit (Warnfrist 0): GF bekommt genau eine Warnung mit Projektbezug, Verkauf und Innendienst nicht, zweiter Lauf ohne Doppelte; Verkäufer bekommt Hinweis „fällig“ | b `test_abnahme_p08_warnung_an_geschaeftsfuehrung_bei_ueberfaelligkeit` | grün | Warnfrist per Einstellung auf 0 |
-| P-08 | Startwert (3, unbestätigt): Warnung erst ab dem 4. Tag | b `test_abnahme_p08_warnung_im_startwert_erst_ab_dem_vierten_tag` | grün (dokumentiert Ist-Verhalten) | **Befund B-1** |
+| P-08 | Startwert (3, unbestätigt): Warnung erst ab dem 4. Tag | b `test_abnahme_p08_befund_warnung_im_startwert_erst_ab_dem_vierten_tag` | grün = **Befund-Nachweis, kein Erfüllungsnachweis** | **Befund B-1**; Test anpassen, sobald Samuel entschieden hat |
 | P-09 | Je Verkäufer Anzahl und Volumen (Pipeline und offen), Zahl überfälliger Wiedervorlagen; rot genau ab der eingestellten Zahl (2 → rot); Überfällige aus Auftrag/Lieferung zählen; Verkäufer sieht nur eigene Zeile | b `test_abnahme_p09_pipeline_ampel_je_verkaeufer` | grün | |
 | P-09 | Schwelle nur mit `einstellungen.verwalten` änderbar (Verkauf 403), ungültige Werte (0, Text) abgelehnt | b `test_abnahme_p09_schwelle_nur_mit_recht_und_gueltig` | grün | |
 | P-10 | Kundenrechnungen (mit Gutschrift) minus Lieferantenrechnungen (zwei Lieferanten) = Materialmarge, 100 % beim verantwortlichen Verkäufer; doppelte Rechnung 409; Betrag 0 abgelehnt | b `test_abnahme_p10_nachkalkulation_materialmarge_beim_verkaeufer` | grün | **Befund B-2** |
@@ -115,7 +124,9 @@ Test für K-12.
 - Der Test `…p08_warnung_im_startwert_erst_ab_dem_vierten_tag` zeigt das: Bei 1 Tag Überfälligkeit kommt keine Warnung, bei 4 Tagen schon.
 - Mit dem Wert `0` gilt der Wortlaut (Test grün).
 - Der Startwert ist als „unbestätigt“ markiert. **Entscheidung Samuel (Frage 6):** Wert 3 bestätigen (Wochenende überbrücken) oder 0 setzen.
-- Bis dahin ist P-08 nur mit eingestellter Warnfrist 0 wörtlich erfüllt.
+- Bis dahin ist P-08 nur mit eingestellter Warnfrist 0 wörtlich erfüllt. `ABNAHME.md` darf P-08 vorher nicht als erfüllt führen.
+- Stelle: Job `wiedervorlagen` (`app.worker.jobs.wiedervorlagen_benachrichtigen`), Einstellung über
+  `GET/PATCH /api/v1/einstellungen/wiedervorlage_warnung_tage`, `docs/architektur.md` §11.2; Test in Datei `b`.
 
 **B-2 – P-10, Zuordnung zum Verkäufer nicht in jedem Fall (§11.6, §11.9, Frage 18).**
 - Wortlaut: „…ergibt die Materialmarge, zugeordnet zum Verkäufer“.
@@ -123,6 +134,9 @@ Test für K-12.
 - Fall 1: Ein geschlossenes Projekt ohne Verantwortlichen und ohne Provision wird keinem Verkäufer zugeordnet (Auswertung „nicht zugeordnet“).
 - Fall 2: Der Verkauf kann den Verantwortlichen mit `projekt.bearbeiten` ändern und damit die Zuordnung der Marge, ohne `provision.bearbeiten`.
 - Beides steht als offene Frage 18 bei Samuel.
+- Fall 2 ist nicht per Test belegt. Fall 1 stammt aus §11.6 und ist ebenfalls nicht per Test belegt. Der geprüfte Regelfall (Verantwortlicher vorhanden) erfüllt den Wortlaut.
+- Stelle: `GET /api/v1/projekte/{id}/nachkalkulation`, `PATCH /api/v1/projekte/{id}` (`verantwortlich_id` mit
+  `projekt.bearbeiten`), `docs/architektur.md` §11.6 und §11.9.
 
 **B-3 – P-15, Abgleich nur teilweise in beide Richtungen (§11.7, Frage 20).**
 - Wortlaut: „Abgleich der Aufgaben und Termine mit dem Outlook-Kalender“.
@@ -131,10 +145,13 @@ Test für K-12.
 - Aufgaben ohne Fälligkeitsdatum werden nicht abgeglichen.
 - Personen ohne Outlook-Verbindung werden nicht abgeglichen.
 - Begründet (kein Bezug zu Firma oder Projekt), aber enger als der Wortlaut. **Entscheidung Samuel (Frage 20).**
+- Stelle: `POST /api/v1/integrationen/outlook/kalender/abgleichen` und Job `outlook_abgleich`, `docs/architektur.md` §11.7.
 
 **B-4 – P-18 teilweise (§11.5).**
 - Der Garantieablauf je Lieferung (Ablaufdatum, Erinnerung vor Ablauf) ist erst mit Block B prüfbar (Lieferungen).
 - `ABNAHME.md` darf P-18 erst danach als erfüllt führen.
+- Stelle: `POST /api/v1/reklamationen` mit `lieferung_id` (heute nur 422 `lieferung_unbekannt`), Job `fristen`
+  (Garantie vorbereitet), `docs/architektur.md` §11.5.
 
 Keine Fehler im Sinne eines roten Tests gefunden.
 

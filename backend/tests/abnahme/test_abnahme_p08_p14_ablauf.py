@@ -99,9 +99,10 @@ def test_abnahme_p08_warnung_an_geschaeftsfuehrung_bei_ueberfaelligkeit(client, 
     assert benachrichtigungen(client, "TID", "wiedervorlage_ueberfaellig") == []
 
 
-def test_abnahme_p08_warnung_im_startwert_erst_ab_dem_vierten_tag(client, testnutzer):
+def test_abnahme_p08_befund_warnung_im_startwert_erst_ab_dem_vierten_tag(client, testnutzer):
     """Befund (Auslegung §11.2, Startwert 3): Ohne Bestätigung durch Samuel warnt das System erst ab dem 4. Tag.
-    Der Test dokumentiert das Ist-Verhalten; der Wortlaut 'bei Überfälligkeit' ist nur mit Warnfrist 0 erfüllt."""
+    Der Test dokumentiert das Ist-Verhalten; der Wortlaut 'bei Überfälligkeit' ist nur mit Warnfrist 0 erfüllt.
+    Befund-Nachweis, KEIN Erfüllungsnachweis für P-08 (docs/abnahme-block-p.md B-1); nach Samuels Entscheidung anpassen."""
     als(client, "TGF")
     e = client.get(f"{API}/einstellungen/wiedervorlage_warnung_tage").json()
     assert e["wert"] == 3 and e["startwert_unbestaetigt"] is True

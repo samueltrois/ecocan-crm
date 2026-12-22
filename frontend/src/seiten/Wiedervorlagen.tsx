@@ -62,25 +62,26 @@ function Eintrag({
       style={e.ueberfaellig ? { borderColor: 'var(--mantine-color-red-6)', borderLeftWidth: 4 } : undefined}
     >
       <Stack gap={6}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
-          <Stack gap={0} style={{ minWidth: 0 }}>
-            <Anchor component={Link} to={`/projekte/${e.projekt_id}`} fw={600} size="lg" style={{ wordBreak: 'break-word' }}>
-              {e.name}
-            </Anchor>
-            <Text size="xs" c="dimmed">
-              {[e.nummer, e.auftraggeber?.name, e.budgetpreis !== null ? betragAnzeigen(e.budgetpreis, i18n.language) : null]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-          </Stack>
-          <Group gap={4} wrap="nowrap">
-            {mitVerantwortlichem && e.verantwortlich && (
-              <Badge variant="outline" color="gray" title={e.verantwortlich.name}>
-                {e.verantwortlich.kuerzel}
-              </Badge>
-            )}
-            <Badge variant="light">{e.phase.bezeichnung}</Badge>
-          </Group>
+        <Stack gap={0} style={{ minWidth: 0 }}>
+          <Anchor component={Link} to={`/projekte/${e.projekt_id}`} fw={600} size="lg" style={{ wordBreak: 'break-word' }}>
+            {e.name}
+          </Anchor>
+          <Text size="xs" c="dimmed">
+            {[e.nummer, e.auftraggeber?.name, e.budgetpreis !== null ? betragAnzeigen(e.budgetpreis, i18n.language) : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </Stack>
+        {/* [T-01] Etiketten in eigener, umbrechender Zeile, damit sie am Handy nicht abgeschnitten werden */}
+        <Group gap={4} wrap="wrap" data-testid="karte-etiketten">
+          {mitVerantwortlichem && e.verantwortlich && (
+            <Badge variant="outline" color="gray" title={e.verantwortlich.name} style={{ flexShrink: 0, overflow: 'visible' }}>
+              {e.verantwortlich.kuerzel}
+            </Badge>
+          )}
+          <Badge variant="light" style={{ flexShrink: 0, overflow: 'visible' }}>
+            {e.phase.bezeichnung}
+          </Badge>
         </Group>
         <Faelligkeit e={e} />
         {e.wiedervorlage_notiz && <Text size="sm">{e.wiedervorlage_notiz}</Text>}

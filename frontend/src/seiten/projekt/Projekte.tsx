@@ -63,16 +63,17 @@ function ProjektKarte({ p, geaendert }: { p: ProjektAusgabe; geaendert: () => vo
   return (
     <Card withBorder padding="sm" radius="md" data-testid="projekt-karte" data-projekt-id={p.id}>
       <Stack gap={4}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
-          <Anchor component={Link} to={`/projekte/${p.id}`} fw={600} style={{ wordBreak: 'break-word' }}>
-            {p.name}
-          </Anchor>
-          {p.verantwortlich && (
-            <Badge variant="outline" color="gray" title={p.verantwortlich.name}>
+        <Anchor component={Link} to={`/projekte/${p.id}`} fw={600} style={{ wordBreak: 'break-word' }}>
+          {p.name}
+        </Anchor>
+        {/* [T-01] Etiketten in eigener, umbrechender Zeile, damit sie am Handy nicht abgeschnitten werden */}
+        {p.verantwortlich && (
+          <Group gap={4} wrap="wrap" data-testid="karte-etiketten">
+            <Badge variant="outline" color="gray" title={p.verantwortlich.name} style={{ flexShrink: 0, overflow: 'visible' }}>
               {p.verantwortlich.kuerzel}
             </Badge>
-          )}
-        </Group>
+          </Group>
+        )}
         <Text size="xs" c="dimmed">
           {[p.nummer, kunde].filter(Boolean).join(' · ')}
         </Text>

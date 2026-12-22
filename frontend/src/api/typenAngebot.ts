@@ -184,7 +184,10 @@ export interface KiPosition {
   menge: number;
   einheit: string;
   ek_einzel?: number | null;
+  /** Code der Produktgruppe */
   produktgruppe: string | null;
+  /** [A-06] §12.16: `artikel` (aus dem gefundenen Artikel), `vorschlag` (KI-Adapter), `null` (keine Gruppe); fehlt bei älteren Freigaben */
+  produktgruppe_quelle?: 'artikel' | 'vorschlag' | null;
   faktor?: number | null;
   faktor_quelle?: FaktorQuelle | null;
   vk_einzel: number | null;
@@ -194,8 +197,16 @@ export interface KiPosition {
   hinweise: string[];
 }
 
-/** Korrigierte Zeile im Entscheiden-Body: wie oben, zusätzlich weglassen und artikel_preis_aktualisieren. */
-export type KiPositionEingabe = KiPosition & { weglassen: boolean; artikel_preis_aktualisieren: boolean };
+/**
+ * Korrigierte Zeile im Entscheiden-Body: wie oben, zusätzlich weglassen und artikel_preis_aktualisieren.
+ * [A-06] §12.16: `produktgruppe` nur senden, wenn die Person sie geändert hat (auch `null`). Eine gesendete Gruppe hat
+ * Vorrang vor der Gruppe des verknüpften Artikels und vor dem Vorschlag.
+ */
+export type KiPositionEingabe = Omit<KiPosition, 'produktgruppe'> & {
+  produktgruppe?: string | null;
+  weglassen: boolean;
+  artikel_preis_aktualisieren: boolean;
+};
 
 export interface KiDaten {
   dokument_id: number;

@@ -11,20 +11,26 @@
 // ignoriert einen mitgesendeten VK (die Oberfläche zeigt den VK nur als Vorschau). Ein geänderter VK gilt direkt
 // (ohne Faktor); der Faktor bleibt dann wie vorgeschlagen im Body, damit der Server ihn nicht als geändert wertet.
 // Zeilen ohne VK müssen ergänzt oder weggelassen werden; 422 preis_fehlt (details.pos_nr) markiert die Zeile.
+// [A-06] Produktgruppe je Zeile (§12.16, Befund B-A1): Herkunft `produktgruppe_quelle` („vom Artikel“ bzw. „von der KI
+// vorgeschlagen, bitte prüfen“) und wählbar (GET /produktgruppen). Nur eine geänderte Gruppe geht als `produktgruppe`
+// in den Body (auch `null`); sonst fehlt das Feld, damit beim Verknüpfen die Gruppe des Artikels gilt. Eine neue Gruppe
+// ohne eigene Preisänderung rechnet der Server beim Übernehmen nach §12.3 (Faktor/VK der Vorschau werden geleert).
 import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, List, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { produktgruppenLaden } from '../api/angebote';
 import { freigabeEntscheiden } from '../api/crm';
 import type { FreigabeAusgabe } from '../api/typen';
-import type { KiPosition, KiPositionEingabe } from '../api/typenAngebot';
+import type { KiPosition, KiPositionEingabe, Produktgruppe } from '../api/typenAngebot';
 import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { STATUS_SCHLUESSEL, Zeile } from '../komponenten/FreigabeTeile';
 import { TestmodusHinweis } from '../komponenten/Testmodus';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../werkzeuge/fehler';
+import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { FirmaWahl, type FirmaKurz } from '../sprachnotiz/FirmaWahl';
 import { kiDaten, kiHinweisText } from './angebot/LieferantenPdf';
 import { betragAnzeigen, zahlAnzeigen, zahlFuerEingabe, zahlLesen } from './projekt/werkzeug';
@@ -33,6 +39,11 @@ const FAKTOR_QUELLE: Readonly<Record<string, string>> = {
   standard: 'freigaben.ki.faktorQuelle.standard',
   projekt: 'freigaben.ki.faktorQuelle.projekt',
   manuell: 'freigaben.ki.faktorQuelle.manuell',
+};
+
+const GRUPPE_QUELLE: Readonly<Record<string, string>> = {
+  artikel: 'freigaben.ki.gruppeQuelle.artikel',
+  vorschlag: 'freigaben.ki.gruppeQuelle.vorschlag',
 };
 
 const ZUORDNUNG: Readonly<Record<string, string>> = {
@@ -53,6 +64,18 @@ interface Bearbeitung {
   preisAktualisieren: boolean;
   /** Welcher Preis zuletzt von Hand geändert wurde (Klärung 5): Faktor = manuell, VK = VK direkt */
   preisModus: 'vorschlag' | 'faktor' | 'vk';
+  /** [A-06] Code der Produktgruppe, '' = keine */
+  gruppe: string;
+}
+
+/** [A-06] Hat die Person die Produktgruppe gegenüber dem Vorschlag geändert? */
+function gruppeGeaendert(p: KiPosition, b: Bearbeitung): boolean {
+  return b.gruppe !== (p.produktgruppe ?? '');
+}
+
+/** [A-06] Neue Gruppe ohne eigene Preisänderung: Faktor und VK rechnet der Server (§12.3), ein leerer VK ist dann kein Fehler. */
+function serverRechnet(p: KiPosition, b: Bearbeitung): boolean {
+  return gruppeGeaendert(p, b) && b.gruppe !== '' && b.preisModus === 'vorschlag';
 }
 
 function artikelWahl(p: KiPosition): string {
@@ -74,6 +97,7 @@ function startBearbeitung(p: KiPosition): Bearbeitung {
     artikel: artikelWahl(p),
     preisAktualisieren: false,
     preisModus: 'vorschlag',
+    gruppe: p.produktgruppe ?? '',
   };
 }
 
@@ -90,7 +114,7 @@ function geaendert(p: KiPosition, b: Bearbeitung): boolean {
   const z = zeileLesen(p, b);
   if (b.weglassen) return true;
   if (!z) return true;
-  if (b.artikel !== artikelWahl(p) || b.preisAktualisieren) return true;
+  if (b.artikel !== artikelWahl(p) || b.preisAktualisieren || gruppeGeaendert(p, b)) return true;
   return z.text !== p.text || z.menge !== p.menge || z.vk !== p.vk_einzel || (p.ek_einzel !== undefined && z.faktor !== (p.faktor ?? null));
 }
 
@@ -112,6 +136,7 @@ function PositionKarte({
   bearbeitbar,
   zusatz,
   imFehler,
+  gruppen,
   aendern,
 }: {
   p: KiPosition;
@@ -122,13 +147,38 @@ function PositionKarte({
   zusatz: Treffer[];
   /** Zeile aus der letzten Fehlerantwort (details.zeile bzw. details.pos_nr) */
   imFehler: boolean;
+  /** [A-06] Produktgruppen aus GET /produktgruppen (leer, solange nicht geladen) */
+  gruppen: Produktgruppe[];
   aendern: (neu: Bearbeitung) => void;
 }) {
   const { t, i18n } = useTranslation();
   const sprache = i18n.language;
   const zeigeEk = ekSehen && p.ek_einzel !== undefined;
   const ungueltig = bearbeitbar && !b.weglassen && zeileLesen(p, b) === null;
-  const ohneVk = bearbeitbar && !b.weglassen && zahlLesen(b.vk, 4) === null;
+  const ohneVk = bearbeitbar && !b.weglassen && zahlLesen(b.vk, 4) === null && !serverRechnet(p, b);
+  const gruppeName = (code: string | null) => (code ? (gruppen.find((g) => g.code === code)?.name ?? code) : null);
+  const gruppeQuelleText = gruppeGeaendert(p, b)
+    ? t('freigaben.ki.gruppeQuelle.manuell')
+    : p.produktgruppe && p.produktgruppe_quelle && GRUPPE_QUELLE[p.produktgruppe_quelle]
+      ? t(GRUPPE_QUELLE[p.produktgruppe_quelle] as string)
+      : null;
+  const gruppenOptionen = [
+    { value: '', label: t('freigaben.ki.keineGruppe') },
+    ...gruppen.filter((g) => g.aktiv || g.code === p.produktgruppe).map((g) => ({ value: g.code, label: g.name })),
+    ...(p.produktgruppe && !gruppen.some((g) => g.code === p.produktgruppe) ? [{ value: p.produktgruppe, label: p.produktgruppe }] : []),
+  ];
+
+  function gruppeAendern(code: string) {
+    const neu = { ...b, gruppe: code };
+    // Im Vorschlagsmodus passen Faktor und VK der Vorschau nicht mehr zur neuen Gruppe: leeren (der Server rechnet neu)
+    // bzw. bei Rückkehr zur vorgeschlagenen Gruppe den Vorschlag wiederherstellen.
+    if (b.preisModus === 'vorschlag') {
+      const zurueck = code === (p.produktgruppe ?? '');
+      aendern({ ...neu, faktor: zurueck ? zahlFuerEingabe(p.faktor ?? null) : '', vk: zurueck ? zahlFuerEingabe(p.vk_einzel) : '' });
+      return;
+    }
+    aendern(neu);
+  }
   const name = (x: { artikelnummer: string | null; bezeichnung: string }) => [x.artikelnummer, x.bezeichnung].filter(Boolean).join(' · ');
   const artikelOptionen = [
     ...(p.artikel_id !== null ? [{ value: `v:${p.artikel_id}`, label: t('freigaben.ki.artikel.vorhanden', { id: p.artikel_id }) }] : []),
@@ -192,9 +242,28 @@ function PositionKarte({
         )}
         <Stack gap={0}>
           <Zeile label={t('freigaben.ki.artikelnummer')} wert={[p.artikelnummer, p.hersteller].filter(Boolean).join(' · ')} />
-          <Zeile label={t('freigaben.ki.produktgruppe')} wert={p.produktgruppe} />
+          {!bearbeitbar && (
+            <Zeile label={t('freigaben.ki.produktgruppe')} wert={[gruppeName(p.produktgruppe), gruppeQuelleText].filter(Boolean).join(' · ') || null} />
+          )}
           {zeigeEk && <Zeile label={t('freigaben.ki.ek')} wert={betragAnzeigen(p.ek_einzel, sprache)} />}
         </Stack>
+        {bearbeitbar && (
+          <NativeSelect
+            label={t('freigaben.ki.produktgruppe')}
+            value={b.gruppe}
+            disabled={b.weglassen}
+            onChange={(e) => gruppeAendern(e.currentTarget.value)}
+            data={gruppenOptionen}
+            description={gruppeQuelleText ?? undefined}
+            data-testid="ki-gruppe-wahl"
+            data-gruppe-quelle={gruppeGeaendert(p, b) ? 'manuell' : (p.produktgruppe_quelle ?? undefined)}
+          />
+        )}
+        {bearbeitbar && !b.weglassen && serverRechnet(p, b) && (
+          <Text size="xs" c="blue.8" data-testid="ki-gruppe-neu-rechnen">
+            {t('freigaben.ki.gruppeNeuRechnen')}
+          </Text>
+        )}
         {bearbeitbar ? (
           <SimpleGrid cols={{ base: 1, xs: zeigeEk ? 3 : 2 }} spacing="xs">
             <TextInput
@@ -304,6 +373,8 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
   const angebotId = f.bezug?.id ?? f.bezug_id;
   const nummer = f.bezug?.nummer ?? '';
   const [bearbeitung, setBearbeitung] = useState<Bearbeitung[]>(() => positionen.map(startBearbeitung));
+  // [A-06] Namen der Produktgruppen (GET /produktgruppen, angemeldet); ohne Liste wird der Code gezeigt.
+  const gruppen = useAnfrage('produktgruppen', (signal) => produktgruppenLaden(signal));
   const erkannteFirma = d.lieferant?.firma_id ?? null;
   const [lieferantBestaetigt, setLieferantBestaetigt] = useState(erkannteFirma !== null);
   const [lieferantGewaehlt, setLieferantGewaehlt] = useState<FirmaKurz | null>(null);
@@ -320,7 +391,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
     const b = bearbeitung[i];
     if (!b || b.weglassen) return false;
     const z = zeileLesen(p, b);
-    return z === null || z.vk === null;
+    return z === null || (z.vk === null && !serverRechnet(p, b));
   });
 
   async function entscheiden(entscheidung: 'freigeben' | 'ablehnen') {
@@ -339,6 +410,9 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
               weglassen: b.weglassen,
               artikel_preis_aktualisieren: b.artikel.startsWith('v:') && b.preisAktualisieren,
             };
+            // [A-06] §12.16: produktgruppe nur bei Änderung senden (auch null), sonst gilt Artikel bzw. Vorschlag
+            if (gruppeGeaendert(p, b)) zeile.produktgruppe = b.gruppe || null;
+            else delete zeile.produktgruppe;
             if (z && !b.weglassen) {
               zeile.text = z.text;
               zeile.menge = z.menge;
@@ -480,6 +554,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
               bearbeitbar={darfEntscheiden}
               zusatz={zusatz[p.zeile] ?? []}
               imFehler={zeileImFehler === p.zeile}
+              gruppen={gruppen.daten ?? []}
               aendern={(neu) => setBearbeitung((alt) => alt.map((x, j) => (j === i ? neu : x)))}
             />
           ))}

@@ -741,6 +741,13 @@
       "textGeglaettet": "Text (geglättet)",
       "artikelnummer": "Artikelnummer / Hersteller",
       "produktgruppe": "Produktgruppe",
+      "keineGruppe": "– keine Produktgruppe –",
+      "gruppeQuelle": {
+        "artikel": "vom Artikel",
+        "vorschlag": "von der KI vorgeschlagen, bitte prüfen",
+        "manuell": "von Hand gewählt"
+      },
+      "gruppeNeuRechnen": "Andere Produktgruppe: Faktor und VK rechnet der Server beim Übernehmen nach den Faktoren dieser Gruppe neu.",
       "ek": "EK je Einheit",
       "menge": "Menge",
       "mengeMitEinheit": "Menge ({{einheit}})",
@@ -2099,6 +2106,8 @@
       "pdfSchonEntschieden": "Die Freigabe zu diesem PDF ist schon entschieden. Die Positionen finden Sie im Angebot oder unter „Freigaben“ (Filter „freigegeben“ oder „abgelehnt“).",
       "hinweise": {
         "faktor_fehlt": "Kein Faktor für diese Produktgruppe: bitte Faktor oder VK eintragen.",
+        "gruppe_vorgeschlagen": "Die Produktgruppe hat die KI vorgeschlagen (nicht aus einem Artikel). Faktor und VK hängen davon ab: bitte die Gruppe prüfen und bei Bedarf ändern.",
+        "gruppe_vorschlag_verworfen": "Der Produktgruppen-Vorschlag der KI war unbrauchbar und wurde verworfen. Betroffene Zeilen haben keine Produktgruppe: bitte selbst eine Gruppe wählen oder Faktor bzw. VK eintragen.",
         "glaettung_verworfen": "Geglätteter Text verworfen (Zahlen hätten sich geändert): Originaltext bleibt.",
         "menge_unklar": "Menge unklar: bitte prüfen."
       },

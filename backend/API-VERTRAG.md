@@ -1545,7 +1545,8 @@ entstehen, kommen nicht ins CRM. Erledigte Aufgaben bleiben in Outlook stehen (w
   überschriebene Outlook-Stand im Text der Benachrichtigung. Der Verantwortliche bekommt in beiden Fällen
   `art: kalender_konflikt`, `bezug_tabelle: aufgabe`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`.
 - **In Outlook gelöscht:** Die Aufgabe bleibt, `outlook_event_id` wird geleert, Hinweis `art: kalender_geloescht`,
-  Schlüssel `kal_geloescht:{aufgabe_id}:{event_id}`.
+  Schlüssel `kal_geloescht:{aufgabe_id}:{event_id}`. Sie wird erst wieder in Outlook eingetragen, wenn sie im CRM
+  geändert wird (sonst käme der gelöschte Eintrag nach 10 Minuten zurück).
 - **`DELETE /aufgaben/{id}`** löscht die Aufgabe (Protokoll T-06 behält sie) und danach den Outlook-Eintrag. Ist Outlook
   nicht erreichbar oder nicht eingerichtet, antwortet die API trotzdem 204; der Job holt das Löschen nach (liest das
   Änderungsprotokoll der letzten 2 Tage; ein nicht mehr vorhandener Eintrag gilt als gelöscht).
@@ -1651,6 +1652,7 @@ Download (`Content-Disposition: attachment`) mit denselben Spalten und der Summe
 - 422: `firma_unbekannt` (firma_id, lieferant_firma_id), `projekt_unbekannt`, `lieferung_unbekannt`, `benutzer_unbekannt`, `validierung`.
 - **Dokumente:** `POST /dokumente` mit `reklamation_id` (optional zusätzlich zu Firma/Projekt). Ohne `firma_id` gilt
   `projekt.bearbeiten`. `GET /dokumente?reklamation_id=` listet sie. Ein Dokument ist auch sichtbar, wenn seine Reklamation sichtbar ist.
+  `DokumentAusgabe` enthält zusätzlich `"reklamation_id": 1|null`. Gleiche Datei an derselben Reklamation → 409 `dokument_doppelt`.
 - **Garantieablauf (vorbereitet, wirksam erst mit Block B):** Der Job `fristen` erinnert vor Ablauf der Garantie einer
   Lieferung (Ende = `garantie_bis`, sonst `lieferdatum + garantie_monate`), sobald das Ende in **30 Tagen** (Startwert)
   oder weniger erreicht ist: an den Verantwortlichen des Projekts der Lieferung, sonst an den Verkäufer der Bestellung.

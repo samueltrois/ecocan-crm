@@ -59,6 +59,7 @@ class Einstellungen(BaseSettings):
     m365_client_id: str | None = None
     m365_client_secret: str | None = None
     m365_test_datei: str | None = None      # optional: JSON-Postfach für den Test-Adapter
+    m365_test_kalender: str | None = None   # JSON-Kalender des Test-Adapters [P-15]; Standard <dateien_verzeichnis>/m365_test_kalender.json
     email_ablage: str = "nur_crm"           # nur_crm | alle (offene Frage K-14)
     eigene_domains: str = ""                # Komma-getrennt; eigene Domains werden nie einer Firma zugeordnet
 

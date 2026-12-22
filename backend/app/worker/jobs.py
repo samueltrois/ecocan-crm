@@ -109,12 +109,17 @@ def mailings_versenden() -> int:
 # --------------------------------------------------------------------------- Outlook [K-14]
 
 
-def outlook_abgleichen() -> list[dict]:
-    """[K-14] Alle verbundenen Postfächer abgleichen (Mails zuordnen, Verlauf). Kalender (P-15) kommt mit Block P."""
-    from app.email_dienst import alle_abgleichen
+def outlook_abgleichen() -> dict:
+    """[K-14] [P-15] Alle verbundenen Konten abgleichen: Mails zuordnen (Verlauf) und Kalender in beiden
+    Richtungen (Aufgaben und Termine des CRM, jüngere Änderung gewinnt, Löschungen nachholen)."""
+    from app.email_dienst import alle_abgleichen as mails_abgleichen
+    from app.kalender_dienst import alle_abgleichen as kalender_abgleichen
 
     with neue_sitzung(kanal="job") as s:
-        return alle_abgleichen(s)
+        mail = mails_abgleichen(s)
+    with neue_sitzung(kanal="job") as s:
+        kalender = kalender_abgleichen(s)
+    return {"mail": mail, "kalender": kalender}
 
 
 # --------------------------------------------------------------------------- Geocoding [K-18]
@@ -182,7 +187,7 @@ JOBS: list[JobDefinition] = [
                   "cron", {"hour": 6, "minute": 5}, "P-12, P-17, P-18",
                   "Fristerinnerungen: Ausschreibungen (P-12), Förderungen (P-17), Garantieablauf (P-18 vorbereitet, Lieferungen offen bis Block B)", False),
     JobDefinition("outlook_abgleich", outlook_abgleichen,
-                  "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail (Kalender P-15 folgt)", False),
+                  "interval", {"minutes": 10}, "K-14, P-15", "Outlook-Abgleich Mail und Kalender", False),
     JobDefinition("nachfass", _platzhalter("A-08", "Nachfass-Mails zu Angeboten"),
                   "cron", {"hour": 7, "minute": 0}, "A-08", "Nachfass-Mails", True),
     JobDefinition("mailing_versand", mailings_versenden,

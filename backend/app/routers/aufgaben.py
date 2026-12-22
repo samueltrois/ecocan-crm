@@ -3,7 +3,8 @@
 * Schreiben: projekt.bearbeiten, wenn die Aufgabe an einem Projekt hängt, sonst firma.bearbeiten
   (docs/architektur.md 11.9); geprüft für den Stand nach der Änderung.
 * Sichtbar: Projekt sichtbar oder Firma sichtbar oder man ist selbst verantwortlich.
-* outlook_* nur lesen; Abgleich und Löschen mit Outlook folgen mit P-15 (Scheibe C).
+* outlook_* nur lesen. [P-15] Löschen und Wechsel des Verantwortlichen löschen den Outlook-Eintrag im
+  (alten) Kalender direkt nach dem Commit; schlägt das fehl, holt der Abgleich-Job es nach (11.7).
 """
 
 from datetime import UTC, datetime
@@ -214,6 +215,11 @@ def patch_aufgabe(
     _recht_pruefen(angemeldet, a.projekt_id)  # Recht für den bisherigen Stand
     stand = {k: daten.get(k, getattr(a, k)) for k in FELDER}
     _stand_pruefen(sitzung, angemeldet, stand, {k for k in daten if daten[k] != getattr(a, k)})
+    alter_kalender = None
+    if "verantwortlich_id" in daten and daten["verantwortlich_id"] != a.verantwortlich_id and a.outlook_event_id:
+        # [P-15] im alten Kalender löschen, im neuen beim nächsten Abgleich anlegen
+        alter_kalender = (a.verantwortlich_id, a.outlook_event_id)
+        a.outlook_event_id = a.outlook_aenderung = a.outlook_sync_am = None
     for feld, wert in daten.items():
         if getattr(a, feld) != wert:
             setattr(a, feld, wert)
@@ -222,8 +228,31 @@ def patch_aufgabe(
     elif erledigt is False and a.erledigt_am is not None:
         a.erledigt_am = None
     sitzung.commit()
+    if alter_kalender:
+        from app.kalender_dienst import eintrag_loeschen
+
+        eintrag_loeschen(sitzung, *alter_kalender)
     sitzung.refresh(a)
     return _ausgeben(sitzung, [a])[0]
+
+
+@router.delete(
+    "/aufgaben/{aufgabe_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Aufgabe oder Termin löschen",
+    responses={k: v for k, v in FEHLER_SCHREIBEN.items() if k != 422},
+)
+def delete_aufgabe(aufgabe_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
+    """[P-14] [P-15] Löscht die Aufgabe (das Änderungsprotokoll behält sie, T-06) und danach den Eintrag im
+    Outlook-Kalender des Verantwortlichen. Ist Outlook nicht erreichbar, bleibt es bei 204; der Abgleich holt nach."""
+    from app.kalender_dienst import eintrag_loeschen
+
+    a = _holen(sitzung, angemeldet, aufgabe_id)
+    _recht_pruefen(angemeldet, a.projekt_id)
+    kalender = (a.verantwortlich_id, a.outlook_event_id)
+    sitzung.delete(a)
+    sitzung.commit()
+    eintrag_loeschen(sitzung, *kalender)
 
 
 @router.post("/aufgaben/{aufgabe_id}/erledigt", response_model=AufgabeAusgabe, summary="Aufgabe erledigen", responses=FEHLER_SCHREIBEN)

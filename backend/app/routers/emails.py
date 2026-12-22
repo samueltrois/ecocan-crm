@@ -21,6 +21,7 @@ from app.routers.verlauf import verlauf_sichtbar
 from app.schemas import Fehler
 from app.schemas_firmen import Seite
 from app.schemas_personen import FirmaKurz
+from app.schemas_projekte_c import KalenderAbgleich
 from app.sichtbarkeit import firma_holen
 
 router = APIRouter(tags=["E-Mail"])
@@ -160,3 +161,20 @@ def post_abgleichen(angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sit
     if v is None:
         raise ApiFehler(409, "nicht_verbunden", "Ihr Postfach ist nicht verbunden.")
     return AbgleichErgebnis(**abgleichen(sitzung, v).als_dict())
+
+
+@router.post(
+    "/integrationen/outlook/kalender/abgleichen",
+    response_model=KalenderAbgleich,
+    summary="Eigenen Outlook-Kalender jetzt abgleichen",
+    responses={**FEHLER, 409: {"model": Fehler, "description": "nicht_verbunden"}, 503: {"model": Fehler, "description": "m365_nicht_konfiguriert"}},
+)
+def post_kalender_abgleichen(angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
+    """[P-15] Wie der Worker-Job (alle 10 Minuten), sofort und nur für die eigenen Aufgaben und Termine:
+    beide Richtungen, jüngere Änderung gewinnt, Hinweis bei Konflikt (docs/architektur.md 11.7)."""
+    from app.kalender_dienst import abgleichen as kalender_abgleichen
+
+    v = sitzung.get(BenutzerVerbindung, (angemeldet.benutzer.id, DIENST))
+    if v is None:
+        raise ApiFehler(409, "nicht_verbunden", "Ihr Outlook ist nicht verbunden.")
+    return KalenderAbgleich(**kalender_abgleichen(sitzung, v).als_dict())

@@ -1218,3 +1218,253 @@ Dafür ist zusätzlich `projekt.bearbeiten` nötig (sonst 403). Das Projekt wird
 
 **Bewusst noch nicht in Scheibe A:** Energie/CO₂ (P-16), KI-Bewertung auslösen (P-19), Wiedervorlage-Liste und Ampel (P-08/P-09),
 Nachkalkulation (P-10), Ausschreibungen, Förderungen, Aufgaben, Reklamationen. MCP: Die Werkzeuge kennen noch keine Projekte.
+
+---
+
+# Block P, Scheibe B: Wiedervorlagen, Ampel, Einstellungen, Rechnungen, Nachkalkulation, Ausschreibungen, Projektdokumente, Aufgaben [P-08] [P-09] [P-10] [P-12] [P-13] [P-14] [R-01] [R-02] [T-06] [T-08]
+
+Grundlage: `docs/architektur.md` §3, §5, §7 und §11 (11.2, 11.4, 11.6, 11.9). Es gelten die Regeln aus Scheibe A
+(Codes statt IDs für Auswahlwerte, Beträge als JSON-Zahl, Eingaben höchstens 2 Nachkommastellen, `Seite[...]`,
+Fehler `{code, meldung, details}`, unbekannte Felder → 422 `validierung`/`extra_forbidden`). Mit einem MCP-Token sind
+alle schreibenden Endpunkte dieser Scheibe gesperrt (403 `mcp_nur_ueber_entwurf`, T-08).
+
+## Endpunkte
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/wiedervorlagen?benutzer=&faellig_bis=&alle=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[WiedervorlageEintrag]` |
+| GET | `/auswertungen/pipeline-ampel?benutzer=` | `auswertung.alle` (alle Verkäufer) oder `auswertung.eigene` (nur eigene Zeile) | 200 `PipelineAmpel`; 403 |
+| GET | `/einstellungen` | angemeldet | 200 `[Einstellung]` |
+| GET | `/einstellungen/{schluessel}` | angemeldet | 200 `Einstellung`; 404 |
+| PATCH | `/einstellungen/{schluessel}` | `einstellungen.verwalten` | 200 `Einstellung`; 403; 404; 422 |
+| GET | `/rechnungen?projekt_id=&firma_id=&art=&gj=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[Rechnung]` |
+| GET | `/rechnungen/{id}` | angemeldet, R-02 | 200 `Rechnung`; 404 |
+| POST | `/rechnungen` | `rechnung.bearbeiten` (+ `preise.ek_sehen` bei `eingang`) | 201 `Rechnung`; 403; 409 `rechnung_doppelt`; 422 |
+| PATCH | `/rechnungen/{id}` | wie POST | 200 `Rechnung`; 403; 404; 409; 422 |
+| DELETE | `/rechnungen/{id}` | wie POST | 204; 403; 404 |
+| GET | `/projekte/{id}/nachkalkulation` | angemeldet, R-02 | 200 `Nachkalkulation`; 404 |
+| GET | `/ausschreibungen?projekt_id=&offen=&frist_bis=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[Ausschreibung]` |
+| GET | `/ausschreibungen/{id}` | angemeldet, R-02 | 200 `Ausschreibung`; 404 |
+| POST | `/ausschreibungen` | `projekt.bearbeiten`, R-02 | 201 `Ausschreibung`; 403; 422 |
+| PATCH | `/ausschreibungen/{id}` | `projekt.bearbeiten`, R-02 | 200 `Ausschreibung`; 403; 404; 422 |
+| GET | `/aufgaben?meine=&verantwortlich_id=&offen=&faellig_bis=&projekt_id=&firma_id=&art=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[Aufgabe]` |
+| GET | `/aufgaben/{id}` | angemeldet, R-02 | 200 `Aufgabe`; 404 |
+| POST | `/aufgaben` | `projekt.bearbeiten` (mit Projekt) bzw. `firma.bearbeiten` (nur Firma) | 201 `Aufgabe`; 403; 422 |
+| PATCH | `/aufgaben/{id}` | wie POST (für den Stand nach der Änderung) | 200 `Aufgabe`; 403; 404; 422 |
+| POST | `/aufgaben/{id}/erledigt` | wie POST | 200 `Aufgabe`; 403; 404 |
+| POST | `/dokumente` | `firma.bearbeiten` (mit Firma) bzw. **`projekt.bearbeiten` (nur Projekt)** | wie Block K (P-13) |
+| GET | `/dokumente?projekt_id=` | angemeldet, R-02 | wie Block K; 404, wenn das Projekt nicht sichtbar ist |
+
+## Wiedervorlagen [P-08]
+
+Tägliche Liste je Verkäufer aus der Sicht `v_wiedervorlage` (nur **offene** Projekte, Anfrage bis Lieferung).
+
+- `benutzer` = `benutzer.id` des Verantwortlichen, **Standard: die eigene id**. `alle=true` = alle Verantwortlichen.
+- `faellig_bis` (JJJJ-MM-TT), **Standard: heute**. Es erscheinen Projekte mit `wiedervorlage_am <= faellig_bis`.
+- Sortierung: `wiedervorlage_am` aufsteigend (überfällige zuerst), dann Nummer. `pro_seite` Standard 100, max. 500.
+- R-02: nur sichtbare Projekte (fremde Wiedervorlagen nur mit `firma.lesen_alle` oder wenn man das Projekt sieht).
+- Erledigt wird ein Eintrag, indem `wiedervorlage_am` per `PATCH /projekte/{id}` in die Zukunft gesetzt wird.
+
+```jsonc
+// WiedervorlageEintrag
+{"projekt_id": 7, "nummer": "P-2627-001", "name": "Hallenbeleuchtung Nord",
+ "phase": {"code": "angebot", "bezeichnung": "Angebot"},
+ "verantwortlich": {"id": 3, "kuerzel": "TVK", "name": "Viktor Probst"},
+ "auftraggeber": {"id": 5, "name": "…"}|null,          // erste beteiligte Firma mit Rolle auftraggeber
+ "wiedervorlage_am": "2026-12-19", "wiedervorlage_notiz": "Angebot nachfassen"|null,
+ "ueberfaellig": true,               // wiedervorlage_am < heute
+ "ueberfaellig_tage": 3,             // heute - wiedervorlage_am (0 = heute fällig, negativ = später)
+ "budgetpreis": 125000.0|null}
+```
+
+**Worker-Job `wiedervorlagen` (täglich 06:00, Stichtag = heute):**
+- Je Verkäufer mit mindestens einer fälligen Wiedervorlage (`wiedervorlage_am <= Stichtag`) **eine** Benachrichtigung
+  `art: wiedervorlage_faellig`, Titel „N Wiedervorlagen fällig“, `bezug_tabelle: null`,
+  Schlüssel `wv_faellig:{benutzer_id}:{stichtag}`.
+- **Warnung an alle aktiven Personen mit `bericht.empfangen`** (Startwert: Geschäftsführung), wenn
+  `Stichtag − wiedervorlage_am > einstellung.wiedervorlage_warnung_tage` (Startwert 3, also ab dem 4. Tag):
+  `art: wiedervorlage_ueberfaellig`, `bezug_tabelle: projekt`, `bezug_id`, Schlüssel
+  `wv_warnung:{projekt_id}:{wiedervorlage_am}:{empfaenger_id}` (§11.2). Je Wiedervorlage-Datum und Empfänger genau
+  einmal; wird die Wiedervorlage verschoben und ist wieder überfällig, kommt eine neue Warnung. Ist die Einstellung leer,
+  gibt es keine Warnung.
+- Mehrfaches Ausführen am selben Tag erzeugt keine Dubletten. Lesen über `GET /benachrichtigungen` (Block K).
+
+## Pipeline-Ampel [P-09]
+
+Je Verkäufer (`benutzer.ist_verkaeufer`) aus der Sicht `v_pipeline_ampel`. Mit `auswertung.alle` alle Verkäufer
+(optional `benutzer=` zum Filtern), mit nur `auswertung.eigene` nur die eigene Zeile (leer, wenn man kein Verkäufer
+ist), ohne beides 403 `keine_berechtigung`.
+
+```jsonc
+// PipelineAmpel
+{"schwelle_rot": 3|null,            // einstellung.ampel_rot_ab_ueberfaellig
+ "verkaeufer": [
+  {"benutzer": {"id": 3, "kuerzel": "TVK", "name": "Viktor Probst"},
+   "anzahl_pipeline": 4,            // Anfrage bis Verhandlung (Startwert Frage 13, Anzeige standardmäßig)
+   "volumen_pipeline": 380000.0,    // Summe Budget
+   "volumen_pipeline_gewichtet": 152000.0,   // Summe Budget × Wahrscheinlichkeit
+   "anzahl_offen": 6,               // inkl. Auftrag/Lieferung (eigene Zeile „Auftrag/Lieferung“ = offen − pipeline)
+   "volumen": 520000.0, "volumen_gewichtet": 292000.0,
+   "anzahl_ueberfaellig": 3,        // überfällige Wiedervorlagen aller offenen Projekte
+   "rot": true}]}                   // anzahl_ueberfaellig >= schwelle_rot; false, wenn keine Schwelle festgelegt
+```
+
+Sortierung nach Kürzel. Die Schwelle ändert man über `PATCH /einstellungen/ampel_rot_ab_ueberfaellig`.
+
+## Einstellungen [P-08] [P-09] [P-16] [P-18] [P-19] [A-03] [A-08] [T-06]
+
+```jsonc
+// Einstellung
+{"schluessel": "ampel_rot_ab_ueberfaellig", "wert": 3|null, "beschreibung": "…", "kennungen": "P-09",
+ "geaendert_am": "…", "geaendert_von": {"id", "kuerzel", "name"}|null,
+ "startwert_unbestaetigt": true}    // wert gesetzt, aber noch nie von einer Person gespeichert (§11.2) -> Hinweis „Startwert – noch nicht bestätigt“
+
+// PATCH /einstellungen/{schluessel}
+{"wert": 4}                         // null = „nicht festgelegt“
+```
+
+- Auch ein **unveränderter** Wert wird gespeichert und gilt dann als bestätigt (`geaendert_von` gesetzt, Protokoll T-06).
+- Typprüfung je Schlüssel (sonst 422 `validierung`, `details: {"feld": "wert", "schluessel"}`):
+
+| Schlüssel | Typ |
+|---|---|
+| `ampel_rot_ab_ueberfaellig` | ganze Zahl ≥ 1 |
+| `wiedervorlage_warnung_tage` | ganze Zahl ≥ 0 |
+| `garantie_monate_standard`, `nachfass_tage`, `backup_aufbewahrung_tage` | ganze Zahl ≥ 0 bzw. ≥ 1 (nachfass, backup) |
+| `mindestmarge_pct` | Zahl −100 … 100 |
+| `co2_faktor_g_kwh_standard` | Zahl ≥ 0 |
+| `ki_bewertung_nachts` | true/false |
+
+## Rechnungen [P-10] [R-02]
+
+Manuelle Erfassung von Kunden- (`ausgang`) und Lieferantenrechnungen (`eingang`), `quelle` immer `manuell`.
+
+```jsonc
+// RechnungNeu (POST)
+{"art": "ausgang"|"eingang", "nummer": "RE-2026-0042", "firma_id": 5, "projekt_id": 7|null,
+ "rechnungsdatum": "2026-12-01", "betrag_netto": 12500.00}      // negativ = Gutschrift, 0 nicht erlaubt
+// RechnungAenderung (PATCH): nummer, firma_id, projekt_id, rechnungsdatum, betrag_netto (alle optional); art ist fest.
+
+// Rechnung
+{"id": 1, "art": "ausgang", "nummer": "RE-2026-0042", "firma": {"id": 5, "name": "…"},
+ "projekt": {"id": 7, "nummer": "P-2627-001", "name": "…"}|null,
+ "rechnungsdatum": "2026-12-01", "betrag_netto": 12500.0, "ist_gutschrift": false,
+ "geschaeftsjahr": 2627, "quelle": "manuell", "erstellt_am": "…", "geaendert_am": "…"}
+```
+
+- **Eindeutig je Art, Firma und Nummer.** Doppelt → **409 `rechnung_doppelt`**, `details: {"rechnung_id"}`.
+- **R-02:** Ohne `preise.ek_sehen` sind Eingangsrechnungen unsichtbar (Liste ohne sie, Einzelabruf 404) und nicht
+  anlegbar (403 `keine_berechtigung`, `details: {"recht": "preise.ek_sehen"}`).
+- Sichtbar ist eine Rechnung, wenn ihre Firma (R-02) oder ihr Projekt sichtbar ist.
+- `firma_id` unbekannt/nicht sichtbar → 422 `firma_unbekannt`; `projekt_id` unbekannt/nicht sichtbar → 422 `projekt_unbekannt`;
+  `betrag_netto` 0 → 422 `validierung`.
+- Filter: `art`, `projekt_id`, `firma_id`, `gj` (Geschäftsjahr wie `2627`). Sortierung: Rechnungsdatum absteigend.
+- `DELETE` nur für Fehleingaben; das Protokoll (T-06) hält die gelöschte Rechnung fest.
+
+## Nachkalkulation [P-10] [P-11]
+
+`GET /projekte/{id}/nachkalkulation` aus `v_nachkalkulation` und `v_nachkalkulation_verkaeufer` (§11.6).
+
+```jsonc
+{"projekt_id": 7, "nummer": "P-2627-001",
+ "kundenrechnungen": 20000.0,          // Summe ausgang
+ "lieferantenrechnungen": 14000.0|null, // Summe eingang; null ohne preise.ek_sehen
+ "materialmarge": 6000.0|null,          // Kunden − Lieferanten; null ohne preise.ek_sehen
+ "ek_sichtbar": true,
+ "aufteilung": [                         // Provisionsaufteilung; ohne Provisionszeilen 100 % beim Verantwortlichen
+   {"benutzer": {"id", "kuerzel", "name"}|null, "partner_firma": {"id", "name"}|null, "anteil_pct": 60.0,
+    "materialmarge_anteil": 3600.0|null, "zuordnung": "provision"|"verantwortlich"}],
+ "rechnungen": [Rechnung]}               // die Rechnungen des Projekts (ohne eingang, wenn ek nicht sichtbar)
+```
+
+Ohne Provision und ohne Verantwortlichen ist `aufteilung` leer (Marge „nicht zugeordnet“).
+
+## Ausschreibungen [P-12]
+
+```jsonc
+// AusschreibungNeu (POST)
+{"projekt_id": 7, "bezeichnung": "LV Beleuchtung Halle 3", "ausschreibende_firma_id": 5|null,
+ "abgabefrist": "2027-01-20T12:00:00+01:00",
+ "erinnerung_tage_vorher": [7, 2],      // optional, Standard [7, 2]; je 0–365, ohne Doppelte (0 = am Tag der Frist)
+ "notiz": null}
+// AusschreibungAenderung (PATCH): bezeichnung, ausschreibende_firma_id, abgabefrist, erinnerung_tage_vorher,
+//   abgegeben_am ("2027-01-19T10:00:00+01:00" | null), notiz. projekt_id ist fest.
+
+// Ausschreibung
+{"id": 1, "projekt": {"id": 7, "nummer": "P-2627-001", "name": "…"},
+ "bezeichnung": "…", "ausschreibende_firma": {"id": 5, "name": "…"}|null,
+ "abgabefrist": "…", "erinnerung_tage_vorher": [7, 2], "abgegeben_am": null, "notiz": null,
+ "tage_bis_frist": 12,                  // Datum der Frist − heute (negativ = abgelaufen)
+ "status": "offen"|"abgegeben"|"frist_abgelaufen", "erstellt_am": "…", "geaendert_am": "…"}
+```
+
+- Filter: `projekt_id`, `offen=true` (nicht abgegeben), `frist_bis` (Datum). Sortierung: Abgabefrist aufsteigend.
+- `ausschreibende_firma_id` unbekannt → 422 `firma_unbekannt`; `projekt_id` → 422 `projekt_unbekannt`.
+
+**Worker-Job `fristen` (täglich 06:05):** Für jede nicht abgegebene Ausschreibung mit offenem Fristdatum ≥ Stichtag
+erinnert er den **Verantwortlichen des Projekts**, sobald `Frist − Stichtag <= n` für ein `n` aus
+`erinnerung_tage_vorher` gilt (bei mehreren erreichten Stufen nur die kleinste, z. B. nach einem ausgefallenen Lauf).
+`art: ausschreibung_frist`, `bezug_tabelle: ausschreibung`, Schlüssel
+`ausschreibung:{id}:{frist_datum}:{n}:{empfaenger_id}` (verschobene Frist = neue Erinnerungen). Nach Abgabe keine
+Erinnerung mehr. Projekt ohne Verantwortlichen → keine Erinnerung. Förderungen (P-17) und Garantie (P-18) folgen.
+
+## Projektdokumente [P-13]
+
+Wie Block K (`POST /dokumente` multipart): Mit **nur `projekt_id`** (ohne `firma_id`) ist das Recht
+**`projekt.bearbeiten`** nötig (§11.9), mit `firma_id` weiterhin `firma.bearbeiten`. Kategorien (Liste
+`dokumentkategorie`): `plan`, `lichtberechnung`, `foto`, `datenblatt` (dazu `lieferanten_pdf`, `sonstiges`).
+`GET /dokumente?projekt_id=` liefert die Dokumente des Projekts; nicht sichtbares Projekt → 404.
+
+## Aufgaben und Termine [P-14]
+
+Eigene Liste (nicht in „Heute anrufen“ oder der Wiedervorlagenliste); die Oberfläche zeigt sie in „Meine
+Wiedervorlagen & Aufgaben“ neben den Wiedervorlagen.
+
+```jsonc
+// AufgabeNeu (POST)
+{"art": "aufgabe"|"termin", "titel": "Lichtberechnung schicken",
+ "beschreibung": null, "faellig_am": "2027-01-10"|null,       // Aufgabe
+ "beginn": "2027-01-12T09:00:00+01:00"|null, "ende": "…"|null, "ort": null,   // Termin: beginn Pflicht
+ "verantwortlich_id": 3|null,          // Standard: man selbst (aktiver Benutzer)
+ "projekt_id": 7|null, "firma_id": 5|null,   // mindestens eines
+ "person_id": 4|null}
+// AufgabeAenderung (PATCH): dieselben Felder optional, dazu "erledigt": true|false (false = wieder öffnen).
+
+// Aufgabe
+{"id": 1, "art": "termin", "titel": "…", "beschreibung": null, "faellig_am": null,
+ "beginn": "…", "ende": "…", "ort": null,
+ "faellig": "2027-01-12",              // faellig_am bzw. Datum von beginn
+ "ueberfaellig": false,                // offen und faellig < heute
+ "verantwortlich": {"id", "kuerzel", "name"},
+ "projekt": {"id", "nummer", "name"}|null, "firma": {"id", "name"}|null, "person": {"id", "name"}|null,
+ "erledigt_am": null, "erledigt": false,
+ "outlook_event_id": null, "outlook_sync_am": null,   // nur lesen, Abgleich folgt (P-15, Scheibe C)
+ "erstellt_am": "…", "erstellt_von": {…}|null, "geaendert_am": "…"}
+```
+
+- Filter: `meine=true` (Verantwortlicher = man selbst), `verantwortlich_id`, `offen=true|false`, `faellig_bis` (Datum,
+  über `faellig`), `projekt_id`, `firma_id`, `art`. Sortierung: offene zuerst, `faellig` aufsteigend (ohne Datum zuletzt).
+- Sichtbar (R-02): Projekt sichtbar oder Firma sichtbar oder man ist selbst verantwortlich.
+- 422: `bezug_fehlt` (weder Projekt noch Firma), `beginn_fehlt` (Termin ohne Beginn), `zeitraum_ungueltig` (Ende vor Beginn),
+  `projekt_unbekannt`, `firma_unbekannt`, `person_unbekannt`, `benutzer_unbekannt`.
+- `POST /aufgaben/{id}/erledigt` setzt `erledigt_am` (bleibt beim zweiten Aufruf unverändert).
+
+## MCP-Werkzeuge (lesend) [T-08] [P-08]
+
+| Werkzeug | Parameter | REST-Aufruf | Antwort |
+|---|---|---|---|
+| `projekt_suchen` | `text` | `GET /projekte?suche=&pro_seite=10` | `{"treffer": [{id, nummer, name, phase, verantwortlich, wiedervorlage_am, budgetpreis}]}` |
+| `meine_wiedervorlagen` | `datum` (optional, JJJJ-MM-TT) | `GET /wiedervorlagen[?faellig_bis=]` | `{"gesamt", "wiedervorlagen": [{projekt_id, nummer, name, wiedervorlage_am, notiz, ueberfaellig_tage}]}` |
+
+Beide mit `readOnlyHint` und den Rechten des Nutzers (R-02).
+
+## Neue Fehlercodes (Block P, Scheibe B)
+
+| HTTP | code |
+|---|---|
+| 403 | `keine_berechtigung` (`rechnung.bearbeiten`, `preise.ek_sehen`, `einstellungen.verwalten`, `auswertung.*`, `projekt.bearbeiten`, `firma.bearbeiten`) |
+| 404 | `nicht_gefunden` (Rechnung, Ausschreibung, Aufgabe, Einstellung, Projekt) |
+| 409 | `rechnung_doppelt` |
+| 422 | `projekt_unbekannt`, `firma_unbekannt`, `person_unbekannt`, `benutzer_unbekannt`, `bezug_fehlt`, `beginn_fehlt`, `zeitraum_ungueltig`, `validierung` |
+
+Benachrichtigung `art` zusätzlich: `wiedervorlage_faellig`, `wiedervorlage_ueberfaellig`, `ausschreibung_frist`.

@@ -257,12 +257,14 @@ def position_berechnen(
         artikel = sitzung.get(Artikel, e.artikel_id)
         if artikel is None:
             raise ApiFehler(422, "artikel_unbekannt", "Diesen Artikel gibt es nicht.", {"pos_nr": pos_nr, "artikel_id": e.artikel_id})
+    artikel_neu = artikel is not None and (bisher is None or bisher.artikel_id != artikel.id)
     if e.produktgruppe is not None:
         pg_id = produktgruppe_id(sitzung, e.produktgruppe)
+    elif bisher is not None and "produktgruppe" not in gesendet and not artikel_neu:
+        pg_id = bisher.produktgruppe_id   # nicht mitgesendet = unverändert
     else:
         pg_id = artikel.produktgruppe_id if artikel else None
     einheit = (e.einheit or "").strip() or (artikel.einheit if artikel else None) or (bisher.einheit if bisher else None) or "Stk"
-    artikel_neu = artikel is not None and (bisher is None or bisher.artikel_id != artikel.id)
 
     # EK
     if darf_ek:

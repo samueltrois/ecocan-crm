@@ -106,21 +106,101 @@ def test_abnahme_a06_pdf_auslesen_faktor_anwenden_texte_glaetten(client, testnut
     assert ps[0]["text"] == z1["text"]
 
 
-def test_abnahme_a06_ohne_artikel_kein_faktor_ohne_zuordnung(client, testnutzer):
-    """[A-06] Ohne bekannten Artikel kennt die KI die Produktgruppe nicht: Zeile ohne Faktor/VK mit Hinweis (Befund prüfen)."""
+def test_abnahme_a06_neue_produkte_gruppe_vorgeschlagen_faktor_angewendet(client, testnutzer):
+    """[A-06] Ohne Artikel im Stamm schlägt die KI die Produktgruppe vor, der Server wendet den Faktor an; ohne passende
+    Gruppe kein erfundener Preis (Nachprüfung Befund B-A1)."""
     gruppe(client, "leuchten", "Leuchten", 1.45, 1.30)
     f, _ = kunde(client, "PDF Ohne Artikel GmbH")
     a = angebot(client, f["id"])
     r = _pdf_hochladen(client, a["id"])
     assert r.status_code == 201, r.text
-    zeilen = r.json()["daten"]["positionen"]
-    ohne = [z for z in zeilen if z["faktor"] is None]
-    # dokumentiert das Verhalten: ohne Gruppe kein Faktor, Hinweis faktor_fehlt, kein erfundener VK
-    assert len(ohne) == 5 and all("faktor_fehlt" in z["hinweise"] and z["vk_einzel"] is None for z in ohne)
-    # Freigabe ohne Preis wird abgelehnt (nichts gelangt ungeprüft ins Angebot)
-    r = client.post(f"{API}/freigaben/{r.json()['id']}/entscheiden", json={"entscheidung": "freigeben"})
+    fr = r.json()
+    z = fr["daten"]["positionen"]
+    # Zeile 1 (LED-Panel) und 2 (LED-Hallenstrahler): Vorschlag leuchten, Faktor 1,45 angewendet
+    for zeile, vk in ((z[0], 122.53), (z[1], 274.05)):
+        assert zeile["artikel_id"] is None
+        assert (zeile["produktgruppe"], zeile["produktgruppe_quelle"], zeile["faktor"], zeile["faktor_quelle"], zeile["vk_einzel"]) == \
+            ("leuchten", "vorschlag", 1.45, "standard", vk), zeile
+        assert "gruppe_vorgeschlagen" in zeile["hinweise"] and "faktor_fehlt" not in zeile["hinweise"]
+    # Zeilen 3-5: keine passende Gruppe -> kein Faktor, kein VK, kein geratener Preis
+    for zeile in z[2:]:
+        assert zeile["produktgruppe"] is None and zeile["produktgruppe_quelle"] is None
+        assert zeile["faktor"] is None and zeile["vk_einzel"] is None and "faktor_fehlt" in zeile["hinweise"], zeile
+    # Ohne Freigabe nichts im Angebot; Freigabe mit Zeilen ohne Preis -> 422, Freigabe bleibt offen
+    assert lesen(client, a["id"])["positionen"] == []
+    r = client.post(f"{API}/freigaben/{fr['id']}/entscheiden", json={"entscheidung": "freigeben"})
     assert r.status_code == 422 and code(r) == "preis_fehlt"
     assert lesen(client, a["id"])["positionen"] == []
+    # Mensch bestätigt den Vorschlag (ohne Korrektur) und lässt die Zeilen ohne Preis weg
+    r = client.post(f"{API}/freigaben/{fr['id']}/entscheiden", json={"entscheidung": "freigeben", "positionen": [
+        {"zeile": 3, "weglassen": True}, {"zeile": 4, "weglassen": True}, {"zeile": 5, "weglassen": True}]})
+    assert r.status_code == 200, r.text
+    ps = lesen(client, a["id"])["positionen"]
+    assert [(p["produktgruppe"]["code"], p["faktor"], p["faktor_quelle"], p["vk_einzel"]) for p in ps] == \
+        [("leuchten", 1.45, "standard", 122.53), ("leuchten", 1.45, "standard", 274.05)]
+
+
+def test_abnahme_a06_vorschlag_mit_drei_gruppen_mensch_korrigiert(client, testnutzer):
+    """[A-06] Mit drei Gruppen: Lichtsteuerung wird erkannt; der Mensch kann jede vorgeschlagene Gruppe ändern oder
+    entfernen, der Server rechnet dann neu (Korrektur > Artikel > Vorschlag)."""
+    gruppe(client, "leuchten", "Leuchten", 1.45, 1.30)
+    gruppe(client, "lichtsteuerung", "Lichtsteuerung", 1.40, 1.25)
+    gruppe(client, "zubehoer", "Zubehör", 1.50, 1.35)
+    f, _ = kunde(client, "PDF Drei Gruppen GmbH")
+    a = angebot(client, f["id"])
+    r = _pdf_hochladen(client, a["id"])
+    assert r.status_code == 201, r.text
+    fr = r.json()
+    z = fr["daten"]["positionen"]
+    assert [x["produktgruppe"] for x in z[:2]] == ["leuchten", "leuchten"]
+    assert (z[4]["produktgruppe"], z[4]["produktgruppe_quelle"], z[4]["faktor"], z[4]["vk_einzel"]) == ("lichtsteuerung", "vorschlag", 1.4, 1750.0)
+    for x in z:  # jede Zeile: entweder Gruppe mit Faktor und VK oder keine Gruppe und faktor_fehlt
+        if x["produktgruppe"]:
+            assert x["vk_einzel"] is not None and x["faktor_quelle"] == "standard"
+        else:
+            assert x["vk_einzel"] is None and "faktor_fehlt" in x["hinweise"]
+    # Korrekturen: Zeile 1 andere Gruppe (Faktor/VK unverändert mitgesendet -> neu gerechnet), Zeile 2 Gruppe entfernt
+    # mit direktem VK, Zeile 3 und 4 Gruppe zugeordnet, Zeile 5 wie vorgeschlagen
+    korr = [dict(z[0], produktgruppe="zubehoer"),
+            {"zeile": 2, "produktgruppe": None, "vk_einzel": 250},
+            {"zeile": 3, "produktgruppe": "lichtsteuerung"},
+            {"zeile": 4, "produktgruppe": "zubehoer"}]
+    r = client.post(f"{API}/freigaben/{fr['id']}/entscheiden", json={"entscheidung": "freigeben", "positionen": korr})
+    assert r.status_code == 200, r.text
+    ps = lesen(client, a["id"])["positionen"]
+    ist = [((p["produktgruppe"] or {}).get("code"), p["faktor"], p["faktor_quelle"], p["vk_einzel"]) for p in ps]
+    assert ist == [("zubehoer", 1.5, "standard", 126.75),          # 84,50 × 1,50
+                   (None, None, None, 250.0),                      # VK direkt, ohne Gruppe
+                   ("lichtsteuerung", 1.4, "standard", 46.06),    # 32,90 × 1,40
+                   ("zubehoer", 1.5, "standard", 11.18),          # 7,45 × 1,50 = 11,175
+                   ("lichtsteuerung", 1.4, "standard", 1750.0)], ist
+    # neu angelegte Artikel bekommen die bestätigte Gruppe in den Stamm
+    arts = {x["artikelnummer"]: x for x in client.get(f"{API}/artikel", params={"pro_seite": 100}).json()["eintraege"]}
+    assert arts["P6060-40"]["produktgruppe"]["code"] == "zubehoer"
+    assert arts["LS-DALI-64"]["produktgruppe"]["code"] == "lichtsteuerung"
+
+
+def test_abnahme_a06_vorschlag_projektfaktor_inaktive_gruppe_und_datenschutz(client, testnutzer, umgebung):
+    """[A-06] [A-02] Vorgeschlagene Gruppe nutzt den Projektfaktor; inaktive Gruppen werden nicht vorgeschlagen;
+    die Datenschutz-Sperre gilt auch für den Vorschlag."""
+    gruppe(client, "leuchten", "Leuchten", 1.45, 1.30)
+    gid = gruppe(client, "lichtsteuerung", "Lichtsteuerung", 1.40, 1.25)
+    als(client, "TGF")
+    assert client.patch(f"{API}/produktgruppen/{gid}", json={"aktiv": False}).status_code == 200
+    f, _ = kunde(client, "PDF Projekt GmbH")
+    pr = projekt_neu(client, "Halle PDF A-06", vertriebsweg="direkt")
+    als(client, "TVK")
+    client.put(f"{API}/projekte/{pr['id']}/faktoren", json=[{"produktgruppe": "leuchten", "faktor": 1.38}])
+    a = angebot(client, f["id"], projekt_id=pr["id"])
+    r = _pdf_hochladen(client, a["id"])
+    assert r.status_code == 201, r.text
+    z = r.json()["daten"]["positionen"]
+    assert (z[0]["produktgruppe"], z[0]["faktor"], z[0]["faktor_quelle"], z[0]["vk_einzel"]) == ("leuchten", 1.38, "projekt", 116.61)
+    assert z[4]["produktgruppe"] is None and "faktor_fehlt" in z[4]["hinweise"]  # lichtsteuerung inaktiv
+    a2 = angebot(client, f["id"])
+    umgebung(KI_ADAPTER="anthropic", KI_DOKUMENTE_EXTERN="false")
+    r = _pdf_hochladen(client, a2["id"])
+    assert r.status_code == 503 and code(r) == "adapter_nicht_konfiguriert"
 
 
 def test_abnahme_a06_ablehnung_rechte_und_grenzen(client, testnutzer):
@@ -586,16 +666,43 @@ def test_abnahme_r02_mcp_token_block_a_lesen_ohne_ek_schreiben_gesperrt(client, 
         assert r.status_code == 403 and code(r) == "mcp_nur_ueber_entwurf", (pfad, r.text)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Befund B-A2: Nachfass-Mail erscheint weder im Kontaktverlauf noch in den Mails der Firma")
-def test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar(client, testnutzer, startvorlagen):
-    """[A-08] [K-10] [K-14] Erwartung: Eine automatisch versendete Nachfass-Mail ist an der Firma nachvollziehbar
-    (Verlauf oder Mails der Firma), nicht nur im Angebot. Strikt als xfail markiert, solange Frage offen ist."""
+def test_abnahme_k14_a08_nachfass_mail_der_firma_zugeordnet(client, testnutzer, startvorlagen, umgebung):
+    """[K-14] [A-08] [K-10] Eine automatisch gesendete Nachfass-Mail ist der Firma zugeordnet (Mails der Firma und
+    Verlauf), genau einmal, als automatisch gekennzeichnet und nicht als manuelle Notiz (Nachprüfung Befund B-A2)."""
     gesendet_leeren()
-    a, f = _versandfertig(client, "Nachvollzug Kunde GmbH")
+    pr = projekt_neu(client, "Nachvollzug Projekt", verantwortlich="TVK")
+    a, f = _versandfertig(client, "Nachvollzug Kunde GmbH", projekt_id=pr["id"], vertriebsweg="direkt")
     als(client, "TVK")
     versenden(client, a["id"])
+    # ohne Mail-Adapter ändert der Lauf nichts: weder Mail noch Eintrag
+    umgebung(MAIL_ADAPTER="graph")
+    nachfass_versenden(_stichtag(7))
+    umgebung(MAIL_ADAPTER="test")
+    assert len(client.get(f"{API}/firmen/{f['id']}/verlauf").json()["eintraege"]) == 1
+    nachfass_versenden(_stichtag(7))
     nachfass_versenden(_stichtag(7))
     assert len(gesendet()) == 2
     mails = client.get(f"{API}/emails", params={"firma_id": f["id"]}).json()["eintraege"]
     verlauf = client.get(f"{API}/firmen/{f['id']}/verlauf").json()["eintraege"]
-    assert len(mails) == 2 or len(verlauf) == 2
+    assert len(mails) == 2 and len(verlauf) == 2
+    nf = [v for v in verlauf if v["quelle"] == "system"]
+    assert len(nf) == 1, verlauf
+    nf = nf[0]
+    assert nf["art"]["code"] == "email" and nf["betreff"].startswith(f"Angebot {a['nummer']} Nachfass (Stufe 1)")
+    assert nf["person"]["name"] == "Maria Beispiel" and nf["erfasst_von"]["kuerzel"] == "TVK"
+    assert nf["email_nachricht_id"] in {m["id"] for m in mails} and nf["projekt_id"] == pr["id"]
+    pv = client.get(f"{API}/projekte/{pr['id']}/verlauf").json()["eintraege"]
+    assert any(v["id"] == nf["id"] for v in pv)
+    # K-10: manuelle Notizen bleiben „manuell“; „system“ lässt sich von Hand nicht vortäuschen
+    r = client.post(f"{API}/verlauf", json={"firma_id": f["id"], "art": "notiz", "text": "Rückruf", "quelle": "system"})
+    if r.status_code == 201:
+        assert r.json()["quelle"] == "manuell"
+    else:
+        assert r.status_code == 422, r.text
+    r = client.post(f"{API}/verlauf", json={"firma_id": f["id"], "art": "notiz", "text": "Rückruf vereinbart"})
+    assert r.status_code == 201 and r.json()["quelle"] == "manuell"
+    # Stufe 2: genau ein weiterer Eintrag
+    nachfass_versenden(_stichtag(14))
+    verlauf = client.get(f"{API}/firmen/{f['id']}/verlauf").json()["eintraege"]
+    stufen = sorted(v["betreff"].split(":")[0] for v in verlauf if v["quelle"] == "system")
+    assert stufen == [f"Angebot {a['nummer']} Nachfass (Stufe 1)", f"Angebot {a['nummer']} Nachfass (Stufe 2)"], stufen

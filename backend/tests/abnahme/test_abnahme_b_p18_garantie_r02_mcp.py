@@ -488,7 +488,6 @@ def test_abnahme_b01_b02_regelverstoesse_nie_500(client, testnutzer):
     assert (x["vk_netto"], x["ek_netto"], x["anzahl_lieferungen"], x["status"]) == (1000.0, 500.0, 1, "offen")
 
 
-@pytest.mark.xfail(strict=True, reason="Befund B-B1: unplausible Jahreszahlen führen zu 500 (Vergleich, Liste, Garantieende)")
 def test_abnahme_b03_p18_unplausible_jahre_nie_500(client, testnutzer):
     """Nie 500, auch bei unplausiblen Jahreszahlen: erwartet wird 422 (oder ein leeres Ergebnis)."""
     k = kunde(client, "Abnahme Jahrtausend Kunde GmbH")

@@ -68,6 +68,9 @@ class EinstellungAusgabe(BaseModel):
     geaendert_am: datetime
     geaendert_von: BenutzerKurz | None
     startwert_unbestaetigt: bool
+    typ: Literal["ganzzahl", "dezimal", "bool", "text"] = Field(default="text", description="für das Eingabefeld der Oberfläche")
+    min: float | None = None
+    max: float | None = None
 
 
 class EinstellungAenderung(BaseModel):

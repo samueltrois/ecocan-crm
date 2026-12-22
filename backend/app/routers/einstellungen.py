@@ -62,7 +62,11 @@ def _pruefen(schluessel: str, wert):
     return wert
 
 
+TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool"}
+
+
 def _aus(sitzung: Session, z) -> EinstellungAusgabe:
+    typ, mini, maxi = TYPEN.get(z["schluessel"], ("text", None, None))
     wert = z["wert"]
     if isinstance(wert, Decimal):
         wert = float(wert)
@@ -74,6 +78,9 @@ def _aus(sitzung: Session, z) -> EinstellungAusgabe:
         geaendert_am=z["geaendert_am"],
         geaendert_von=benutzer_kurz(sitzung, z["geaendert_von"]),
         startwert_unbestaetigt=z["wert"] is not None and z["geaendert_von"] is None,
+        typ=TYP_NAME.get(typ, "text"),
+        min=mini,
+        max=maxi,
     )
 
 

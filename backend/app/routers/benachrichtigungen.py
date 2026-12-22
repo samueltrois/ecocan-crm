@@ -9,7 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.auth import angemeldeter_benutzer
@@ -31,6 +31,7 @@ class BenachrichtigungAusgabe(BaseModel):
     text: str | None
     bezug_tabelle: str | None
     bezug_id: int | None
+    projekt_id: int | None = None  # [P-12] [P-15] [P-17] [P-18] Projekt zum Bezug, zum Verlinken (abgeleitet)
     erstellt_am: datetime
     gelesen_am: datetime | None
 
@@ -43,11 +44,40 @@ class AlleGelesen(BaseModel):
     markiert: int
 
 
-def _aus(b: Benachrichtigung) -> BenachrichtigungAusgabe:
-    return BenachrichtigungAusgabe(
-        id=b.id, art=b.art, titel=b.titel, text=b.text, bezug_tabelle=b.bezug_tabelle, bezug_id=b.bezug_id,
-        erstellt_am=b.erstellt_am, gelesen_am=b.gelesen_am,
-    )
+# Bezugstabelle -> SQL, das die Projekt-ID liefert (nichts gespeichert, nur abgeleitet)
+PROJEKT_ZUM_BEZUG = {
+    "projekt": "SELECT id, id FROM projekt WHERE id = ANY(:ids)",
+    "ausschreibung": "SELECT id, projekt_id FROM ausschreibung WHERE id = ANY(:ids)",
+    "foerderung": "SELECT id, projekt_id FROM foerderung WHERE id = ANY(:ids)",
+    "reklamation": "SELECT id, projekt_id FROM reklamation WHERE id = ANY(:ids)",
+    "aufgabe": "SELECT id, projekt_id FROM aufgabe WHERE id = ANY(:ids)",
+    "lieferung": "SELECT l.id, coalesce(l.projekt_id, b.projekt_id) FROM lieferung l JOIN bestellung b ON b.id = l.bestellung_id WHERE l.id = ANY(:ids)",
+}
+
+
+def _projekte(sitzung: Session, liste: list[Benachrichtigung]) -> dict[tuple[str, int], int | None]:
+    aus: dict[tuple[str, int], int | None] = {}
+    for tabelle, sql in PROJEKT_ZUM_BEZUG.items():
+        ids = [b.bezug_id for b in liste if b.bezug_tabelle == tabelle and b.bezug_id]
+        if ids:
+            for bid, pid in sitzung.execute(text(sql), {"ids": ids}):
+                aus[(tabelle, bid)] = pid
+    return aus
+
+
+def _aus_liste(sitzung: Session, liste: list[Benachrichtigung]) -> list[BenachrichtigungAusgabe]:
+    projekte = _projekte(sitzung, liste)
+    return [
+        BenachrichtigungAusgabe(
+            id=b.id, art=b.art, titel=b.titel, text=b.text, bezug_tabelle=b.bezug_tabelle, bezug_id=b.bezug_id,
+            projekt_id=projekte.get((b.bezug_tabelle, b.bezug_id)), erstellt_am=b.erstellt_am, gelesen_am=b.gelesen_am,
+        )
+        for b in liste
+    ]
+
+
+def _aus(b: Benachrichtigung, sitzung: Session | None = None) -> BenachrichtigungAusgabe:
+    return _aus_liste(sitzung, [b])[0]
 
 
 @router.get("/benachrichtigungen", response_model=Seite[BenachrichtigungAusgabe], summary="Eigene Benachrichtigungen", responses=FEHLER)
@@ -68,7 +98,7 @@ def get_benachrichtigungen(
     zeilen = sitzung.scalars(
         q.order_by(Benachrichtigung.erstellt_am.desc(), Benachrichtigung.id.desc()).offset((seite - 1) * pro_seite).limit(pro_seite)
     )
-    return Seite[BenachrichtigungAusgabe](eintraege=[_aus(b) for b in zeilen], gesamt=gesamt, seite=seite, pro_seite=pro_seite)
+    return Seite[BenachrichtigungAusgabe](eintraege=_aus_liste(sitzung, list(zeilen)), gesamt=gesamt, seite=seite, pro_seite=pro_seite)
 
 
 @router.get("/benachrichtigungen/anzahl", response_model=BenachrichtigungAnzahl, summary="Anzahl ungelesener Benachrichtigungen", responses=FEHLER)
@@ -119,4 +149,4 @@ def post_gelesen(
         b.gelesen_am = datetime.now(UTC)
     sitzung.commit()
     sitzung.refresh(b)
-    return _aus(b)
+    return _aus(b, sitzung)

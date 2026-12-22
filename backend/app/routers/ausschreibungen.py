@@ -169,3 +169,16 @@ def patch_ausschreibung(
     sitzung.commit()
     sitzung.refresh(a)
     return _ausgeben(sitzung, [a])[0]
+
+
+@router.delete(
+    "/ausschreibungen/{ausschreibung_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Ausschreibung löschen",
+    responses={k: v for k, v in FEHLER_SCHREIBEN.items() if k != 422},
+)
+def delete_ausschreibung(ausschreibung_id: int, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
+    """[P-12] Löscht die Ausschreibung (Fehleingabe). Das Änderungsprotokoll behält sie (T-06); weitere
+    Fristerinnerungen entfallen."""
+    sitzung.delete(_holen(sitzung, angemeldet, ausschreibung_id))
+    sitzung.commit()

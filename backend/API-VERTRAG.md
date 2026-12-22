@@ -1695,6 +1695,27 @@ des Verkäufers) wird nie geändert**; beide Werte stehen nebeneinander, die Obe
     in der Oberfläche ausgewählt. Mitbewerber laufen weiter über `mitbewerber_vorschlag` am Projekt (setzt den Wert automatisch).
   - Liste nicht erweiterbar → 422 `liste_nicht_erweiterbar`; unbekannte Liste → 404.
 
+## Ergänzungen aus dem Frontend (Scheibe B)
+
+- **`DELETE /aufgaben/{id}`** siehe Outlook-Kalender oben (204; 403; 404).
+- **`DELETE /ausschreibungen/{id}`** [P-12]: Recht `projekt.bearbeiten`, nur sichtbare Projekte → 204; 403; 404. Für
+  Fehleingaben; das Änderungsprotokoll behält die Ausschreibung (T-06), weitere Fristerinnerungen entfallen.
+- **Benachrichtigungen mit Projekt** [P-12] [P-15] [P-17] [P-18]: `GET /benachrichtigungen` und
+  `POST /benachrichtigungen/{id}/gelesen` liefern zusätzlich `"projekt_id": 7|null`, abgeleitet aus dem Bezug
+  (`projekt` → selbst; `ausschreibung`, `foerderung`, `reklamation`, `aufgabe` → deren Projekt; `lieferung` → Projekt der
+  Lieferung bzw. der Bestellung). Damit kann die Oberfläche bei `ausschreibung_frist`, `foerderung_frist`,
+  `garantie_ablauf`, `kalender_konflikt` und `kalender_geloescht` auf das Projekt verlinken.
+- **Einstellungen mit Typ** [P-08] [P-09]: `Einstellung` enthält zusätzlich `"typ": "ganzzahl"|"dezimal"|"bool"|"text"`,
+  `"min": 0|null`, `"max": 100|null` (Grenzen einschließlich, wie in der Tabelle in Scheibe B; z. B.
+  `garantie_monate_standard` ganzzahl, min 0; `mindestmarge_pct` dezimal −100 … 100; `ki_bewertung_nachts` bool).
+- **Wer `benutzer=`/`alle=` bei `GET /wiedervorlagen` nutzen darf** [P-08] [R-02] (Ist-Verhalten): jede angemeldete
+  Person, ohne eigenes Recht. Die Liste enthält aber immer nur Projekte, die die Person sehen darf (mit
+  `firma.lesen_alle` alle, sonst eigene, Provision oder beteiligte sichtbare Firma). Ohne `firma.lesen_alle` ergibt
+  `benutzer=<andere Person>` daher meist eine leere Liste.
+- **Überholte Zeilen:** Die Rechte für `POST /verlauf` und `POST /dokumente` in Block K sowie der Kommentar „Abgleich
+  folgt“ bei `Aufgabe` (Scheibe B) gelten in der Fassung dieser Scheibe C.
+- `PATCH /reklamationen/{id}`: auch `gemeldet_am` darf nicht `null` sein (422 `validierung`).
+
 ## MCP-Werkzeug (lesend) [T-08] [P-06] [P-19]
 
 | Werkzeug | Parameter | REST-Aufruf | Antwort |

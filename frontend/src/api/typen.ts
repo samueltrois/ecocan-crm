@@ -282,6 +282,8 @@ export interface DokumentAusgabe {
   beschreibung: string | null;
   firma_id: number | null;
   projekt_id: number | null;
+  /** Block P, Scheibe C [P-18] */
+  reklamation_id: number | null;
   hochgeladen_von: BenutzerKurz | null;
   hochgeladen_am: string;
 }
@@ -454,6 +456,8 @@ export interface Benachrichtigung {
   text: string | null;
   bezug_tabelle: string | null;
   bezug_id: number | null;
+  /** Block P, Scheibe C: Projekt aus dem Bezug (Ausschreibung, Förderung, Reklamation, Aufgabe, Lieferung) [P-12] [P-15] [P-17] [P-18] */
+  projekt_id: number | null;
   erstellt_am: string;
   gelesen_am: string | null;
 }
@@ -817,6 +821,15 @@ export interface ProjektAusgabe {
   mitbewerber: Wert | null;
   mitbewerber_vorschlag: { freigabe_id: number; bezeichnung: string } | null;
   vergabepreis: number | null;
+  /** [P-16] Energie und CO₂ */
+  verbrauch_alt_kwh_jahr: number | null;
+  verbrauch_neu_kwh_jahr: number | null;
+  co2_faktor_g_kwh: number | null;
+  als_referenz_freigegeben: boolean;
+  /** berechnet: alt − neu, sobald beide da sind */
+  einsparung_kwh_jahr: number | null;
+  /** berechnet, nur mit Faktor */
+  einsparung_co2_kg_jahr: number | null;
   beteiligte: Beteiligung[];
   provisionen: Provision[];
   erstellt_am: string;
@@ -848,6 +861,11 @@ export interface ProjektAenderung {
   mitbewerber_vorschlag?: string | null;
   vergabepreis?: number | null;
   verlust_bemerkung?: string | null;
+  /** [P-16] nicht bei der Lead-Umwandlung */
+  verbrauch_alt_kwh_jahr?: number | null;
+  verbrauch_neu_kwh_jahr?: number | null;
+  co2_faktor_g_kwh?: number | null;
+  als_referenz_freigegeben?: boolean;
 }
 
 /** POST /projekte */
@@ -923,6 +941,10 @@ export interface Einstellung {
   geaendert_am: string | null;
   geaendert_von: BenutzerKurz | null;
   startwert_unbestaetigt: boolean;
+  /** Block P, Scheibe C: Typ und Grenzen (einschließlich) */
+  typ: 'ganzzahl' | 'dezimal' | 'bool' | 'text';
+  min: number | null;
+  max: number | null;
 }
 
 export type RechnungArt = 'ausgang' | 'eingang';
@@ -1051,3 +1073,129 @@ export interface AufgabeNeu {
 }
 
 export type AufgabeAenderung = Partial<AufgabeNeu> & { erledigt?: boolean };
+
+// ---------------------------------------------------------------------------
+// Block P, Scheibe C: Adapter-Status, Outlook-Kalender, Energie/CO₂, Förderungen, Reklamationen, Auswahlwerte
+// [T-03] [P-15] [P-16] [P-17] [P-18] [P-19] [R-03]
+
+/** GET /system/adapter [T-03] */
+export interface AdapterEintrag {
+  dienst: string;
+  bezeichnung: string;
+  adapter: string;
+  testmodus: boolean;
+  bereit: boolean;
+  kennungen: string | null;
+}
+
+export interface AdapterStatus {
+  adapter: AdapterEintrag[];
+}
+
+/** POST /integrationen/outlook/kalender/abgleichen [P-15] */
+export interface KalenderAbgleich {
+  angelegt: number;
+  aktualisiert: number;
+  uebernommen: number;
+  konflikte: number;
+  in_outlook_geloescht: number;
+  geloescht_nachgeholt: number;
+}
+
+/** GET /referenzliste?format=json [P-16] */
+export interface ReferenzEintrag {
+  projekt_id: number;
+  nummer: string;
+  name: string;
+  auftraggeber: { id: number; name: string } | null;
+  ort: string | null;
+  umsetzung_bis: string | null;
+  einsparung_kwh_jahr: number | null;
+  einsparung_co2_kg_jahr: number | null;
+  co2_faktor_fehlt: boolean;
+}
+
+export interface Referenzliste {
+  erstellt_am: string;
+  eintraege: ReferenzEintrag[];
+  summe: {
+    einsparung_kwh_jahr: number;
+    einsparung_co2_kg_jahr: number;
+    projekte: number;
+    projekte_mit_co2: number;
+  };
+}
+
+export type FoerderungStatus = 'geplant' | 'beantragt' | 'bewilligt' | 'abgelehnt' | 'ausbezahlt';
+
+/** GET /foerderungen [P-17] */
+export interface Foerderung {
+  id: number;
+  projekt: { id: number; nummer: string; name: string };
+  programm: Wert;
+  status: FoerderungStatus;
+  frist_antrag: string | null;
+  frist_nachweis: string | null;
+  betrag_beantragt: number | null;
+  betrag_bewilligt: number | null;
+  notiz: string | null;
+  naechste_frist: { art: 'antrag' | 'nachweis'; datum: string; tage: number } | null;
+  erstellt_am: string;
+  geaendert_am: string;
+}
+
+export interface FoerderungNeu {
+  projekt_id: number;
+  programm: string;
+  status: FoerderungStatus;
+  frist_antrag: string | null;
+  frist_nachweis: string | null;
+  betrag_beantragt: number | null;
+  betrag_bewilligt: number | null;
+  notiz: string | null;
+}
+
+export type FoerderungAenderung = Partial<Omit<FoerderungNeu, 'projekt_id'>>;
+
+export type ReklamationArt = 'reklamation' | 'garantiefall';
+export type ReklamationStatus = 'offen' | 'in_bearbeitung' | 'erledigt' | 'abgelehnt';
+
+/** GET /reklamationen [P-18] */
+export interface Reklamation {
+  id: number;
+  art: ReklamationArt;
+  firma: { id: number; name: string };
+  projekt: { id: number; nummer: string; name: string } | null;
+  lieferung_id: number | null;
+  lieferant: { id: number; name: string } | null;
+  gemeldet_am: string;
+  beschreibung: string;
+  status: ReklamationStatus;
+  offen: boolean;
+  erledigt_am: string | null;
+  verantwortlich: BenutzerKurz | null;
+  dokumente: number;
+  erstellt_am: string;
+  geaendert_am: string;
+}
+
+/** POST /reklamationen (lieferung_id erst mit Block B) */
+export interface ReklamationNeu {
+  art: ReklamationArt;
+  firma_id: number;
+  projekt_id: number | null;
+  lieferant_firma_id: number | null;
+  gemeldet_am: string | null;
+  beschreibung: string;
+  status: ReklamationStatus;
+  verantwortlich_id: number | null;
+}
+
+export type ReklamationAenderung = Partial<ReklamationNeu> & { erledigt_am?: string | null };
+
+/** POST /auswahllisten/{liste}/vorschlaege [R-03] */
+export interface WertVorschlagErgebnis {
+  ergebnis: 'vorhanden' | 'angelegt' | 'freigabe';
+  wert: { id: number; code: string; bezeichnung: string } | null;
+  freigabe_id: number | null;
+}

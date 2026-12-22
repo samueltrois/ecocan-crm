@@ -142,8 +142,8 @@ describe('p08: Meine Wiedervorlagen', () => {
 });
 
 describe('p08 p12: Benachrichtigungen aus den Worker-Jobs', () => {
-  const b = (art: string, bezug_tabelle: string | null, bezug_id: number | null) => ({
-    id: 1, art, titel: 'x', text: null, bezug_tabelle, bezug_id, gelesen_am: null, erstellt_am: '2026-12-22T06:00:00Z',
+  const b = (art: string, bezug_tabelle: string | null, bezug_id: number | null, projekt_id: number | null = bezug_tabelle === 'projekt' ? bezug_id : null) => ({
+    id: 1, art, titel: 'x', text: null, bezug_tabelle, bezug_id, projekt_id, gelesen_am: null, erstellt_am: '2026-12-22T06:00:00Z',
   });
 
   it('p08: „Wiedervorlagen fällig“ führt zur täglichen Liste, die Warnung zum Projekt', () => {

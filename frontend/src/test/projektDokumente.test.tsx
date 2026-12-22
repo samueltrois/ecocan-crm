@@ -15,6 +15,7 @@ const DOKUMENT = {
   beschreibung: null,
   firma_id: null,
   projekt_id: 7,
+  reklamation_id: null,
   hochgeladen_von: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' },
   hochgeladen_am: '2026-12-20T10:00:00Z',
 };

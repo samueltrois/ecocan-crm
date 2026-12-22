@@ -14,7 +14,7 @@ const AMPEL: PipelineAmpel = {
 };
 
 function einstellung(schluessel: string, wert: unknown, extra: Partial<Einstellung> = {}): Einstellung {
-  return { schluessel, wert, beschreibung: null, kennungen: 'P-09', geaendert_am: '2026-12-01T09:00:00Z', geaendert_von: null, startwert_unbestaetigt: false, ...extra };
+  return { schluessel, wert, beschreibung: null, kennungen: 'P-09', geaendert_am: '2026-12-01T09:00:00Z', geaendert_von: null, startwert_unbestaetigt: false, typ: 'ganzzahl', min: 0, max: null, ...extra };
 }
 
 const EINSTELLUNGEN = [

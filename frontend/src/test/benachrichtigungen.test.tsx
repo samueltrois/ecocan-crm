@@ -13,6 +13,7 @@ function nachricht(id: number, extra: Partial<Benachrichtigung> = {}): Benachric
     text: 'Beispiel Leuchten GmbH',
     bezug_tabelle: 'lead',
     bezug_id: 40 + id,
+    projekt_id: null,
     erstellt_am: '2026-12-21T09:00:00Z',
     gelesen_am: null,
     ...extra,

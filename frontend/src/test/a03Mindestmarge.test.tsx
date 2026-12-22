@@ -144,3 +144,42 @@ describe('a03: Freigaben-Liste (Typ mindestmarge)', () => {
     expect(karte.queryByRole('button', { name: de.freigaben.freigeben })).not.toBeInTheDocument();
   });
 });
+
+describe('a03: Kasten „Unter der Mindestmarge“ nach der Freigabe', () => {
+  const freigabe = (gilt: boolean) => ({
+    id: 40,
+    status: 'freigegeben',
+    entschieden_von: { id: 2, kuerzel: 'GF', name: 'Gerda Führung' },
+    entschieden_am: '2026-12-20T10:00:00Z',
+    kommentar: null,
+    gilt_fuer_aktuellen_stand: gilt,
+  });
+
+  it.each([
+    ['freigegeben', {}],
+    ['versendet', { bearbeitbar: false, versendet_am: '2026-12-21T09:00:00Z' }],
+  ])('[A-03] Status %s, Freigabe gilt für den aktuellen Stand: Marge unter Mindestmarge, aber von der GF freigegeben', async (status, extra) => {
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: angebotRouten([], [testAngebot(5, { status, kalkulation: UNTER, freigabe: freigabe(true), ...extra } as Parameters<typeof testAngebot>[1])]),
+    });
+    appRendern('/angebote/5');
+    const hinweis = await screen.findByTestId('unter-mindestmarge');
+    expect(hinweis).toHaveTextContent(de.angebote.kalkulation.unterMindestmarge);
+    expect(hinweis).toHaveTextContent(de.angebote.kalkulation.unterMindestmargeFreigegeben);
+    expect(hinweis).not.toHaveTextContent(de.angebote.kalkulation.unterMindestmargeHinweis);
+    expect(screen.getByTestId('freigabe-stand')).toHaveTextContent('Freigegeben von Gerda Führung');
+  });
+
+  it('[A-03] Freigabe gilt nicht mehr (Angebot geändert): weiter der Hinweis, dass eine Freigabe nötig ist', async () => {
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: angebotRouten([], [testAngebot(5, { status: 'entwurf', kalkulation: UNTER, freigabe: freigabe(false) } as Parameters<typeof testAngebot>[1])]),
+    });
+    appRendern('/angebote/5');
+    const hinweis = await screen.findByTestId('unter-mindestmarge');
+    expect(hinweis).toHaveTextContent(de.angebote.kalkulation.unterMindestmargeHinweis);
+    expect(hinweis).not.toHaveTextContent(de.angebote.kalkulation.unterMindestmargeFreigegeben);
+    expect(screen.getByTestId('freigabe-stand')).toHaveTextContent('gilt nicht mehr');
+  });
+});

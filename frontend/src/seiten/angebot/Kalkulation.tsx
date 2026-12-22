@@ -57,6 +57,9 @@ export function Kalkulation({
   const unter = ekSehen && k.unter_mindestmarge === true;
   const gruende = ekSehen && Array.isArray(k.gruende) ? k.gruende : [];
   const f = angebot.freigabe;
+  // [A-03] GF hat den aktuellen Stand freigegeben (auch nach dem Versand): Marge bleibt unter der Mindestmarge,
+  // aber es ist nichts mehr zu tun.
+  const freigegebenFuerStand = f?.status === 'freigegeben' && f.gilt_fuer_aktuellen_stand;
   // Mit EK-Recht nur, wenn die API „unter Mindestmarge“ meldet; ohne EK-Recht immer im Entwurf (§12.10).
   const kannAnfordern = darf && angebot.status === 'entwurf' && (ekSehen ? unter : true);
 
@@ -108,8 +111,18 @@ export function Kalkulation({
           </Text>
         )}
         {unter && (
-          <Alert color="orange" variant="light" role="alert" data-testid="unter-mindestmarge" title={t('angebote.kalkulation.unterMindestmarge')}>
-            <Text size="sm">{t('angebote.kalkulation.unterMindestmargeHinweis')}</Text>
+          <Alert
+            color={freigegebenFuerStand ? 'yellow' : 'orange'}
+            variant="light"
+            role={freigegebenFuerStand ? 'status' : 'alert'}
+            data-testid="unter-mindestmarge"
+            title={t('angebote.kalkulation.unterMindestmarge')}
+          >
+            <Text size="sm">
+              {freigegebenFuerStand
+                ? t('angebote.kalkulation.unterMindestmargeFreigegeben')
+                : t('angebote.kalkulation.unterMindestmargeHinweis')}
+            </Text>
             {gruende.length > 0 && (
               <List size="sm" mt={4}>
                 {gruende.map((g) => (

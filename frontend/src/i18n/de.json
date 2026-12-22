@@ -1849,6 +1849,7 @@
       "ausGespeichertem": "Die Summen zeigen den gespeicherten Stand. Ungespeicherte Änderungen zählen erst nach dem Speichern.",
       "unterMindestmarge": "Unter der Mindestmarge",
       "unterMindestmargeHinweis": "Dieses Angebot braucht eine Freigabe der Geschäftsführung, bevor es versendet oder exportiert werden kann.",
+      "unterMindestmargeFreigegeben": "Die Marge liegt unter der Mindestmarge. Die Geschäftsführung hat diesen Stand des Angebots freigegeben.",
       "mindestmargeErreicht": "Die Mindestmarge ist erreicht."
     },
     "gruende": {

@@ -123,7 +123,11 @@ export function TextvorlagenVerwaltung({ startArt = 'email' }: { startArt?: Art 
   const { hatEinesDerRechte } = useAuth();
   const darfVerwalten = hatEinesDerRechte(['textvorlagen.verwalten']);
   const [art, setArt] = useState<Art>(startArt);
-  const liste = useAnfrage(`textvorlagen-liste|${art}`, (signal) => textvorlagenLaden(art, signal));
+  // GET /textvorlagen liefert ohne aktiv= nur aktive (Ergänzung Scheibe B); zum Reaktivieren auch die inaktiven laden
+  const liste = useAnfrage(`textvorlagen-liste|${art}|${darfVerwalten}`, async (signal) => {
+    const aktive = await textvorlagenLaden(art, signal, true);
+    return darfVerwalten ? [...aktive, ...(await textvorlagenLaden(art, signal, false))] : aktive;
+  });
   const [bearbeiten, setBearbeiten] = useState<number | null>(null);
 
   return (

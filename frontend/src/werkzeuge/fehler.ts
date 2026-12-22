@@ -129,6 +129,7 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   produktgruppe_unbekannt: 'fehler.api.produktgruppe_unbekannt',
   wert_pflicht: 'fehler.api.wert_pflicht',
   adapter_nicht_konfiguriert: 'fehler.api.adapter_nicht_konfiguriert',
+  mailversand_fehlgeschlagen: 'fehler.api.mailversand_fehlgeschlagen',
 };
 
 /** [A-02] Gründe von 422 preis_fehlt (details.grund) */

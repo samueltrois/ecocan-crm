@@ -47,7 +47,7 @@ function routen(protokoll: TestAnfrage[], o: { post?: () => [number, unknown]; s
     if (a.pfad === '/mailings/3' && a.methode === 'GET') return [200, mailing()];
     if (a.pfad === '/mailings/3/empfaenger-vorschau') return [200, VORSCHAU];
     if (a.pfad === '/mailings/3/senden') return o.senden?.() ?? [200, mailing({ status: 'versendet', versendet_am: '2026-12-21T10:00:00Z', zaehler: { offen: 0, gesendet: 1, fehler: 0, ausgeschlossen: 2 } })];
-    if (a.pfad === '/textvorlagen' && a.methode === 'GET') return [200, VORLAGEN];
+    if (a.pfad === '/textvorlagen' && a.methode === 'GET') return [200, a.parameter.get('aktiv') === 'false' ? [] : VORLAGEN];
     if (a.pfad === '/textvorlagen' && a.methode === 'POST') return [201, { id: 8, aktiv: true, ...(a.body as object) }];
     return undefined;
   };

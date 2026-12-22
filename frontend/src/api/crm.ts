@@ -157,6 +157,11 @@ export function dokumenteLaden(firmaId: number, parameter: Parameter, signal?: A
   return apiAnfrage(mitParametern('/dokumente', { ...parameter, firma_id: firmaId }), { signal });
 }
 
+/** [A-07] GET /dokumente?angebot_id= (Ergänzung Block A, Scheibe B) */
+export function angebotDokumenteLaden(angebotId: number, signal?: AbortSignal): Promise<Seite<DokumentAusgabe>> {
+  return apiAnfrage(mitParametern('/dokumente', { angebot_id: angebotId, pro_seite: 100 }), { signal });
+}
+
 export function dokumentHochladen(eingabe: {
   datei: File;
   /** [K-13] mit Firma, [P-13] oder nur mit Projekt */
@@ -164,6 +169,8 @@ export function dokumentHochladen(eingabe: {
   projekt_id?: number | null;
   /** [P-18] zusätzlich zu Firma oder Projekt */
   reklamation_id?: number | null;
+  /** [A-07] Dokument am Angebot (z. B. angebot_pdf); die Firma ist dann die des Angebots */
+  angebot_id?: number | null;
   kategorie: string | null;
   beschreibung: string | null;
 }): Promise<DokumentAusgabe> {
@@ -177,6 +184,9 @@ export function dokumentHochladen(eingabe: {
   }
   if (eingabe.reklamation_id) {
     formular.append('reklamation_id', String(eingabe.reklamation_id));
+  }
+  if (eingabe.angebot_id) {
+    formular.append('angebot_id', String(eingabe.angebot_id));
   }
   if (eingabe.kategorie) {
     formular.append('kategorie', eingabe.kategorie);

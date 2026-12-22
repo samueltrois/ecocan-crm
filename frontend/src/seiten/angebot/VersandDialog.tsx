@@ -1,17 +1,19 @@
 // [A-07] Angebot per E-Mail versenden (§12.12): Vorlage wählen (Standardvorlage vorgewählt), Empfänger aus den
 // Ansprechpartnern der Firma, Vorschau (nur Text, kein HTML), optional das Lexware-PDF als Anhang.
+// Das PDF lädt die Person hier mit angebot_id hoch (POST /dokumente, Kategorie angebot_pdf).
 // Vorab: ohne Gültigkeitsdatum oder abgelaufen kein Versand. Fehler: 409 mindestmarge_freigabe_noetig (Gründe nur mit
 // preise.ek_sehen, R-02), 409 abgelaufen, 409 bereits_versendet (erneut nur ausdrücklich), 422 empfaenger_fehlt,
 // 422 platzhalter_unbekannt, 422 anhang_unbekannt, 503 mailversand_nicht_konfiguriert.
-import { Alert, Button, Checkbox, Group, List, Loader, Modal, NativeSelect, Paper, Stack, Text } from '@mantine/core';
+import { Alert, Button, Checkbox, FileButton, Group, List, Loader, Modal, NativeSelect, Paper, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconSend } from '@tabler/icons-react';
+import { IconSend, IconUpload } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { angebotVersenden, versandVorschau } from '../../api/angebote';
-import { ansprechpartnerLaden, dokumenteLaden } from '../../api/crm';
+import { angebotDokumenteLaden, ansprechpartnerLaden, dokumentHochladen } from '../../api/crm';
 import { textvorlagenLaden } from '../../api/prio2';
 import type { Angebot } from '../../api/typenAngebot';
+import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { PlatzhalterFehler } from '../../komponenten/PlatzhalterFehler';
 import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
@@ -41,8 +43,9 @@ export function VersandDialog({
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
   const vorlagen = useAnfrage('textvorlagen|email|aktiv', (signal) => textvorlagenLaden('email', signal, true));
   const personen = useAnfrage(`versand-ap|${angebot.firma.id}`, (signal) => ansprechpartnerLaden(angebot.firma.id, signal));
-  // Vertragslücke: Dokumente eines Angebots sind nicht abfragbar; angeboten werden PDFs der Firma mit Kategorie angebot_pdf.
-  const dokumente = useAnfrage(`versand-dok|${angebot.firma.id}`, (signal) => dokumenteLaden(angebot.firma.id, { pro_seite: 100 }, signal));
+  // Anhänge: Dokumente DIESES Angebots (GET /dokumente?angebot_id=), Kategorie angebot_pdf; Hochladen mit angebot_id
+  const dokumente = useAnfrage(`versand-dok|${angebot.id}`, (signal) => angebotDokumenteLaden(angebot.id, signal));
+  const [hochladen, setHochladen] = useState<{ laeuft: boolean; fehler: unknown }>({ laeuft: false, fehler: null });
   const liste = (vorlagen.daten ?? []).filter((v) => v.aktiv);
   const standard = liste.find((v) => v.ist_standard);
   const [vorlageWahl, setVorlageWahl] = useState<string | null>(null);
@@ -61,6 +64,19 @@ export function VersandDialog({
       versandVorschau(angebot.id, { textvorlage_id: vorlageId ? Number(vorlageId) : null, an_beschaeftigung_id: empfaenger ? Number(empfaenger) : null }, signal),
   );
   const pdfs = (dokumente.daten?.eintraege ?? []).filter((d) => d.kategorie?.code === KATEGORIE_ANGEBOT_PDF);
+
+  async function pdfHochladen(datei: File | null) {
+    if (!datei) return;
+    setHochladen({ laeuft: true, fehler: null });
+    try {
+      const d = await dokumentHochladen({ datei, angebot_id: angebot.id, kategorie: KATEGORIE_ANGEBOT_PDF, beschreibung: null });
+      setAnhaenge((alt) => [...alt, d.id]);
+      setHochladen({ laeuft: false, fehler: null });
+      dokumente.neuLaden();
+    } catch (err) {
+      setHochladen({ laeuft: false, fehler: err });
+    }
+  }
 
   async function senden() {
     setSendet(true);
@@ -154,12 +170,20 @@ export function VersandDialog({
           <Text size="sm" fw={500}>
             {t('angebote.versand.anhang')}
           </Text>
-          {pdfs.length === 0 ? (
+          {pdfs.length === 0 && (
             <Text size="xs" c="dimmed">
               {t('angebote.versand.keinPdf')}
             </Text>
-          ) : (
-            pdfs.map((d) => (
+          )}
+          <FileButton onChange={(f) => void pdfHochladen(f)} accept="application/pdf">
+            {(props) => (
+              <Button {...props} size="xs" variant="light" leftSection={<IconUpload size={14} />} loading={hochladen.laeuft} w="fit-content">
+                {t('angebote.versand.pdfHochladen')}
+              </Button>
+            )}
+          </FileButton>
+          <Fehlerhinweis fehler={hochladen.fehler} />
+          {pdfs.map((d) => (
               <Checkbox
                 key={d.id}
                 label={d.dateiname}
@@ -169,8 +193,7 @@ export function VersandDialog({
                   setAnhaenge((alt) => (an ? [...alt, d.id] : alt.filter((x) => x !== d.id)));
                 }}
               />
-            ))
-          )}
+            ))}
         </Stack>
         {brauchtErneut && (
           <Alert color="orange" variant="light" role="alert" data-testid="versand-erneut">

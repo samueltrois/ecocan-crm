@@ -286,6 +286,8 @@ export interface DokumentAusgabe {
   projekt_id: number | null;
   /** Block P, Scheibe C [P-18] */
   reklamation_id: number | null;
+  /** [A-07] Block A, Scheibe B: Dokument am Angebot */
+  angebot_id?: number | null;
   hochgeladen_von: BenutzerKurz | null;
   hochgeladen_am: string;
 }

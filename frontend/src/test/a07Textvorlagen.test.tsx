@@ -10,6 +10,7 @@ import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_GF, RECHTE_VERKAU
 const VORLAGEN: Textvorlage[] = [
   { id: 1, art: 'email', name: 'Angebot', betreff: 'Ihr Angebot {{angebot.nummer}}', inhalt: '{{briefanrede}},\nanbei …', sprache: 'de', aktiv: true, ist_standard: true },
   { id: 2, art: 'textbaustein', name: 'Einleitung Standard', betreff: null, inhalt: 'Vielen Dank für Ihre Anfrage.', sprache: 'de', aktiv: true, ist_standard: false },
+  { id: 5, art: 'email', name: 'Alt (ausgemustert)', betreff: 'x', inhalt: 'x', sprache: 'de', aktiv: false, ist_standard: false },
   { id: 3, art: 'textbaustein', name: 'Schluss Lieferzeit', betreff: null, inhalt: 'Lieferzeit ca. 4 Wochen.', sprache: 'de', aktiv: true, ist_standard: false },
 ];
 const PLATZHALTER_ANGEBOT = { briefanrede: 'Sehr geehrte Frau Beispiel', 'angebot.nummer': 'A-2627-001' };
@@ -22,7 +23,9 @@ function vorlagenRouten(protokoll: TestAnfrage[], o: { post?: [number, unknown];
     protokoll.push(a);
     if (a.pfad === '/textvorlagen' && a.methode === 'GET') {
       const art = a.parameter.get('art');
-      return [200, VORLAGEN.filter((v) => !art || v.art === art)];
+      // Vertrag (Ergänzung Scheibe B): ohne aktiv= nur aktive, aktiv=false nur inaktive
+      const aktiv = a.parameter.get('aktiv') !== 'false';
+      return [200, VORLAGEN.filter((v) => (!art || v.art === art) && v.aktiv === aktiv)];
     }
     if (a.pfad === '/textvorlagen/platzhalter') return [200, a.parameter.get('verwendung') === 'mailing' ? PLATZHALTER_MAILING : PLATZHALTER_ANGEBOT];
     if (a.pfad === '/textvorlagen' && a.methode === 'POST') return o.post ?? [201, { id: 9, aktiv: true, ...(a.body as object) }];
@@ -39,8 +42,12 @@ describe('a07: Textvorlagen verwalten', () => {
     const user = userEvent.setup();
     appRendern('/verwaltung/textvorlagen');
     expect(await screen.findByRole('heading', { name: de.ansichten.textvorlagen.titel })).toBeInTheDocument();
-    const karte = within(await screen.findByTestId('textvorlage'));
+    const karten = await screen.findAllByTestId('textvorlage');
+    expect(karten).toHaveLength(2);
+    const karte = within(karten[0] as HTMLElement);
     expect(karte.getByText('Angebot')).toBeInTheDocument();
+    // ausgemusterte Vorlage bleibt sichtbar (zum Reaktivieren), markiert als inaktiv
+    expect(within(karten[1] as HTMLElement).getByText(de.mailings.vorlagen.inaktiv)).toBeInTheDocument();
     expect(karte.getByText(de.textvorlagen.standard)).toBeInTheDocument();
     const neu = within(screen.getByTestId('textvorlage-neu'));
     const hilfe = within(await neu.findByTestId('platzhalter-hilfe'));
@@ -98,6 +105,7 @@ describe('a07: Textvorlagen verwalten', () => {
     appRendern('/mailings?reiter=vorlagen');
     expect(await screen.findByTestId('textvorlagen-verwaltung')).toBeInTheDocument();
     expect(await screen.findByTestId('textvorlage')).toHaveTextContent('Angebot');
+    expect(screen.getAllByTestId('textvorlage')).toHaveLength(1);
     expect(screen.getByText(de.textvorlagen.nurLesen)).toBeInTheDocument();
     expect(screen.queryByTestId('textvorlage-neu')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Angebot bearbeiten' })).not.toBeInTheDocument();
@@ -111,7 +119,7 @@ describe('a07: Textvorlagen am Handy', () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: vorlagenRouten(protokoll) });
     const user = userEvent.setup();
     appRendern('/verwaltung/textvorlagen');
-    expect(await screen.findByTestId('textvorlage')).toHaveTextContent('Angebot');
+    expect((await screen.findAllByTestId('textvorlage'))[0]).toHaveTextContent('Angebot');
     const neu = within(screen.getByTestId('textvorlage-neu'));
     await user.type(neu.getByLabelText(de.mailings.vorlagen.name), 'Kurz');
     await user.type(neu.getByLabelText(de.mailings.felder.inhalt), 'Hallo');

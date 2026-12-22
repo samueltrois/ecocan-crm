@@ -17,7 +17,7 @@ const VORLAGEN: Textvorlage[] = [
 const PDF: DokumentAusgabe = {
   id: 41, dateiname: 'AG3459.pdf', mime_typ: 'application/pdf', groesse_bytes: 1000, sha256: 'a'.repeat(64),
   kategorie: { code: 'angebot_pdf', bezeichnung: 'Angebot (PDF aus Lexware)' }, beschreibung: null, firma_id: 12, projekt_id: null,
-  reklamation_id: null, hochgeladen_von: null, hochgeladen_am: '2026-12-22T09:00:00Z',
+  reklamation_id: null, angebot_id: 5, hochgeladen_von: null, hochgeladen_am: '2026-12-22T09:00:00Z',
 };
 const AP = { id: 34, person_id: 1034, name: 'Maria Beispiel', email: 'maria@example.invalid' };
 const fehler = (status: number, code: string, details: unknown = null): [number, unknown] => [status, { code, meldung: 'x', details }];
@@ -27,7 +27,8 @@ function routen(protokoll: TestAnfrage[], a: Angebot, versenden?: () => [number,
     eigene: (x) => {
       if (x.pfad === '/textvorlagen' && x.methode === 'GET') return [200, VORLAGEN];
       if (x.pfad === '/firmen/12/ansprechpartner') return [200, [testAnsprechpartner(34, 'Maria Beispiel', 'maria@example.invalid'), testAnsprechpartner(35, 'Paul Muster', null), testAnsprechpartner(36, 'Eva Zweit', 'eva@example.invalid')]];
-      if (x.pfad === '/dokumente') return [200, seite([PDF])];
+      if (x.pfad === '/dokumente' && x.methode === 'GET') return [200, seite(x.parameter.get('angebot_id') === '5' ? [PDF] : [])];
+      if (x.pfad === '/dokumente' && x.methode === 'POST') return [201, { ...PDF, id: 42, dateiname: 'neu.pdf' }];
       if (x.pfad === '/angebote/5/versand-vorschau') {
         const an = x.parameter.get('an_beschaeftigung_id') === '36' ? 'eva@example.invalid' : 'maria@example.invalid';
         return [200, { an, betreff: 'Ihr Angebot A-2627-005', text: 'Sehr geehrte Frau Beispiel,\nanbei …', html: '<p>x</p>' }];
@@ -74,6 +75,34 @@ describe('a07: Angebot versenden', () => {
     const mail = within(screen.getByTestId('angebot-mail'));
     expect(mail.getByText('Ihr Angebot A-2627-005')).toBeInTheDocument();
     expect(mail.getByText(/an maria@example\.invalid/)).toBeInTheDocument();
+  });
+
+  it('[A-07] Lexware-PDF im Dialog hochladen: POST /dokumente mit angebot_id und Kategorie angebot_pdf, danach als Anhang gewählt', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, testAngebot(5, { ansprechpartner: AP })) });
+    const user = userEvent.setup();
+    appRendern('/angebote/5');
+    const dialog = await oeffnen(user);
+    await dialog.findByText('Ihr Angebot A-2627-005');
+    const eingabe = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(eingabe, new File(['%PDF-1.4'], 'neu.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(protokoll.some((x) => x.pfad === '/dokumente' && x.methode === 'POST')).toBe(true));
+    const form = protokoll.find((x) => x.pfad === '/dokumente' && x.methode === 'POST')?.body as FormData;
+    expect(form.get('angebot_id')).toBe('5');
+    expect(form.get('kategorie')).toBe('angebot_pdf');
+    expect(form.get('firma_id')).toBeNull();
+    await user.click(dialog.getByRole('button', { name: de.angebote.versand.senden }));
+    await waitFor(() => expect((sendungen(protokoll)[0]?.body as { anhaenge: number[] }).anhaenge).toEqual([42]));
+  });
+
+  it('[A-07] 503 mailversand_fehlgeschlagen verständlich', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], testAngebot(5, { ansprechpartner: AP }), () => fehler(503, 'mailversand_fehlgeschlagen')) });
+    const user = userEvent.setup();
+    appRendern('/angebote/5');
+    const dialog = await oeffnen(user);
+    await dialog.findByText('Ihr Angebot A-2627-005');
+    await user.click(dialog.getByRole('button', { name: de.angebote.versand.senden }));
+    expect(await dialog.findByText(de.fehler.api.mailversand_fehlgeschlagen)).toBeInTheDocument();
   });
 
   it('[A-07] [A-03] 409 mindestmarge_freigabe_noetig verständlich mit Gründen', async () => {

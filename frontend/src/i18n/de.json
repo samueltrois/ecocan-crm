@@ -260,7 +260,8 @@
       "artikel_unbekannt": "Der Artikel ist unbekannt.",
       "produktgruppe_unbekannt": "Die Produktgruppe ist unbekannt.",
       "wert_pflicht": "Dieser Wert ist Pflicht und darf nicht leer sein.",
-      "adapter_nicht_konfiguriert": "Der KI-Dienst ist nicht eingerichtet."
+      "adapter_nicht_konfiguriert": "Der KI-Dienst ist nicht eingerichtet.",
+      "mailversand_fehlgeschlagen": "Die E-Mail konnte nicht gesendet werden. Es wurde nichts gespeichert. Bitte später erneut versuchen."
     },
     "preisFehltGrund": {
       "ohne_produktgruppe": "Sie hat keine Produktgruppe, daher gibt es keinen Aufschlagsfaktor. Bitte eine Produktgruppe wählen oder den VK direkt eingeben.",
@@ -1919,7 +1920,7 @@
       "an": "An: {{an}}",
       "keineVorschau": "Ohne gültiges Gültigkeitsdatum gibt es keine Vorschau.",
       "anhang": "Anhang (optional): PDF aus Lexware",
-      "keinPdf": "Kein PDF aus Lexware vorhanden. Die Mail enthält auf jeden Fall den Link zur Annahmeseite.",
+      "keinPdf": "Noch kein PDF aus Lexware am Angebot. Die Mail enthält auf jeden Fall den Link zur Annahmeseite.",
       "ohneGueltigkeit": "Das Angebot hat kein Gültigkeitsdatum. Bitte zuerst bei „Kopfdaten bearbeiten“ ein Datum „gültig bis“ eintragen.",
       "abgelaufen": "Das Angebot ist abgelaufen. Bitte zuerst bei „Kopfdaten bearbeiten“ das Datum „gültig bis“ verlängern.",
       "unterMarge": "Das Angebot liegt unter der Mindestmarge. Ohne Freigabe der Geschäftsführung lehnt der Server den Versand ab.",
@@ -1928,7 +1929,8 @@
       "erneutBestaetigen": "Ja, erneut versenden",
       "senden": "Jetzt versenden",
       "erneutSenden": "Erneut versenden",
-      "erfolg": "Angebot {{nummer}} wurde versendet."
+      "erfolg": "Angebot {{nummer}} wurde versendet.",
+      "pdfHochladen": "PDF aus Lexware hochladen"
     },
     "mails": {
       "titel": "Gesendete Mails",

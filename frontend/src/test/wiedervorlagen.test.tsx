@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { benachrichtigungZiel } from '../layout/Benachrichtigungen';
 import { lokalesDatum } from '../werkzeuge/datum';
 import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_GF, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { seite, testAufgabe, testWiedervorlage } from './projektdaten';
@@ -122,5 +123,22 @@ describe('p08: Meine Wiedervorlagen', () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], []) });
     appRendern('/wiedervorlagen');
     expect(await screen.findByText(de.wiedervorlagen.leer)).toBeInTheDocument();
+  });
+});
+
+describe('p08 p12: Benachrichtigungen aus den Worker-Jobs', () => {
+  const b = (art: string, bezug_tabelle: string | null, bezug_id: number | null) => ({
+    id: 1, art, titel: 'x', text: null, bezug_tabelle, bezug_id, gelesen_am: null, erstellt_am: '2026-12-22T06:00:00Z',
+  });
+
+  it('p08: „Wiedervorlagen fällig“ führt zur täglichen Liste, die Warnung zum Projekt', () => {
+    expect(benachrichtigungZiel(b('wiedervorlage_faellig', null, null), false)).toBe('/wiedervorlagen');
+    expect(benachrichtigungZiel(b('wiedervorlage_ueberfaellig', 'projekt', 7), false)).toBe('/projekte/7');
+  });
+
+  it('p08 p12: die neuen Arten haben Texte', () => {
+    expect(de.benachrichtigungen.art.wiedervorlage_faellig).toBeTruthy();
+    expect(de.benachrichtigungen.art.wiedervorlage_ueberfaellig).toBeTruthy();
+    expect(de.benachrichtigungen.art.ausschreibung_frist).toBeTruthy();
   });
 });

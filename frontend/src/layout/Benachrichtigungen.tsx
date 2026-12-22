@@ -27,6 +27,10 @@ const ART_SCHLUESSEL: Readonly<Record<string, string>> = {
   website_anfrage: 'benachrichtigungen.art.website_anfrage',
   // [R-03] niemand hat felder.verwalten: Hinweis an benutzer.verwalten, das Recht zu vergeben
   recht_vergeben: 'benachrichtigungen.art.recht_vergeben',
+  // Block P, Scheibe B [P-08] [P-12]
+  wiedervorlage_faellig: 'benachrichtigungen.art.wiedervorlage_faellig',
+  wiedervorlage_ueberfaellig: 'benachrichtigungen.art.wiedervorlage_ueberfaellig',
+  ausschreibung_frist: 'benachrichtigungen.art.ausschreibung_frist',
 };
 
 /** Ziel einer Benachrichtigung in der Oberfläche. */
@@ -37,6 +41,14 @@ export function benachrichtigungZiel(b: Benachrichtigung, darfFreigeben: boolean
   if (b.art === 'recht_vergeben') {
     return '/verwaltung';
   }
+  // [P-08] fällige Wiedervorlagen -> tägliche Liste; Warnung zu einem Projekt -> Projekt
+  if (b.art === 'wiedervorlage_faellig') {
+    return '/wiedervorlagen';
+  }
+  if (b.bezug_tabelle === 'projekt' && b.bezug_id !== null) {
+    return `/projekte/${b.bezug_id}`;
+  }
+  // [P-12] bezug_id ist die Ausschreibung, nicht das Projekt; ohne Projektnummer bleibt kein direkter Link
   if (b.bezug_tabelle === 'freigabe') {
     return b.art === 'freigabe_offen' && darfFreigeben ? '/freigaben' : '/freigaben/meine';
   }

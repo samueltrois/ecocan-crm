@@ -723,7 +723,10 @@
       "freigabe_entschieden": "Freigabe entschieden",
       "website_anfrage": "Website-Anfrage",
       "sonstige": "Hinweis",
-      "recht_vergeben": "Recht vergeben"
+      "recht_vergeben": "Recht vergeben",
+      "wiedervorlage_faellig": "Wiedervorlagen fällig",
+      "wiedervorlage_ueberfaellig": "Wiedervorlage überfällig",
+      "ausschreibung_frist": "Ausschreibungsfrist"
     },
     "knopf": "Benachrichtigungen, {{anzahl}} ungelesen"
   },

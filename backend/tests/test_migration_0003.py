@@ -40,8 +40,8 @@ def _benutzer(s, kuerzel="MIG") -> int:
 
 
 @pytest.mark.anforderung("T-02")
-def test_t02_kopf_ist_0003():
-    assert alembic_head() == "0003"
+def test_t02_0003_ist_in_der_kette():
+    assert alembic_head() in ("0003", "0004")  # Kopf ab Scheibe C: 0004 (test_migration_0004)
 
 
 @pytest.mark.anforderung("Z-01")

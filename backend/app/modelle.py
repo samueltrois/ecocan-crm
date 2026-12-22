@@ -346,6 +346,7 @@ class BenutzerVerbindung(Basis):
     token_verschluesselt: Mapped[bytes | None] = mapped_column(LargeBinary)
     delta_mail: Mapped[str | None] = mapped_column(Text)
     delta_kalender: Mapped[str | None] = mapped_column(Text)
+    kalender_nachgeholt_bis: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # [P-15] ab 0004
     verbunden_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
 
 

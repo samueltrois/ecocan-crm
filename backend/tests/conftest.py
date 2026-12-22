@@ -60,7 +60,8 @@ def sauber(datenbank):
                 "('ampel_rot_ab_ueberfaellig', '3'::jsonb), ('wiedervorlage_warnung_tage', '3'::jsonb), "
                 "('garantie_monate_standard', '24'::jsonb), ('ki_bewertung_nachts', 'true'::jsonb), "
                 "('mindestmarge_pct', NULL), ('co2_faktor_g_kwh_standard', NULL), ('nachfass_tage', NULL), "
-                "('backup_aufbewahrung_tage', NULL)) AS v(schluessel, wert) "
+                "('backup_aufbewahrung_tage', NULL), ('foerderung_erinnerung_tage', '[7, 2]'::jsonb), "
+                "('garantie_erinnerung_tage', '30'::jsonb)) AS v(schluessel, wert) "
                 "WHERE e.schluessel = v.schluessel AND (e.wert IS DISTINCT FROM v.wert OR e.geaendert_von IS NOT NULL)"
             )
         )

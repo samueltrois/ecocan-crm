@@ -156,6 +156,39 @@ async def faellige_kunden(ctx: Context, datum: str | None = None) -> dict:
     }
 
 
+@server.tool(annotations=LESEN)
+async def projekt_suchen(text: str, ctx: Context) -> dict:
+    """[T-08] [P-03] Projekt im CRM suchen (Teil von Name, Projektnummer oder Fremdreferenz). Liefert
+    Projekte mit Nummer (id), Phase, Verantwortlichem, Wiedervorlage und Budget, nur sichtbare (R-02)."""
+    daten = await _api(ctx, "GET", "/projekte", params={"suche": text, "pro_seite": 10})
+    return {
+        "treffer": [
+            {"id": p["id"], "nummer": p["nummer"], "name": p["name"], "phase": p["phase"]["bezeichnung"],
+             "verantwortlich": (p.get("verantwortlich") or {}).get("kuerzel"), "wiedervorlage_am": p.get("wiedervorlage_am"),
+             "budgetpreis": p.get("budgetpreis")}
+            for p in daten["eintraege"]
+        ],
+    }
+
+
+@server.tool(annotations=LESEN)
+async def meine_wiedervorlagen(ctx: Context, datum: str | None = None) -> dict:
+    """[T-08] [P-08] Eigene Wiedervorlagen offener Projekte, fällig bis heute (überfällige zuerst).
+    Optional `datum` (JJJJ-MM-TT): fällig bis zu diesem Tag."""
+    params = {"pro_seite": 100}
+    if datum:
+        params["faellig_bis"] = datum
+    daten = await _api(ctx, "GET", "/wiedervorlagen", params=params)
+    return {
+        "gesamt": daten["gesamt"],
+        "wiedervorlagen": [
+            {"projekt_id": e["projekt_id"], "nummer": e["nummer"], "name": e["name"], "wiedervorlage_am": e["wiedervorlage_am"],
+             "notiz": e.get("wiedervorlage_notiz"), "ueberfaellig_tage": e["ueberfaellig_tage"]}
+            for e in daten["eintraege"]
+        ],
+    }
+
+
 # ---------------------------------------------------------------- schreiben (nur als Entwurf)
 
 

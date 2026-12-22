@@ -67,7 +67,7 @@ def test_t08_mcp_werkzeuge_aufgelistet_mit_hinweisen(mcp):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
     )
     tools = {t["name"]: t for t in _antwort(r)["result"]["tools"]}
-    lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden"}
+    lesend = {"firma_suchen", "verlauf_lesen", "faellige_kunden", "projekt_suchen", "meine_wiedervorlagen"}  # P-08, P-03 ab Block P
     schreibend = {
         "notiz_anlegen", "ansprechpartner_vorschlagen", "lead_anlegen", "naechsten_kontakt_setzen", "besuch_erfassen",
         "entwurf_bestaetigen", "entwurf_verwerfen", "entwurf_korrigieren",
@@ -195,3 +195,31 @@ def test_t08_mcp_korrigieren_verwerfen_lead_ansprechpartner_faellige(client, tes
     assert not fehler and [x["id"] for x in f["firmen"]] == [firma["id"]]
     fehler, f = werkzeug(mcp, token, "faellige_kunden", {"datum": "2000-01-01"})
     assert not fehler and f["firmen"] == []
+
+
+@pytest.mark.anforderung("P-08")
+def test_t08_p08_mcp_projekt_suchen_und_meine_wiedervorlagen_mit_rechten_des_nutzers(client, testnutzer, mcp):
+    from tests.hilfen import projekt_anlegen_api, tag
+
+    eigen = projekt_anlegen_api(client, "MCP Halle Nord", wiedervorlage_am=tag(-2), wiedervorlage_notiz="Angebot nachfassen")
+    projekt_anlegen_api(client, "MCP Halle Süd", wiedervorlage_am=tag(4))
+    fremd = projekt_anlegen_api(client, "MCP Halle Fremd", kuerzel="TID", verantwortlich_kuerzel="TID", wiedervorlage_am=tag(-1))
+    token = mcp_token(client, "TVK")
+    fehler, daten = werkzeug(mcp, token, "projekt_suchen", {"text": "MCP Halle"})
+    assert not fehler and {p["name"] for p in daten["treffer"]} == {"MCP Halle Nord", "MCP Halle Süd", "MCP Halle Fremd"}
+    nord = next(p for p in daten["treffer"] if p["id"] == eigen["id"])
+    assert nord["nummer"] == eigen["nummer"] and nord["phase"] == "Anfrage" and nord["verantwortlich"] == "TVK"
+    fehler, daten = werkzeug(mcp, token, "meine_wiedervorlagen", {})
+    assert not fehler and daten["gesamt"] == 1
+    assert daten["wiedervorlagen"][0] == {"projekt_id": eigen["id"], "nummer": eigen["nummer"], "name": "MCP Halle Nord",
+                                          "wiedervorlage_am": tag(-2), "notiz": "Angebot nachfassen", "ueberfaellig_tage": 2}
+    fehler, daten = werkzeug(mcp, token, "meine_wiedervorlagen", {"datum": tag(4)})
+    assert not fehler and daten["gesamt"] == 2
+    # Rechte des Nutzers (R-02): ohne firma.lesen_alle kein fremdes Projekt
+    recht_entziehen(client, "TVK", "firma.lesen_alle")
+    token = mcp_token(client, "TVK")
+    fehler, daten = werkzeug(mcp, token, "projekt_suchen", {"text": "MCP Halle"})
+    assert not fehler and fremd["id"] not in {p["id"] for p in daten["treffer"]} and len(daten["treffer"]) == 2
+    # ohne Token kein Zugriff
+    fehler, text_ = werkzeug(mcp, None, "meine_wiedervorlagen", {})
+    assert fehler and "Nicht angemeldet" in text_

@@ -25,12 +25,17 @@ const ART_SCHLUESSEL: Readonly<Record<string, string>> = {
   freigabe_offen: 'benachrichtigungen.art.freigabe_offen',
   freigabe_entschieden: 'benachrichtigungen.art.freigabe_entschieden',
   website_anfrage: 'benachrichtigungen.art.website_anfrage',
+  // [R-03] niemand hat felder.verwalten: Hinweis an benutzer.verwalten, das Recht zu vergeben
+  recht_vergeben: 'benachrichtigungen.art.recht_vergeben',
 };
 
 /** Ziel einer Benachrichtigung in der Oberfläche. */
 export function benachrichtigungZiel(b: Benachrichtigung, darfFreigeben: boolean): string | null {
   if (b.bezug_tabelle === 'lead' && b.bezug_id !== null) {
     return `/leads?lead=${b.bezug_id}`;
+  }
+  if (b.art === 'recht_vergeben') {
+    return '/verwaltung';
   }
   if (b.bezug_tabelle === 'freigabe') {
     return b.art === 'freigabe_offen' && darfFreigeben ? '/freigaben' : '/freigaben/meine';
@@ -47,7 +52,7 @@ function Liste({ schliessen, gezaehlt }: { schliessen: () => void; gezaehlt: () 
     benachrichtigungenLaden({ filter, seite: 1, pro_seite: 20 }, signal),
   );
   const eintraege = liste.daten?.eintraege ?? [];
-  const darfFreigeben = hatEinesDerRechte(['firma.anlegen', 'person.freigeben', 'angebot.marge_freigeben']);
+  const darfFreigeben = hatEinesDerRechte(['firma.anlegen', 'person.freigeben', 'angebot.marge_freigeben', 'felder.verwalten']);
 
   async function oeffnen(b: Benachrichtigung) {
     try {

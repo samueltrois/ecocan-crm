@@ -32,9 +32,12 @@ const TYP_SCHLUESSEL: Readonly<Record<string, string>> = {
   person_aenderung: 'meineVorschlaege.typ.person_aenderung',
   mindestmarge: 'meineVorschlaege.typ.mindestmarge',
   ki_angebot: 'meineVorschlaege.typ.ki_angebot',
+  auswahlwert_anlage: 'meineVorschlaege.typ.auswahlwert_anlage',
 };
 
 function ergebnisLink(f: FreigabeAusgabe): string | null {
+  // [P-07] neuer Mitbewerber: zurück zum Projekt (auch solange die Freigabe offen ist)
+  if (f.typ === 'auswahlwert_anlage' && f.bezug_tabelle === 'projekt' && f.bezug_id !== null) return `/projekte/${f.bezug_id}`;
   if (f.status !== 'freigegeben' || f.ergebnis_id === null) return null;
   if (f.ergebnis_tabelle === 'firma') return `/firmen/${f.ergebnis_id}`;
   if (typeof f.daten.firma_id === 'number') return `/firmen/${f.daten.firma_id}?abschnitt=ansprechpartner`;
@@ -74,7 +77,7 @@ export function MeineVorschlaege() {
       {liste.daten && eintraege.length === 0 && <Text c="dimmed">{t('meineVorschlaege.leer')}</Text>}
       <Stack gap="sm">
         {eintraege.map((f) => {
-          const name = typeof f.daten.name === 'string' ? f.daten.name : '';
+          const name = typeof f.daten.name === 'string' ? f.daten.name : typeof f.daten.bezeichnung === 'string' ? f.daten.bezeichnung : '';
           const firmaName = typeof f.daten.firma_name === 'string' ? f.daten.firma_name : null;
           const ziel = ergebnisLink(f);
           return (

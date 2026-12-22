@@ -2,6 +2,7 @@
 // Beim Freigeben gelten dieselben Prüfungen wie beim Anlegen: [K-02] harte Sperre, [K-03] ähnliche
 // Firmen müssen von der entscheidenden Person ausdrücklich bestätigt werden.
 // [K-21] [K-04] Ansprechpartner aus Sprachnotiz/MCP: person_anlage und person_aenderung (FreigabePerson.tsx).
+// [R-03] [P-07] Neue Auswahlwerte (auswahlwert_anlage, FreigabeAuswahlwert.tsx).
 import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, Loader, SegmentedControl, Stack, Text, Textarea } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
@@ -20,6 +21,7 @@ import { datumAnzeigen, zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
+import { AuswahlwertFreigabeKarte } from './FreigabeAuswahlwert';
 import { PersonFreigabeKarte } from './FreigabePerson';
 import { STATUS_SCHLUESSEL, Zeile } from '../komponenten/FreigabeTeile';
 
@@ -196,9 +198,14 @@ const TYPEN = [
   { typ: 'firma_anlage', recht: 'firma.anlegen', schluessel: 'freigaben.typ.firma_anlage', hinweis: 'freigaben.hinweis' },
   { typ: 'person_anlage', recht: 'person.freigeben', schluessel: 'freigaben.typ.person_anlage', hinweis: 'freigaben.hinweisPerson' },
   { typ: 'person_aenderung', recht: 'person.freigeben', schluessel: 'freigaben.typ.person_aenderung', hinweis: 'freigaben.hinweisPerson' },
+  // [R-03] [P-07] neue Auswahlwerte, z. B. Mitbewerber
+  { typ: 'auswahlwert_anlage', recht: 'felder.verwalten', schluessel: 'freigaben.typ.auswahlwert_anlage', hinweis: 'freigaben.hinweisAuswahlwert' },
 ] as const;
 
 function FreigabeKarte(props: { f: FreigabeAusgabe; fertig: (f: FreigabeAusgabe) => void; veraltet: () => void }) {
+  if (props.f.typ === 'auswahlwert_anlage') {
+    return <AuswahlwertFreigabeKarte {...props} />;
+  }
   return props.f.typ === 'person_anlage' || props.f.typ === 'person_aenderung' ? (
     <PersonFreigabeKarte {...props} />
   ) : (
@@ -259,8 +266,10 @@ export function Freigaben() {
           {meldung.status === 'freigegeben'
             ? meldung.ergebnis_tabelle === 'beschaeftigung'
               ? t('freigaben.personFreigegeben', { name: String(meldung.daten.name ?? '') })
-              : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
-            : t('freigaben.wurdeAbgelehnt', { name: String(meldung.daten.name ?? '') })}{' '}
+              : meldung.typ === 'auswahlwert_anlage'
+                ? t('freigaben.auswahlwert.freigegeben', { name: String(meldung.daten.bezeichnung ?? '') })
+                : t('freigaben.wurdeFreigegeben', { name: String(meldung.daten.name ?? '') })
+            : t('freigaben.wurdeAbgelehnt', { name: String(meldung.daten.name ?? meldung.daten.bezeichnung ?? '') })}{' '}
           {meldung.status === 'freigegeben' && meldung.ergebnis_tabelle === 'firma' && meldung.ergebnis_id !== null && (
             <Anchor component={Link} to={`/firmen/${meldung.ergebnis_id}`}>
               {t('freigaben.zurFirma')}

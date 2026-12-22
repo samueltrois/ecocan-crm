@@ -2326,3 +2326,285 @@ Benachrichtigung `art` zusätzlich:
 - `angebot_nachfass_ende` (`angebot_nachfass_ende:{angebot_id}`);
 - `angebot_nachfass_fehler` (`angebot_nachfass_fehler:{angebot_id}:{stufe}`);
 - `freigabe_offen` / `freigabe_entschieden` auch für `mindestmarge` und `ki_angebot`.
+
+---
+
+# Block B: Bestellungen, Lieferungen, Vorjahresvergleich, Garantie je Lieferung [B-01] [B-02] [B-03] [P-18] [A-01] [P-10] [R-01] [R-02] [T-05] [T-06] [T-08]
+
+Grundlage: `docs/architektur.md` §13 (Migration 0007). Es gelten die Regeln aus Block K, P und A:
+- Auswahlwerte als `code`, Antworten `{"code", "bezeichnung"}`;
+- `Seite[...]`, Fehler `{code, meldung, details}`;
+- unbekannte Felder ergeben 422 `validierung`;
+- Beträge als JSON-Zahl, höchstens 2 Nachkommastellen, ≥ 0 (sonst 422 `validierung`);
+- Geschäftsjahr `gj` = Startjahr (2026 = 1.7.2026–30.6.2027).
+
+Zusätzlich gilt:
+- **MCP-Token:** Alle schreibenden Endpunkte dieses Blocks ergeben 403 `mcp_nur_ueber_entwurf` (T-08). Lesend gibt es `bestellungen_suchen`, `bestellung_lesen`, `bestellungen_vergleich`.
+- **Datenbankfehler:** Trigger aus 0007 melden `check_violation`, die Meldung beginnt mit dem Code (z. B. `bestellung_hat_lieferungen: …`). Die API bildet sie auf den Code unten ab, Fremdschlüsselfehler auf 409. Nie 500. Die API prüft vorher selbst. `anteil_zu_hoch` kommt aus einem **verzögerten** Constraint-Trigger und erscheint erst beim `COMMIT`: Die Abbildung muss `commit()` ebenso umschließen wie `flush()`.
+- **Werte vom Bezug (§13.1):** `lieferung.projekt_id = null` heißt „wie die Bestellung“. Bei einer Reklamation mit Lieferung kommen Projekt und Lieferant aus der Lieferung.
+
+## Rechte und Sichtbarkeit [R-01] [R-02] (§13.10)
+
+- **Lesen:** Eine Bestellung ist sichtbar, wenn der Kunde sichtbar ist **oder** ihr Projekt **oder** das wirksame Projekt einer ihrer Lieferungen **oder** man selbst Verkäufer ist. Sonst **404**. Kein eigenes Leserecht. Lieferungen folgen ihrer Bestellung.
+- Der **Lieferant** einer sichtbaren Bestellung wird immer mit Id und Name gezeigt, dazu `sichtbar: true|false` (nur dann verlinken).
+- **Schreiben:** `bestellung.bearbeiten` (Bestellungen und Lieferungen). `kunde_beteiligen` zusätzlich `projekt.bearbeiten`. Reklamationen weiter `projekt.bearbeiten`, Rechnungen `rechnung.bearbeiten`.
+- **Ohne `preise.ek_sehen` (R-02):** Die API **entfernt** (Felder fehlen ganz):
+  - Bestellung: `ek_netto`, `marge_eur`, `marge_pct`, `ek_aufgeteilt`;
+  - Lieferung: `ek_netto`;
+  - Vergleich: `ek_netto`, `marge_eur`, `marge_pct`, `anzahl_ohne_ek` und deren Veränderungen, ebenso in `monate[]`;
+  - Bestellvorschlag: alle `ek_*`;
+  - `GET /protokoll` bei `tabelle` `bestellung`/`lieferung`: `ek_netto` in `alt`/`neu`.
+  - Eingabe `ek_netto` (Bestellung, Lieferung): 403 `ek_recht_noetig`. `PATCH` lässt einen verborgenen EK unverändert.
+  - `sortierung` nach `ek_netto`, `marge_eur`, `marge_pct`: 403 `ek_recht_noetig`.
+  - `anteil_zu_hoch` beim EK: `details` nur `{feld}`.
+
+## Endpunkte
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/bestellungen?gj=&kunde_id=&lieferant_id=&firma_id=&projekt_id=&ohne_projekt=&verkaeufer_id=&konzern_id=&lieferstatus=&suche=&datum_von=&datum_bis=&sortierung=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[BestellungKurz]`; 403 `ek_recht_noetig` (Sortierung) |
+| GET | `/bestellungen/vergleich?gj=&vergleich=zeitraum\|ganzes_jahr&<Filter wie Liste>` | angemeldet, R-02 | 200 `Vergleich`; 422 `validierung` |
+| GET | `/bestellungen/{id}` | angemeldet, R-02 | 200 `Bestellung`; 404 |
+| POST | `/bestellungen` | `bestellung.bearbeiten` | 201 `Bestellung`; 403 `ek_recht_noetig`, `keine_berechtigung` (`kunde_beteiligen` ohne `projekt.bearbeiten`); 404 (Angebot nicht sichtbar); 409 `angebot_status`, `bestellung_vorhanden`; 422 `firma_unbekannt`, `kein_lieferant`, `projekt_unbekannt`, `projekt_verloren`, `kunde_nicht_beteiligt`, `verkaeufer_fehlt`, `benutzer_unbekannt`, `angebot_passt_nicht`, `auswahlwert_unbekannt`, `validierung` |
+| PATCH | `/bestellungen/{id}` | `bestellung.bearbeiten`, R-02 | 200 `Bestellung`; 403; 404; 409 `bestellung_storniert`, `bestellung_hat_lieferungen`, `keine_lieferung`, `status_wechsel_unzulaessig`; 422 wie POST, dazu `geschaeftsjahr_wechsel`, `anteil_zu_hoch` |
+| POST | `/bestellungen/{id}/stornieren` | `bestellung.bearbeiten`, R-02 | 200 `Bestellung`; 404; 409 `bestellung_hat_lieferungen`, `bestellung_storniert`, `status_wechsel_unzulaessig`; 422 `validierung` (Grund fehlt) |
+| GET | `/bestellungen/{id}/lieferungen` | angemeldet, R-02 | 200 `[Lieferung]`; 404 |
+| POST | `/bestellungen/{id}/lieferungen` | `bestellung.bearbeiten`, R-02 | 201 `Lieferung`; 403 `ek_recht_noetig`; 404; 409 `bestellung_storniert`, `lieferschein_doppelt`; 422 `projekt_unbekannt`, `projekt_verloren`, `kunde_nicht_beteiligt`, `lieferdatum_vor_bestellung`, `garantie_monate_fehlt`, `anteil_zu_hoch`, `validierung` |
+| GET | `/lieferungen?firma_id=&projekt_id=&bestellung_id=&in_garantie=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[Lieferung]` |
+| GET | `/lieferungen/{id}` | angemeldet, R-02 | 200 `Lieferung`; 404 |
+| PATCH | `/lieferungen/{id}` | `bestellung.bearbeiten`, R-02 | 200 `Lieferung`; 403; 404; 409 `bestellung_storniert`, `lieferschein_doppelt`; 422 wie POST |
+| DELETE | `/lieferungen/{id}` | `bestellung.bearbeiten`, R-02 | 204; 403; 404; 409 `lieferung_in_reklamation`, `bestellung_geliefert` |
+| GET | `/angebote/{id}/bestellvorschlag` | `bestellung.bearbeiten`, R-02 | 200 `Bestellvorschlag`; 404; 409 `angebot_status` |
+| GET | `/lieferanten?suche=&limit=` | `bestellung.bearbeiten` oder `angebot.bearbeiten` | 200 `[{"id", "name", "ort"}]` – alle Firmen mit Typ `lieferant`, **ohne** Zeilenfilter R-02 (Auswahl beim Anlegen, §13.6); `limit` Standard 20, max. 100; 403 |
+| POST / PATCH | `/reklamationen`, `/reklamationen/{id}` | wie Block P | zusätzlich 422 `lieferung_unbekannt` (auch: nicht sichtbar), `lieferung_passt_nicht` |
+| POST / PATCH | `/rechnungen`, `/rechnungen/{id}` | wie Block P | zusätzlich 422 `bestellung_unbekannt`, `bestellung_passt_nicht` |
+
+Es gibt **kein** `DELETE /bestellungen/{id}` (405). Fehleingaben werden storniert (§13.4).
+
+**Filter `GET /bestellungen`:**
+- `firma_id`: als Kunde **oder** Lieferant (Reiter in Firma-Detail; `BestellungKurz.rolle` sagt, welche).
+- `projekt_id`: Projekt der Bestellung **oder** wirksames Projekt einer Lieferung (Reiter in Projekt-Detail).
+- `ohne_projekt=true`: `projekt_id IS NULL` an der Bestellung.
+- `konzern_id`: Konzern des Kunden.
+- `lieferstatus`: wiederholbar, `offen` | `teilgeliefert` | `geliefert` | `storniert`. Ohne Angabe: alle.
+- `suche`: Teil von Nummer, Konditionen, Name von Kunde oder Lieferant.
+- `sortierung`: `-bestelldatum` (Standard) | `bestelldatum` | `nummer` | `-nummer` | `-vk_netto` | `vk_netto` | `-marge_eur` | `-marge_pct` (Marge nur mit `preise.ek_sehen`).
+- `pro_seite`: max. 200.
+
+## Bestellung [B-01] [B-02] (§13.2–§13.6)
+
+```jsonc
+// BestellungNeu (POST /bestellungen)
+{"kunde_firma_id": 12,                    // Pflicht (bei aus_angebot Vorschlag = angebot.firma_id); sichtbar
+ "lieferant_firma_id": 9,                 // Pflicht; muss existieren (422 firma_unbekannt) und Typ lieferant haben (422 kein_lieferant); Sichtbarkeit NICHT nötig (§13.6); ≠ Kunde
+ "projekt_id": 7|null,                    // optional (B-02); sichtbar, nicht verloren; Kunde am Projekt beteiligt
+ "kunde_beteiligen": {"rolle": "elektriker"}|null,   // legt die fehlende Beteiligung an (Code der Liste projektrolle); + projekt.bearbeiten
+ "verkaeufer_id": 3|null,                 // null = Vorschlag: Verantwortlicher des Projekts → Ersteller des Angebots → man selbst (wenn ist_verkaeufer); sonst 422 verkaeufer_fehlt
+ "bestelldatum": "2026-12-22"|null,       // Standard heute; bestimmt Geschäftsjahr und Nummer
+ "liefertermin": "2027-02-15"|null,
+ "konditionen": "30 Tage netto, frei Baustelle"|null,
+ "vk_netto": 18450.00,                    // Pflicht (bei aus_angebot Vorschlag)
+ "ek_netto": 12900.00|null,               // nur mit preise.ek_sehen (sonst 403 ek_recht_noetig)
+ "angebot_id": 5|null,                    // nur Verknüpfung: Angebot sichtbar; Kunde = Angebotsfirma oder am Projekt des Angebots beteiligt (sonst 422 angebot_passt_nicht)
+ "aus_angebot": {"angebot_id": 5, "gruppe_lieferant_id": 9|null, "optionen": [81, 82]}|null,
+ "trotzdem": false,                       // nur bei aus_angebot: zweite Bestellung gleicher Lieferant trotzdem anlegen
+ "notiz": "…"|null, "zusatzfelder": {}}
+// keine "nummer" (422 validierung), kein "status" (neu = offen), kein "garantie_*"
+```
+
+**`aus_angebot`** (§13.11):
+- Angebot sichtbar (sonst 404) und `status = angenommen` (sonst 409 `angebot_status`).
+- `gruppe_lieferant_id`: die Gruppe aus dem Bestellvorschlag (`null` = Positionen ohne Lieferant). `optionen`: Positions-Ids optionaler Positionen **dieser Gruppe** (fremde Id → 422 `validierung`).
+- Nicht mitgesendete Felder werden vorgeschlagen: `kunde_firma_id`, `projekt_id`, `verkaeufer_id`, `vk_netto` (Σ Pflichtpositionen der Gruppe + Optionen), `ek_netto` (Σ EK derselben Positionen, nur wenn alle einen EK haben; auch ohne `preise.ek_sehen`, dann unsichtbar gespeichert). `angebot_id` wird gesetzt.
+- Gibt es schon eine nicht stornierte Bestellung mit diesem Angebot und diesem `lieferant_firma_id`: 409 `bestellung_vorhanden`, `details: {"bestellung_id", "nummer"}`. Mit `"trotzdem": true` wird angelegt.
+- `aus_angebot` und `angebot_id` zugleich: `angebot_id` muss gleich sein (sonst 422 `validierung`).
+
+**Kunde und Firmentyp** (§13.6, Startwert Frage 33): Hat der Kunde weder Typ `kunde` noch einen Partner-Typ, ergänzt die API `kunde` und meldet `hinweise: ["typ_kunde_ergaenzt"]`.
+
+```jsonc
+// BestellungAenderung (PATCH) – alles optional
+{"kunde_firma_id", "lieferant_firma_id",  // nur ohne Lieferungen (409 bestellung_hat_lieferungen)
+ "projekt_id", "kunde_beteiligen", "verkaeufer_id",
+ "bestelldatum",                          // nur innerhalb des Geschäftsjahres (422 geschaeftsjahr_wechsel)
+ "liefertermin", "konditionen", "vk_netto", "ek_netto", "angebot_id", "notiz", "zusatzfelder",
+ "status": "offen"|"geliefert"}           // geliefert nur mit Lieferung (409 keine_lieferung); storniert nur über /stornieren
+// Nach Storno sind nur notiz und zusatzfelder änderbar (409 bestellung_storniert mit details.feld)
+// Beträge senken unter die Summe der Anteile: 422 anteil_zu_hoch
+```
+
+```jsonc
+// POST /bestellungen/{id}/stornieren
+{"grund": "Fehleingabe"}                  // Pflicht, nicht leer; nur ohne Lieferungen, nur aus offen
+```
+
+```jsonc
+// Bestellung (Antwort)
+{"id": 3, "nummer": "B-2627-001", "geschaeftsjahr": 2026,
+ "kunde": {"id", "name"}, "lieferant": {"id", "name", "sichtbar": true},
+ "projekt": {"id", "nummer", "name"}|null,
+ "angebot": {"id", "nummer", "lexware_nummer"}|null,
+ "verkaeufer": {"id", "kuerzel", "name"}|null,
+ "bestelldatum": "2026-12-22", "liefertermin": null, "konditionen": "…",
+ "vk_netto": 18450.0,
+ "status": "offen"|"geliefert"|"storniert",
+ "lieferstatus": "offen"|"teilgeliefert"|"geliefert"|"storniert",   // abgeleitet (§13.3)
+ "storno_grund": null|"…",
+ "anzahl_lieferungen": 2, "letzte_lieferung": "2027-01-10"|null,
+ "vk_aufgeteilt": 9000.0,                 // Σ VK-Anteile der Lieferungen
+ // nur mit preise.ek_sehen:
+ "ek_netto": 12900.0|null, "marge_eur": 5550.0|null, "marge_pct": 30.08|null, "ek_aufgeteilt": 6300.0,
+ "lieferungen": [Lieferung],
+ "projektwerte": [{"projekt": {"id", "nummer", "name"}|null, "vk_netto": 9000.0, "herkunft": "anteil"|"rest",
+                   "ek_netto": 6300.0}],  // aus v_bestellung_projekt; ek_netto nur mit preise.ek_sehen
+ "rechnungen": [{"id", "art", "nummer", "rechnungsdatum", "betrag_netto"}],   // art eingang nur mit preise.ek_sehen
+ "dokumente": 1,                          // Anzahl mit dokument.bestellung_id
+ "hinweise": [],                          // nur in der Antwort auf POST/PATCH: typ_kunde_ergaenzt, projekt_phase_pruefen
+ "notiz", "zusatzfelder": {}, "erstellt_am", "geaendert_am"}
+
+// BestellungKurz (Liste): id, nummer, geschaeftsjahr, bestelldatum, kunde, lieferant, projekt, verkaeufer, konditionen,
+//                         vk_netto, lieferstatus, anzahl_lieferungen, rolle ("kunde"|"lieferant", nur bei Filter firma_id),
+//                         nur mit preise.ek_sehen: ek_netto, marge_eur, marge_pct
+```
+
+- `hinweise: ["projekt_phase_pruefen"]`, wenn das Projekt noch in einer Pipeline-Phase ist. Die Phase ändert sich nicht automatisch (§13.6).
+- `POST /dokumente` mit `bestellung_id` (Spalte gibt es seit 0001): Recht `bestellung.bearbeiten`, sichtbar wie die Bestellung; `GET /dokumente?bestellung_id=` listet sie. `DokumentAusgabe` enthält zusätzlich `"bestellung_id": 3|null`.
+
+## Lieferungen [B-02] [P-18] (§13.8, §13.9)
+
+```jsonc
+// LieferungNeu (POST /bestellungen/{id}/lieferungen)
+{"lieferdatum": "2027-01-10",             // Pflicht, nicht vor bestelldatum (422 lieferdatum_vor_bestellung)
+ "lieferschein_nr": "LS-4711"|null,       // je Bestellung eindeutig (409 lieferschein_doppelt)
+ "umfang": "1. Teil: 40 Hallenstrahler"|null,
+ "projekt_id": 8|null,                    // null = Projekt der Bestellung; gleiches Projekt wie Bestellung wird als null gespeichert
+ "vk_netto": 9000.00|null,                // Anteil am Bestellwert (Σ ≤ bestellung.vk_netto, sonst 422 anteil_zu_hoch); nur wenn Bestellwert gesetzt
+ "ek_netto": 6300.00|null,                // Anteil EK; nur mit preise.ek_sehen
+ "garantie_monate": 24|null,              // null = einstellung garantie_monate_standard (leer → 422 garantie_monate_fehlt); 0 = keine Garantie
+ "letzte_lieferung": false}               // true: Bestellung danach auf geliefert
+// kein "garantie_bis" (422 validierung) – das rechnet die Datenbank
+// LieferungAenderung (PATCH /lieferungen/{id}): lieferdatum, lieferschein_nr, umfang, projekt_id, vk_netto, ek_netto, garantie_monate (alle optional; lieferdatum, garantie_monate nicht null)
+
+// Lieferung (Antwort)
+{"id": 21, "bestellung": {"id", "nummer", "kunde": {"id", "name"}, "lieferant": {"id", "name"}},
+ "lieferdatum": "2027-01-10", "lieferschein_nr": "LS-4711", "umfang": "…",
+ "projekt": {"id", "nummer", "name"}|null,   // wirksames Projekt
+ "projekt_abweichend": true,              // eigene Zuordnung (lieferung.projekt_id gesetzt)
+ "vk_netto": 9000.0|null,
+ "ek_netto": 6300.0|null,                 // nur mit preise.ek_sehen
+ "garantie_monate": 24, "garantie_bis": "2029-01-10",
+ "in_garantie": true,                     // garantie_bis >= heute (Stichtag); bei 0 Monaten false
+ "reklamationen": 0,                      // Anzahl Reklamationen mit dieser Lieferung
+ "erstellt_am", "geaendert_am"}
+```
+
+- **Projekt** (abweichend): sichtbar (422 `projekt_unbekannt`), nicht `verloren` (422 `projekt_verloren`), Kunde der Bestellung daran beteiligt (422 `kunde_nicht_beteiligt`).
+- `GET /lieferungen` (Auswahl in der Reklamation, Reiter in Projekt-Detail):
+  - `firma_id`: Kunde der Bestellung **oder** am wirksamen Projekt beteiligt;
+  - `projekt_id`: wirksames Projekt;
+  - `in_garantie=true|false`;
+  - stornierte Bestellungen haben keine Lieferungen; Sortierung `lieferdatum` absteigend.
+
+## Vorjahresvergleich [B-03] (§13.7, Startwert Frage 34)
+
+```jsonc
+// GET /bestellungen/vergleich?gj=2026  (Stichtag 15.12.2026, laufendes GJ → vergleich "zeitraum")
+{"gj": 2026, "vorjahr": 2025, "vergleich": "zeitraum"|"ganzes_jahr", "stichtag": "2026-12-15",
+ "zeitraum": {"von": "2026-07-01", "bis": "2026-12-15"},
+ "vorjahr_zeitraum": {"von": "2025-07-01", "bis": "2025-12-15"},   // 29.2. → 28.2.
+ "aktuell": {"anzahl": 14, "vk_netto": 182400.0,
+             "ek_netto": 121300.0, "marge_eur": 52100.0, "marge_pct": 30.05, "anzahl_ohne_ek": 2},   // EK/Marge nur mit preise.ek_sehen
+ "vorjahr_werte": {"anzahl": 11, "vk_netto": 150200.0, "ek_netto": 99800.0, "marge_eur": 46900.0, "marge_pct": 31.97, "anzahl_ohne_ek": 0},
+ "veraenderung": {"anzahl": 3, "anzahl_pct": 27.27, "vk_netto": 32200.0, "vk_pct": 21.44,
+                  "marge_eur": 5200.0, "marge_eur_pct": 11.09, "marge_pct_punkte": -1.92},   // _pct null bei Vorjahr 0
+ "monate": [{"monat": "2026-07", "aktuell": {"anzahl": 2, "vk_netto": 24000.0, "marge_eur": 7100.0},
+             "vorjahr_werte": {"anzahl": 1, "vk_netto": 9000.0, "marge_eur": 2500.0}}]}   // Juli … Juni; im Modus zeitraum bis zum Stichtagsmonat
+```
+
+- Ohne `gj`: laufendes Geschäftsjahr. Ohne `vergleich`: `zeitraum` für das laufende GJ, `ganzes_jahr` sonst.
+- Grundlage `bestelldatum`; **stornierte zählen nie**; Marge nur über Bestellungen mit EK (`marge_pct = marge_eur / Σ VK dieser Bestellungen`).
+- Dieselben Filter und derselbe Zeilenfilter R-02 wie die Liste (`lieferstatus=storniert` ergibt leere Summen).
+- Eine Umsetzung: `bestellung_dienst.kennzahlen()` (§13.7).
+
+## Bestellvorschlag aus dem Angebot [A-01] [B-01] (§13.11)
+
+```jsonc
+// GET /angebote/{id}/bestellvorschlag  (nur status angenommen, sonst 409 angebot_status)
+{"angebot": {"id", "nummer", "firma": {"id", "name"}, "projekt": {"id", "nummer", "name"}|null, "annahme_bemerkung": "…"|null},
+ "vorschlag": {"kunde_firma_id": 12, "projekt_id": 7|null, "verkaeufer_id": 3|null},
+ "gruppen": [
+   {"lieferant": {"id": 9, "name": "…", "ist_lieferant": true}|null,   // null = Positionen ohne Artikel/Lieferant
+    "vk_netto": 15200.0, "anzahl_positionen": 4,
+    "ek_netto": 10100.0|null,              // nur mit preise.ek_sehen; null, wenn eine Position keinen EK hat
+    "anzahl_ohne_ek": 0,                   // nur mit preise.ek_sehen
+    "optionen": [{"position_id": 81, "pos_nr": 5, "text": "…", "vk_gesamt": 1200.0, "ek_gesamt": 800.0}]}],   // ek_gesamt nur mit preise.ek_sehen
+ "bestehende_bestellungen": [{"id", "nummer", "lieferant": {"id", "name"}, "vk_netto", "lieferstatus"}]}
+```
+
+- `ist_lieferant: false` zeigt an, dass der Firma im Artikelstamm der Typ `lieferant` fehlt. Die Bestellung braucht ihn (422 `kein_lieferant`).
+- Das Angebot (`GET /angebote/{id}`) enthält zusätzlich `"bestellungen": [{"id", "nummer", "lieferant": {"id", "name"}, "lieferstatus"}]`.
+
+## Reklamation mit Lieferung [P-18] (§13.9, ersetzt „lieferung erst mit Block B“ aus Block P, Scheibe C)
+
+- `lieferung_id` in `ReklamationNeu`/`ReklamationAenderung` ist auswählbar (Lieferung sichtbar, sonst 422 `lieferung_unbekannt`).
+- **Mit `lieferung_id`:** `projekt_id` und `lieferant_firma_id` werden **nicht** gespeichert. Sie kommen aus der Lieferung (wirksames Projekt, Lieferant der Bestellung). Mitgesendete gleiche Werte werden verworfen; abweichende ergeben 422 `lieferung_passt_nicht`, `details: {"feld": "projekt_id"|"lieferant_firma_id"}`. Wer die Lieferung entfernt (`lieferung_id: null`), kann Projekt und Lieferant wieder selbst setzen; die API übernimmt dann die bisher geerbten Werte, sofern nicht anders gesendet.
+- **`firma_id`** muss Kunde der Bestellung **oder** am wirksamen Projekt der Lieferung beteiligt sein (sonst 422 `lieferung_passt_nicht`, `feld: firma_id`). So kann der Endkunde melden, auch wenn über den Elektriker bestellt wurde.
+- Filter `projekt_id` und Sichtbarkeit nutzen das wirksame Projekt (eigenes oder aus der Lieferung).
+
+```jsonc
+// Reklamation (Antwort, ergänzt)
+{"id": 1, "art": "garantiefall", "firma": {"id", "name"},
+ "projekt": {"id", "nummer", "name"}|null, "lieferant": {"id", "name"}|null,
+ "aus_lieferung": true,                    // projekt und lieferant kommen aus der Lieferung
+ "lieferung_id": 21,
+ "lieferung": {"id": 21, "lieferdatum": "2027-01-10", "lieferschein_nr": "LS-4711",
+               "bestellung": {"id": 3, "nummer": "B-2627-001"}, "garantie_bis": "2029-01-10"}|null,
+ "in_garantie": true|false|null,           // garantie_monate > 0 und gemeldet_am <= garantie_bis; null ohne Lieferung
+ "gemeldet_am", "beschreibung", "status", "offen", "erledigt_am", "verantwortlich", "dokumente", "erstellt_am", "geaendert_am"}
+```
+
+- `art = garantiefall` mit `in_garantie = false` wird **nicht** abgelehnt; die Oberfläche zeigt „außerhalb der Garantie“.
+
+## Rechnung mit Bestellung [P-10] (§13.11)
+
+- `RechnungNeu`/`RechnungAenderung` zusätzlich `"bestellung_id": 3|null`. Bestellung sichtbar (sonst 422 `bestellung_unbekannt`).
+- `art = ausgang`: `firma_id` = Kunde der Bestellung; `art = eingang`: `firma_id` = Lieferant der Bestellung. Sonst 422 `bestellung_passt_nicht`.
+- Ohne mitgesendetes `projekt_id` übernimmt die API `bestellung.projekt_id` (Vorschlag, danach eigene Angabe). `v_nachkalkulation` bleibt unverändert.
+- `Rechnung` (Antwort) zusätzlich `"bestellung": {"id", "nummer"}|null`. Filter `GET /rechnungen?bestellung_id=`.
+
+## Garantie-Erinnerung [P-18] (Ergänzung zu Block P, Scheibe C)
+
+- Wirksam ab Block B. Ende = `lieferung.garantie_bis` (generiert). Nur Lieferungen mit `garantie_monate > 0` und Bestellungen, die nicht storniert sind. Sonst unverändert (Vorlauf `garantie_erinnerung_tage`, Empfängerkette, Schlüssel `garantie:{lieferung_id}:{ende}:{empfaenger_id}`).
+
+## Einstellungen (Ergänzung)
+
+| Schlüssel | Typ | Wirkung ab Block B |
+|---|---|---|
+| `garantie_monate_standard` | ganze Zahl ≥ 0 | Vorschlag für `garantie_monate` bei neuen Lieferungen; leer → `POST` ohne Angabe 422 `garantie_monate_fehlt` |
+
+## MCP-Werkzeuge (lesend) [T-08] [B-01] [B-02] [B-03] [P-18]
+
+| Werkzeug | Parameter | REST-Aufruf | Antwort |
+|---|---|---|---|
+| `bestellungen_suchen` | `text?`, `firma_id?`, `projekt_id?`, `gj?`, `lieferstatus?` | `GET /bestellungen` | `[BestellungKurz]` (höchstens 50) |
+| `bestellung_lesen` | `bestellung_id` | `GET /bestellungen/{id}` | `Bestellung` mit Lieferungen und `garantie_bis` |
+| `bestellungen_vergleich` | `gj?`, `firma_id?`, `verkaeufer_id?` | `GET /bestellungen/vergleich` | `Vergleich` |
+
+`readOnlyHint`, Rechte des Token-Inhabers, EK-Felder nur mit `preise.ek_sehen`.
+
+## Überholte Zeilen
+
+- Block P, Scheibe C, „Reklamationen und Garantiefälle“: `"lieferung_id": null // lieferung erst mit Block B auswählbar` und „Lieferungen anlegen und auswählen kommt mit Block B“ gelten in der Fassung dieses Blocks.
+- `docs/architektur.md` §5: `GET /bestellungen?gj=&vorjahr=true` ist ersetzt durch `GET /bestellungen/vergleich`.
+
+## Neue Fehlercodes und Benachrichtigungen (Block B)
+
+| HTTP | code |
+|---|---|
+| 403 | `ek_recht_noetig` (EK-Eingabe, Sortierung nach EK/Marge), `mcp_nur_ueber_entwurf` |
+| 404 | `nicht_gefunden` (Bestellung, Lieferung) |
+| 405 | `DELETE /bestellungen/{id}` |
+| 409 | `bestellung_storniert`, `bestellung_hat_lieferungen`, `keine_lieferung`, `bestellung_geliefert`, `status_wechsel_unzulaessig`, `lieferschein_doppelt`, `lieferung_in_reklamation`, `bestellung_vorhanden`, `angebot_status` |
+| 422 | `kein_lieferant`, `kunde_nicht_beteiligt`, `projekt_verloren`, `projekt_unbekannt`, `firma_unbekannt`, `verkaeufer_fehlt`, `benutzer_unbekannt`, `angebot_passt_nicht`, `geschaeftsjahr_wechsel`, `anteil_zu_hoch`, `lieferdatum_vor_bestellung`, `garantie_monate_fehlt`, `lieferung_unbekannt`, `lieferung_passt_nicht`, `bestellung_unbekannt`, `bestellung_passt_nicht`, `validierung` |
+
+Hinweise (keine Fehler, Feld `hinweise` in der Antwort): `typ_kunde_ergaenzt`, `projekt_phase_pruefen`.
+Benachrichtigung `art`: unverändert `garantie_ablauf` (jetzt wirksam).

@@ -213,10 +213,11 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 **bestellung** – [B-01] [B-02] [B-03] [W-02]
 - `nummer` **UK**, Format `^B-[0-9]{4}-[0-9]{3,}$`, z. B. `B-2627-001`. Wird ohne Vorgabe per Trigger aus Geschäftsjahr und `nummernkreis` vergeben; der Import übernimmt vorhandene Nummern
 - `kunde_firma_id`, `lieferant_firma_id` (beide Pflicht) · `projekt_id` **optional** (B-02) · `angebot_id` · `verkaeufer_id` · `bestelldatum` · `konditionen` · `ek_netto` (R-02), `vk_netto` · `geschaeftsjahr` **generiert** über `geschaeftsjahr(date)` (1.7.–30.6., B-03) · `liefertermin` · `status`
+- Ab 0007 (13.3–13.5): `status` nur `offen`/`geliefert`/`storniert` („teilgeliefert“ abgeleitet in `v_bestellung_kennzahlen`), `storno_grund`, Nummer unveränderlich, Trigger `bestellung_regeln`. Beträge der Bestellung sind führend (13.2)
 
-**lieferung** – [B-02] [P-18]: `bestellung_id`, `projekt_id` (Teillieferung → richtiges Projekt), `lieferdatum`, `lieferschein_nr`, `ek_netto`, `vk_netto`, `garantie_monate`, `garantie_bis`
+**lieferung** – [B-02] [P-18]: `bestellung_id` (ab 0007 `ON DELETE RESTRICT`), `projekt_id` (Teillieferung → richtiges Projekt; ab 0007: NULL = Projekt der Bestellung, 13.1), `lieferdatum`, `lieferschein_nr` (UK je Bestellung ab 0007), `ek_netto`, `vk_netto` (ab 0007: Anteil am Bestellwert, Summe ≤ Bestellwert, 13.2), `garantie_monate` (NOT NULL ab 0007), `garantie_bis` (ab 0007 **generiert** aus `lieferdatum + garantie_monate`, 13.9). Sicht `v_bestellung_projekt` (Wert je Projekt)
 **rechnung** – [P-10] [W-01] [W-02]: `art` (ausgang/eingang), `nummer`, `firma_id`, `projekt_id`, `bestellung_id`, `rechnungsdatum`, `betrag_netto` (negativ = Gutschrift), `geschaeftsjahr` generiert, `quelle`. UK (`art`, `firma_id`, `nummer`)
-**reklamation** – [P-18]: `art` (reklamation/garantiefall), `firma_id`, `projekt_id`, `lieferung_id`, `lieferant_firma_id`, `gemeldet_am`, `beschreibung`, `status`, `verantwortlich_id`
+**reklamation** – [P-18]: `art` (reklamation/garantiefall), `firma_id`, `projekt_id`, `lieferung_id`, `lieferant_firma_id`, `gemeldet_am`, `beschreibung`, `status`, `verantwortlich_id`. Ab 0007: mit `lieferung_id` sind `projekt_id` und `lieferant_firma_id` NULL und kommen aus der Lieferung (CHECK `reklamation_lieferung_ck`, 13.9)
 
 #### Dokumente, Kommunikation, Verlauf, Aufgaben
 
@@ -365,10 +366,10 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 | Ausschreibungen, Förderungen | `GET/POST/PATCH /ausschreibungen`, `GET/POST/PATCH /foerderungen` | P-12, P-17 |
 | Aufgaben & Termine | `GET/POST/PATCH /aufgaben`, `POST /aufgaben/{id}/erledigt` | P-14, P-15 |
 | Referenzliste | `GET /referenzliste?format=pdf\|xlsx` | P-16 |
-| Lieferungen, Reklamationen | `GET/POST/PATCH /bestellungen/{id}/lieferungen`, `GET/POST/PATCH /reklamationen` | B-02, P-18 |
+| Lieferungen, Reklamationen | `GET/POST /bestellungen/{id}/lieferungen`, `GET /lieferungen?firma_id=&projekt_id=` (Auswahl für Reklamationen), `GET/PATCH/DELETE /lieferungen/{id}` (ab Block B, 13.8), `GET/POST/PATCH /reklamationen` | B-02, P-18 |
 | Angebote | `GET/POST/PATCH/DELETE /angebote`, `PUT /angebote/{id}/positionen`, `POST /angebote/{id}/faktoren-anwenden`, `GET /angebotspositionen/aehnliche?text=&artikel_id=`, `POST /angebote/{id}/duplizieren` (mit Mengenfaktor), `POST /angebote/{id}/freigabe-anfordern`, `POST /angebote/{id}/versenden`, `POST /angebote/{id}/export` (ab Block A POST statt GET, 12.11), `POST /angebote/{id}/lieferanten-pdf` (statt `/angebote/aus-pdf`, 12.8), `POST /angebote/{id}/nachfass-stoppen` / `-fortsetzen`, `GET/POST /annahme/{token}` (ohne Login) | A-01–A-08 |
 | Artikel, Produktgruppen, Exportprofile, Textvorlagen | `GET/POST/PATCH /artikel`, `GET/POST/PATCH /produktgruppen`, `GET/PUT /produktgruppen/{id}/faktoren`, `/lexware-exportprofile`, `/textvorlagen`, `GET /textvorlagen/platzhalter?verwendung=` | A-01, A-02, A-04, A-07 |
-| Bestellungen | `GET /bestellungen?gj=&vorjahr=true`, `POST /bestellungen` (Nummer automatisch), `PATCH /bestellungen/{id}` | B-01–B-03 |
+| Bestellungen | `GET /bestellungen?gj=&…`, `GET /bestellungen/vergleich?gj=&vergleich=` (Vorjahresvergleich, ersetzt `vorjahr=true`), `GET /bestellungen/{id}`, `POST /bestellungen` (Nummer automatisch, optional `aus_angebot`), `PATCH /bestellungen/{id}`, `POST /bestellungen/{id}/stornieren` (kein DELETE), `GET /angebote/{id}/bestellvorschlag`, `GET /lieferanten?suche=` (Auswahl, 13.6) (ab Block B, 13.7, 13.11) | B-01–B-03, A-01 |
 | Rechnungen | `GET/POST/PATCH /rechnungen` | P-10, W-01, W-02 |
 | Auswertungen | `GET /auswertungen/ist-soll?gj=`, `/umsatz-marge?gruppe=verkaeufer\|kunde\|konzern\|lieferant`, `/forecast?gruppe=monat\|verkaeufer\|team\|gesamt`, `/pipeline-ampel`, `/lead-quellen`, `/verlustgruende` | W-01–W-04, P-09 |
 | Berichte | `GET /berichte`, `POST /berichte/monatsbericht` (manuell auslösen) | W-05 |
@@ -394,6 +395,9 @@ Werkzeuge (lesend sofort, schreibend nur als Entwurf):
 | `entwurf_bestaetigen(entwurf_id)` / `entwurf_verwerfen` / `entwurf_korrigieren` | Ausführung | `POST /entwuerfe/{id}/bestaetigen` | T-08, K-21 |
 | `angebote_suchen(firma, status)` (ab Block A) | lesen | `GET /angebote` | T-08, A-01, R-02 |
 | `angebot_lesen(angebot_id)` (ab Block A) | lesen, EK-Felder nur mit `preise.ek_sehen` | `GET /angebote/{id}` | T-08, A-03, R-02 |
+| `bestellungen_suchen(text, firma_id, projekt_id, gj, lieferstatus)` (ab Block B) | lesen | `GET /bestellungen` | T-08, B-01, B-03, R-02 |
+| `bestellung_lesen(bestellung_id)` (ab Block B) | lesen, mit Lieferungen und Garantieende; EK nur mit `preise.ek_sehen` | `GET /bestellungen/{id}` | T-08, B-01, B-02, P-18, R-02 |
+| `bestellungen_vergleich(gj, firma_id, verkaeufer_id)` (ab Block B) | lesen | `GET /bestellungen/vergleich` | T-08, B-03, R-02 |
 
 - Schreibende Werkzeuge sind im MCP mit `destructiveHint` gekennzeichnet. Sie liefern die Zusammenfassung zum Vorlesen. Gespeichert wird erst nach `entwurf_bestaetigen`, und das prüft der Server.
 - Der Verlaufseintrag trägt `quelle = mcp` bzw. `sprachnotiz`. Das Protokoll trägt `kanal = mcp`.
@@ -421,7 +425,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | Meine Wiedervorlagen & Aufgaben | tägliche Liste je Verkäufer, Termine | P-08, P-14, P-15 |
 | Angebot-Editor | Positionen, Faktor je Produktgruppe/Vertriebsweg, ähnliche frühere Positionen mit Preis, Marge und Mindestmarge-Hinweis (Faktor, EK, Marge nur mit `preise.ek_sehen`, 12.10), Duplizieren mit Stückzahl, PDF-Import, Textbausteine, Export Lexware, Versand, Nachfass-Status | A-01–A-08 |
 | Annahmeseite (`/annahme/:token`, öffentlich, ohne Anmeldung, ab Block A) | Angebot mit Positionen und VK (ohne EK), Summe netto, Gültigkeit, „Angebot annehmen“ mit Name und Bemerkung | A-08, T-01 |
-| Bestellliste | Nummer, Kunde, Lieferant, Konditionen, Datum, EK, VK, Verkäufer; Filter Geschäftsjahr + Vorjahr; Lieferungen | B-01–B-03 |
+| Bestellliste | Nummer, Kunde, Lieferant, Konditionen, Datum, EK, VK, Verkäufer; Filter Geschäftsjahr + Vorjahr; Lieferungen (Details ab Block B in 13.13: Vergleichskacheln, Bestellung-Detail, Reiter in Firma- und Projekt-Detail, Lieferung in der Reklamation) | B-01–B-03, P-18 |
 | Karte & Tour | Fähnchen aktiv / Besuch fällig / inaktiv, Tour zusammenstellen, Routenvorschlag | K-18 |
 | Leads-Eingang | Website-Anfragen, Tipps, Messe-Kontakte; zuordnen oder umwandeln | K-20, K-21, K-12 |
 | Freigaben | offene Firmen-, Personen-, Margen- und KI-Freigaben | K-04, K-21, A-03, A-06 |
@@ -494,7 +498,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **P-15** | aufgabe.outlook_*, benutzer_verbindung | /integrationen/outlook/verbinden | Meine Aufgaben | Kalender-Abgleich |
 | **P-16** | projekt.verbrauch_*, einsparung_* (generiert), als_referenz_freigegeben | GET /referenzliste | Projekt-Detail, Auswertungen | – |
 | **P-17** | foerderung | /foerderungen | Projekt-Detail | Fristen-Job |
-| **P-18** | lieferung.garantie_bis, reklamation | /reklamationen, /bestellungen/{id}/lieferungen | Projekt-Detail | Garantie-Job. **Teilweise bis Block B** (Reklamationen/Garantiefälle in Block P, Garantieablauf je Lieferung mit Block B, siehe 11.5) |
+| **P-18** | lieferung.garantie_monate, lieferung.garantie_bis (generiert ab 0007), reklamation (lieferung_id, CHECK reklamation_lieferung_ck ab 0007), einstellung garantie_monate_standard/garantie_erinnerung_tage | /reklamationen, /bestellungen/{id}/lieferungen, /lieferungen | Projekt-Detail, Bestellung-Detail, Reklamation (Auswahl Lieferung) | Garantie-Job. Reklamationen/Garantiefälle aus Block P, Garantieablauf je Lieferung und Auswahl der Lieferung mit Block B (13.9). `ABNAHME.md` erst nach Block B |
 | **P-19** | projekt.ki_wahrscheinlichkeit_pct, ki_begruendung | POST /projekte/{id}/ki-bewertung | Projekt-Detail | nächtlicher KI-Job |
 | **A-01** | lexware_exportprofil (Beispielprofil ab 0005), lexware_export, angebot.lexware_nummer, angebot.nummer (Trigger A-JJJJ-NNN ab 0005), angebot.exportiert_am + Sperre (angebot_regeln_trg, angebot_position_regeln_trg) | POST /angebote/{id}/export, /lexware-exportprofile | Angebot-Editor, Verwaltung | Lexware-Export (12.11) |
 | **A-02** | produktgruppe, aufschlagsfaktor, projekt_faktor, angebot_position.faktor/faktor_quelle (ab 0005), CHECK angebot_position_faktor_ck | /produktgruppen, /produktgruppen/{id}/faktoren, /projekte/{id}/faktoren, POST /angebote/{id}/faktoren-anwenden | Angebot-Editor, Verwaltung, Projekt-Detail | – |
@@ -504,9 +508,9 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **A-06** | dokument (lieferanten_pdf), freigabe (ki_angebot), artikel | POST /angebote/{id}/lieferanten-pdf, /freigaben/{id}/entscheiden | Angebot-Editor, Freigaben | KI-Adapter pdf_auslesen, texte_glaetten (12.13), produktgruppe_vorschlagen (12.16) |
 | **A-07** | textvorlage (ist_standard ab 0005), angebot.einleitung/schlusstext, recht textvorlagen.verwalten | /textvorlagen, /textvorlagen/platzhalter, POST /angebote/{id}/versenden, POST /emails | Angebot-Editor, Verwaltung | Mail-Adapter (HTML, Anhänge) |
 | **A-08** | email_nachricht.tracking_token/oeffnungen, angebot.nachfass_*, angebot.annahme_token/angenommen_*/annahme_bemerkung, einstellung nachfass_tage/angebot_gueltig_tage/angebot_oeffnung_verfolgen, Kanal/Quelle `kunde` | GET /t/{token}.gif, GET/POST /annahme/{token} | Angebot-Editor, öffentliche Annahmeseite | Nachfass-Job |
-| **B-01** | bestellung, nummernkreis, Trigger bestellnummer_vergeben | /bestellungen | Bestellliste | – |
-| **B-02** | bestellung.projekt_id (optional), lieferung.projekt_id | /bestellungen/{id}/lieferungen | Bestellliste | – |
-| **B-03** | geschaeftsjahr() und generierte Spalten bestellung/rechnung.geschaeftsjahr | GET /bestellungen?gj=&vorjahr=true | Bestellliste | – |
+| **B-01** | bestellung (status, storno_grund ab 0007), nummernkreis, Trigger bestellnummer_vergeben (unveränderlich, Zähler bei Import ab 0007) und bestellung_regeln, v_bestellung_kennzahlen | /bestellungen, POST /bestellungen/{id}/stornieren, GET /angebote/{id}/bestellvorschlag | Bestellliste, Bestellung-Detail, Angebot-Editor, Firma-Detail | MCP bestellungen_suchen, bestellung_lesen |
+| **B-02** | bestellung.projekt_id (optional), lieferung.projekt_id (NULL = wie Bestellung), lieferung.ek/vk_netto als Anteil + Constraint-Trigger, v_bestellung_projekt | /bestellungen/{id}/lieferungen, /lieferungen, GET /bestellungen?projekt_id= | Bestellung-Detail, Projekt-Detail | – |
+| **B-03** | geschaeftsjahr() und generierte Spalten bestellung/rechnung.geschaeftsjahr, v_bestellung_kennzahlen, `bestellung_dienst.kennzahlen()` | GET /bestellungen?gj=, GET /bestellungen/vergleich | Bestellliste (Vergleichskacheln, Monatsreihe) | MCP bestellungen_vergleich |
 | **R-01** | benutzer, rollenvorlage, recht, rollenvorlage_recht, benutzer_recht, v_benutzer_recht | /benutzer, /rollenvorlagen | Verwaltung | – |
 | **R-02** | recht firma.lesen_alle, preise.ek_sehen, firma.betreuer_id | alle Endpunkte (Zeilen- und Feldfilter) | Verwaltung | – |
 | **R-03** | feld_definition, auswahlliste, auswahlwert, *.zusatzfelder, recht felder.verwalten | /felddefinitionen, /auswahllisten | Verwaltung | – |
@@ -594,6 +598,14 @@ Neue Fragen aus Phase 4, Block A (Startwert vorgegeben, Umsetzung mit Migration 
 30. **Wer pflegt Textvorlagen (A-07):** Startwert: neues Recht `textvorlagen.verwalten` für Geschäftsführung und Innendienst. Lesen und Verwenden dürfen alle mit `angebot.bearbeiten`. Grund: Die Vorlagen steuern auch die automatischen Nachfass-Mails an alle Kunden. Soll auch der Verkauf Vorlagen ändern dürfen?
 31. **Lexware-Importformat (A-01):** Das Beispielprofil „Lexware Standard (Annahme)“ ist eine Annahme: CSV, Semikolon, Dezimalkomma, windows-1252, Spalten Pos, Artikelnummer, Bezeichnung, Menge, Einheit, Einzelpreis, Rabatt %, Gesamtpreis, Optional. Bitte die Lexware-Version nennen oder eine Beispiel-Importdatei schicken (offene Frage aus STATUS). Nach dem ersten Export sind die Positionen im CRM gesperrt. Änderungen gehen dann über ein Duplikat. Passt das?
 32. **Was eine digitale Annahme auslöst (A-08, P-03):** Startwert: Status „angenommen“, Eintrag im Verlauf und eine Benachrichtigung an Ersteller und Projektverantwortlichen mit dem Knopf „Projekt auf Auftrag setzen“. Die Projektphase wechselt **nicht** automatisch, weil die Phase „Auftrag“ eine Wiedervorlage verlangt (P-08). Soll die Annahme das Projekt automatisch auf „Auftrag“ setzen?
+
+Neue Fragen aus Phase 4, Block B (Startwert vorgegeben, Umsetzung mit Migration 0007; Details in Abschnitt 13):
+
+33. **Firmentyp beim Kunden einer Bestellung (B-01, K-01):** Startwert: Jede Firma kann bestellen. Hat sie weder den Typ „Kunde“ noch einen Partner-Typ (z. B. ein Interessent), ergänzt das CRM den Typ „Kunde“ automatisch und zeigt das an. „Interessent“ bleibt stehen, der Kundenstatus ändert sich nicht. Ein Elektriker (Partner) bleibt Partner, auch wenn über ihn bestellt wird. Soll „Interessent“ bei der ersten Bestellung entfernt werden? Soll der Kundenstatus sich ändern? Lieferanten müssen dagegen schon als Lieferant gekennzeichnet sein (13.6).
+34. **Vorjahresvergleich der Bestellungen (B-03):** Startwert: Im laufenden Geschäftsjahr wird der gleiche Zeitraum verglichen (1.7. bis heute gegen 1.7. bis zum selben Tag im Vorjahr), bei abgeschlossenen Jahren das ganze Jahr. Gezeigt werden Anzahl, Summe VK, Summe EK und Marge (€ und %), dazu eine Monatsreihe Juli bis Juni. Grundlage ist das Bestelldatum, stornierte Bestellungen zählen nicht (13.7). Passt das, oder soll immer das ganze Vorjahr daneben stehen?
+35. **Garantiebeginn (P-18):** Startwert: Die Garantie läuft ab dem Lieferdatum, in Monaten (Standard 24), das Ende rechnet das System. Beginnt sie bei euch ab Inbetriebnahme oder Abnahme, braucht jede Lieferung ein zweites Datum (13.9). Ab wann läuft sie?
+36. **Excel-Bestellliste (Liste 3, B-01, Z-01):** Hat die Bestellliste schon Nummern im Format `B-2627-001`? Dann übernimmt der Import sie unverändert, und das CRM zählt danach weiter. Bei einem anderen Format wird beim Import entschieden: alte Nummer als eigenes Feld neben einer neuen CRM-Nummer, oder das alte Format zulassen (13.5). Und: Soll die Lexware-Auftragsnummer an der Bestellung stehen? Das ginge als eigenes Feld ohne Programmänderung (13.11).
+37. **Pflichtangaben und Storno (B-01, B-02):** Startwert: Pflicht sind Kunde, Lieferant, Datum, Verkäufer und VK. Der EK darf zunächst fehlen (dann keine Marge), damit auch Personen ohne Einkaufspreis-Recht Bestellungen erfassen können. Stornieren geht nur, solange nichts geliefert wurde. Fällt der Rest einer teilgelieferten Bestellung weg, wird sie auf „geliefert“ gesetzt und der Betrag auf das Gelieferte korrigiert. Gelöscht werden Bestellungen nie (13.2–13.4). Passt das?
 
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
@@ -897,7 +909,7 @@ Grundsatz: Die Projekttabellen und Sichten aus 0001 bleiben. Es gibt **keine neu
 - **Block P baut:** `reklamation` vollständig (Reklamation und Garantiefall, Status, Verantwortlicher, Bezug Firma/Projekt/Lieferant, Dokumente über `dokument.reklamation_id`, `GET/POST/PATCH /reklamationen`). `lieferung_id` bleibt leer, solange es keine Lieferungen gibt.
 - **Mit Block B kommt:** `lieferung` (braucht `bestellung_id NOT NULL`), Garantieablauf je Lieferung, Vorschlag `garantie_monate` aus `garantie_monate_standard`, Garantie-Job (Benachrichtigung vor Ablauf) und die Auswahl der Lieferung in der Reklamation.
 - P-18 gilt bis dahin als **teilweise erfüllt** (Matrix in Abschnitt 8 angepasst). `ABNAHME.md` darf P-18 erst nach Block B als erfüllt führen.
-- **Vormerkung für Block B (keine Änderung in 0003):** `lieferung.garantie_bis` steht neben `lieferdatum` und `garantie_monate`. Das ist dieselbe Information zweimal (3.1). Mit Block B wird `garantie_bis` eine generierte Spalte `(lieferdatum + make_interval(months => garantie_monate))::date`, oder `garantie_monate` entfällt. Das entscheidet der architekt vor Block B.
+- **Vormerkung für Block B (keine Änderung in 0003):** `lieferung.garantie_bis` steht neben `lieferdatum` und `garantie_monate`. Das ist dieselbe Information zweimal (3.1). Mit Block B wird `garantie_bis` eine generierte Spalte `(lieferdatum + make_interval(months => garantie_monate))::date`, oder `garantie_monate` entfällt. Das entscheidet der architekt vor Block B. **Entschieden (13.9):** `garantie_bis` wird generiert, `garantie_monate` bleibt und wird NOT NULL.
 
 ### 11.6 Nachkalkulation [P-10] [P-11] [W-02] – bestätigt, eine Ergänzung
 
@@ -911,7 +923,7 @@ Grundsatz: Die Projekttabellen und Sichten aus 0001 bleiben. Es gibt **keine neu
   - 0003: Ohne Provisionszeilen bekommt `projekt.verantwortlich_id` 100 %.
   - Neue Spalte am Ende: `zuordnung` (`provision` / `verantwortlich`).
   - Projekte ohne Provision und ohne Verantwortlichen (nur geschlossene Projekte, P-08) erscheinen nicht. Die Auswertung W-02 weist ihre Summe als „nicht zugeordnet“ aus (aus `v_nachkalkulation`).
-- **Zuordnung zum Projekt:** `rechnung.projekt_id` ist die einzige Zuordnung für P-10. Die Zuordnung über `bestellung_id`, `bestellung.projekt_id` und Teillieferungen klärt der architekt mit Block B. 0003 ändert `v_nachkalkulation` nicht.
+- **Zuordnung zum Projekt:** `rechnung.projekt_id` ist die einzige Zuordnung für P-10. Die Zuordnung über `bestellung_id`, `bestellung.projekt_id` und Teillieferungen klärt der architekt mit Block B. 0003 ändert `v_nachkalkulation` nicht. **Geklärt (13.11):** `rechnung.projekt_id` bleibt die einzige Zuordnung; mit `bestellung_id` wird das Projekt der Bestellung nur vorgeschlagen.
 - **Rechte (R-02):** Ohne `preise.ek_sehen` entfernt die API `lieferantenrechnungen`, `materialmarge`, `materialmarge_anteil` und alle Rechnungen mit `art = 'eingang'`. Schreiben ist mit `rechnung.bearbeiten` möglich (11.9). Für `art = 'eingang'` braucht es zusätzlich `preise.ek_sehen`.
 
 ### 11.7 Outlook-Kalenderabgleich [P-15] – Frage 20, Startwert
@@ -2311,3 +2323,534 @@ WHERE m.richtung = 'ausgehend'
 - `test_abnahme_a08_befund_nachfass_mail_beim_kunden_sichtbar` ist ein strikter `xfail`. Nach der Umsetzung schlägt er als XPASS fehl. Er wird zu einem normalen Test.
 - `test_abnahme_a06_ohne_artikel_kein_faktor_ohne_zuordnung` erwartet das alte Verhalten (kein Faktor ohne Artikel). Er ist an 12.16 anzupassen: ohne passende Gruppe weiterhin `faktor_fehlt`, mit passender Gruppe ein Vorschlag.
 - Entwicklertests, die das Beispiel-PDF mit einer Gruppe `leuchten` auslesen und `faktor_fehlt` bzw. die genaue Hinweisliste erwarten, prüft der backend beim Umsetzen: `tests/test_a06_lieferanten_pdf.py` (Erwartung um Zeile 125), `tests/test_a_scheibe_c_klaerungen.py` (um Zeile 127).
+
+---
+
+## 13. Nachträge Phase 4 (Block B)
+
+Agent: architekt · Stand 22.12.2026 · Anlass: Start von Block B (B-01 bis B-03) und Rest von P-18 (Garantieablauf je Lieferung, Lieferung in der Reklamation).
+Grundsatz: Die Tabellen `bestellung`, `lieferung`, `rechnung` und `reklamation` aus 0001 bleiben. Es gibt **keine neue Tabelle**, der Pflicht-Test zur Trigger-Abdeckung (10.1) ist also nicht betroffen. Alle Änderungen kommen als **Revision 0007** (`backend/alembic/versions/0007_block_b.py`), geschrieben vom backend-Agenten nach der Vorgabe in 13.14. Die Endpunkte stehen in `backend/API-VERTRAG.md`, Abschnitt „# Block B“. Jeder Startwert gilt, bis Samuel entscheidet (neue Fragen 33–37 in Abschnitt 9).
+
+**Wichtigste Regel des Blocks (wie Block A):** Nummer, Status, Storno, Aufteilung der Beträge, Garantieende und die Bindung der Reklamation an die Lieferung prüft die **Datenbank** (Trigger, CHECK, generierte Spalte aus 0007). Die API prüft dasselbe vorher, um gute Fehlermeldungen zu liefern (409/422 statt 500).
+
+### 13.1 Eine Regel für Werte, die von einem Bezug kommen [B-01] [B-02] [P-18] – Grundsatz 3.1
+
+An vier Stellen hängt ein Datensatz an einem anderen: Bestellung → Angebot, Bestellung → Projekt, Lieferung → Bestellung, Reklamation → Lieferung. Für jeden Wert, der vom Bezug kommen könnte, gilt **genau eine** von zwei Regeln:
+
+| Regel | Wann | Speicherung | Beispiele |
+|---|---|---|---|
+| **Erben** | Der Wert kann fachlich **nicht** abweichen. | Spalte bleibt `NULL` = „wie im Bezug“. Gesetzt wird sie nur, wenn sie wirklich abweicht. Die Datenbank sichert das: bei der Reklamation mit CHECK, bei der Lieferung mit dem Trigger `lieferung_regeln` (ein gleicher Wert wird beim Schreiben der Lieferung zu NULL). Gelesen wird `coalesce(eigener Wert, Wert des Bezugs)`. | `lieferung.projekt_id` (NULL = Projekt der Bestellung); `reklamation.projekt_id` und `reklamation.lieferant_firma_id` bei gesetzter `lieferung_id` (immer NULL, kommen aus der Lieferung) |
+| **Vorschlag + eigene Angabe** | Der Wert ist eine eigene Tatsache dieses Datensatzes und darf abweichen. | Die API füllt ihn beim Anlegen vor (Momentaufnahme wie 11.2 und 12.3). Danach ist er unabhängig vom Bezug. | `bestellung.kunde_firma_id`, `verkaeufer_id`, `projekt_id`, `vk_netto`, `ek_netto` aus dem Angebot; `lieferung.garantie_monate` aus `garantie_monate_standard`; `rechnung.projekt_id` aus der Bestellung |
+
+Ein Wert, der weder abweicht noch vorgeschlagen wird, wird nicht gespeichert, sondern abgeleitet (Sicht, generierte Spalte): Lieferstatus „teilgeliefert“, Marge, Garantieende, Geschäftsjahr.
+
+**Warum `lieferung.projekt_id` erbt:** Der vorhandene Code (`fristen_dienst.garantie_pruefen`, `routers/benachrichtigungen.py`) liest schon `coalesce(l.projekt_id, bs.projekt_id)`. Ändert sich das Projekt der Bestellung, folgen alle Lieferungen ohne eigene Zuordnung automatisch. Eine Kopie würde dann veralten.
+
+### 13.2 Beträge: Bestellung führt, Lieferung trägt nur einen Anteil [B-01] [B-02] [R-02]
+
+- **`bestellung.ek_netto` und `vk_netto` sind führend.** Sie sind der Bestellwert aus B-01 und die einzige Grundlage für B-03 (Summen, Vorjahresvergleich) und für spätere Auswertungen nach Auftragseingang (W-01/W-02, falls Frage 4 so entschieden wird).
+- **`lieferung.ek_netto` und `vk_netto` heißen fachlich „Anteil am Bestellwert“.** Sie sind keine Kopie, sondern die Aufteilung des Bestellwerts auf Projekte (B-02: Teillieferung → richtiges Projekt).
+  - Optional. `NULL` = „nicht aufgeteilt“.
+  - Ein Anteil ist nur erlaubt, wenn der entsprechende Bestellwert gesetzt ist.
+  - **Summe der Anteile ≤ Bestellwert**, getrennt für EK und VK. Gleichheit wird nicht verlangt, weil weitere Lieferungen ausstehen können. Prüfung: verzögerter Constraint-Trigger `lieferung_anteil_pruefen` am Ende der Transaktion (wie `projekt_provision`, 3.2), ausgelöst durch Änderungen an `lieferung` **und** an den Beträgen von `bestellung`. Fehler: 422 `anteil_zu_hoch` mit `details: {feld, summe, bestellwert}`.
+  - **Rest** = Bestellwert − Σ Anteile. Er gehört zum Projekt der Bestellung (`bestellung.projekt_id`, auch NULL = ohne Projekt).
+  - Neue Sicht **`v_bestellung_projekt`** (13.14): VK und EK je Bestellung und Projekt. Jeder Anteil zählt beim wirksamen Projekt seiner Lieferung, der Rest beim Projekt der Bestellung. Der Projekt-Detail-Reiter „Bestellungen“ zeigt daraus den Wert für dieses Projekt. Eine Lieferung mit Projekt, aber ohne Anteil, zeigt „Wert nicht aufgeteilt“.
+- **Pflichtangaben (Startwert, Frage 37):** `vk_netto` ist Pflicht (≥ 0). `ek_netto` ist optional. Grund: Personen ohne `preise.ek_sehen` müssen Bestellungen anlegen können (R-02 gegen B-01). Fehlt der EK, zeigt die Liste bei Personen mit `preise.ek_sehen` „EK fehlt“, und die Marge bleibt leer. In der Datenbank bleiben beide Spalten nullable, damit der Import (Phase 5) unvollständige Zeilen nicht verwirft (sie kommen dann auf die Prüfliste, `pflichtfeld_fehlt`).
+- **Marge** wird nie gespeichert: `marge_eur = vk_netto − ek_netto`, `marge_pct = marge_eur / vk_netto × 100` (NULL bei fehlendem EK oder `vk_netto = 0`). Eine Umsetzung: Sicht `v_bestellung_kennzahlen` (13.14).
+
+### 13.3 Status: gespeichert wird nur, was ein Mensch entscheidet [B-01] [B-02]
+
+**Entscheidung:** `bestellung.status` hat ab 0007 nur noch die Werte **`offen`**, **`geliefert`** und **`storniert`**. „Teilgeliefert“ wird nicht gespeichert, sondern abgeleitet.
+- `geliefert` heißt „vollständig geliefert, keine weitere Lieferung erwartet“. Das lässt sich nicht ableiten, weil `lieferung` keine Mengen hat (nur `umfang` als Text und einen optionalen Anteil). Ein Mensch entscheidet es, darum wird es gespeichert.
+- **Abgeleiteter `lieferstatus`** (Sicht `v_bestellung_kennzahlen`, API-Feld): `storniert` → `storniert`; `geliefert` → `geliefert`; `offen` mit mindestens einer Lieferung → `teilgeliefert`; sonst `offen`.
+- Neue Spalte **`storno_grund text`**. CHECK: `status = 'storniert'` genau dann, wenn `storno_grund` nicht leer ist.
+
+**Übergänge** (Trigger `bestellung_regeln`, Ausnahme nur beim INSERT mit `app.kanal = 'import'`):
+
+| von \ nach | offen | geliefert | storniert |
+|---|---|---|---|
+| offen | – | nur mit mindestens einer Lieferung (409 `keine_lieferung`) | nur **ohne** Lieferungen, mit Grund (409 `bestellung_hat_lieferungen`) |
+| geliefert | ja (es kommt doch noch etwas) | – | nein |
+| storniert | Endstatus | | |
+
+- Die Oberfläche bietet beim Anlegen einer Lieferung „Das war die letzte Lieferung“ an. Die API setzt dann im selben Aufruf `status = geliefert`.
+- **Rest einer teilgelieferten Bestellung fällt weg:** Status `geliefert` setzen und die Beträge der Bestellung auf das Gelieferte korrigieren. Das Änderungsprotokoll hält den alten Wert fest (T-06). Ein „teilstorniert“ gibt es nicht. Teil von Frage 37.
+- Eine Lieferung zu einer stornierten Bestellung lehnt die Datenbank ab (409 `bestellung_storniert`). Eine Lieferung zu einer gelieferten Bestellung ist erlaubt (Nachlieferung, Ersatz), der Status bleibt.
+- Die letzte Lieferung einer `geliefert`-Bestellung lässt sich nicht löschen (409 `bestellung_geliefert`, zuerst auf `offen` setzen).
+
+### 13.4 Stornieren statt löschen [B-01] [T-06]
+
+- **Es gibt kein `DELETE /bestellungen/{id}`.** Eine Bestellnummer, die einmal vergeben ist, bleibt sichtbar. Eine Fehleingabe wird storniert (Grund z. B. „Fehleingabe“). So entsteht keine Lücke in der Bestellliste, und der Vorgang bleibt mit Grund nachvollziehbar (T-06).
+- **Lieferungen** dürfen gelöscht werden (Fehleingabe), außer eine Reklamation verweist auf sie (409 `lieferung_in_reklamation`) oder es ist die letzte einer gelieferten Bestellung (13.3). Das Protokoll behält die gelöschte Zeile (T-06).
+- **Zweite Sicherung in der Datenbank:** `lieferung.bestellung_id` wird von `ON DELETE CASCADE` auf **`ON DELETE RESTRICT`** umgestellt. Ein Fremdschlüsselfehler (auch von `reklamation.lieferung_id`) wird in der API auf den passenden 409-Code abgebildet, nie 500.
+- Stornierte Bestellungen bleiben in der Liste (Filter `status`), zählen aber **nicht** in Summen und Vorjahresvergleich (13.7) und nicht im Garantie-Job (13.9).
+- **Gesperrt nach Storno:** alle Felder außer `notiz` und `zusatzfelder` (409 `bestellung_storniert`).
+
+### 13.5 Nummer, Geschäftsjahr, Import-Vorbereitung [B-01] [B-03] [Z-01]
+
+**Heute (0001):** Der Trigger läuft nur beim INSERT. Eine mitgegebene Nummer wird ohne Prüfung übernommen und erhöht den Zähler **nicht**. Eine spätere CRM-Nummer könnte dann an der UNIQUE-Bedingung scheitern. Die Nummer ist änderbar.
+
+**0007 (ohne Raten entscheidbar):**
+- **Die Nummer ist unveränderlich.** Der Trigger läuft zusätzlich bei `UPDATE OF nummer` und lehnt jede Änderung ab.
+- **`POST /bestellungen` nimmt keine Nummer an** (422 `validierung`). Eine mitgegebene Nummer kommt nur vom Import oder von den Beispieldaten (`app.kanal` `import` bzw. `job`). Sonst lehnt der Trigger sie ab.
+- **Eine mitgegebene Nummer im Format `B-JJJJ-NNN` erhöht den Zähler:** `nummernkreis.letzte_nummer = GREATEST(letzte_nummer, NNN)` für das Geschäftsjahr aus `JJJJ` (z. B. `2627` → 2026). Das setzt die Vorgabe aus 3.2 um („Der Import setzt `letzte_nummer` auf die höchste vorhandene Nummer“), und zwar zeilenweise und unabhängig von der Reihenfolge.
+- **Kein „Format reserviert“ wie bei Projekt (11.1) und Angebot (12.2).** Das Beispiel `B-2627-001` steht in B-01 selbst. Es ist gut möglich, dass die Excel-Bestellliste schon so nummeriert. Dann übernimmt der Import die Nummern unverändert, und das CRM zählt danach weiter.
+- **Geschäftsjahr fest:** Eine Änderung von `bestelldatum`, die das Geschäftsjahr wechselt, lehnt der Trigger ab (422 `geschaeftsjahr_wechsel`). Grund: Die Nummer trägt das Geschäftsjahr. Innerhalb des Geschäftsjahres ist das Datum änderbar. Korrektur über das Jahr hinweg: stornieren und neu anlegen.
+- Das Geschäftsjahr der neuen Nummer kommt wie bisher aus `bestelldatum` (DEFAULT in der API: heute).
+
+**Phase 5 (nicht jetzt):** Der CHECK `^B-[0-9]{4}-[0-9]{3,}$` bleibt. Haben die alten Nummern der Liste 3 ein **anderes** Format, entscheidet die Datenanalyse von Liste 3 mit Samuel (Frage 36) zwischen:
+- (a) alte Nummer als eigene Spalte (z. B. `bestellung.import_nummer`, UK wenn gesetzt), `nummer` neu per Trigger aus `bestelldatum`. Das ist das Muster aus 12.15 (`lexware_nummer` neben `A-…`).
+- (b) CHECK um das alte Format erweitern, Nummer unverändert.
+Bis dahin lehnt der CHECK fremde Formate ab, und der Import legt solche Zeilen nicht an. Es wird nicht geraten.
+
+### 13.6 Kunde, Lieferant, Projekt: Prüfungen [B-01] [B-02] [K-01] [K-04] [R-02]
+
+**Nur bestehende Firmen.** `kunde_firma_id` und `lieferant_firma_id` zeigen auf `firma`. Leads und offene Firmenvorschläge (`freigabe` Typ `firma_anlage`) sind nicht wählbar. Erst die Freigabe legt die Firma an (K-04). Unbekannte Firma: 422 `firma_unbekannt`. Kunde und Lieferant dürfen nicht dieselbe Firma sein (422 `validierung`, CHECK `bestellung_firmen_ck`).
+- Der **Kunde** muss für die Person sichtbar sein (R-02), sonst 422 `firma_unbekannt`.
+- Der **Lieferant** muss nur existieren und den Typ `lieferant` haben. Er muss **nicht** sichtbar sein. Grund: `firma_sichtbar` ohne `firma.lesen_alle` umfasst fast nie Lieferanten (nur betreute Firmen und Beteiligte eigener Projekte). Wem R-02 `firma.lesen_alle` entzieht, könnte sonst keine Bestellung anlegen (B-01). R-02 schützt Kunden, und der Lieferant einer Bestellung wird ohnehin mit Id und Name gezeigt (13.10).
+- **Auswahlliste für den Lieferanten:** neuer Endpunkt `GET /lieferanten?suche=&limit=` (Recht `bestellung.bearbeiten` oder `angebot.bearbeiten`). Er liefert nur `{id, name, ort}` aller Firmen mit Typ `lieferant`, ohne Zeilenfilter. Weitere Daten des Lieferanten gibt es nur über `/firmen/{id}` mit Sichtbarkeit.
+
+**Lieferant:** Die Firma muss den Firmentyp `lieferant` haben, sonst 422 `kein_lieferant`. Die Auswahl in der Oberfläche nutzt `GET /lieferanten`. Wer `firma.bearbeiten` hat, kann im Dialog „als Lieferant kennzeichnen“ (vorhandener Firmen-Endpunkt für Typen). Es gibt keine stille Ergänzung, weil eine falsch gewählte Firma sonst zum Lieferanten würde.
+
+**Kunde (Startwert, Frage 33):**
+- Jede bestehende Firma ist als Kunde wählbar. Kunde einer Bestellung kann auch der **Elektriker** sein, über den fakturiert wird (P-04, `vertriebsweg = elektriker`). Darum wird ein Partner-Typ nicht verändert.
+- Hat die Firma weder den Typ `kunde` noch einen Partner-Typ (`partner_*`), ergänzt die API den Typ `kunde` in derselben Transaktion. Das gilt auch für eine Firma, die nur `interessent` oder nur `lieferant` ist (Firmen haben mehrere Typen, K-01). Die Antwort enthält den Hinweis `typ_kunde_ergaenzt`. Wer bestellt, ist Kunde.
+- `interessent` wird **nicht** entfernt, und der Kundenstatus (K-08) wird nicht geändert. Beides entscheidet ein Mensch.
+
+**Projekt:**
+- Das Projekt muss sichtbar sein (422 `projekt_unbekannt`) und darf nicht in der Phase `verloren` sein (422 `projekt_verloren`). Abgeschlossene Projekte sind erlaubt, gerade für Nachbestellungen.
+- **Der Kunde muss am Projekt beteiligt sein, in irgendeiner Rolle** (422 `kunde_nicht_beteiligt`). Nicht nur als Auftraggeber, wegen des Elektriker-Falls. So bleibt P-02 („an welchen Projekten war die Firma beteiligt“) richtig.
+  - Mit `kunde_beteiligen: {"rolle": "<code projektrolle>"}` legt die API die Beteiligung im selben Aufruf an. Das verlangt zusätzlich `projekt.bearbeiten`.
+- **Nachbestellung ohne Projekt** (B-02): `projekt_id = NULL` ist immer erlaubt. Die einzelnen Lieferungen können trotzdem einem Projekt zugeordnet werden (13.8).
+- Das Projekt der Bestellung ist nachträglich änderbar (auch auf NULL), solange sie nicht storniert ist. Lieferungen ohne eigene Zuordnung folgen (13.1). Das Protokoll hält den Wechsel fest.
+- Eine Bestellung ändert die Projektphase **nicht** automatisch (wie Frage 32): P-03/P-08 verlangen bei „Auftrag“ Wiedervorlage und Verantwortlichen. Ist das Projekt noch in einer Pipeline-Phase, enthält die Antwort den Hinweis `projekt_phase_pruefen`, und die Oberfläche bietet „Projekt auf Auftrag setzen“ an.
+
+**Kunde und Lieferant sind nach der ersten Lieferung fest** (409 `bestellung_hat_lieferungen`). Sonst würden Garantie, Reklamation (13.9) und Anteile auf eine andere Firma wandern.
+
+**Verkäufer:** Pflicht in der API (422 `verkaeufer_fehlt`; DB nullable wegen Import). Muss ein aktiver Benutzer sein (422 `benutzer_unbekannt`). Vorschlag in dieser Reihenfolge: Verantwortlicher des Projekts → Ersteller des Angebots → die anlegende Person, wenn `ist_verkaeufer`. Er ist eine eigene Angabe der Bestellung (13.1) und darf vom Projekt abweichen.
+
+### 13.7 Liste, Filter und Vorjahresvergleich [B-03] [R-02] – Frage 34, Startwert
+
+**Geschäftsjahr:** `gj` ist das Startjahr (2026 = 1.7.2026–30.6.2027), wie bei `rechnung` und in `geschaeftsjahr()`. Die Oberfläche zeigt „2026/27“. Grundlage ist immer `bestelldatum`.
+
+**Filter (Liste und Vergleich gleich):** `gj`, `kunde_id`, `lieferant_id`, `firma_id` (als Kunde **oder** Lieferant, für den Reiter in Firma-Detail), `projekt_id` (Projekt der Bestellung **oder** wirksames Projekt einer Lieferung, für den Reiter in Projekt-Detail), `ohne_projekt=true`, `verkaeufer_id`, `konzern_id` (Konzern des Kunden), `lieferstatus` (wiederholbar), `suche` (Nummer, Konditionen, Firmenname von Kunde oder Lieferant), `datum_von`/`datum_bis`. Dazu immer der Zeilenfilter R-02 (13.10).
+
+**Vorjahresvergleich (Startwert, Frage 34):**
+- Eigener Endpunkt `GET /bestellungen/vergleich` mit denselben Filtern (eine `Seite[]` hat kein Feld für Summen).
+- **Kennzahlen** je Zeitraum: Anzahl, Summe VK, Summe EK, Marge € und Marge % (EK und Marge nur mit `preise.ek_sehen`), dazu `anzahl_ohne_ek`. Die Marge rechnet nur über Bestellungen **mit** EK (sonst würde ein fehlender EK als Marge zählen). Veränderung absolut und in Prozent, bei Marge % in Prozentpunkten.
+- **Zeitraum:**
+  - Laufendes Geschäftsjahr: **gleicher Zeitraum**. 1.7. bis Stichtag gegen 1.7. bis zum selben Tag im Vorjahr. Sonst vergleicht man ein halbes Jahr mit einem ganzen.
+  - Abgeschlossenes Geschäftsjahr: ganzes Jahr gegen ganzes Vorjahr.
+  - Mit `vergleich=ganzes_jahr` bzw. `vergleich=zeitraum` lässt sich das umschalten.
+  - Stichtag aus `stichtag_oder_heute` (testbar). Der 29.2. wird im Vorjahr zum 28.2.
+- **Monatsreihe** Juli bis Juni (aktuell und Vorjahr) für ein Diagramm, nur VK, Anzahl und (mit `preise.ek_sehen`) Marge.
+- **Stornierte Bestellungen zählen nie.**
+- **Eine Umsetzung:** Die Summen rechnet nur `app/bestellung_dienst.py` (`kennzahlen(sitzung, filter, von, bis)`) auf der Sicht `v_bestellung_kennzahlen`. Liste, Vergleich, MCP und später W-01/W-02 (Frage 4) nutzen diese Funktion.
+
+### 13.8 Lieferungen und Teillieferungen [B-02] [P-18]
+
+- **`lieferung.projekt_id`** erbt (13.1): `NULL` = Projekt der Bestellung. Sendet die Oberfläche das Projekt der Bestellung, wird `NULL` gespeichert (API und Trigger `lieferung_regeln`). Gesetzt wird nur ein **abweichendes** Projekt.
+  - Wirksames Projekt = `coalesce(lieferung.projekt_id, bestellung.projekt_id)`.
+  - Ein abweichendes Projekt darf **ein anderes Projekt desselben Kunden** sein: Der Kunde der Bestellung muss daran beteiligt sein (422 `kunde_nicht_beteiligt`, wie 13.6). Es muss sichtbar und nicht `verloren` sein.
+  - Auch bei einer Bestellung ohne Projekt kann jede Lieferung einem Projekt zugeordnet werden (Nachbestellung, die später einem Projekt dient).
+  - Nachträglich änderbar, auch zurück auf NULL. Reklamationen zu dieser Lieferung folgen automatisch (13.9).
+  - Wird später das Projekt der **Bestellung** auf dasselbe Projekt gesetzt, darf die gespeicherte Zuordnung gleich sein. Es gibt keine automatische Umschreibung der Lieferungen. Erst beim nächsten Schreiben der Lieferung wird sie zu NULL. Das Ergebnis (wirksames Projekt) ist in beiden Fällen gleich.
+- Felder: `lieferdatum` (Pflicht, nicht vor `bestelldatum`: 422 `lieferdatum_vor_bestellung`), `lieferschein_nr`, `umfang` (was geliefert wurde, Text), Anteil `ek_netto`/`vk_netto` (13.2), `garantie_monate`.
+- **`lieferschein_nr`** ist je Bestellung eindeutig, wenn gesetzt (Teilindex, 409 `lieferschein_doppelt`). Das verhindert doppelt erfasste Lieferungen.
+- Neuer Index auf `lieferung.bestellung_id`.
+
+### 13.9 Garantie und Reklamation [P-18] – Frage 35, Startwert; Vormerkung aus 11.5 entschieden
+
+**`garantie_bis` wird eine generierte Spalte:**
+`garantie_bis date GENERATED ALWAYS AS ((lieferdatum + make_interval(months => garantie_monate::int))::date) STORED`.
+- Damit ist das Ende keine zweite Angabe mehr (3.1). Eingegeben werden nur `lieferdatum` und `garantie_monate`.
+- `garantie_monate` wird **NOT NULL** (0 = keine Garantie; dann ist `garantie_bis` = `lieferdatum`, und der Job erinnert nicht, siehe unten). `POST` ohne Wert übernimmt `einstellung.garantie_monate_standard` (Startwert 24, 11.2) als Vorschlag. Ist die Einstellung leer: 422 `garantie_monate_fehlt`.
+- Der Ausdruck ist IMMUTABLE (`date + interval` ergibt `timestamp`, `make_interval` und der Cast auf `date` sind IMMUTABLE). Der backend prüft das in der Migration (ein Fehler dort bricht 0007 ab). Monatsende: 31.1. + 1 Monat = 28./29.2. (PostgreSQL-Regel).
+- API und ORM senden `garantie_bis` nie (`Computed` in SQLAlchemy, nach dem Insert lesen). Ein gesendetes Feld `garantie_bis` ergibt 422 `validierung`.
+- **Garantiebeginn (Startwert, Frage 35):** ab **Lieferdatum**. Läuft die Garantie bei EcoCan ab Inbetriebnahme oder Abnahme, braucht es ein weiteres Datum je Lieferung. Das ist dann eine kleine Migration, es wird jetzt nicht geraten.
+
+**Garantie-Job (`fristen_dienst.garantie_pruefen`) bleibt gültig.** `coalesce(garantie_bis, …)` liefert dasselbe. Anpassungen ohne Migration:
+- nur `garantie_monate > 0`;
+- nur Bestellungen mit `status <> 'storniert'` (heute ohnehin ohne Lieferungen, 13.3, aber als Sicherung);
+- der Ausdruck darf auf `l.garantie_bis` vereinfacht werden.
+
+**Reklamation wählt eine Lieferung:**
+- `reklamation.lieferung_id` ist ab Block B auswählbar. Die Auswahl kommt aus `GET /lieferungen?firma_id=&projekt_id=` (Firma als Kunde der Bestellung **oder** am wirksamen Projekt beteiligt).
+- **Erben (13.1):** Ist `lieferung_id` gesetzt, sind `reklamation.projekt_id` und `reklamation.lieferant_firma_id` **NULL** (neuer CHECK `reklamation_lieferung_ck`). Projekt und Lieferant kommen aus der Lieferung: wirksames Projekt der Lieferung, Lieferant der Bestellung. Sendet die Oberfläche dieselben Werte mit, verwirft die API sie. Andere Werte ergeben 422 `lieferung_passt_nicht` mit `details.feld`.
+- **Firma der Reklamation:** Sie bleibt eine eigene Angabe (`firma_id` NOT NULL), denn oft meldet der Endkunde, während die Bestellung beim Elektriker liegt. Geprüft wird: `reklamation.firma_id` = Kunde der Bestellung **oder** am wirksamen Projekt der Lieferung beteiligt. Sonst 422 `lieferung_passt_nicht` (`feld: firma_id`). Es gibt **keine** strikte Gleichheit mit dem Kunden der Bestellung.
+- Die Lieferung muss sichtbar sein (422 `lieferung_unbekannt`). Wird die Lieferung wieder entfernt (`lieferung_id: null`), schreibt die API die bisher geerbten Werte in `projekt_id` und `lieferant_firma_id`, sofern nichts anderes gesendet wird. So geht keine Angabe verloren.
+- Weil Kunde und Lieferant der Bestellung nach der ersten Lieferung fest sind (13.6), bleibt diese Prüfung gültig. Ändert sich das Projekt der Lieferung, folgt die Reklamation automatisch.
+- **Sichtbarkeit und Filter der Reklamation** nutzen das wirksame Projekt `coalesce(r.projekt_id, wirksames Projekt der Lieferung)`. Das ist eine Code-Anpassung in `routers/reklamationen.py` (`reklamation_sichtbar`, Filter `projekt_id`, Ausgabe).
+- **Ausgabe:** `lieferung: {id, lieferdatum, lieferschein_nr, bestellung: {id, nummer}, garantie_bis}`, dazu `projekt` und `lieferant` (bei Lieferung abgeleitet, `aus_lieferung: true`) und `in_garantie` (abgeleitet: `garantie_monate > 0 AND gemeldet_am <= garantie_bis`, sonst `false`; `null` ohne Lieferung). Die Oberfläche zeigt bei `art = garantiefall` und `in_garantie = false` einen Hinweis. Abgelehnt wird nicht, denn das entscheidet ein Mensch.
+
+### 13.10 Rechte, Sichtbarkeit, EK-Schutz, Protokoll [R-01] [R-02] [T-06]
+
+**Keine neuen Rechte.** Geprüft in `schema.sql`, Abschnitt 20: `bestellung.bearbeiten` gibt es seit 0001 (GF, Verkauf, Innendienst; nicht externe Akquise). 0007 ändert nur Bezeichnung und Kennungen: „Bestellungen und Lieferungen bearbeiten“, `B-01, B-02, B-03, P-18`.
+
+| Bereich | Lesen | Schreiben |
+|---|---|---|
+| Bestellungen, Lieferungen, Vergleich | sichtbar (unten) | `bestellung.bearbeiten` |
+| Bestellung aus Angebot (13.11) | – | `bestellung.bearbeiten`, Angebot sichtbar |
+| `kunde_beteiligen` | – | zusätzlich `projekt.bearbeiten` |
+| Reklamation mit Lieferung | wie Block P | `projekt.bearbeiten` (wie Block P) |
+| `rechnung.bestellung_id` (13.11) | wie Block P | `rechnung.bearbeiten` |
+| Dokumente mit `bestellung_id` (Spalte seit 0001) | wie die Bestellung | `bestellung.bearbeiten` |
+| Auswahlliste `GET /lieferanten` (nur `id`, `name`, `ort`, ohne Zeilenfilter, 13.6) | `bestellung.bearbeiten` oder `angebot.bearbeiten` | – |
+
+**Kein `bestellung.lesen`** (wie 11.9 und 12.1). Eine Bestellung ist sichtbar, wenn **eines** gilt: Kunde sichtbar (`firma_sichtbar`), Projekt der Bestellung sichtbar, wirksames Projekt einer ihrer Lieferungen sichtbar, oder man ist selbst Verkäufer der Bestellung. Sonst 404.
+- **Lieferant in einer sichtbaren Bestellung:** Name und Id werden immer gezeigt (er ist Teil der Bestellliste, B-01), wie heute bei `reklamation.lieferant`. Verlinkt wird nur, wenn die Firma sichtbar ist (`lieferant.sichtbar: false`). Für die **Auswahl** beim Anlegen genügt Typ `lieferant`, Sichtbarkeit ist nicht nötig (`GET /lieferanten`, 13.6).
+
+**Ohne `preise.ek_sehen` (R-02):** Die API **entfernt** (Felder fehlen ganz):
+- an der Bestellung: `ek_netto`, `marge_eur`, `marge_pct`, `ek_aufgeteilt`;
+- an der Lieferung: `ek_netto`;
+- im Vergleich: `ek_netto`, `marge_eur`, `marge_pct`, `anzahl_ohne_ek` und die Veränderungen dieser Werte, ebenso in der Monatsreihe;
+- im Bestellvorschlag aus dem Angebot (13.11): alle EK-Werte und `anzahl_ohne_ek`;
+- in `GET /protokoll` für `tabelle IN ('bestellung', 'lieferung')`: `ek_netto` in `alt`/`neu`.
+- **Kein Orakel über Sortierung und Filter** (wie 12.10): `sortierung` nach `ek_netto`, `marge_eur` oder `marge_pct` und Filter auf EK oder Marge ergeben 403 `ek_recht_noetig`.
+- **Eingaben:** `ek_netto` (Bestellung und Lieferung) ergibt 403 `ek_recht_noetig`. `PATCH` lässt einen verborgenen EK unverändert. Bei einer Bestellung aus einem Angebot übernimmt der Server den EK aus dem Angebot, ohne ihn zu zeigen (wie 12.10).
+- `anteil_zu_hoch` beim **EK** meldet ohne `preise.ek_sehen` keine Beträge in `details` (nur `feld`).
+
+**Änderungsprotokoll (T-06):** `bestellung` und `lieferung` haben den Trigger seit 0001. Es wird nichts ausgeblendet. Die generierte Spalte `garantie_bis` erscheint in `alt`/`neu`; das ist gewollt, sie zeigt den Stand zum Zeitpunkt der Änderung. Kanal wie bisher (`web`, `api`, `job`, `import`).
+
+### 13.11 Bestellung aus einem angenommenen Angebot, Rechnungen, Lexware [A-01] [B-01] [P-10]
+
+**Ja, eine Bestellung lässt sich aus einem Angebot anlegen**, und zwar nur aus einem Angebot mit `status = angenommen` (sonst 409 `angebot_status`). Eine telefonische Bestellung wird zuerst von Hand als angenommen markiert (12.6). Grund: Die Annahme ist die Bestätigung des Kunden (A-08).
+
+**Ein Angebot kann zu mehreren Bestellungen führen**, je Lieferant eine. `GET /angebote/{id}/bestellvorschlag` gruppiert die Positionen nach `artikel.lieferant_firma_id`:
+- je Gruppe: `lieferant` (oder `null` für Positionen ohne Artikel bzw. ohne Lieferant), Summe VK und EK der **Pflichtpositionen**, die Liste der **optionalen** Positionen dieser Gruppe mit VK/EK (nicht in der Summe; der Kunde hat sie ggf. in `annahme_bemerkung` gewählt);
+- dazu `bestehende_bestellungen` zu diesem Angebot (Nummer, Lieferant, VK, Status).
+
+**`POST /bestellungen` mit `aus_angebot`:**
+```jsonc
+{"aus_angebot": {"angebot_id": 5, "gruppe_lieferant_id": 9|null, "optionen": [81, 82]},
+ "lieferant_firma_id": 9,   // Pflicht; bei Gruppe null frei wählbar
+ ...}
+```
+- **Vorschläge** (13.1, nur wenn nicht mitgesendet): `kunde_firma_id` = `angebot.firma_id`, `projekt_id` = `angebot.projekt_id`, `verkaeufer_id` nach 13.6, `vk_netto` = Σ VK der Gruppe + gewählte Optionen, `ek_netto` = Σ EK derselben Positionen (nur wenn **alle** einen EK haben, sonst leer; auch ohne `preise.ek_sehen` serverseitig, 13.10). `konditionen` und `liefertermin` bleiben leer.
+- **Danach unabhängig:** Der EK der Bestellung ist der tatsächliche Einkaufspreis beim Lieferanten. Der VK ist der vereinbarte Preis. Beide dürfen vom Angebot abweichen, daher keine Kopie im Sinne von 3.1. `bestellung.angebot_id` hält die Herkunft fest.
+- **Keine Doppeleinträge:** Gibt es schon eine nicht stornierte Bestellung mit demselben Angebot **und** demselben Lieferanten, kommt 409 `bestellung_vorhanden` mit `details.bestellung_id`. Mit `"trotzdem": true` wird sie angelegt (echte Nachbestellung).
+- `angebot_id` ist auch ohne `aus_angebot` setzbar (nur Verknüpfung, Angebot sichtbar, gleicher Kunde oder Kunde am Projekt des Angebots beteiligt, sonst 422 `angebot_passt_nicht`). Status `angenommen` wird nur bei `aus_angebot` verlangt.
+- Die Angebotsseite zeigt die Bestellungen zum Angebot. Das Angebot selbst ändert sich nicht.
+
+**Lexware:** Die Bestellung wird **nicht** nach Lexware exportiert. B-01 verlangt das nicht. Auftragsbestätigung und Rechnung entstehen in Lexware aus dem exportierten Angebot (A-01). Braucht EcoCan die Lexware-Auftragsnummer an der Bestellung, ist das ein eigenes Feld (R-03, `feld_definition` mit `objekt = bestellung`) ohne Schemaänderung. Teil von Frage 36.
+
+**Rechnungen (offen aus 11.6):**
+- `rechnung.bestellung_id` wird in `POST/PATCH /rechnungen` setzbar (Spalte gibt es seit 0001). Prüfung: `art = ausgang` → `firma_id` = Kunde der Bestellung; `art = eingang` → `firma_id` = Lieferant der Bestellung. Sonst 422 `bestellung_passt_nicht`. Die Bestellung muss sichtbar sein.
+- `rechnung.projekt_id` bleibt die **einzige** Zuordnung für P-10. Sie ist Vorschlag + eigene Angabe (13.1): Ohne mitgesendetes `projekt_id` übernimmt die API `bestellung.projekt_id`. Eine Rechnung zu einer Teillieferung darf einem anderen Projekt gehören. `v_nachkalkulation` ändert sich nicht.
+
+### 13.12 MCP [T-08] [R-02]
+
+Nur **lesende** Werkzeuge. Schreiben über MCP ist für Bestellungen nicht vorgesehen (Beträge, Lieferanten, Geschäftsjahr). Alle schreibenden Endpunkte dieses Blocks antworten einem MCP-Token mit 403 `mcp_nur_ueber_entwurf` (wie Block A).
+
+| Werkzeug | REST-Aufruf | Kennungen |
+|---|---|---|
+| `bestellungen_suchen(text?, firma_id?, projekt_id?, gj?, lieferstatus?)` | `GET /bestellungen` | T-08, B-01, B-03 |
+| `bestellung_lesen(bestellung_id)` (mit Lieferungen und Garantieende) | `GET /bestellungen/{id}` | T-08, B-01, B-02, P-18 |
+| `bestellungen_vergleich(gj?, firma_id?, verkaeufer_id?)` | `GET /bestellungen/vergleich` | T-08, B-03 |
+
+`readOnlyHint`, Rechte des Token-Inhabers, EK-Felder nur mit `preise.ek_sehen` (13.10).
+
+### 13.13 Oberfläche (Vorgabe für den frontend) [B-01] [B-02] [B-03] [P-18] [T-01]
+
+- **Bestellliste** (`/bestellungen`, Navigation „Bestellungen“): Spalten Nummer, Datum, Kunde, Lieferant, Projekt (oder „ohne Projekt“), Konditionen, EK, VK, Marge, Verkäufer, Lieferstatus. EK und Marge nur mit `preise.ek_sehen`. Oben Geschäftsjahr-Wahl (Standard laufendes GJ) und die Vergleichskacheln (Anzahl, VK, Marge, jeweils mit Vorjahr und Veränderung), darunter die Monatsreihe. Filter aus 13.7. Am Handy Karten statt Tabelle (T-01).
+- **Bestellung anlegen/bearbeiten:** Kunde (Suche, mit Hinweis bei ergänztem Typ), Lieferant (Auswahl aus `GET /lieferanten`), Projekt optional mit Hinweis „Kunde nicht beteiligt → beteiligen als …“, Verkäufer (vorgeschlagen), Datum, Liefertermin, Konditionen, VK, EK (nur mit Recht), Notiz. Kein Feld für die Nummer.
+- **Bestellung-Detail:** Kopf, Lieferungen (anlegen mit „letzte Lieferung“, Projekt abweichend, Anteil, Garantie-Monate mit Vorschlag, Garantieende angezeigt), Rechnungen zur Bestellung, Dokumente (`dokument.bestellung_id`), „Stornieren“ mit Pflicht-Grund (nur ohne Lieferungen), Herkunft „aus Angebot A-…“.
+- **Angebot-Editor:** bei `angenommen` Knopf „Bestellung anlegen“ mit dem Bestellvorschlag je Lieferant und der Liste vorhandener Bestellungen.
+- **Firma-Detail, Reiter „Bestellungen“:** `GET /bestellungen?firma_id=` mit Spalte „Rolle“ (Kunde/Lieferant).
+- **Projekt-Detail, Reiter „Bestellungen & Lieferungen“:** Bestellungen und Lieferungen dieses Projekts (auch Teillieferungen aus Bestellungen anderer Projekte), Wert je Projekt aus `v_bestellung_projekt`, Garantieende je Lieferung.
+- **Reklamation:** Auswahl „Lieferung“ (Lieferdatum, Lieferschein, Bestellnummer, Garantie bis). Nach Auswahl sind Projekt und Lieferant gesperrt und angezeigt. Hinweis „außerhalb der Garantie“ bei Garantiefall.
+- Texte in `de.json` (T-04).
+
+### 13.14 Vorgabe für Migration 0007 (SQL-Skizze)
+
+Alles in einer Transaktion, Kontext `app.kanal = 'job'`, ohne `app.benutzer_id`. Vorher die Namen der unbenannten Constraints in `pg_constraint` prüfen (`bestellung_status_check`, `lieferung_bestellung_id_fkey`).
+
+```sql
+-- 0007_block_b  [B-01] [B-02] [B-03] [P-18] [R-02] [T-06] [Z-01]
+
+-- 0. Vorprüfungen (Abbruch mit Meldung statt stiller Änderung)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM lieferung WHERE garantie_monate IS NULL) THEN
+    RAISE EXCEPTION 'Migration 0007: Lieferungen ohne garantie_monate vorhanden; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM lieferung WHERE garantie_bis IS NOT NULL
+             AND garantie_bis <> (lieferdatum + make_interval(months => garantie_monate::int))::date) THEN
+    RAISE EXCEPTION 'Migration 0007: garantie_bis weicht von lieferdatum + garantie_monate ab; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM bestellung WHERE status = 'storniert') THEN
+    RAISE EXCEPTION 'Migration 0007: stornierte Bestellungen ohne Grund vorhanden; bitte Grund nachtragen.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM reklamation WHERE lieferung_id IS NOT NULL
+             AND (projekt_id IS NOT NULL OR lieferant_firma_id IS NOT NULL)) THEN
+    RAISE EXCEPTION 'Migration 0007: Reklamationen mit Lieferung und eigenem Projekt/Lieferant; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM lieferung l JOIN bestellung b ON b.id = l.bestellung_id
+             GROUP BY b.id, b.ek_netto, b.vk_netto
+             HAVING sum(l.ek_netto) > coalesce(b.ek_netto, -1) OR sum(l.vk_netto) > coalesce(b.vk_netto, -1)) THEN
+    RAISE EXCEPTION 'Migration 0007: Anteile der Lieferungen über dem Bestellwert; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM bestellung WHERE kunde_firma_id = lieferant_firma_id) THEN
+    RAISE EXCEPTION 'Migration 0007: Bestellungen mit Kunde = Lieferant vorhanden; bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM lieferung WHERE lieferschein_nr IS NOT NULL
+             GROUP BY bestellung_id, lieferschein_nr HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'Migration 0007: doppelte Lieferscheinnummern je Bestellung; bitte zuerst zusammenführen (keine automatische Zusammenlegung).';
+  END IF;
+END $$;
+
+-- 1. Status ohne "teilgeliefert", Storno mit Grund [B-01] (13.3, 13.4)
+UPDATE bestellung SET status = 'offen' WHERE status = 'teilgeliefert';
+ALTER TABLE bestellung DROP CONSTRAINT bestellung_status_check;
+ALTER TABLE bestellung ADD CONSTRAINT bestellung_status_check CHECK (status IN ('offen', 'geliefert', 'storniert'));
+ALTER TABLE bestellung ADD COLUMN storno_grund text;
+ALTER TABLE bestellung ADD CONSTRAINT bestellung_storno_ck
+  CHECK ((status = 'storniert') = (storno_grund IS NOT NULL AND btrim(storno_grund) <> ''));
+ALTER TABLE bestellung ADD CONSTRAINT bestellung_firmen_ck CHECK (kunde_firma_id <> lieferant_firma_id);
+COMMENT ON COLUMN bestellung.status IS
+  'offen | geliefert (vollständig, von Hand) | storniert (nur ohne Lieferungen, mit storno_grund). teilgeliefert wird abgeleitet (v_bestellung_kennzahlen.lieferstatus). [B-01] [B-02]';
+
+-- 2. Nummer unveränderlich, mitgegebene Nummer nur Import/Job und mit Zählererhöhung [B-01] [Z-01] (13.5)
+CREATE OR REPLACE FUNCTION bestellnummer_vergeben() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_gj    smallint;
+  v_kanal text := current_setting('app.kanal', true);
+  v_teile text[];
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.nummer IS DISTINCT FROM OLD.nummer THEN
+      RAISE EXCEPTION 'Die Bestellnummer % ist unveränderlich [B-01]', OLD.nummer USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.nummer IS NULL THEN
+    v_gj := geschaeftsjahr(NEW.bestelldatum);
+    NEW.nummer := 'B-' || geschaeftsjahr_kurz(v_gj) || '-'
+                  || lpad(naechste_nummer('bestellung', v_gj)::text, 3, '0');
+  ELSIF v_kanal IS DISTINCT FROM 'import' AND v_kanal IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'Bestellnummern vergibt das System; mitgegeben nur beim Import [B-01] [Z-01]' USING ERRCODE = 'check_violation';
+  ELSE
+    v_teile := regexp_match(NEW.nummer, '^B-([0-9]{2})([0-9]{2})-([0-9]{3,})$');
+    IF v_teile IS NOT NULL THEN
+      v_gj := (2000 + v_teile[1]::int)::smallint;
+      INSERT INTO nummernkreis (kreis, geschaeftsjahr, letzte_nummer)
+      VALUES ('bestellung', v_gj, v_teile[3]::int)
+      ON CONFLICT (kreis, geschaeftsjahr)
+      DO UPDATE SET letzte_nummer = GREATEST(nummernkreis.letzte_nummer, EXCLUDED.letzte_nummer);
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER bestellung_nummer_trg ON bestellung;
+CREATE TRIGGER bestellung_nummer_trg BEFORE INSERT OR UPDATE OF nummer ON bestellung
+  FOR EACH ROW EXECUTE FUNCTION bestellnummer_vergeben();
+
+-- 3. Regeln der Bestellung [B-01] [B-02] [B-03] (13.3, 13.5, 13.6)
+CREATE FUNCTION bestellung_regeln() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_hat_lieferung boolean;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'offen' AND current_setting('app.kanal', true) IS DISTINCT FROM 'import' THEN
+      RAISE EXCEPTION 'Neue Bestellungen beginnen mit Status offen [B-01]' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  v_hat_lieferung := EXISTS (SELECT 1 FROM lieferung WHERE bestellung_id = NEW.id);
+  -- geschaeftsjahr ausnehmen: generierte Spalten sind in NEW eines BEFORE-Triggers noch nicht berechnet
+  IF OLD.status = 'storniert' AND (to_jsonb(NEW) - 'notiz' - 'zusatzfelder' - 'geaendert_am' - 'geaendert_von' - 'geschaeftsjahr')
+                              IS DISTINCT FROM (to_jsonb(OLD) - 'notiz' - 'zusatzfelder' - 'geaendert_am' - 'geaendert_von' - 'geschaeftsjahr') THEN
+    RAISE EXCEPTION 'bestellung_storniert: Bestellung % ist storniert [B-01]', OLD.nummer USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status IS DISTINCT FROM OLD.status THEN
+    IF NEW.status = 'storniert' AND v_hat_lieferung THEN
+      RAISE EXCEPTION 'bestellung_hat_lieferungen: Stornieren nur ohne Lieferungen [B-01]' USING ERRCODE = 'check_violation';
+    ELSIF NEW.status = 'geliefert' AND NOT v_hat_lieferung THEN
+      RAISE EXCEPTION 'keine_lieferung: geliefert verlangt mindestens eine Lieferung [B-02]' USING ERRCODE = 'check_violation';
+    ELSIF OLD.status = 'geliefert' AND NEW.status = 'storniert' THEN
+      RAISE EXCEPTION 'status_wechsel_unzulaessig [B-01]' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF v_hat_lieferung AND (NEW.kunde_firma_id <> OLD.kunde_firma_id OR NEW.lieferant_firma_id <> OLD.lieferant_firma_id) THEN
+    RAISE EXCEPTION 'bestellung_hat_lieferungen: Kunde und Lieferant sind nach der ersten Lieferung fest [B-02] [P-18]' USING ERRCODE = 'check_violation';
+  END IF;
+  IF geschaeftsjahr(NEW.bestelldatum) <> geschaeftsjahr(OLD.bestelldatum) THEN
+    RAISE EXCEPTION 'geschaeftsjahr_wechsel: Bestelldatum nur innerhalb des Geschäftsjahres änderbar [B-03]' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER bestellung_regeln_trg BEFORE INSERT OR UPDATE ON bestellung
+  FOR EACH ROW EXECUTE FUNCTION bestellung_regeln();
+
+-- 4. Lieferung: kein Cascade, Index, Lieferschein eindeutig je Bestellung [B-02] [T-06] (13.4, 13.8)
+ALTER TABLE lieferung DROP CONSTRAINT lieferung_bestellung_id_fkey;
+ALTER TABLE lieferung ADD CONSTRAINT lieferung_bestellung_id_fkey
+  FOREIGN KEY (bestellung_id) REFERENCES bestellung(id) ON DELETE RESTRICT;
+CREATE INDEX lieferung_bestellung_idx ON lieferung (bestellung_id);
+CREATE UNIQUE INDEX lieferung_lieferschein_uk ON lieferung (bestellung_id, lieferschein_nr) WHERE lieferschein_nr IS NOT NULL;
+
+-- 5. Garantieende generiert [P-18] (13.9, Vormerkung 11.5)
+DROP INDEX lieferung_garantie_idx;
+ALTER TABLE lieferung DROP COLUMN garantie_bis;
+ALTER TABLE lieferung ALTER COLUMN garantie_monate SET NOT NULL;
+ALTER TABLE lieferung ADD COLUMN garantie_bis date
+  GENERATED ALWAYS AS ((lieferdatum + make_interval(months => garantie_monate::int))::date) STORED;
+CREATE INDEX lieferung_garantie_idx ON lieferung (garantie_bis);
+COMMENT ON COLUMN lieferung.garantie_bis IS 'Garantieende = lieferdatum + garantie_monate (generiert, Startwert Frage 35: ab Lieferdatum). [P-18]';
+COMMENT ON COLUMN lieferung.projekt_id IS 'NULL = Projekt der Bestellung; gesetzt nur bei abweichender Zuordnung (Teillieferung). [B-02]';
+COMMENT ON COLUMN lieferung.ek_netto IS 'Anteil am EK der Bestellung (optional); Summe <= bestellung.ek_netto. [B-02] [R-02]';
+COMMENT ON COLUMN lieferung.vk_netto IS 'Anteil am VK der Bestellung (optional); Summe <= bestellung.vk_netto. [B-02]';
+
+-- 6. Regeln der Lieferung [B-02] (13.3)
+CREATE FUNCTION lieferung_regeln() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_status  text;
+  v_projekt bigint;
+BEGIN
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+    SELECT status, projekt_id INTO v_status, v_projekt FROM bestellung WHERE id = NEW.bestellung_id;
+    IF NEW.projekt_id IS NOT NULL AND NEW.projekt_id = v_projekt THEN
+      NEW.projekt_id := NULL;   -- Erben (13.1): gleiches Projekt wie die Bestellung wird nicht gespeichert
+    END IF;
+    IF v_status = 'storniert' THEN
+      RAISE EXCEPTION 'bestellung_storniert: keine Lieferung zu einer stornierten Bestellung [B-01]' USING ERRCODE = 'check_violation';
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.bestellung_id <> OLD.bestellung_id THEN
+      RAISE EXCEPTION 'Eine Lieferung wechselt die Bestellung nicht [B-02]' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- DELETE: letzte Lieferung einer gelieferten Bestellung
+  IF EXISTS (SELECT 1 FROM bestellung b WHERE b.id = OLD.bestellung_id AND b.status = 'geliefert')
+     AND NOT EXISTS (SELECT 1 FROM lieferung WHERE bestellung_id = OLD.bestellung_id AND id <> OLD.id) THEN
+    RAISE EXCEPTION 'bestellung_geliefert: letzte Lieferung einer gelieferten Bestellung [B-02]' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN OLD;
+END $$;
+CREATE TRIGGER lieferung_regeln_trg BEFORE INSERT OR UPDATE OR DELETE ON lieferung
+  FOR EACH ROW EXECUTE FUNCTION lieferung_regeln();
+
+-- 7. Anteile <= Bestellwert, am Ende der Transaktion [B-02] (13.2)
+CREATE FUNCTION lieferung_anteil_pruefen() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_id bigint;
+BEGIN
+  -- getrennte Zuweisung: ein CASE mit NEW.id und NEW.bestellung_id würde je nach Tabelle am fehlenden Feld scheitern
+  IF TG_TABLE_NAME = 'bestellung' THEN
+    v_id := NEW.id;
+  ELSE
+    v_id := NEW.bestellung_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM bestellung b
+             WHERE b.id = v_id
+               AND ((SELECT sum(ek_netto) FROM lieferung WHERE bestellung_id = b.id) > coalesce(b.ek_netto, -1)
+                 OR (SELECT sum(vk_netto) FROM lieferung WHERE bestellung_id = b.id) > coalesce(b.vk_netto, -1))) THEN
+    RAISE EXCEPTION 'anteil_zu_hoch: Summe der Anteile über dem Bestellwert (Bestellung %) [B-02]', v_id USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER lieferung_anteil_trg AFTER INSERT OR UPDATE OF ek_netto, vk_netto, bestellung_id ON lieferung
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION lieferung_anteil_pruefen();
+CREATE CONSTRAINT TRIGGER bestellung_anteil_trg AFTER UPDATE OF ek_netto, vk_netto ON bestellung
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION lieferung_anteil_pruefen();
+-- sum(NULL-Anteile) ist NULL -> Vergleich NULL -> keine Verletzung; Anteil ohne Bestellwert: sum > -1 -> Verletzung (gewollt).
+
+-- 8. Reklamation erbt Projekt und Lieferant von der Lieferung [P-18] (13.9)
+ALTER TABLE reklamation ADD CONSTRAINT reklamation_lieferung_ck
+  CHECK (lieferung_id IS NULL OR (projekt_id IS NULL AND lieferant_firma_id IS NULL));
+CREATE INDEX reklamation_lieferung_idx ON reklamation (lieferung_id);
+
+-- 9. Sichten [B-01] [B-02] [B-03] (13.2, 13.3, 13.7)
+CREATE VIEW v_bestellung_kennzahlen AS
+SELECT b.id AS bestellung_id, b.nummer, b.geschaeftsjahr, b.bestelldatum, b.kunde_firma_id, b.lieferant_firma_id,
+       b.projekt_id, b.verkaeufer_id, b.angebot_id, b.status, b.vk_netto, b.ek_netto,
+       CASE WHEN b.ek_netto IS NOT NULL AND b.vk_netto IS NOT NULL THEN b.vk_netto - b.ek_netto END AS marge_eur,
+       CASE WHEN b.ek_netto IS NOT NULL AND b.vk_netto > 0
+            THEN round((b.vk_netto - b.ek_netto) / b.vk_netto * 100, 2) END AS marge_pct,
+       count(l.id) AS anzahl_lieferungen,
+       max(l.lieferdatum) AS letzte_lieferung,
+       CASE WHEN b.status IN ('storniert', 'geliefert') THEN b.status
+            WHEN count(l.id) > 0 THEN 'teilgeliefert' ELSE 'offen' END AS lieferstatus,
+       coalesce(sum(l.vk_netto), 0) AS vk_aufgeteilt,
+       coalesce(sum(l.ek_netto), 0) AS ek_aufgeteilt
+FROM bestellung b
+LEFT JOIN lieferung l ON l.bestellung_id = b.id
+GROUP BY b.id;
+COMMENT ON VIEW v_bestellung_kennzahlen IS
+  'Je Bestellung: Marge, Lieferstatus (teilgeliefert abgeleitet), aufgeteilte Anteile. Grundlage für Liste und Vorjahresvergleich. [B-01] [B-02] [B-03]';
+
+CREATE VIEW v_bestellung_projekt AS
+SELECT l.bestellung_id, coalesce(l.projekt_id, b.projekt_id) AS projekt_id,
+       sum(l.vk_netto) AS vk_netto, sum(l.ek_netto) AS ek_netto, 'anteil'::text AS herkunft
+FROM lieferung l JOIN bestellung b ON b.id = l.bestellung_id
+WHERE b.status <> 'storniert' AND (l.vk_netto IS NOT NULL OR l.ek_netto IS NOT NULL)
+GROUP BY l.bestellung_id, coalesce(l.projekt_id, b.projekt_id)
+UNION ALL
+SELECT b.id, b.projekt_id,
+       b.vk_netto - coalesce((SELECT sum(vk_netto) FROM lieferung WHERE bestellung_id = b.id), 0),
+       b.ek_netto - coalesce((SELECT sum(ek_netto) FROM lieferung WHERE bestellung_id = b.id), 0),
+       'rest'::text
+FROM bestellung b
+WHERE b.status <> 'storniert';
+COMMENT ON VIEW v_bestellung_projekt IS
+  'Bestellwert je Projekt: Anteile beim wirksamen Projekt der Lieferung, Rest beim Projekt der Bestellung (NULL = ohne Projekt). [B-02]';
+
+-- 10. Recht beschreiben [R-01] (13.10)
+UPDATE recht SET bezeichnung = 'Bestellungen und Lieferungen bearbeiten', kennungen = 'B-01, B-02, B-03, P-18'
+ WHERE code = 'bestellung.bearbeiten';
+```
+
+**Downgrade** (vollständig umkehrbar, sonst Abbruch mit Meldung):
+- Abbruch, wenn eine Bestellung `storniert` ist (der Grund ginge verloren) oder eine Reklamation `lieferung_id` hat (die geerbten Werte fehlen in den Spalten). Muster wie 0005/0006, keine stille Löschung.
+- Sichten `v_bestellung_projekt`, `v_bestellung_kennzahlen` löschen. Recht-Bezeichnung auf `'Bestellungen bearbeiten'`, `'B-01, B-02'`.
+- `reklamation_lieferung_ck`, `reklamation_lieferung_idx` löschen.
+- Constraint-Trigger `lieferung_anteil_trg`, `bestellung_anteil_trg`, Funktion `lieferung_anteil_pruefen()`; `lieferung_regeln_trg`, `lieferung_regeln()`; `bestellung_regeln_trg`, `bestellung_regeln()` löschen.
+- `garantie_bis`: Index löschen, generierte Spalte löschen, `garantie_bis date` normal neu anlegen und mit `UPDATE … SET garantie_bis = (lieferdatum + make_interval(months => garantie_monate::int))::date` füllen, Index neu. `garantie_monate DROP NOT NULL`. Kommentare auf NULL.
+- `lieferung_lieferschein_uk`, `lieferung_bestellung_idx` löschen; FK wieder `ON DELETE CASCADE`.
+- `bestellnummer_vergeben()` mit dem Rumpf aus 0001 und `bestellung_nummer_trg` nur `BEFORE INSERT`.
+- `bestellung_firmen_ck`, `bestellung_storno_ck`, Spalte `storno_grund` löschen; Status-CHECK mit den vier Werten aus 0001; Kommentar auf NULL. (`teilgeliefert` wird nicht zurückgeschrieben; der Code-Stand von 0006 hatte keine Bestellungen.)
+
+**Code-Anpassungen, die zur Migration gehören (backend):**
+- `modelle.py`: neue Klassen `Bestellung` und `Lieferung` (heute gibt es sie nicht): `Bestellung.nummer` vom Server (`FetchedValue`), `geschaeftsjahr` und `Lieferung.garantie_bis` als `Computed`, `storno_grund`.
+- Neu `app/bestellung_dienst.py` (Vorschläge 13.6/13.11, Prüfungen, `kennzahlen()` 13.7, Abbildung der Trigger-Meldungen auf Codes: der Code steht am Anfang der Meldung, z. B. `bestellung_hat_lieferungen:`), `app/routers/bestellungen.py`, `app/routers/lieferungen.py`, `schemas_bestellungen.py`.
+- `routers/reklamationen.py`: Lieferung wählen und prüfen (13.9), CHECK beachten, wirksames Projekt in Sichtbarkeit, Filter und Ausgabe, `in_garantie`.
+- `routers/rechnungen.py`: `bestellung_id` (13.11).
+- `routers/angebote.py`: `GET /angebote/{id}/bestellvorschlag`; `Angebot` (Antwort) bekommt `bestellungen: [{id, nummer, lieferant, status}]`.
+- `fristen_dienst.garantie_pruefen`: `garantie_monate > 0`, `status <> 'storniert'` (13.9).
+- Protokoll-Endpunkt: EK-Felder für `bestellung`/`lieferung` ohne `preise.ek_sehen` entfernen (13.10).
+- MCP-Server: drei Werkzeuge (13.12).
+- Beispieldaten (T-03): zwei Lieferanten, fünf Bestellungen im laufenden und drei im vorigen Geschäftsjahr (für den Vergleich), eine Bestellung mit zwei Teillieferungen an zwei Projekte desselben Kunden, eine Nachbestellung ohne Projekt, eine stornierte Bestellung, eine Lieferung mit bald ablaufender Garantie. Nur erfundene Namen.
+
+**Tests mit Kennung:**
+- `[B-01]`:
+  - Neuanlage ergibt `B-2627-001`, `B-2627-002`; Bestelldatum im Vorjahr ergibt `B-2526-…`.
+  - `POST` mit `nummer` ergibt 422; `UPDATE` der Nummer scheitert in der Datenbank.
+  - Import-Kanal mit `B-2627-050` setzt den Zähler auf 50, die nächste CRM-Nummer ist `B-2627-051`; eine niedrigere Importnummer senkt ihn nicht.
+  - Lieferant ohne Typ `lieferant` ergibt 422 `kein_lieferant`; Kunde nur mit Typ `interessent` (oder nur `lieferant`) bekommt zusätzlich `kunde` und den Hinweis `typ_kunde_ergaenzt`, `interessent` bleibt; ein `partner_elektriker` bleibt unverändert.
+  - Stornieren ohne Grund 422, mit Lieferung 409; danach ist nur `notiz` änderbar. Es gibt kein `DELETE`.
+  - Ohne `vk_netto` 422; ohne `ek_netto` 201.
+- `[B-02]`:
+  - Bestellung ohne Projekt anlegbar; Lieferung mit Projekt, an dem der Kunde beteiligt ist, geht; sonst 422 `kunde_nicht_beteiligt`; `verloren` ergibt 422.
+  - Lieferung mit dem Projekt der Bestellung wird als NULL gespeichert; nach Projektwechsel der Bestellung zeigt sie das neue Projekt.
+  - Anteile über dem Bestellwert scheitern (auch wenn der Bestellwert danach gesenkt wird); `v_bestellung_projekt` verteilt Anteil und Rest richtig.
+  - `lieferstatus` `teilgeliefert` nach der ersten Lieferung; `geliefert` ohne Lieferung 409; „letzte Lieferung“ setzt `geliefert`; Löschen der letzten Lieferung dann 409.
+  - Kunde/Lieferant nach der ersten Lieferung nicht änderbar.
+  - `GET /bestellungen?projekt_id=` findet auch die Bestellung eines anderen Projekts mit einer Teillieferung für dieses Projekt.
+- `[B-03]`:
+  - Filter `gj=2026` liefert genau 1.7.2026–30.6.2027.
+  - Vergleich im laufenden GJ mit Stichtag 15.12.2026: Vorjahr 1.7.2025–15.12.2025; Stichtag 29.2. ergibt 28.2. im Vorjahr; abgeschlossenes GJ vergleicht ganze Jahre.
+  - Stornierte zählen nicht; Marge ohne Bestellungen ohne EK; `anzahl_ohne_ek` stimmt.
+  - Datum über die GJ-Grenze ändern ergibt 422 `geschaeftsjahr_wechsel`.
+- `[R-02]`: Ohne `preise.ek_sehen` fehlen alle EK- und Margenfelder in Liste, Detail, Lieferung, Vergleich, Bestellvorschlag, Protokoll; Sortierung nach Marge 403; Eingabe `ek_netto` 403; aus dem Angebot wird der EK trotzdem gespeichert. Ohne `firma.lesen_alle` ist eine fremde Bestellung 404, die eigene (Verkäufer) sichtbar.
+- `[P-18]`:
+  - `garantie_bis` = Lieferdatum + Monate (31.1. + 1 = 28.2.); ohne Angabe gilt der Standard 24; Einstellung leer → 422; `garantie_bis` im Body → 422.
+  - Reklamation mit Lieferung: Projekt und Lieferant kommen aus der Lieferung, abweichende Werte 422; Endkunde am Projekt darf melden, fremde Firma nicht; `in_garantie` stimmt; Lieferung mit Reklamation nicht löschbar (409).
+  - Garantie-Job erinnert bei 0 Monaten nicht und bleibt sonst wie in 11.11.
+- `[A-01] [B-01]`: Bestellung aus nicht angenommenem Angebot 409; Vorschlag je Lieferant mit Summen; zweite Bestellung gleicher Lieferant 409 `bestellung_vorhanden`, mit `trotzdem` 201.
+- `[P-10]`: Rechnung mit `bestellung_id` und falscher Firma 422; ohne `projekt_id` übernimmt sie das Projekt der Bestellung.
+- `[T-08]`: MCP-Werkzeuge lesen; jeder schreibende Endpunkt mit MCP-Token 403.
+- `[T-06]`: Trigger-Abdeckung unverändert grün; `upgrade → downgrade → upgrade` auf leerer Datenbank und auf einer mit Beispieldaten ohne Storno fehlerfrei.

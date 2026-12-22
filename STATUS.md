@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A gebaut · als Nächstes Block B**
+Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A gebaut · Block B in Arbeit**
 
 ## Erledigt
 
@@ -122,6 +122,12 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P und A
     - KI-Vorschlag der Produktgruppe bei Lieferanten-PDFs: Reicht das, oder wollt ihr zusätzlich feste Stichwörter je Produktgruppe pflegen (ohne KI)? (Startwert: nur KI-Vorschlag, Mensch prüft in der Freigabe)
     - [A-02] „Faktoren neu anwenden“: Gibt es für eine Position inzwischen keinen Standard- bzw. Projektfaktor mehr, bleibt sie unverändert (alter Faktor und VK). Soll sie stattdessen „VK direkt“ werden oder ein Hinweis erscheinen? (Startwert: unverändert, backend Scheibe A)
     - [A-01] an den architekt: Die Vorgabe für Migration 0005 (§12.14) bricht ab, wenn Angebote mit `A-JJJJ-NNN` existieren, der Downgrade lässt diese Nummern aber stehen. Upgrade → Downgrade → Upgrade scheitert deshalb, sobald ein Angebot im CRM angelegt wurde. Soll die Vorprüfung nach einem Downgrade solche Nummern zulassen? (Bis dahin wie vorgegeben.)
+13. **Fragen aus Block B** (Startwerte gelten bis zur Antwort, Details in `docs/architektur.md` §9 Nr. 33–37 und §13):
+    - Jede Firma kann bestellen; hat sie weder Kunden- noch Partner-Typ, ergänzt das CRM den Typ „Kunde“. Lieferanten müssen als Lieferant gekennzeichnet sein (Frage 33).
+    - Vorjahresvergleich: im laufenden Geschäftsjahr derselbe Zeitraum (1.7. bis heute gegen 1.7. bis zum selben Tag im Vorjahr), sonst das ganze Jahr; Anzahl, VK, EK, Marge, Monatsreihe; stornierte zählen nicht (Frage 34).
+    - Garantie läuft ab Lieferdatum, 24 Monate Standard (Frage 35).
+    - Hat die Excel-Bestellliste schon Nummern im Format `B-2627-001`? Soll die Lexware-Auftragsnummer an der Bestellung stehen (Frage 36)?
+    - Pflicht sind Kunde, Lieferant, Datum, Verkäufer und VK; EK darf fehlen. Stornieren nur ohne Lieferungen und mit Grund, gelöscht wird nie (Frage 37).
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

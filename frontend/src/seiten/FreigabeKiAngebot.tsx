@@ -5,8 +5,10 @@
 // angebot.bearbeiten UND preise.ek_sehen (beide Rechte, nicht nur erforderliches_recht).
 // [A-04] Artikel-Aktion je Zeile wählbar (verknüpfen mit vorhandenem/ähnlichem Artikel, neu, ohne), damit keine
 // Doppeleinträge im Artikelstamm entstehen; nach 409 artikel_doppelt/aehnliche_artikel werden die Treffer angeboten.
-// Annahme (Vertrag offen): Ein geänderter Faktor rechnet den VK = EK × Faktor (2 Stellen) neu; ein direkt
-// geänderter VK setzt den Faktor auf leer (manueller Preis). Zeilen ohne VK müssen ergänzt oder weggelassen werden.
+// Preisregeln (Vertrag, Klärung 5): Ein geänderter Faktor ist `manuell`, der Server rechnet VK = EK × Faktor und
+// ignoriert einen mitgesendeten VK (die Oberfläche zeigt den VK nur als Vorschau). Ein geänderter VK gilt direkt
+// (ohne Faktor); der Faktor bleibt dann wie vorgeschlagen im Body, damit der Server ihn nicht als geändert wertet.
+// Zeilen ohne VK müssen ergänzt oder weggelassen werden; 422 preis_fehlt (details.pos_nr) markiert die Zeile.
 import { Alert, Anchor, Badge, Button, Card, Checkbox, Group, List, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -40,6 +42,8 @@ interface Bearbeitung {
   artikel: string;
   /** nur beim Verknüpfen: Listen-EK des Artikels auf den EK aus dem PDF setzen */
   preisAktualisieren: boolean;
+  /** Welcher Preis zuletzt von Hand geändert wurde (Klärung 5): Faktor = manuell, VK = VK direkt */
+  preisModus: 'vorschlag' | 'faktor' | 'vk';
 }
 
 function artikelWahl(p: KiPosition): string {
@@ -60,6 +64,7 @@ function startBearbeitung(p: KiPosition): Bearbeitung {
     weglassen: false,
     artikel: artikelWahl(p),
     preisAktualisieren: false,
+    preisModus: 'vorschlag',
   };
 }
 
@@ -97,6 +102,7 @@ function PositionKarte({
   ekSehen,
   bearbeitbar,
   zusatz,
+  imFehler,
   aendern,
 }: {
   p: KiPosition;
@@ -105,6 +111,8 @@ function PositionKarte({
   bearbeitbar: boolean;
   /** Artikel aus einer 409-Antwort (artikel_doppelt / aehnliche_artikel) für diese Zeile */
   zusatz: Treffer[];
+  /** Zeile aus der letzten Fehlerantwort (details.zeile bzw. details.pos_nr) */
+  imFehler: boolean;
   aendern: (neu: Bearbeitung) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -129,11 +137,19 @@ function PositionKarte({
     const f = zahlLesen(text, 3, true);
     const ek = p.ek_einzel;
     const vk = typeof f === 'number' && typeof ek === 'number' ? zahlFuerEingabe(Math.round(ek * f * 100) / 100) : b.vk;
-    aendern({ ...b, faktor: text, vk });
+    aendern({ ...b, faktor: text, vk, preisModus: 'faktor' });
   }
 
   return (
-    <Card withBorder padding="xs" radius="sm" data-testid="ki-position" data-zeile={p.zeile} style={b.weglassen ? { opacity: 0.6 } : undefined}>
+    <Card
+      withBorder
+      padding="xs"
+      radius="sm"
+      data-testid="ki-position"
+      data-zeile={p.zeile}
+      data-fehler={imFehler ? 'true' : undefined}
+      style={{ ...(b.weglassen ? { opacity: 0.6 } : {}), ...(imFehler ? { borderColor: 'var(--mantine-color-red-6)' } : {}) }}
+    >
       <Stack gap={6}>
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
           <Text size="sm" fw={600}>
@@ -186,7 +202,9 @@ function PositionKarte({
                 value={b.faktor}
                 disabled={b.weglassen}
                 onChange={(e) => faktorAendern(e.currentTarget.value)}
-                description={p.faktor_quelle ? t(FAKTOR_QUELLE[p.faktor_quelle] ?? '') : undefined}
+                description={
+                  b.preisModus === 'vk' ? t('freigaben.ki.vkDirekt') : b.preisModus === 'faktor' ? t(FAKTOR_QUELLE.manuell as string) : p.faktor_quelle ? t(FAKTOR_QUELLE[p.faktor_quelle] ?? '') : undefined
+                }
               />
             )}
             <TextInput
@@ -194,7 +212,8 @@ function PositionKarte({
               inputMode="decimal"
               value={b.vk}
               disabled={b.weglassen}
-              onChange={(e) => aendern({ ...b, vk: e.currentTarget.value, faktor: '' })}
+              onChange={(e) => aendern({ ...b, vk: e.currentTarget.value, faktor: '', preisModus: 'vk' })}
+              description={b.preisModus === 'faktor' && zeigeEk ? t('freigaben.ki.vkVorschau') : undefined}
               error={ohneVk ? t('freigaben.ki.pruef.vk') : undefined}
             />
           </SimpleGrid>
@@ -249,6 +268,11 @@ function PositionKarte({
               <List.Item key={h}>{kiHinweisText(t, h)}</List.Item>
             ))}
           </List>
+        )}
+        {imFehler && (
+          <Text size="xs" c="red" role="alert">
+            {t('freigaben.ki.zeileFehler')}
+          </Text>
         )}
         {ungueltig && !ohneVk && (
           <Text size="xs" c="red">
@@ -307,8 +331,14 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
             if (z && !b.weglassen) {
               zeile.text = z.text;
               zeile.menge = z.menge;
-              zeile.vk_einzel = z.vk;
-              if (p.ek_einzel !== undefined) zeile.faktor = z.faktor;
+              // Klärung 5: geänderter Faktor = manuell (VK nur Vorschau, der Server ignoriert ihn);
+              // geänderter VK = VK direkt, der Faktor bleibt wie vorgeschlagen (aus ...p).
+              if (b.preisModus === 'faktor' && p.ek_einzel !== undefined && z.faktor !== null) {
+                zeile.faktor = z.faktor;
+                zeile.vk_einzel = z.vk;
+              } else if (b.preisModus !== 'vorschlag') {
+                zeile.vk_einzel = z.vk;
+              }
             }
             return zeile;
           });
@@ -341,7 +371,9 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
     }
   }
 
-  const zeileImFehler = fehlerDetails(fehler).zeile;
+  const fehlerAngaben = fehlerDetails(fehler);
+  // 409 artikel_* nennen `zeile`, 422 preis_fehlt nennt `pos_nr` (beides = Zeile der Freigabe)
+  const zeileImFehler = typeof fehlerAngaben.zeile === 'number' ? fehlerAngaben.zeile : typeof fehlerAngaben.pos_nr === 'number' ? fehlerAngaben.pos_nr : null;
 
   return (
     <Card withBorder padding="sm" radius="md" data-testid="freigabe" data-freigabe-id={f.id} data-typ="ki_angebot">
@@ -422,6 +454,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
               ekSehen={ekSehen}
               bearbeitbar={darfEntscheiden}
               zusatz={zusatz[p.zeile] ?? []}
+              imFehler={zeileImFehler === p.zeile}
               aendern={(neu) => setBearbeitung((alt) => alt.map((x, j) => (j === i ? neu : x)))}
             />
           ))}
@@ -453,7 +486,7 @@ export function KiAngebotFreigabeKarte({ f, fertig, veraltet }: { f: FreigabeAus
             )}
             <Textarea label={t('freigaben.kommentar')} autosize minRows={2} value={kommentar} onChange={(e) => setKommentar(e.currentTarget.value)} />
             <Fehlerhinweis fehler={fehler}>
-              {typeof zeileImFehler === 'number' && <Text size="sm">{t('freigaben.ki.fehlerZeile', { zeile: zeileImFehler })}</Text>}
+              {zeileImFehler !== null && <Text size="sm">{t('freigaben.ki.fehlerZeile', { zeile: zeileImFehler })}</Text>}
             </Fehlerhinweis>
             {fehlerhaft && (
               <Text size="sm" c="red" role="alert">

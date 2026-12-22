@@ -750,6 +750,9 @@
       "kandidaten": "Ähnliche Artikel im Stamm:",
       "aehnlicheBestaetigen": "Ich habe die ähnlichen Artikel geprüft: trotzdem neue Artikel anlegen",
       "fehlerZeile": "Betroffen: Zeile {{zeile}}",
+      "zeileFehler": "Diese Zeile hat den Fehler ausgelöst. Bitte korrigieren oder weglassen.",
+      "vkDirekt": "VK direkt eingegeben: Er gilt ohne Faktor.",
+      "vkVorschau": "Vorschau: Der Server rechnet VK = EK × Faktor.",
       "pruef": {
         "text": "Bitte einen Text eingeben.",
         "vk": "Bitte VK oder Faktor eintragen oder die Zeile weglassen.",

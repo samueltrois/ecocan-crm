@@ -112,6 +112,83 @@ describe('a06: KI-Freigabe aus Lieferanten-PDF', () => {
     expect(zeile2).toMatchObject({ zeile: 2, text: 'Montagebügel, universal', faktor: 1.5, vk_einzel: 10.8, weglassen: false, text_original: 'MONTAGEBUEGEL UNIV.' });
   });
 
+  it('[A-06] Preisregel: VK direkt geändert sendet den neuen VK und den vorgeschlagenen Faktor (nicht null), Hinweis „VK direkt“', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, [testKiFreigabe(90)]) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    const z1 = within(k.getAllByTestId('ki-position')[0] as HTMLElement);
+    const vk = z1.getByLabelText(de.freigaben.ki.vk);
+    await user.clear(vk);
+    await user.type(vk, '130');
+    expect(z1.getByText(de.freigaben.ki.vkDirekt)).toBeInTheDocument();
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    const zeile1 = (entscheidungen(protokoll)[0]?.body as { positionen: Record<string, unknown>[] }).positionen[0];
+    expect(zeile1).toMatchObject({ zeile: 1, vk_einzel: 130, faktor: 1.45 });
+  });
+
+  it('[A-06] Preisregel: geänderter Faktor ist manuell, VK nur Vorschau; Body mit neuem Faktor', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, [testKiFreigabe(90)]) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    const z1 = within(k.getAllByTestId('ki-position')[0] as HTMLElement);
+    const faktor = z1.getByLabelText(de.freigaben.ki.faktor);
+    await user.clear(faktor);
+    await user.type(faktor, '2');
+    expect(z1.getByLabelText(de.freigaben.ki.vk)).toHaveValue('169');
+    expect(z1.getByText(de.freigaben.ki.vkVorschau)).toBeInTheDocument();
+    expect(z1.getByText(de.freigaben.ki.faktorQuelle.manuell)).toBeInTheDocument();
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    const zeile1 = (entscheidungen(protokoll)[0]?.body as { positionen: Record<string, unknown>[] }).positionen[0];
+    expect(zeile1).toMatchObject({ zeile: 1, faktor: 2 });
+  });
+
+  it('[A-06] nur Text geändert: Preis bleibt wie vorgeschlagen (Faktor und VK aus dem Vorschlag)', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, [testKiFreigabe(90)]) });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    const z1 = within(k.getAllByTestId('ki-position')[0] as HTMLElement);
+    await user.type(z1.getByLabelText(de.freigaben.ki.textGeglaettet), ' matt');
+    await user.click(k.getByLabelText(de.freigaben.ki.weglassenZeile.replace('{{zeile}}', '2')));
+    await user.click(k.getByRole('button', { name: freigebenKnopf(1) }));
+    await waitFor(() => expect(entscheidungen(protokoll)).toHaveLength(1));
+    const zeile1 = (entscheidungen(protokoll)[0]?.body as { positionen: Record<string, unknown>[] }).positionen[0];
+    expect(zeile1).toMatchObject({ zeile: 1, text: 'LED-Panel 60×60, 4000 K matt', faktor: 1.45, vk_einzel: 122.53 });
+  });
+
+  it('[A-06] 422 preis_fehlt: verständlicher Hinweis, betroffene Zeile (details.pos_nr) markiert, Freigabe bleibt offen', async () => {
+    bildschirmSetzen('pc');
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: routen(protokoll, [testKiFreigabe(90)], () => [422, { code: 'preis_fehlt', meldung: 'x', details: { pos_nr: 2 } }]),
+    });
+    const user = userEvent.setup();
+    appRendern('/freigaben');
+    const k = await karte();
+    await user.type(within(k.getAllByTestId('ki-position')[1] as HTMLElement).getByLabelText(de.freigaben.ki.faktor), '1,5');
+    await user.click(k.getByRole('button', { name: freigebenKnopf(2) }));
+    expect(await k.findByText(/Position 2 hat keinen Preis\./)).toBeInTheDocument();
+    expect(k.getByText('Betroffen: Zeile 2')).toBeInTheDocument();
+    const zeilen = k.getAllByTestId('ki-position');
+    expect(zeilen[1]).toHaveAttribute('data-fehler', 'true');
+    expect(zeilen[0]).not.toHaveAttribute('data-fehler');
+    expect(within(zeilen[1] as HTMLElement).getByText(de.freigaben.ki.zeileFehler)).toBeInTheDocument();
+    expect(k.getByRole('button', { name: freigebenKnopf(2) })).toBeEnabled();
+  });
+
   it('[A-06] ohne Änderung: kein `positionen` im Body (Server übernimmt den Vorschlag)', async () => {
     bildschirmSetzen('pc');
     const protokoll: TestAnfrage[] = [];

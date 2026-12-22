@@ -1068,6 +1068,8 @@ Abgeschlossen/Verloren), `verantwortlich_id`, `firma_id` (Firma in beliebiger Ro
      Ist für denselben Namen schon eine Freigabe offen, entsteht **keine zweite**; das Projekt kommt in `weitere_bezuege`.
   - Gleichzeitig `mitbewerber` und `mitbewerber_vorschlag` → 422 `validierung`.
   - Ähnliche vorhandene Werte vorher anzeigen: `GET /auswahllisten/mitbewerber/aehnliche?text=…`.
+- Verstößt eine Änderung trotz dieser Vorprüfungen gegen eine Regel der Datenbank (Trigger/CHECK), kommt
+  **422 `validierung`** mit der Meldung der Datenbank und `details: {"constraint"}`, nie 409/500.
 - Weitere 422-Codes: `auswahlwert_unbekannt` (`details: {"feld","liste","wert"}`), `benutzer_unbekannt` (Verantwortlicher
   fehlt oder inaktiv), `firma_unbekannt` / `person_unbekannt` (Tippgeber), `validierung` (z. B. `umsetzung_bis` vor `umsetzung_von`).
   `firma_id` einer nicht sichtbaren Firma → 404.
@@ -1189,6 +1191,8 @@ Dafür ist zusätzlich `projekt.bearbeiten` nötig (sonst 403). Das Projekt wird
 - Bei Firmenvorschlag (ohne `firma.anlegen`) werden die Projektdaten vorab geprüft und in `freigabe.daten.projekt`
   gespeichert; das Projekt entsteht bei der Freigabe der Firma.
 - `UmwandlungAntwort` hat zusätzlich `"projekt_id": 7|null`.
+- Bei der Freigabe ist `erstellt_von` des Projekts die **entscheidende Person** (sie legt Firma und Projekt an); ihr
+  `projekt.bearbeiten` wird dabei nicht gesondert geprüft (Prüfung war beim Einreichen).
 - Dieselben 422-Codes wie `POST /projekte` (z. B. `wiedervorlage_fehlt`).
 
 ## Codes

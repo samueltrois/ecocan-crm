@@ -3,8 +3,11 @@
 // [K-15] „Zusammenfassen“ (POST /verlauf/{id}/zusammenfassen) zeigt die KI-Zusammenfassung; sensible Angaben
 //        entfernt der Server, angezeigt wird nur die Kategorie. [K-14] Mails im Verlauf öffnen den Mailtext.
 // [K-17] Telefonnotizen sind mit dem Anruf verknüpft.
+// [K-14] [A-08] Quelle je Eintrag (§12.16): Einträge, die nicht von Hand erfasst sind, tragen ein Kennzeichen.
+//        `system` (z. B. Nachfass-Mail aus dem Worker-Job) zeigt „automatisch“ mit eigenem Symbol und
+//        „im Namen von {Kürzel}“ statt „erfasst von“, damit sie nicht wie eine manuelle Notiz (K-10) aussieht.
 import { Alert, Badge, Button, Card, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
-import { IconMail, IconPhoneCall, IconSparkles } from '@tabler/icons-react';
+import { IconMail, IconPhoneCall, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ansprechpartnerLaden, verlaufAnlegen, verlaufLaden } from '../../api/crm';
@@ -20,6 +23,19 @@ import { zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 
 const PRO_SEITE = 20;
+
+/** [K-14] [A-08] Bekannte Werte von verlaufseintrag.quelle (CHECK in Migration 0005/0006) mit Text in de.json. */
+const QUELLEN: Readonly<Record<string, string>> = {
+  manuell: 'verlauf.quelle.manuell',
+  import: 'verlauf.quelle.import',
+  outlook: 'verlauf.quelle.outlook',
+  telefonanlage: 'verlauf.quelle.telefonanlage',
+  website: 'verlauf.quelle.website',
+  sprachnotiz: 'verlauf.quelle.sprachnotiz',
+  mcp: 'verlauf.quelle.mcp',
+  kunde: 'verlauf.quelle.kunde',
+  system: 'verlauf.quelle.system',
+};
 
 function NeueNotiz({ firma, fertig }: { firma: FirmaAusgabe; fertig: () => void }) {
   const { t } = useTranslation();
@@ -140,8 +156,13 @@ export function VerlaufEintrag({
     }
   }
 
+  const automatisch = eintrag.quelle === 'system';
+  // Manuelle Einträge (K-10) ohne Kennzeichen; unbekannte Quellen ebenfalls ohne (kein fest eingebauter Text, T-04).
+  const quelleSchluessel = eintrag.quelle !== 'manuell' ? QUELLEN[eintrag.quelle] : undefined;
+  const quelleText = quelleSchluessel ? t(quelleSchluessel) : null;
+
   return (
-    <Card withBorder padding="sm" radius="md" data-testid="verlauf-eintrag" data-verlauf-id={eintrag.id}>
+    <Card withBorder padding="sm" radius="md" data-testid="verlauf-eintrag" data-verlauf-id={eintrag.id} data-quelle={eintrag.quelle}>
       <Stack gap={4}>
         <Group gap="xs" wrap="wrap">
           <Badge variant="light" size="sm">
@@ -150,9 +171,19 @@ export function VerlaufEintrag({
           <Text size="sm" c="dimmed">
             {zeitpunktAnzeigen(eintrag.zeitpunkt, i18n.language)}
           </Text>
+          {automatisch && (
+            <Badge variant="outline" color="grape" size="sm" leftSection={<IconRobot size={12} />} data-testid="verlauf-quelle" data-quelle="system">
+              {t('verlauf.quelle.system')}
+            </Badge>
+          )}
+          {!automatisch && quelleText && (
+            <Badge variant="outline" color="gray" size="sm" data-testid="verlauf-quelle" data-quelle={eintrag.quelle}>
+              {quelleText}
+            </Badge>
+          )}
           {eintrag.erfasst_von && (
             <Text size="sm" c="dimmed">
-              {t('verlauf.von', { kuerzel: eintrag.erfasst_von.kuerzel })}
+              {t(automatisch ? 'verlauf.imNamenVon' : 'verlauf.von', { kuerzel: eintrag.erfasst_von.kuerzel })}
             </Text>
           )}
           {eintrag.person && <Text size="sm">{t('verlauf.mit', { name: eintrag.person.name })}</Text>}

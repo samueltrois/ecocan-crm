@@ -612,8 +612,17 @@
     "neuZusammenfassen": "Neu zusammenfassen",
     "kiZusammenfassung": "KI-Zusammenfassung",
     "telefonnotiz": "Telefonnotiz zum Anruf",
+    "imNamenVon": "im Namen von {{kuerzel}}",
     "quelle": {
-      "outlook": "aus Outlook"
+      "manuell": "von Hand erfasst",
+      "import": "aus dem Excel-Import",
+      "outlook": "aus Outlook",
+      "telefonanlage": "aus der Telefonanlage",
+      "website": "über die Website",
+      "sprachnotiz": "aus einer Sprachnotiz",
+      "mcp": "über den KI-Assistenten (MCP)",
+      "kunde": "vom Kunden (digitale Annahme)",
+      "system": "automatisch"
     }
   },
   "dokumente": {

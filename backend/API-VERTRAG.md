@@ -2133,6 +2133,59 @@ Fehler:
 - Die Projektphase bleibt (Frage 32).
 - `GET /t/{token}.gif`: zählt `oeffnungen` und setzt `erste_oeffnung_am`. Beim ersten Mal geht `angebot_geoeffnet` an den Ersteller. IP und User-Agent werden nicht gespeichert und nicht geloggt.
 
+## Ergänzungen aus Block A, Scheibe B (Backend, Stand 22.12.2026)
+
+Die folgenden Punkte präzisieren den Vertrag oder ergänzen Lücken. Am Datenmodell ändert sich nichts.
+
+**Lexware-Export [A-01] (§12.11)**
+- `details.exportiert_von` bei 409 `bereits_exportiert` ist `{id, kuerzel, name}` des ersten Exports (aus `lexware_export`).
+- Die Zeichensatzprüfung gilt auch für **XLSX**, denn jedes Profil nennt einen Zeichensatz. Steuerzeichen, die XLSX nicht speichern kann, ergeben ebenfalls 422 `zeichen_nicht_darstellbar`.
+- In `details` steht je Zelle und Zeichen ein Eintrag `{pos_nr, spalte, zeichen}`. Für die Kopfzeile ist `pos_nr = null`.
+- Auch Überschriften bekommen den Formelschutz.
+- 422 `keine_positionen` heißt: keine **Pflicht**position (nur optionale Positionen reichen nicht).
+- Ungültiges `trennzeichen` oder ungültiger `zeichensatz` ergibt 422 `validierung`. `format_unbekannt` gilt für Datei- und Spaltenformat.
+- Reihenfolge der Prüfungen: Status, `bereits_exportiert`, Profil (`profil_fehlt`/404), EK-Recht (403), Positionen, Mindestmarge (409, `details.gruende` nur mit `preise.ek_sehen`), Zeichensatz. Erst danach werden `exportiert_am` und `lexware_export` geschrieben.
+- Die Kopfzeile `Access-Control-Expose-Headers` nennt `Content-Disposition, X-Export-Id`.
+
+**Textvorlagen [A-07] (§12.12)**
+- `GET /textvorlagen?aktiv=`: Standard `true` (nur aktive, wie bisher). `aktiv=false` liefert nur inaktive. Die Standardvorlage steht je `art` zuerst.
+- `POST /textvorlagen` nimmt zusätzlich `aktiv` (Standard true) und `ist_standard` (Standard false).
+- `PATCH /textvorlagen/{id}`: `name`, `betreff`, `inhalt`, `sprache`, `aktiv`, `ist_standard`. `art` ist nicht änderbar (422 `validierung`). Eine inaktive Vorlage ist nie Standard (`ist_standard` wird false).
+- 409 `name_doppelt` bei gleichem Namen je `art` und `sprache`.
+- `GET /mailings/platzhalter` bleibt unverändert (Verwendung `mailing`).
+
+**Versand [A-07] [A-08] (§12.12)**
+- Ohne `gueltig_bis`: 422 `validierung` mit `details[0].feld = "gueltig_bis"` (kein Versand, Frage 23).
+- Ein Empfänger (`an_beschaeftigung_id` oder Ansprechpartner) bei einer **anderen Firma**: 422 `ansprechpartner_falsche_firma`. Ohne E-Mail oder anonymisiert: 422 `empfaenger_fehlt`.
+- Unbekannte oder inaktive `textvorlage_id`: 404 `nicht_gefunden`. Ohne Vorlage, ohne Standardvorlage und ohne Betreff/Text: 422 `validierung`.
+- Scheitert der Mail-Adapter beim Senden: 503 **`mailversand_fehlgeschlagen`** (neu). Es wird nichts gespeichert. `mailversand_nicht_konfiguriert` bleibt für einen fehlenden Adapter.
+- `email_nachricht.textvorlage_id` ist die Vorlage, aus der Betreff/Text stammen. Ohne Vorlage (eigener Betreff und Text, keine Standardvorlage) ist sie `null`.
+- Fehlt `{{angebot.annahme_link}}`, wird der Link als Satz „Ihr Angebot online ansehen und annehmen: …“ angehängt.
+- Das Öffnungspixel steht schon jetzt im HTML-Teil, wenn `angebot_oeffnung_verfolgen = true`. Die Route `GET /t/{token}.gif` folgt in Scheibe C.
+- `GET /angebote/{id}/versand-vorschau`: Vor dem ersten Versand steht statt des Links der Text „[Link zur Annahmeseite – wird beim ersten Versand erzeugt]“. Die Vorschau enthält kein Pixel.
+
+**Dokumente am Angebot [A-07] (§12.12, Anhang `angebot_pdf`)**
+- `POST /dokumente` nimmt zusätzlich `angebot_id` (Form-Feld).
+  - Recht: `angebot.bearbeiten`.
+  - Angebot nicht sichtbar: 404.
+  - `firma_id` wird die Firma des Angebots. Eine abweichende `firma_id` ergibt 422 `validierung`.
+- `GET /dokumente?angebot_id=` listet die Dokumente eines Angebots. `DokumentAusgabe` hat zusätzlich `angebot_id`.
+
+**`POST /emails` [A-07]**
+- Antwort 201 `EmailAusgabe` (wie `GET /emails/{id}`).
+- Empfänger bei nicht sichtbarer Firma: 404. Mit `angebot_id` muss der Empfänger zur Firma des Angebots gehören (422 `ansprechpartner_falsche_firma`).
+- `{{angebot.annahme_link}}` vor dem ersten Versand des Angebots: 409 `angebot_status`. Der Link wird hier **nicht** automatisch angehängt.
+- Ohne `textvorlage_id` gibt es keine Standardvorlage; Betreff und Text sind dann Pflicht (422 `validierung`).
+- 503 wie beim Versand (`mailversand_nicht_konfiguriert`, `mailversand_fehlgeschlagen`).
+
+**Artikel [A-04] (§12.9)**
+- R-02: Die Liste zeigt nur Artikel ohne Lieferant oder mit sichtbarem Lieferanten. PATCH auf einen anderen Artikel ergibt 404. Ein nicht sichtbarer `lieferant_firma_id` ergibt 404.
+- `PATCH /artikel/{id}`: `lieferant_firma_id`, `artikelnummer`, `hersteller`, `bezeichnung`, `produktgruppe`, `einheit`, `ek_listenpreis`, `aktiv`, `aehnliche_bestaetigt`.
+  - Ändern sich Lieferant, Nummer oder Bezeichnung, wird erneut abgeglichen (409 `artikel_doppelt` / `aehnliche_artikel`).
+  - `ek_listenpreis` (auch `null`) ohne `preise.ek_sehen`: 403 `ek_recht_noetig`.
+- `details.treffer[]` bei `aehnliche_artikel`: `{id, artikelnummer, bezeichnung, aehnlichkeit}`.
+- `GET /artikel?suche=` sucht in Bezeichnung, Artikelnummer und Hersteller.
+
 ## Einstellungen (Ergänzung zu Block P, Scheibe B)
 
 | Schlüssel | Typ | Startwert (0005) |

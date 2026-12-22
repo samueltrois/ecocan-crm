@@ -42,11 +42,18 @@ describe('a01: Angebotsliste und Anlegen', () => {
     expect(screen.queryByTestId('angebot-zeile')).not.toBeInTheDocument();
   });
 
-  it('a01 r01: ohne angebot.bearbeiten kein Knopf „Angebot anlegen“; die Ansicht „Angebot anlegen“ ist gesperrt', async () => {
+  it('a01 r01: ohne angebot.bearbeiten kein Knopf „Angebot anlegen“ in der Liste', async () => {
     apiAttrappe({ angemeldet: testBenutzer(OHNE_ANGEBOT), routen: angebotRouten([], [testAngebot(5)]) });
     appRendern('/angebote');
     await screen.findByTestId('angebot-zeile');
     expect(screen.queryByRole('link', { name: de.angebote.anlegen })).not.toBeInTheDocument();
+  });
+
+  it('a01 r01: /angebote/neu ohne angebot.bearbeiten zeigt „Keine Berechtigung“', async () => {
+    apiAttrappe({ angemeldet: testBenutzer(OHNE_ANGEBOT), routen: angebotRouten([], []) });
+    appRendern('/angebote/neu');
+    expect(await screen.findByText(de.fehler.keineBerechtigung.titel)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: de.angebote.anlegen })).not.toBeInTheDocument();
   });
 
   it('a01: Firma-Detail hat den Abschnitt „Angebote“ mit firma_id-Filter und Anlegen mit vorgewählter Firma', async () => {

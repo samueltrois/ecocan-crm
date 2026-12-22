@@ -34,7 +34,7 @@ function GruppeAnlegen({ fertig }: { fertig: () => void }) {
       setPruefung(t('produktgruppen.pflicht'));
       return;
     }
-    if (!/^[a-z0-9_]+$/.test(c)) {
+    if (!/^[a-z][a-z0-9_]*$/.test(c)) {
       setPruefung(t('produktgruppen.codeFormat'));
       return;
     }
@@ -110,7 +110,7 @@ function GruppeZeile({
       for (const v of vertriebswege) {
         const text = werte[v.value] ?? '';
         if (!text.trim()) continue;
-        const f = zahlLesen(text, 3);
+        const f = zahlLesen(text, 3, true);
         if (typeof f !== 'number' || f <= 0) {
           setPruefung(t('produktgruppen.faktorUngueltig', { weg: v.label }));
           return;

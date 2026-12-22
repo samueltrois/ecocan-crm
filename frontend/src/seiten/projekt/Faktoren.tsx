@@ -30,7 +30,7 @@ function Tabelle({ p, gruppen, faktoren, darf, gespeichert }: { p: ProjektAusgab
     for (const g of sichtbar) {
       const text = werte[g.code] ?? '';
       if (!text.trim()) continue;
-      const f = zahlLesen(text, 3);
+      const f = zahlLesen(text, 3, true);
       if (typeof f !== 'number' || f <= 0) {
         setPruefung(t('projekte.faktoren.ungueltig', { gruppe: g.name }));
         return;
@@ -80,7 +80,7 @@ function Tabelle({ p, gruppen, faktoren, darf, gespeichert }: { p: ProjektAusgab
                     maw={140}
                   />
                 ) : (
-                  <Text size="sm">{werte[g.code] ? zahlAnzeigen(zahlLesen(werte[g.code] ?? '', 3), i18n.language, 3) : t('projekte.faktoren.standard')}</Text>
+                  <Text size="sm">{werte[g.code] ? zahlAnzeigen(zahlLesen(werte[g.code] ?? '', 3, true), i18n.language, 3) : t('projekte.faktoren.standard')}</Text>
                 )}
               </Table.Td>
             </Table.Tr>

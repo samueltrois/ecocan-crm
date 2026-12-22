@@ -145,7 +145,7 @@ export function positionFuerPut(r: Reihe, ekSehen: boolean): PositionEingabe | P
   const ek = zahlLesen(r.ek, 4);
   if (ek === undefined || (ek !== null && ek < 0)) return { feld: 'ek', schluessel: 'angebote.pos.pruefung.ek' };
   if (r.preisart === 'manuell') {
-    const faktor = zahlLesen(r.faktor, 3);
+    const faktor = zahlLesen(r.faktor, 3, true);
     if (typeof faktor !== 'number' || faktor <= 0) return { feld: 'faktor', schluessel: 'angebote.pos.pruefung.faktor' };
     if (ek === null) return { feld: 'ek', schluessel: 'angebote.pos.pruefung.faktorOhneEk' };
     return { ...basis, ek_einzel: ek, faktor, vk_einzel: null };

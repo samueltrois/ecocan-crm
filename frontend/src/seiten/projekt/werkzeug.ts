@@ -37,17 +37,18 @@ export function zahlAnzeigen(wert: number | null | undefined, sprache: string, s
 /**
  * Liest eine Zahl aus einem Eingabefeld: „98000“, „98.000“, „98 000,50“, „22,5“.
  * Leer -> null; ungültig oder mehr als `stellen` Nachkommastellen (Standard 2) -> undefined.
- * [A-02] EK/VK 4, Faktor und Menge 3 Stellen (Vertrag Block A). Bei genau 3 Stellen gilt ein Punkt immer als
- * Dezimalzeichen („1.455“ ist der Faktor 1,455, nicht 1455).
+ * [A-02] EK/VK 4, Faktor und Menge 3 Stellen (Vertrag Block A).
+ * `punktIstKomma`: nur für Faktoren (Werte über 1000 sind dort unsinnig) gilt ein Punkt immer als Dezimalzeichen
+ * („1.455“ = Faktor 1,455). Bei Mengen bleibt „1.500“ = 1500 Stück.
  */
-export function zahlLesen(text: string, stellen = 2): number | null | undefined {
+export function zahlLesen(text: string, stellen = 2, punktIstKomma = false): number | null | undefined {
   let s = text.replace(/[\s\u00a0€%]/g, '');
   if (!s) {
     return null;
   }
   if (s.includes(',')) {
     s = s.replace(/\./g, '').replace(',', '.');
-  } else if (stellen !== 3 && /^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+  } else if (!punktIstKomma && /^-?\d{1,3}(\.\d{3})+$/.test(s)) {
     s = s.replace(/\./g, '');
   }
   if (!new RegExp(`^-?\\d+(\\.\\d{1,${stellen}})?$`).test(s)) {

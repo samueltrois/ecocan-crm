@@ -33,7 +33,7 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
   async function senden() {
     const neu: Record<string, string> = {};
     if (!firma) neu.firma = t('angebote.anlegenSeite.firmaFehlt');
-    const faktor = zahlLesen(mengenfaktor, 3);
+    const faktor = zahlLesen(mengenfaktor, 3, true);
     if (typeof faktor !== 'number' || faktor <= 0) neu.mengenfaktor = t('angebote.duplizieren.faktorUngueltig');
     const liste: Record<string, number> = {};
     for (const [id, text] of Object.entries(mengen)) {

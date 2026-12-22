@@ -43,7 +43,11 @@ describe('a02: Preisregel beim Speichern (eine Funktion)', () => {
     expect(positionFuerPut(faktorEingeben({ ...neueReihe(), text: 'x' }, '1,4'), true)).toMatchObject({ feld: 'ek' });
     expect(zahlLesen('84,5025', 4)).toBe(84.5025);
     expect(zahlLesen('84,50251', 4)).toBeUndefined();
-    expect(zahlLesen('1.455', 3)).toBe(1.455);
+    // Faktor: Punkt = Dezimalzeichen; Menge: Punkt = Tausendertrennzeichen
+    expect(zahlLesen('1.455', 3, true)).toBe(1.455);
+    expect(zahlLesen('1.500', 3)).toBe(1500);
+    expect(positionFuerPut({ ...neueReihe(), text: 'x', menge: '1.500', vk: '10' }, true)).toMatchObject({ menge: 1500 });
+    expect(positionFuerPut(faktorEingeben({ ...neueReihe(), text: 'x', ek: '10' }, '1.455'), true)).toMatchObject({ faktor: 1.455 });
     expect(zahlLesen('1.234', 4)).toBe(1234);
   });
 });

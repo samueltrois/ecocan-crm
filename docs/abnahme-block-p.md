@@ -215,3 +215,23 @@ Ergebnis: **grün**. `docs/abnahme-block-k.md` ist nachgetragen.
 - P-13: „Foto aufnehmen“ mit der Kamera am Handy.
 - P-16: Knopf „Referenzliste“ (Excel/PDF).
 - P-02: Tab „Projekte“ in der Firma, „Projekt anlegen“ wählt die Firma vor.
+
+## Prüfung der Oberfläche im Browser (orchestrator, 22.12.2026)
+
+Echtes Backend (Stand Migration 0004), Vite-Frontend, erfundene Projekte P-2627-001 bis -003. Angemeldet als Innendienst (TID).
+
+| Kennung | Ansicht / Ablauf | Ergebnis |
+|---|---|---|
+| T-01, P-03 | Projektliste in Handy-Größe (375 px), Karten mit Phasenauswahl | ok; Befund: Etiketten (Kürzel, Phase) abgeschnitten → an frontend |
+| P-03, P-07 | Phase „Anfrage“ → „Verloren“ am Handy: Pflichtdialog mit Verlustgrund, neuer Mitbewerber als Vorschlag („wird erst nach der Freigabe eingetragen“), gespeichert | ok |
+| P-08, T-01 | Wiedervorlagen am Handy, Liste von TVK: überfällige rot („2 Tage überfällig“), heute fällig, Verschieben, Zum Projekt | ok |
+| P-06, P-05 | Projekt-Detail: 120.000 € / 40 % / 25 % → gewichteter Umsatz 48.000 €, erwartete Marge 30.000 €, gewichtet 12.000 € | ok, Werte nachgerechnet |
+| P-19 | „KI neu bewerten“: KI 35 % mit Begründung und Zeitpunkt, Verkäufer-Schätzung 40 % unverändert | ok (Testmodus) |
+| P-01, P-04 | Beteiligte bearbeiten: Elektriker hinzugefügt, als Rechnungsempfänger markiert | ok; Befund: veralteter Hinweis „Neue Rollen legt die Verwaltung an“ neben „Neuer Wert …“ → an frontend |
+| P-02 | Firma „Elektro Beispiel OG“, Tab Projekte: Projekt mit Rolle Elektriker, Phase, Rechnungsempfänger | ok |
+| P-10 | Kundenrechnung erfasst (Kunde = Rechnungsempfänger vorbelegt), Nachkalkulation 50.000 € mit Hinweis „100 % an den Verantwortlichen“ | ok |
+| P-09 | Auswertungen: TID ohne Verkäuferzeile („Keine Verkäufer mit offenen Projekten“), über die API TGF alle, TVK nur eigene Zeile | ok (nach Rechten) |
+| T-03 | Testmodus-Band auf jeder Seite, „9 Anbindungen“ | ok |
+| T-04 | Phasenauswahl auf den Karten ohne eigenen zugänglichen Namen | Befund → an frontend |
+
+Nicht im Browser geprüft (nur Tests): Provisionen bearbeiten, Lieferantenrechnungen, Ausschreibungen, Förderungen, Reklamationen, Dokument-Upload mit Kamera, Outlook-Abgleich, Referenzliste-Download, Freigabe des Mitbewerber-Vorschlags.

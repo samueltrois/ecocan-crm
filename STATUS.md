@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Block K gebaut · als Nächstes Block P**
+Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K und P gebaut · als Nächstes Block A**
 
 ## Erledigt
 
@@ -36,6 +36,16 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Block K gebaut · 
     - Ein Verkäufer sieht „Firma vorschlagen“ statt „Firma anlegen“.
   - **Noch nicht erfüllt:** K-06 Konzernumsatz (kommt mit W-02) und K-12 Lead-Quelle je Projekt (kommt mit Block P). Beide Abnahmetests sind absichtlich rot.
   - **Nur im Testmodus nachgewiesen:** K-14 bis K-20 und die echte Spracherkennung und KI für K-15/K-21. Die echten Anbindungen kommen in Phase 6 und brauchen Zugangsdaten.
+  - Nachtrag Block P: K-12 ist jetzt grün (Lead-Quelle und Tippgeber je Projekt, Abnahmetest mit den Pflichtfeldern aus P-03/P-08).
+
+- **Phase 4, Block P (Projekte)**
+  - Gebaut: P-01 bis P-19 im Backend (Vertrag `backend/API-VERTRAG.md`, Block P Scheiben A–C) und in der Oberfläche. Migrationen 0003 (Projektnummer `P-JJJJ-NNN`, Startwerte, Verlustgründe, Rechte `rechnung.bearbeiten`/`provision.bearbeiten`, Sichten Ampel/Nachkalkulation) und 0004 (Outlook-Abgleich ohne Merker, lückenloses Nachholen von Löschungen, einstellbare Vorläufe, Warnfrist 0). Architektur `docs/architektur.md` §11.
+  - Dazu: `GET /system/adapter` und ein Testmodus-Band auf jeder Seite (Risiko aus Block K behoben), neue Auswahlwerte per Vorschlag mit Freigabe [R-03], MCP-Werkzeuge `projekt_suchen`, `meine_wiedervorlagen`, `projekt_details` [T-08].
+  - Tests: Backend gesamt 529 grün, 1 rot (K-06, absichtlich bis W-02). Frontend 334 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 41 Prüfpunkte für Block P, alle grün (`docs/abnahme-block-p.md`); Befund B-1 (Warnung erst ab Tag 4) durch Startwert 0 behoben.
+  - Im Browser geprüft (Handy und PC, echtes Backend, erfundene Projekte): Projektliste am Handy, Wechsel auf „Verloren“ mit Pflichtdialog und Mitbewerber-Vorschlag, Wiedervorlagen mit überfälligen Einträgen in Rot, Forecast (gewichteter Umsatz 48.000 €, erwartete Marge 30.000 €, gewichtet 12.000 € bei 120.000 € / 40 % / 25 %), KI-Schätzung neben der Verkäufer-Schätzung, Beteiligte mit Elektriker als Rechnungsempfänger, „Projekte“ in der Firma, Kundenrechnung und Nachkalkulation, Pipeline-Ampel je Rolle (über die API), Testmodus-Band.
+  - **Teilweise:** P-18 – Reklamationen und Garantiefälle fertig, Garantieablauf je Lieferung erst mit Block B (Lieferungen).
+  - **Nur im Testmodus nachgewiesen:** P-15 (Outlook-Kalender, JSON-Testkalender), P-16 (Referenzliste ohne CO₂-Standardfaktor), P-17, P-19 (regelbasierter Test-KI-Adapter).
+  - Befunde ohne Programmfehler, offen bis zu Samuels Antwort: Zuordnung der Marge ohne Verantwortlichen und Wechsel des Verantwortlichen ohne `provision.bearbeiten` (Frage 18), Outlook-Termine, die nur in Outlook entstehen (Frage 20).
 
 ## Entscheidungen von Samuel
 
@@ -48,9 +58,10 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Block K gebaut · 
 - Für den architekt (Phase 4): Welche Rechte öffnen Verwaltung-Unterbereiche (felder.verwalten, einstellungen.verwalten, protokoll.lesen)? Wer sieht KI-Angebots-Freigaben (A-06, angebot.bearbeiten)? Rechte für Mailings/Auswertungen/Berichte in der Navigation. Protokoll-Kanal `api` für Token bestätigen. Schutz gegen Selbstaussperren des letzten Admins.
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
-- Blöcke P, A, B, R, W, Z (Phase 4)
-- **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde, und die Firmenrecherche schlägt erfundene Firmen vor. Das Testmodus-Band nennt bisher nur E-Mail, Geokodierung und Routenplanung. Abhilfe: Endpunkt `GET /system/adapter` und ein vollständiges Band (spätestens Phase 6).
-- Oberfläche: Das Testmodus-Band nennt noch nicht alle Adapter, weil der API ein Endpunkt für den Gesamtzustand der Adapter fehlt. Textvorlagen lassen sich weder bearbeiten noch deaktivieren.
+- Blöcke A, B, R, W, Z (Phase 4)
+- Aus Block P: Reklamationen lassen sich nicht nach Lieferant filtern (Tab einer Lieferantenfirma unvollständig); Outlook-Status je Aufgabe unterscheidet nicht „kommt beim nächsten Abgleich“ von „Person nicht verbunden“; Downloads der Referenzliste melden 401/403 nicht in der Oberfläche; Pipeline über 200 Projekte braucht einen Summen-Endpunkt je Phase; Sichtbarkeit verknüpfter Firma/Projekt in Aufgaben für Verantwortliche ohne Leserecht (architekt).
+- **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde. Seit Block P zeigt jede Seite ein Testmodus-Band mit allen betroffenen Anbindungen (`GET /system/adapter`); vor dem Echtbetrieb müssen alle Adapter umgestellt sein (Phase 6).
+- Oberfläche: Textvorlagen lassen sich weder bearbeiten noch deaktivieren.
 - Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 
 ## Fragen an Samuel

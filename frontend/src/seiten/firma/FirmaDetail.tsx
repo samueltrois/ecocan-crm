@@ -1,5 +1,5 @@
 // Firmendetail: Kopf mit Status, nächstem Kontakt, Telefon; Abschnitte Stammdaten [K-01] [K-06] [K-08]
-// [K-11] [K-12], Ansprechpartner [K-05] [K-07], Verlauf [K-10] [K-15], E-Mails [K-14], Dokumente [K-13].
+// [K-11] [K-12], Ansprechpartner [K-05] [K-07], Projekte mit Rolle [P-02], Verlauf [K-10] [K-15], E-Mails [K-14], Dokumente [K-13].
 import { Alert, Anchor, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { IconMail, IconPhone } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -15,10 +15,11 @@ import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { AnsprechpartnerAbschnitt } from './Ansprechpartner';
 import { DokumenteAbschnitt } from './Dokumente';
 import { EmailsAbschnitt } from './Emails';
+import { ProjekteAbschnitt } from './Projekte';
 import { Stammdaten } from './Stammdaten';
 import { VerlaufAbschnitt } from './Verlauf';
 
-const ABSCHNITTE = ['stammdaten', 'ansprechpartner', 'verlauf', 'emails', 'dokumente'] as const;
+const ABSCHNITTE = ['stammdaten', 'ansprechpartner', 'projekte', 'verlauf', 'emails', 'dokumente'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function FirmaDetail() {
@@ -122,6 +123,7 @@ export function FirmaDetail() {
         <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           <Tabs.Tab value="stammdaten">{t('firmaDetail.abschnitte.stammdaten')}</Tabs.Tab>
           <Tabs.Tab value="ansprechpartner">{t('firmaDetail.abschnitte.ansprechpartner')}</Tabs.Tab>
+          <Tabs.Tab value="projekte">{t('firmaDetail.abschnitte.projekte')}</Tabs.Tab>
           <Tabs.Tab value="verlauf">{t('firmaDetail.abschnitte.verlauf')}</Tabs.Tab>
           <Tabs.Tab value="emails">{t('firmaDetail.abschnitte.emails')}</Tabs.Tab>
           <Tabs.Tab value="dokumente">{t('firmaDetail.abschnitte.dokumente')}</Tabs.Tab>
@@ -131,6 +133,9 @@ export function FirmaDetail() {
         </Tabs.Panel>
         <Tabs.Panel value="ansprechpartner" pt="md">
           <AnsprechpartnerAbschnitt firma={f} />
+        </Tabs.Panel>
+        <Tabs.Panel value="projekte" pt="md">
+          <ProjekteAbschnitt firma={f} />
         </Tabs.Panel>
         <Tabs.Panel value="verlauf" pt="md">
           <VerlaufAbschnitt firma={f} />

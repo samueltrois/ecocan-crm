@@ -1469,3 +1469,245 @@ Beide mit `readOnlyHint` und den Rechten des Nutzers (R-02).
 | 422 | `projekt_unbekannt`, `firma_unbekannt`, `person_unbekannt`, `benutzer_unbekannt`, `bezug_fehlt`, `beginn_fehlt`, `zeitraum_ungueltig`, `validierung` |
 
 Benachrichtigung `art` zusätzlich: `wiedervorlage_faellig`, `wiedervorlage_ueberfaellig`, `ausschreibung_frist`.
+
+---
+
+# Block P, Scheibe C: Outlook-Kalender, Energie/CO₂ und Referenzliste, Förderungen, Reklamationen, KI-Abschlusschance, Adapter-Status [P-15] [P-16] [P-17] [P-18] [P-19] [P-01] [P-14] [R-01] [R-02] [R-03] [T-06] [T-08]
+
+Grundlage: `docs/architektur.md` §2, §7, §11.2, §11.3, §11.5, §11.7, §11.8, §11.9. Es gelten die Regeln aus Scheibe A/B
+(Codes statt IDs, Beträge als JSON-Zahl, `Seite[...]`, Fehler `{code, meldung, details}`, unbekannte Felder → 422).
+Mit einem MCP-Token sind alle schreibenden Endpunkte gesperrt (403 `mcp_nur_ueber_entwurf`, T-08).
+
+## Endpunkte
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/system/adapter` | angemeldet | 200 `AdapterStatus` |
+| DELETE | `/aufgaben/{id}` | wie PATCH (`projekt.bearbeiten` mit Projekt, sonst `firma.bearbeiten`) | 204; 403; 404 |
+| POST | `/integrationen/outlook/kalender/abgleichen` | angemeldet | 200 `KalenderAbgleich`; 409 `nicht_verbunden`; 503 `m365_nicht_konfiguriert` |
+| PATCH | `/projekte/{id}` (neue Felder P-16) | `projekt.bearbeiten` | wie Scheibe A |
+| GET | `/referenzliste?format=json\|xlsx\|pdf` | angemeldet, R-02 | 200 JSON `Referenzliste` bzw. Datei (Download) |
+| POST | `/projekte/{id}/ki-bewertung` | `projekt.bearbeiten`, R-02 | 200 `ProjektAusgabe`; 403; 404; 503 `ki_nicht_konfiguriert` |
+| GET | `/foerderungen?projekt_id=&status=&frist_bis=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[Foerderung]` |
+| GET | `/foerderungen/{id}` | angemeldet, R-02 | 200 `Foerderung`; 404 |
+| POST | `/foerderungen` | `projekt.bearbeiten`, R-02 | 201 `Foerderung`; 403; 422 |
+| PATCH | `/foerderungen/{id}` | `projekt.bearbeiten`, R-02 | 200 `Foerderung`; 403; 404; 422 |
+| GET | `/reklamationen?projekt_id=&firma_id=&art=&status=&offen=&verantwortlich_id=&seite=&pro_seite=` | angemeldet, R-02 | 200 `Seite[Reklamation]` |
+| GET | `/reklamationen/{id}` | angemeldet, R-02 | 200 `Reklamation`; 404 |
+| POST | `/reklamationen` | `projekt.bearbeiten` (§11.9) | 201 `Reklamation`; 403; 422 |
+| PATCH | `/reklamationen/{id}` | `projekt.bearbeiten` | 200 `Reklamation`; 403; 404; 422 |
+| POST | `/dokumente` (neu: Formfeld `reklamation_id`) | `firma.bearbeiten` mit `firma_id`, sonst `projekt.bearbeiten` | wie Block K; 404, wenn die Reklamation nicht sichtbar ist |
+| GET | `/dokumente?reklamation_id=` | angemeldet, R-02 | wie Block K; 404, wenn die Reklamation nicht sichtbar ist |
+| POST | `/verlauf` (geändert) | `firma.bearbeiten` mit `firma_id`; **nur `projekt_id`: `projekt.bearbeiten`** | wie Block K |
+| POST | `/auswahllisten/{liste}/werte` | `felder.verwalten` | 201 `Auswahlwert`; 403; 404; 409 `auswahlwert_doppelt`; 422 `liste_nicht_erweiterbar` |
+| POST | `/auswahllisten/{liste}/vorschlaege` | angemeldet | 200 `WertVorschlagErgebnis`; 404; 422 `liste_nicht_erweiterbar` |
+
+## Adapter-Status (Testmodus sichtbar) [T-03] [K-14] bis [K-20] [P-15] [P-19]
+
+`GET /system/adapter` zeigt jeder angemeldeten Person, welche Anbindung aktiv ist und ob sie im Testmodus läuft.
+**Es werden nie Zugangsdaten, Schlüssel, Tokens oder URLs ausgegeben**, nur die Namen der gewählten Adapter.
+
+```jsonc
+// AdapterStatus
+{"adapter": [
+  {"dienst": "m365", "bezeichnung": "Outlook / Microsoft 365 (E-Mail, Kalender)", "adapter": "test",
+   "testmodus": true,      // Beispieldaten, keine Verbindung nach außen
+   "bereit": true,         // false = gewählt, aber noch nicht eingerichtet (Aufrufe ergeben 503) oder unbekannt
+   "kennungen": "K-14, P-15"}, …]}
+```
+
+Dienste in dieser Reihenfolge: `m365` (test/graph), `mailversand` (test/smtp/graph), `ki` (test/ollama/anthropic),
+`transkription` (test/whisper_lokal), `telefon` (test/tel_link/Anlage), `website` (`hmac`, bereit nur mit
+`WEBSITE_SECRET`, sonst `adapter: "nicht_konfiguriert"`), `vies` (test/vies), `recherche` (test/web),
+`geo` (test/nominatim), `routing` (test/osrm). Unbekannter Wert in der Umgebung → `bereit: false`, `testmodus: false`.
+
+## Outlook-Kalender [P-15] (§11.7)
+
+Abgeglichen werden **nur Aufgaben und Termine des CRM**, deren Verantwortlicher sein Outlook verbunden hat
+(`POST /integrationen/outlook/verbinden`, Block K). Ein Termin wird ein Kalendereintrag (Beginn/Ende), eine Aufgabe mit
+`faellig_am` ein ganztägiger Eintrag; Aufgaben ohne Datum werden nicht abgeglichen. Termine, die nur in Outlook
+entstehen, kommen nicht ins CRM. Erledigte Aufgaben bleiben in Outlook stehen (werden aber nicht neu angelegt).
+
+- **Takt:** Worker-Job `outlook_abgleich` alle 10 Minuten (Mail K-14 + Kalender P-15); sofort für das eigene Konto mit
+  `POST /integrationen/outlook/kalender/abgleichen`:
+  ```jsonc
+  // KalenderAbgleich
+  {"angelegt": 1,              // neu in Outlook angelegt
+   "aktualisiert": 0,          // CRM-Änderung nach Outlook geschrieben
+   "uebernommen": 1,           // Outlook-Änderung ins CRM übernommen (wird protokolliert, T-06)
+   "konflikte": 0,             // beide geändert, jüngere Änderung hat gewonnen
+   "in_outlook_geloescht": 0,  // Eintrag in Outlook gelöscht -> Aufgabe bleibt, Verknüpfung gelöst
+   "geloescht_nachgeholt": 0}  // ausstehende Löschungen in Outlook nachgeholt
+  ```
+- **Beide Richtungen, jüngere Änderung gewinnt:** Im CRM geändert = `geaendert_am > outlook_sync_am`; in Outlook geändert =
+  anderer changeKey. Sind beide geändert, gewinnt die jüngere Änderung (`lastModifiedDateTime` gegen `geaendert_am`).
+  Gewinnt Outlook, steht der überschriebene CRM-Stand im Änderungsprotokoll (`alt`). Gewinnt das CRM, steht der
+  überschriebene Outlook-Stand im Text der Benachrichtigung. Der Verantwortliche bekommt in beiden Fällen
+  `art: kalender_konflikt`, `bezug_tabelle: aufgabe`, Schlüssel `kal_konflikt:{aufgabe_id}:{changeKey}`.
+- **In Outlook gelöscht:** Die Aufgabe bleibt, `outlook_event_id` wird geleert, Hinweis `art: kalender_geloescht`,
+  Schlüssel `kal_geloescht:{aufgabe_id}:{event_id}`.
+- **`DELETE /aufgaben/{id}`** löscht die Aufgabe (Protokoll T-06 behält sie) und danach den Outlook-Eintrag. Ist Outlook
+  nicht erreichbar oder nicht eingerichtet, antwortet die API trotzdem 204; der Job holt das Löschen nach (liest das
+  Änderungsprotokoll der letzten 2 Tage; ein nicht mehr vorhandener Eintrag gilt als gelöscht).
+- **Wechsel des Verantwortlichen** (`PATCH /aufgaben/{id}` mit neuem `verantwortlich_id`): Der Eintrag wird im alten
+  Kalender gelöscht (wie oben, mit Nachholen) und beim nächsten Abgleich im neuen angelegt. `outlook_event_id` ist danach `null`.
+- **Protokoll ohne Rauschen (T-06):** Ein Abgleich ohne fachliche Änderung erzeugt keinen Eintrag. Einmalig protokolliert
+  wird das Verknüpfen (`outlook_event_id` gesetzt), weil das Nachholen von Löschungen diese Spalte aus dem Protokoll liest (§11.7).
+- `Aufgabe.outlook_event_id`/`outlook_sync_am` bleiben nur lesbar.
+- **Testmodus:** `M365_ADAPTER=test` führt einen JSON-Kalender je Konto (Datei `M365_TEST_KALENDER`, Standard
+  `<DATEIEN_VERZEICHNIS>/m365_test_kalender.json`) mit simuliertem changeKey, Änderungszeit und Löschung.
+  `graph` → 503 `m365_nicht_konfiguriert` bis Phase 6.
+
+## Energie und CO₂, Referenzliste [P-16] (§11.2)
+
+`POST /projekte` und `PATCH /projekte/{id}` nehmen zusätzlich (nicht bei der Lead-Umwandlung):
+
+```jsonc
+{"verbrauch_alt_kwh_jahr": 120000|null,   // >= 0, 2 Nachkommastellen
+ "verbrauch_neu_kwh_jahr": 45000|null,    // >= 0
+ "co2_faktor_g_kwh": 250|null,            // >= 0, je Projekt; Standard siehe unten
+ "als_referenz_freigegeben": true}        // Kunde hat der Nennung als Referenz zugestimmt
+```
+
+`ProjektAusgabe` enthält zusätzlich diese vier Felder sowie (berechnet, nur lesen):
+`"einsparung_kwh_jahr": 75000.0|null` (alt − neu, sobald beide Werte da sind) und
+`"einsparung_co2_kg_jahr": 18750.0|null` (**nur mit Faktor**, sonst `null`; die Oberfläche zeigt „Faktor fehlt“).
+
+- Bei `POST /projekte` ohne `co2_faktor_g_kwh` übernimmt die API `einstellung.co2_faktor_g_kwh_standard`, **nur wenn
+  einer festgelegt ist** (Startwert: leer, Frage 19). Spätere Änderungen des Standards ändern bestehende Projekte nicht.
+
+`GET /referenzliste?format=json` (Standard) – nur Projekte mit `als_referenz_freigegeben = true` **und** Phase
+`abgeschlossen`, die die Person sehen darf (R-02), sortiert nach Ende der Umsetzung (neueste zuerst), dann Nummer:
+
+```jsonc
+// Referenzliste
+{"erstellt_am": "2026-12-22T10:00:00+01:00",
+ "eintraege": [
+  {"projekt_id": 7, "nummer": "P-2627-001", "name": "Hallenbeleuchtung Nord",
+   "auftraggeber": {"id": 5, "name": "…"}|null,   // erste beteiligte Firma mit Rolle auftraggeber
+   "ort": "Graz"|null,                             // Ort des Auftraggebers (Projekte haben keine eigene Adresse)
+   "umsetzung_bis": "2026-10-31"|null,
+   "einsparung_kwh_jahr": 75000.0|null,
+   "einsparung_co2_kg_jahr": 18750.0|null,
+   "co2_faktor_fehlt": false}],
+ "summe": {"einsparung_kwh_jahr": 75000.0, "einsparung_co2_kg_jahr": 18750.0,
+           "projekte": 3, "projekte_mit_co2": 2}}   // Anzeige „CO₂: n von m Projekten“
+```
+
+`format=xlsx` liefert eine Excel-Datei (`referenzliste.xlsx`), `format=pdf` eine PDF (`referenzliste.pdf`), beide als
+Download (`Content-Disposition: attachment`) mit denselben Spalten und der Summenzeile; ohne Faktor steht „Faktor fehlt“.
+
+## Förderungen [P-17] (§11.3)
+
+```jsonc
+// FoerderungNeu (POST)
+{"projekt_id": 7, "programm": "sonstiges",     // Code der Liste foerderprogramm (Startwert nur „sonstiges“, Name in die Notiz)
+ "status": "geplant",                          // geplant | beantragt | bewilligt | abgelehnt | ausbezahlt (Standard geplant)
+ "frist_antrag": "2027-02-01"|null, "frist_nachweis": "2027-09-30"|null,
+ "betrag_beantragt": 12000|null, "betrag_bewilligt": null,   // >= 0
+ "notiz": "Programm XY"|null}
+// FoerderungAenderung (PATCH): alle Felder außer projekt_id optional; programm und status nicht null.
+
+// Foerderung
+{"id": 1, "projekt": {"id", "nummer", "name"}, "programm": {"code", "bezeichnung"}, "status": "geplant",
+ "frist_antrag": "2027-02-01", "frist_nachweis": null, "betrag_beantragt": 12000.0, "betrag_bewilligt": null,
+ "notiz": "…", "naechste_frist": {"art": "antrag"|"nachweis", "datum": "2027-02-01", "tage": 41}|null,
+ "erstellt_am": "…", "geaendert_am": "…"}
+```
+
+- **Aktive Frist (Startwert):** Antragsfrist solange Status `geplant`; Nachweisfrist solange Status `beantragt` oder
+  `bewilligt`. Bei `abgelehnt`/`ausbezahlt` keine Frist. `naechste_frist` = aktive Frist (auch wenn abgelaufen, dann `tage` negativ).
+- Filter: `projekt_id`, `status`, `frist_bis` (aktive Frist ≤ Datum). Sortierung: aktive Frist aufsteigend (ohne zuletzt).
+- 422: `projekt_unbekannt`, `auswahlwert_unbekannt` (programm), `validierung`.
+- **Worker-Job `fristen` (täglich 06:05)** erinnert zusätzlich den **Verantwortlichen des Projekts** an die aktive
+  Frist, sobald `Frist − Stichtag <= n` für `n` aus **[7, 2]** (Startwert wie Ausschreibungen; bei mehreren erreichten
+  Stufen nur die kleinste), nicht nach der Frist: `art: foerderung_frist`, `bezug_tabelle: foerderung`, Schlüssel
+  `foerderung:{id}:{antrag|nachweis}:{frist}:{n}:{empfaenger_id}` (idempotent).
+
+## Reklamationen und Garantiefälle [P-18] (§11.5, teilweise bis Block B)
+
+```jsonc
+// ReklamationNeu (POST)
+{"art": "reklamation"|"garantiefall", "firma_id": 5,          // Kunde, Pflicht
+ "projekt_id": 7|null, "lieferung_id": null,                 // lieferung erst mit Block B auswählbar
+ "lieferant_firma_id": 9|null, "gemeldet_am": "2026-12-20"|null,   // Standard heute
+ "beschreibung": "Zwei Leuchten flackern", "status": "offen",      // offen | in_bearbeitung | erledigt | abgelehnt
+ "verantwortlich_id": 3|null}                                 // Standard: man selbst
+// ReklamationAenderung (PATCH): alle Felder optional, dazu "erledigt_am" (Datum). art, firma_id, beschreibung, status nicht null.
+
+// Reklamation
+{"id": 1, "art": "garantiefall", "firma": {"id", "name"}, "projekt": {"id", "nummer", "name"}|null,
+ "lieferung_id": null, "lieferant": {"id", "name"}|null, "gemeldet_am": "2026-12-20",
+ "beschreibung": "…", "status": "offen", "offen": true, "erledigt_am": null,
+ "verantwortlich": {"id", "kuerzel", "name"}|null, "dokumente": 2,   // Anzahl Dokumente mit reklamation_id
+ "erstellt_am": "…", "geaendert_am": "…"}
+```
+
+- Sichtbar (R-02): Firma sichtbar oder Projekt sichtbar oder man ist selbst verantwortlich.
+- `status: erledigt` oder `abgelehnt` setzt `erledigt_am` auf heute (sofern nicht gesendet); zurück auf
+  `offen`/`in_bearbeitung` leert es.
+- Filter: `projekt_id`, `firma_id`, `art`, `status`, `offen=true|false`, `verantwortlich_id`. Sortierung: offene zuerst,
+  `gemeldet_am` absteigend.
+- 422: `firma_unbekannt` (firma_id, lieferant_firma_id), `projekt_unbekannt`, `lieferung_unbekannt`, `benutzer_unbekannt`, `validierung`.
+- **Dokumente:** `POST /dokumente` mit `reklamation_id` (optional zusätzlich zu Firma/Projekt). Ohne `firma_id` gilt
+  `projekt.bearbeiten`. `GET /dokumente?reklamation_id=` listet sie. Ein Dokument ist auch sichtbar, wenn seine Reklamation sichtbar ist.
+- **Garantieablauf (vorbereitet, wirksam erst mit Block B):** Der Job `fristen` erinnert vor Ablauf der Garantie einer
+  Lieferung (Ende = `garantie_bis`, sonst `lieferdatum + garantie_monate`), sobald das Ende in **30 Tagen** (Startwert)
+  oder weniger erreicht ist: an den Verantwortlichen des Projekts der Lieferung, sonst an den Verkäufer der Bestellung.
+  `art: garantie_ablauf`, `bezug_tabelle: lieferung`, Schlüssel `garantie:{lieferung_id}:{ende}:{empfaenger_id}`.
+  Lieferungen anlegen und auswählen kommt mit Block B.
+
+## KI-Bewertung der Abschlusschance [P-19] (§11.8)
+
+`POST /projekte/{id}/ki-bewertung` (ohne Body) bewertet das Projekt sofort und liefert `ProjektAusgabe` mit
+`ki_wahrscheinlichkeit_pct` (0–100), `ki_begruendung` (Text) und `ki_bewertet_am`. **`wahrscheinlichkeit_pct` (Schätzung
+des Verkäufers) wird nie geändert**; beide Werte stehen nebeneinander, die Oberfläche kennzeichnet die KI-Schätzung.
+
+- An den KI-Adapter gehen nur Kennzahlen ohne Namen (Phase, Tage in der Phase, Tage seit dem letzten Kontakt, Anzahl
+  Kontakte der letzten 90 Tage, Überfälligkeit der Wiedervorlage, Budget vorhanden, offene Ausschreibung).
+  Testadapter: feste Regeln, deterministisch.
+- **Nächtlicher Job `ki_abschlusschance` (03:00)**, nur wenn `einstellung.ki_bewertung_nachts = true`: Pipeline-Projekte
+  (Anfrage bis Verhandlung), die noch nie bewertet wurden oder seit der letzten Bewertung geändert wurden (jüngerer Wert
+  aus `projekt.geaendert_am` und dem letzten Verlaufseintrag). Unveränderte Projekte werden nicht erneut bewertet.
+
+## Ergänzungen aus dem Frontend (Scheibe A)
+
+- **`POST /verlauf` nur mit `projekt_id`** (ohne `firma_id`): Recht **`projekt.bearbeiten`** und Sichtbarkeit über das
+  Projekt (wie Projektdokumente P-13). Mit `firma_id` weiterhin `firma.bearbeiten`. Dasselbe gilt für `PATCH /verlauf/{id}`
+  und `POST /verlauf/{id}/zusammenfassen` bei Einträgen ohne Firma.
+- **`firma_rolle` bei `POST /projekte`** wird nur zusammen mit `firma_id` ausgewertet; ohne `firma_id` wird sie ignoriert.
+- **Neue Auswahlwerte [R-03] (§11.3, alle Listen mit `erweiterbar = true`):**
+  - `POST /auswahllisten/{liste}/werte` `{"bezeichnung": "Lichtplaner", "sortierung": 70|null}` – nur mit
+    `felder.verwalten`. Code wird aus der Bezeichnung gebildet. Gleicher Name (Groß/Klein, Akzente, Leerzeichen egal) →
+    409 `auswahlwert_doppelt`, `details: {"auswahlwert_id", "code"}`. Antwort 201 `{"id", "code", "bezeichnung",
+    "uebersetzungen", "sortierung", "aktiv", "system", "merkmale"}`.
+  - `POST /auswahllisten/{liste}/vorschlaege` `{"bezeichnung": "Lichtplaner"}` – jede angemeldete Person:
+    ```jsonc
+    // WertVorschlagErgebnis
+    {"ergebnis": "vorhanden"|"angelegt"|"freigabe",
+     "wert": {"id", "code", "bezeichnung"}|null,   // vorhanden: gleicher Name existiert; angelegt: mit felder.verwalten
+     "freigabe_id": 12|null}                       // sonst Freigabe typ auswahlwert_anlage (je Liste und Name nur eine offene)
+    ```
+    Die Freigabe entscheidet jemand mit `felder.verwalten` wie bei Mitbewerbern (`POST /freigaben/{id}/entscheiden`,
+    anlegen oder mit `auswahlwert_id` zuordnen). Allgemeine Vorschläge haben keinen Projektbezug; der Wert wird danach
+    in der Oberfläche ausgewählt. Mitbewerber laufen weiter über `mitbewerber_vorschlag` am Projekt (setzt den Wert automatisch).
+  - Liste nicht erweiterbar → 422 `liste_nicht_erweiterbar`; unbekannte Liste → 404.
+
+## MCP-Werkzeug (lesend) [T-08] [P-06] [P-19]
+
+| Werkzeug | Parameter | REST-Aufruf | Antwort |
+|---|---|---|---|
+| `projekt_details` | `projekt_id` | `GET /projekte/{id}` | `{id, nummer, name, phase, verantwortlich, budgetpreis, wahrscheinlichkeit_pct, gewichteter_umsatz, erwartete_marge, erwartete_marge_gewichtet, ki_wahrscheinlichkeit_pct, ki_begruendung, ki_bewertet_am, wiedervorlage_am, beteiligte: [{firma, rolle}], einsparung_kwh_jahr, einsparung_co2_kg_jahr}` |
+
+`readOnlyHint`, Rechte des Nutzers (R-02).
+
+## Neue Fehlercodes und Benachrichtigungen (Block P, Scheibe C)
+
+| HTTP | code |
+|---|---|
+| 404 | `nicht_gefunden` (Förderung, Reklamation, Aufgabe, Auswahlliste) |
+| 409 | `nicht_verbunden` (Kalenderabgleich), `auswahlwert_doppelt` |
+| 422 | `lieferung_unbekannt`, `liste_nicht_erweiterbar`, `projekt_unbekannt`, `firma_unbekannt`, `benutzer_unbekannt`, `auswahlwert_unbekannt`, `validierung` |
+| 503 | `m365_nicht_konfiguriert`, `ki_nicht_konfiguriert` |
+
+Benachrichtigung `art` zusätzlich: `kalender_konflikt`, `kalender_geloescht`, `foerderung_frist`, `garantie_ablauf`.

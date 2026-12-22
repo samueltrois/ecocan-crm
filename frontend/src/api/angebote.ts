@@ -8,6 +8,8 @@ import type {
   AngebotAenderung,
   AngebotKurz,
   AngebotNeu,
+  AnnahmeEingabe,
+  AnnahmeSeite,
   Artikel,
   DuplizierenEingabe,
   Exportprofil,
@@ -154,4 +156,31 @@ export function artikelSuchen(
   signal?: AbortSignal,
 ): Promise<Seite<Artikel>> {
   return apiAnfrage(mitParametern('/artikel', parameter), { signal });
+}
+
+// Nachfass [A-08] (§12.12)
+export function nachfassStoppen(id: number): Promise<Angebot> {
+  return apiAnfrage(`/angebote/${id}/nachfass-stoppen`, { methode: 'POST' });
+}
+
+/** 409 nachfass_ende, wenn alle Stufen gesendet sind. */
+export function nachfassFortsetzen(id: number): Promise<Angebot> {
+  return apiAnfrage(`/angebote/${id}/nachfass-fortsetzen`, { methode: 'POST' });
+}
+
+// KI aus Lieferanten-PDF [A-06] (§12.8): Recht angebot.bearbeiten UND preise.ek_sehen; Ergebnis ist eine Freigabe ki_angebot.
+export function lieferantenPdfHochladen(id: number, datei: File, lieferantFirmaId: number | null = null): Promise<FreigabeAusgabe> {
+  const formular = new FormData();
+  formular.append('datei', datei);
+  if (lieferantFirmaId !== null) formular.append('lieferant_firma_id', String(lieferantFirmaId));
+  return apiAnfrage(`/angebote/${id}/lieferanten-pdf`, { methode: 'POST', body: formular });
+}
+
+// Öffentliche Annahmeseite [A-08] (§12.12): ohne Login, Token aus dem Link.
+export function annahmeLaden(token: string, signal?: AbortSignal): Promise<AnnahmeSeite> {
+  return apiAnfrage(`/annahme/${encodeURIComponent(token)}`, { signal });
+}
+
+export function annahmeSenden(token: string, eingabe: AnnahmeEingabe): Promise<AnnahmeSeite> {
+  return apiAnfrage(`/annahme/${encodeURIComponent(token)}`, { methode: 'POST', body: eingabe });
 }

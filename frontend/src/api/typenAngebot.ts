@@ -93,15 +93,16 @@ export interface Angebot {
   exportiert_am: string | null;
   versendet_am: string | null;
   bearbeitbar: boolean;
-  nachfass?: { stufe: number; naechstes_am: string | null; stufen_gesamt: number };
+  nachfass?: AngebotNachfass;
+  /** [A-08] Digitale Annahme: Link erst nach dem ersten Versand; `bemerkung` = angebot.annahme_bemerkung */
+  annahme?: AngebotAnnahme;
+  /** [A-08] Öffnungen über alle Mails des Angebots („geöffnet (ungefähr)“) */
+  oeffnung?: { erste_oeffnung_am: string | null; oeffnungen: number };
   positionen: AngebotPosition[];
   kalkulation: Kalkulation;
   freigabe: AngebotFreigabe | null;
   zusatzfelder?: Record<string, unknown>;
-  /**
-   * [A-07] Mails zum Angebot (Angebotshistorie). Vertragslücke: Die Endpunkt-Tabelle nennt „Mails“ in
-   * GET /angebote/{id}, das Schema nicht; Form wie im Backend (MailKurz). Öffnungen erst in Scheibe C.
-   */
+  /** [A-07] [A-08] Mails zum Angebot (Angebotshistorie), älteste zuerst, je Mail mit Öffnungen. */
   mails?: AngebotMail[];
   erstellt_am: string;
   geaendert_am: string;
@@ -114,6 +115,90 @@ export interface AngebotMail {
   betreff: string | null;
   gesendet_am: string;
   empfaenger: string[];
+  /** [A-08] Öffnungspixel (nur Zeitpunkt und Zähler, keine IP) */
+  erste_oeffnung_am?: string | null;
+  oeffnungen?: number;
+}
+
+/** [A-08] Nachfass-Plan: `naechstes_am` null = kein weiterer Nachfass geplant. */
+export interface AngebotNachfass {
+  stufe: number;
+  naechstes_am: string | null;
+  stufen_gesamt: number;
+}
+
+export interface AngebotAnnahme {
+  link: string | null;
+  angenommen_am: string | null;
+  angenommen_name: string | null;
+  bemerkung: string | null;
+}
+
+// [A-08] Öffentliche Annahmeseite (GET/POST /annahme/{token}, ohne Login). NIE EK, Faktor, Marge, Artikel-Ids.
+export type AnnahmeStatus = 'offen' | 'angenommen' | 'abgelaufen' | 'nicht_mehr_gueltig';
+
+export interface AnnahmePosition {
+  pos_nr: number;
+  text: string;
+  menge: number;
+  einheit: string;
+  vk_einzel: number;
+  rabatt_pct: number;
+  vk_gesamt: number;
+  ist_optional: boolean;
+}
+
+export interface AnnahmeSeite {
+  firma: { name: string };
+  angebot: { nummer: string; lexware_nummer: string | null; datum: string; gueltig_bis: string | null };
+  einleitung: string | null;
+  schlusstext: string | null;
+  positionen: AnnahmePosition[];
+  summe_netto: number;
+  hinweis_preise: string | null;
+  kontakt: { name: string; email: string | null } | null;
+  status: AnnahmeStatus;
+  angenommen_am: string | null;
+  angenommen_name: string | null;
+}
+
+export interface AnnahmeEingabe {
+  name: string;
+  bestaetigt: true;
+  bemerkung: string | null;
+}
+
+// [A-06] KI aus Lieferanten-PDF: freigabe.daten (Typ ki_angebot). EK/Faktor fehlen ohne preise.ek_sehen.
+export type KiArtikelAktion = 'verknuepfen' | 'neu' | 'keiner';
+
+export interface KiPosition {
+  zeile: number;
+  text_original: string;
+  text: string;
+  artikelnummer: string | null;
+  hersteller: string | null;
+  menge: number;
+  einheit: string;
+  ek_einzel?: number | null;
+  produktgruppe: string | null;
+  faktor?: number | null;
+  faktor_quelle?: FaktorQuelle | null;
+  vk_einzel: number | null;
+  artikel_id: number | null;
+  artikel_kandidaten: { id: number; artikelnummer: string | null; bezeichnung: string; aehnlichkeit: number }[];
+  artikel_aktion: KiArtikelAktion;
+  hinweise: string[];
+}
+
+/** Korrigierte Zeile im Entscheiden-Body: wie oben, zusätzlich weglassen und artikel_preis_aktualisieren. */
+export type KiPositionEingabe = KiPosition & { weglassen: boolean; artikel_preis_aktualisieren: boolean };
+
+export interface KiDaten {
+  dokument_id: number;
+  adapter: string;
+  lieferant: { firma_id: number | null; name_erkannt: string | null; uid_erkannt: string | null } | null;
+  hinweise: string[];
+  positionen: KiPosition[];
 }
 
 export interface AngebotKurz {

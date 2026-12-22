@@ -24,6 +24,7 @@ import type {
   VerlaufAusgabe,
   VerlaufNeu,
 } from './typen';
+import type { KiPositionEingabe } from './typenAngebot';
 
 type Einzelwert = string | number | boolean | null | undefined;
 type Parameter = Record<string, Einzelwert | readonly Einzelwert[]>;
@@ -80,6 +81,10 @@ export function freigabeEntscheiden(
     auswahlwert_id?: number | null;
     /** [R-03] [P-07] nur beim Neuanlegen: Name korrigieren */
     bezeichnung?: string | null;
+    /** [A-06] nur bei ki_angebot: korrigierte Positionsliste (optional) */
+    positionen?: KiPositionEingabe[];
+    /** [A-06] nur bei ki_angebot: bestätigter Lieferant für neue Artikel */
+    lieferant_firma_id?: number | null;
   },
 ): Promise<FreigabeAusgabe> {
   return apiAnfrage(`/freigaben/${id}/entscheiden`, { methode: 'POST', body: eingabe });

@@ -83,7 +83,9 @@ def sql(befehl: str, **p):
 
 
 def als_versendet(angebot_id: int) -> None:
-    """Versand gibt es erst in Scheibe B: Status direkt in der DB setzen (der Trigger prüft die Mindestmarge)."""
+    """Abkürzung für Tests, die nur den Status „versendet“ brauchen: Status und annahme_token direkt in der DB setzen
+    (der Trigger prüft die Mindestmarge). Ohne Mail, Tracking-Token und Nachfass-Plan. Den echten Ablauf
+    (POST /angebote/{id}/versenden, Scheibe B) nutzen test_a07_versand.py und test_a08_*.py (Hilfe `versendet`)."""
     sql("UPDATE angebot SET status = 'versendet', annahme_token = gen_random_uuid() WHERE id = :a", a=angebot_id)
 
 

@@ -1071,7 +1071,8 @@
       "beteiligte": "Beteiligte",
       "provisionen": "Provisionen",
       "verlauf": "Verlauf",
-      "aufgaben": "Aufgaben und Termine"
+      "aufgaben": "Aufgaben und Termine",
+      "rechnungen": "Rechnungen und Nachkalkulation"
     },
     "stammdaten": "Stammdaten",
     "forecast": {
@@ -1233,5 +1234,53 @@
     "zumProjektFuer": "Projekt {{name}} öffnen",
     "verschobenAuf": "Wiedervorlage von {{name}} auf {{datum}} verschoben.",
     "ueberfaellig": "Wiedervorlage {{datum}} ({{count}} Tage überfällig)"
+  },
+  "rechnungen": {
+    "art": "Art der Rechnung",
+    "ausgang": "Kundenrechnung",
+    "eingang": "Lieferantenrechnung",
+    "kunde": "Kunde (Rechnungsempfänger)",
+    "lieferant": "Lieferant",
+    "nummer": "Rechnungsnummer",
+    "datum": "Rechnungsdatum",
+    "betrag": "Betrag netto (€)",
+    "betragHinweis": "Gutschrift als negativer Betrag, z. B. -500",
+    "gutschriftHinweis": "Negativer Betrag: wird als Gutschrift gespeichert.",
+    "gutschrift": "Gutschrift",
+    "doppeltHinweis": "Bitte die vorhandene Rechnung in der Liste bearbeiten statt sie neu zu erfassen.",
+    "pflicht": {
+      "nummer": "Bitte die Rechnungsnummer eingeben.",
+      "firma": "Bitte die Firma wählen.",
+      "datum": "Bitte das Rechnungsdatum eingeben.",
+      "betrag": "Bitte den Betrag eingeben.",
+      "betragFormat": "Bitte eine Zahl mit höchstens 2 Nachkommastellen eingeben.",
+      "betragNull": "Der Betrag darf nicht 0 sein."
+    },
+    "speichern": "Speichern",
+    "erfassen": "Rechnung erfassen",
+    "erfassenTitel": "Rechnung erfassen",
+    "bearbeitenTitel": "Rechnung bearbeiten",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenFuer": "Rechnung {{nummer}} bearbeiten",
+    "loeschen": "Löschen",
+    "loeschenFuer": "Rechnung {{nummer}} löschen",
+    "loeschenTitel": "Rechnung löschen",
+    "loeschenFrage": "Rechnung {{nummer}} wirklich löschen? Nur für Fehleingaben; das Protokoll hält die Löschung fest.",
+    "nachkalkulation": "Nachkalkulation",
+    "summeKunden": "Kundenrechnungen",
+    "summeLieferanten": "Lieferantenrechnungen",
+    "materialmarge": "Materialmarge (Kunden − Lieferanten)",
+    "ohneEk": "Lieferantenrechnungen und Margenwerte sehen nur Personen mit dem Recht „EK-Preise sehen“.",
+    "aufteilung": "Aufteilung je Verkäufer und Partner",
+    "nichtZugeordnet": "Die Marge ist keinem Verkäufer zugeordnet: Es gibt weder eine Provisionsaufteilung noch einen Verantwortlichen.",
+    "ohneProvision": "Keine Provisionsaufteilung hinterlegt: 100 % gehen an den Verantwortlichen des Projekts.",
+    "empfaenger": "Verkäufer oder Partner",
+    "anteil": "Anteil",
+    "margenanteil": "Anteil Marge",
+    "prozent": "{{wert}} %",
+    "kundenrechnungen": "Kundenrechnungen",
+    "lieferantenrechnungen": "Lieferantenrechnungen",
+    "leer": "Noch keine Rechnungen erfasst.",
+    "geschaeftsjahr": "Geschäftsjahr {{von}}/{{bis}}"
   }
 }

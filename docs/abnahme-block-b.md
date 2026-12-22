@@ -36,11 +36,12 @@ Die Fachlogik unter `backend/app` (Router, `bestellung_dienst`, Migration 0007) 
 - Alle Datumswerte sind fest (Bestelldatum, `stichtag` im Vergleich, Stichtag des Jobs). Vom heutigen Tag hängen nur ab:
   `in_garantie` von Lieferungen und Reklamationen (Garantieenden ab 5.12.2028, die Tests bleiben bis dahin stabil) sowie
   die Bestellung ohne Datum und der MCP-Test (Bestelldatum heute; unabhängig vom Tag).
-- **Ergebnis Block B: 24 Tests, 23 grün, 1 strikt als xfail markiert (Befund B-B1).**
+- **Ergebnis Block B (Nachprüfung 22.12.2026, nach `c90c2b0`): 25 Tests, alle grün.** Vorher 24 Tests, 23 grün, 1 strict
+  xfail (B-B1). B-B1 und B-B2 sind behoben, für B-B2 kam ein Abnahmetest dazu.
 
 Abkürzungen der Testdateien:
 - `b` = `test_abnahme_b01_b03_bestellungen.py` (14 Tests)
-- `q` = `test_abnahme_b_p18_garantie_r02_mcp.py` (10 Tests, davon 1 xfail)
+- `q` = `test_abnahme_b_p18_garantie_r02_mcp.py` (11 Tests)
 - Hilfen: `_bestellung_basis.py`
 
 ## Ergebnis je Kennung
@@ -49,8 +50,8 @@ Abkürzungen der Testdateien:
 |---|---|---|
 | B-01 | API grün, Prüfschritt Frontend offen | Eigene Nummer `B-JJJJ-NNN` je GJ fortlaufend, vom Server vergeben, unveränderlich, kein Löschen (Storno mit Grund). Alle sieben Angaben gespeichert, in Detail und Liste. Bestellung aus angenommenem Angebot ohne Doppeleintrag |
 | B-02 | API grün, Prüfschritt Frontend offen | Projekt optional, Nachbestellung ohne Projekt, Teillieferungen mit eigenem Projekt und Anteil, Wert je Projekt richtig, Projektwechsel folgt |
-| B-03 | API grün, **mit Befund B-B1** (nie 500, nur unplausible Jahre) | GJ 1.7.–30.6. mit allen Grenztagen, Vorjahresvergleich (gleicher Zeitraum und ganzes Jahr) von Hand nachgerechnet, Monatsreihe, 29.2. |
-| P-18 | **grün** (Garantieablauf je Lieferung jetzt nachgewiesen), **mit Befund B-B1** (Lieferdatum 9999 → 500) | Garantieende je Lieferung abgeleitet, Erinnerung vor Ablauf genau einmal an den richtigen Empfänger, Reklamation mit Lieferung (Erben, Prüfungen, in/außer Garantie). Zusammen mit Block P vollständig |
+| B-03 | API grün (B-B1 behoben) | GJ 1.7.–30.6. mit allen Grenztagen, Vorjahresvergleich (gleicher Zeitraum und ganzes Jahr) von Hand nachgerechnet, Monatsreihe, 29.2. |
+| P-18 | **grün** (Garantieablauf je Lieferung jetzt nachgewiesen; B-B1 behoben) | Garantieende je Lieferung abgeleitet, Erinnerung vor Ablauf genau einmal an den richtigen Empfänger, Reklamation mit Lieferung (Erben, Prüfungen, in/außer Garantie). Zusammen mit Block P vollständig |
 | R-02 (Block B) | grün | Ohne `preise.ek_sehen` kein EK und keine Marge in 17 geprüften Antworten (auch Vergleich, Monatsreihe, Wert je Projekt, Bestellvorschlag, MCP). Sortierung und Eingabe 403. Ohne `firma.lesen_alle` nur eigene Bestellungen, auch im Vergleich |
 | T-06 (Block B) | grün | Anlage, Betrags- und Projektwechsel, Storno mit Grund, gelöschte Lieferung im Protokoll, mit Benutzer |
 | T-08 (Block B) | grün | Drei lesende Werkzeuge mit `readOnlyHint`, Rechte des Token-Inhabers; alle schreibenden Endpunkte 403 `mcp_nur_ueber_entwurf` |
@@ -83,13 +84,19 @@ Abkürzungen der Testdateien:
 | T-08 | MCP-Token: POST/PATCH Bestellung, Stornieren, POST/PATCH/DELETE Lieferung je 403 `mcp_nur_ueber_entwurf`; Lesen geht; nichts geändert | q `test_abnahme_t08_mcp_block_b_schreiben_gesperrt` | grün | |
 | T-08, R-02 | Echter MCP-Server: `bestellungen_suchen`, `bestellung_lesen` (mit `garantie_bis`), `bestellungen_vergleich` vorhanden, `readOnlyHint`. Token ohne EK-Recht: kein EK und keine Marge in allen drei Antworten. Token der GF: EK sichtbar | q `test_abnahme_t08_mcp_block_b_werkzeuge_lesend_ohne_ek` | grün | H-B1 |
 | B-01, B-02 | **Nie 500** bei 30 Regelverstößen (falsche Typen, zu große Beträge, ungültiges Datum, unbekannte Ids, Anteil über Bestellwert per PATCH an Bestellung und Lieferung, EK-Anteil, GJ-Wechsel, `null` in Pflichtfeldern, ungültige Filter). Jede Antwort 4xx, Ausgangszustand unverändert | q `test_abnahme_b01_b02_regelverstoesse_nie_500` | grün | |
-| B-03, P-18 | **Nie 500 bei unplausiblen Jahreszahlen** | q `test_abnahme_b03_p18_unplausible_jahre_nie_500` | **xfail (strict)** | Befund B-B1 |
+| B-03, P-18 | **Nie 500 bei unplausiblen Jahreszahlen:** `gj` 1, −5, 9999, 99999999999 (Vergleich und Liste), `stichtag` 0001-01-01 und 9999-12-31, `lieferdatum` 9999-12-31: kein 500, jeweils 422 `validierung` | q `test_abnahme_b03_p18_unplausible_jahre_nie_500` | grün | Nachprüfung B-B1 |
+| B-01, B-03, P-18 | **Jahresgrenzen, Nummer eindeutig:** Bestelldatum 2000-07-01 → `B-0001-001` (GJ 2000), 2099-06-30 → `B-9899-001` (GJ 2098). 2000-06-30, 2099-07-01, 9999-12-31, 1999-12-31 und ein ungültiges Datum: 422 `validierung`, keine Nummer vergeben (Liste bleibt bei 2). PATCH über die Grenze 422. `gj` 1999/2099 422 (`feld = query.gj`), 2000/2098 200 mit richtigem Inhalt. `stichtag` 1999-12-31/2100-01-01 422, 2000-01-01/2099-12-31 200. Lieferdatum 2099-12-31 erlaubt (Garantie bis 2101-12-31), 2100-01-01 bei POST und PATCH 422 | q `test_abnahme_b01_b03_p18_jahresgrenzen_nummer_eindeutig` | grün | Nachprüfung B-B2 |
 
-**Prüfpunkte:** 24 Kriterienzeilen (je Zeile ein Test), 23 grün, 1 rot (strikt als xfail markiert, Befund B-B1).
+**Prüfpunkte:** 25 Kriterienzeilen (je Zeile ein Test), alle grün (Nachprüfung 22.12.2026).
 
 ## Befunde
 
-**B-B1 – nie 500: unplausible Jahreszahlen führen zum Serverfehler (mittel).**
+**B-B1 – nie 500: unplausible Jahreszahlen führen zum Serverfehler (mittel). BEHOBEN am 22.12.2026.**
+- Behebung: Commit `c90c2b0` (Grenzen `gj` 2000–2098, `stichtag`/`lieferdatum` 2000-01-01 bis 2099-12-31, sonst 422
+  `validierung`), Vertrag `56b9751`, ohne Migration. Die xfail-Markierung hat der backend-Agent in `44832ce` entfernt.
+- Nachprüfung: `test_abnahme_b03_p18_unplausible_jahre_nie_500` ist jetzt ein normaler Test und verlangt für jeden Fall
+  422 `validierung` (nicht nur „kein 500“), grün. Die Grenzen prüft der neue Test zu B-B2.
+- Ursprünglicher Befund:
 - Regel aus dem Vertrag: „Nie 500.“ Folgende Aufrufe antworten mit 500 `serverfehler`:
   - `GET /bestellungen/vergleich?gj=1`, `gj=-5`, `gj=9999`, `gj=99999999999`;
   - `GET /bestellungen/vergleich?stichtag=0001-01-01` und `stichtag=9999-12-31`;
@@ -103,7 +110,13 @@ Abkürzungen der Testdateien:
 - Beleg: `test_abnahme_b03_p18_unplausible_jahre_nie_500`, strikt als xfail markiert. Nach der Behebung schlägt er als
   XPASS an; dann die Markierung entfernen.
 
-**B-B2 – B-01, Bestelldatum ohne Plausibilität (niedrig).**
+**B-B2 – B-01, Bestelldatum ohne Plausibilität (niedrig). BEHOBEN am 22.12.2026.**
+- Behebung: Commit `c90c2b0`: `bestelldatum` nur 2000-07-01 bis 2099-06-30, also genau die GJ 2000 bis 2098, deren
+  Kurzform eindeutig ist (`0001` … `9899`). Sonst 422 `validierung`.
+- Nachprüfung: `test_abnahme_b01_b03_p18_jahresgrenzen_nummer_eindeutig` (neu, grün), Grenztage siehe Tabelle.
+- Bleibt offen (Entscheidung Samuel, kein Befund): Ein Tippfehler-Jahr innerhalb der Grenzen (z. B. 2062 statt 2026) wird
+  weiter angenommen. Eine engere Grenze (z. B. höchstens ein Jahr in der Zukunft) wäre eine eigene Entscheidung.
+- Ursprünglicher Befund:
 - `POST /bestellungen` mit `bestelldatum: "9999-12-31"` wird angenommen: GJ 9999, Nummer `B-9900-001`.
 - Die Nummernform `B-JJJJ` mit zwei Ziffern je Jahr ist nur innerhalb eines Jahrhunderts eindeutig: GJ 2099/2100 hätte
   ebenfalls `B-9900-…`. Für den Echtbetrieb ohne Bedeutung, aber eine Tippfehler-Bestellung (z. B. 2062 statt 2026) bekommt
@@ -116,9 +129,8 @@ Abkürzungen der Testdateien:
 
 ## Hinweise (kein Befund gegen eine Anforderung)
 
-- **H-B1 (T-08, Form der MCP-Antwort):** `bestellungen_suchen` liefert `{"gesamt", "treffer": [BestellungKurz]}` statt der
-  im Vertrag genannten Liste `[BestellungKurz]`. Inhaltlich gleich (höchstens 50, R-02 beachtet). Vertrag oder Werkzeug
-  angleichen.
+- **H-B1 (T-08, Form der MCP-Antwort) – ERLEDIGT:** `bestellungen_suchen` liefert `{"gesamt", "treffer": [BestellungKurz]}`.
+  Der Vertrag ist angeglichen (`c90c2b0`, wie `angebote_suchen`). Der MCP-Test liest `treffer` und ist grün.
 - **H-B2 (T-06/R-02, kein Lese-Endpunkt für das Protokoll):** `GET /protokoll` gibt es noch nicht. Die Regel „ohne
   `preise.ek_sehen` kein `ek_netto` in `alt`/`neu`“ ist daher über die API nicht prüfbar. Sobald es den Endpunkt gibt, muss
   ein Abnahmetest folgen. Das Protokoll selbst wurde direkt in der Datenbank geprüft (grün).
@@ -162,8 +174,8 @@ Fremdsysteme gibt es in Block B nicht (keine Zugangsdaten nötig; Bestellungen w
 
 `cd backend && TEST_DATABASE_URL=postgresql+psycopg://ecocan@localhost:54329/ecocan_tester .venv/bin/pytest tests -q`
 
-- 22.12.2026 (alembic head 0007, Schema je Lauf neu aufgebaut): **817 Tests: 815 grün, 1 rot, 1 xfail.**
+- **Nachprüfung 22.12.2026 (nach `c90c2b0`, alembic head 0007): 831 Tests: 830 grün, 1 rot (K-06).**
+- Nur `tests/abnahme`: 195 Tests, 194 grün, 1 rot (K-06).
 - Rot ist nur K-06 (`test_abnahme_k06_konzernumsatz_auswertbar`, Konzernumsatz, folgt mit W-02). Das ist erwartet.
-- xfail ist der Beleg zu Befund B-B1.
-- Nur `tests/abnahme`: 194 Tests, 192 grün, 1 rot (K-06), 1 xfail (B-B1).
-- Alle Abnahmetests der Blöcke K, P, A und B sind sonst grün.
+- Alle übrigen Abnahmetests der Blöcke K, P, A und B sind grün.
+- Erster Lauf (vor der Behebung): 817 Tests, 815 grün, 1 rot (K-06), 1 xfail (B-B1); nur `tests/abnahme` 194 Tests, 192 grün.

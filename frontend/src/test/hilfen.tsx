@@ -70,6 +70,18 @@ export interface TestAnfrage {
 /** Antwort einer Test-Route: Response oder [Status, Daten]; undefined = nicht zuständig. */
 export type TestRoute = (anfrage: TestAnfrage) => Response | [number, unknown] | undefined;
 
+/** [P-03] Merkmale der Projektphasen laut Vertrag: offen = Anfrage bis Lieferung, Pipeline = Anfrage bis Verhandlung. */
+const PHASEN_MERKMALE: Record<string, { offen: boolean; pipeline: boolean }> = {
+  anfrage: { offen: true, pipeline: true },
+  lichtplanung: { offen: true, pipeline: true },
+  angebot: { offen: true, pipeline: true },
+  verhandlung: { offen: true, pipeline: true },
+  auftrag: { offen: true, pipeline: false },
+  lieferung: { offen: true, pipeline: false },
+  abgeschlossen: { offen: false, pipeline: false },
+  verloren: { offen: false, pipeline: false },
+};
+
 /** Synthetische Auswahllisten nach API-Vertrag (nur Testdaten). */
 export const AUSWAHLLISTEN = [
   ['firmentyp', [['kunde', 'Kunde'], ['interessent', 'Interessent'], ['lieferant', 'Lieferant'], ['partner_planer', 'Partner Planer']]],
@@ -78,6 +90,12 @@ export const AUSWAHLLISTEN = [
   ['lead_quelle', [['messe', 'Messe'], ['website', 'Website'], ['planer', 'Planer'], ['telefonakquise', 'Telefonakquise'], ['partner', 'Partner'], ['kundentipp', 'Kundentipp']]],
   ['verlaufsart', [['notiz', 'Notiz'], ['telefon', 'Telefonat'], ['besuch', 'Besuch'], ['sprachnotiz', 'Sprachnotiz']]],
   ['dokumentkategorie', [['plan', 'Plan'], ['datenblatt', 'Datenblatt'], ['sonstiges', 'Sonstiges']]],
+  // Block P, Scheibe A [P-03] [P-01] [P-04] [P-07]
+  ['projektphase', [['anfrage', 'Anfrage'], ['lichtplanung', 'Lichtplanung'], ['angebot', 'Angebot'], ['verhandlung', 'Verhandlung'], ['auftrag', 'Auftrag'], ['lieferung', 'Lieferung'], ['abgeschlossen', 'Abgeschlossen'], ['verloren', 'Verloren']]],
+  ['projektrolle', [['auftraggeber', 'Auftraggeber'], ['architekt', 'Architekt'], ['planer', 'Planer'], ['elektriker', 'Elektriker'], ['lieferant', 'Lieferant']]],
+  ['vertriebsweg', [['direkt', 'direkt fakturiert'], ['elektriker', 'über Elektriker']]],
+  ['verlustgrund', [['preis', 'Preis zu hoch'], ['technik', 'Technik/Produkt passt nicht'], ['termin', 'Liefer- oder Umsetzungstermin'], ['kein_bedarf', 'Projekt gestoppt / kein Bedarf'], ['beziehung_mitbewerber', 'Beziehung zum Mitbewerber'], ['sonstiges', 'Sonstiges']]],
+  ['mitbewerber', [['licht_beispiel', 'Licht Beispiel AG']]],
 ].map(([code, werte], i) => ({
   code,
   bezeichnung: code,
@@ -91,7 +109,7 @@ export const AUSWAHLLISTEN = [
     sortierung: (j + 1) * 10,
     aktiv: true,
     system: true,
-    merkmale: null,
+    merkmale: code === 'projektphase' ? PHASEN_MERKMALE[c ?? ''] : null,
   })),
 }));
 

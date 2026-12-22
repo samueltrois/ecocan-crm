@@ -729,6 +729,8 @@ export interface LeadUmwandlung {
   firma_id: number | null;
   firma: FirmaNeu | null;
   notiz_uebernehmen: boolean;
+  /** [K-12] [K-21] Block P: optional gleich ein Projekt anlegen (ohne firma_id/firma_rolle) */
+  projekt?: Omit<ProjektNeu, 'firma_id' | 'firma_rolle'> | null;
 }
 
 export interface UmwandlungAntwort {
@@ -737,4 +739,139 @@ export interface UmwandlungAntwort {
   firma: { id: number; name: string } | null;
   freigabe_id: number | null;
   verlauf_id: number | null;
+  /** Block P: angelegtes Projekt (null ohne Projekt oder bei Firmenvorschlag) */
+  projekt_id?: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Block P, Scheibe A [P-01] [P-02] [P-03] [P-04] [P-05] [P-06] [P-07] [P-11] [K-12] [K-21]
+
+export interface FirmaKurzAusgabe {
+  id: number;
+  name: string;
+}
+
+export interface Beteiligung {
+  id: number;
+  firma: FirmaKurzAusgabe;
+  rolle: Wert;
+  /** id = beschaeftigung.id */
+  ansprechpartner: { id: number; person_id: number; name: string } | null;
+  ist_rechnungsempfaenger: boolean;
+  notiz: string | null;
+}
+
+export interface BeteiligungEingabe {
+  firma_id: number;
+  rolle: string;
+  ansprechpartner_id: number | null;
+  ist_rechnungsempfaenger: boolean;
+  notiz: string | null;
+}
+
+export interface Provision {
+  id: number;
+  benutzer: BenutzerKurz | null;
+  partner_firma: FirmaKurzAusgabe | null;
+  anteil_pct: number;
+}
+
+export interface ProvisionEingabe {
+  benutzer_id: number | null;
+  partner_firma_id: number | null;
+  anteil_pct: number;
+}
+
+export interface ProjektAusgabe {
+  id: number;
+  nummer: string;
+  fremdreferenz: string | null;
+  name: string;
+  beschreibung: string | null;
+  phase: Wert;
+  phase_seit: string | null;
+  ist_offen: boolean;
+  ist_pipeline: boolean;
+  verantwortlich: BenutzerKurz | null;
+  vertriebsweg: Wert | null;
+  rechnungsempfaenger: FirmaKurzAusgabe | null;
+  lead_quelle: Wert | null;
+  tippgeber_firma: FirmaKurzAusgabe | null;
+  tippgeber_person: FirmaKurzAusgabe | null;
+  budgetpreis: number | null;
+  wahrscheinlichkeit_pct: number | null;
+  marge_pct: number | null;
+  vergabemonat: string | null;
+  umsetzung_von: string | null;
+  umsetzung_bis: string | null;
+  gewichteter_umsatz: number | null;
+  erwartete_marge: number | null;
+  erwartete_marge_gewichtet: number | null;
+  ki_wahrscheinlichkeit_pct: number | null;
+  ki_begruendung: string | null;
+  ki_bewertet_am: string | null;
+  wiedervorlage_am: string | null;
+  wiedervorlage_notiz: string | null;
+  wiedervorlage_ueberfaellig: boolean;
+  verlustgrund: Wert | null;
+  mitbewerber: Wert | null;
+  mitbewerber_vorschlag: { freigabe_id: number; bezeichnung: string } | null;
+  vergabepreis: number | null;
+  beteiligte: Beteiligung[];
+  provisionen: Provision[];
+  erstellt_am: string;
+  erstellt_von: BenutzerKurz | null;
+  geaendert_am: string;
+}
+
+/** PATCH /projekte/{id}: nur gesendete Felder ändern sich; nie `nummer` (Z-01). */
+export interface ProjektAenderung {
+  name?: string;
+  phase?: string;
+  verantwortlich_id?: number | null;
+  wiedervorlage_am?: string | null;
+  wiedervorlage_notiz?: string | null;
+  beschreibung?: string | null;
+  fremdreferenz?: string | null;
+  vertriebsweg?: string | null;
+  lead_quelle?: string | null;
+  tippgeber_firma_id?: number | null;
+  tippgeber_person_id?: number | null;
+  budgetpreis?: number | null;
+  wahrscheinlichkeit_pct?: number | null;
+  marge_pct?: number | null;
+  vergabemonat?: string | null;
+  umsetzung_von?: string | null;
+  umsetzung_bis?: string | null;
+  verlustgrund?: string | null;
+  mitbewerber?: string | null;
+  mitbewerber_vorschlag?: string | null;
+  vergabepreis?: number | null;
+  verlust_bemerkung?: string | null;
+}
+
+/** POST /projekte */
+export interface ProjektNeu extends ProjektAenderung {
+  name: string;
+  phase: string;
+  firma_id?: number | null;
+  firma_rolle?: string | null;
+}
+
+/** GET /firmen/{id}/projekte [P-02] */
+export interface FirmaProjekt {
+  projekt_id: number;
+  nummer: string;
+  name: string;
+  rolle: Wert;
+  phase: Wert;
+  ist_rechnungsempfaenger: boolean;
+}
+
+/** GET /auswahllisten/{liste}/aehnliche */
+export interface AehnlicherWert {
+  id: number;
+  code: string;
+  bezeichnung: string;
+  aehnlichkeit: number;
 }

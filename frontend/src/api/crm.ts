@@ -68,9 +68,13 @@ export function freigabeEntscheiden(
   eingabe: {
     entscheidung: 'freigeben' | 'ablehnen';
     kommentar: string | null;
-    aehnliche_bestaetigt: boolean;
+    aehnliche_bestaetigt?: boolean;
     /** [K-21] nur bei person_anlage: vorhandene Person verwenden */
     person_id?: number;
+    /** [R-03] [P-07] nur bei auswahlwert_anlage: vorhandenen Wert zuordnen statt neu anlegen */
+    auswahlwert_id?: number | null;
+    /** [R-03] [P-07] nur beim Neuanlegen: Name korrigieren */
+    bezeichnung?: string | null;
   },
 ): Promise<FreigabeAusgabe> {
   return apiAnfrage(`/freigaben/${id}/entscheiden`, { methode: 'POST', body: eingabe });

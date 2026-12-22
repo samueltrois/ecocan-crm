@@ -73,6 +73,15 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   stopp_doppelt: 'fehler.api.stopp_doppelt',
   geo_nicht_konfiguriert: 'fehler.api.geo_nicht_konfiguriert',
   routing_nicht_konfiguriert: 'fehler.api.routing_nicht_konfiguriert',
+  // Block P, Scheibe A [P-01] [P-03] [P-04] [P-07] [P-08] [P-11]
+  verantwortlich_fehlt: 'fehler.api.verantwortlich_fehlt',
+  wiedervorlage_fehlt: 'fehler.api.wiedervorlage_fehlt',
+  verlustgrund_fehlt: 'fehler.api.verlustgrund_fehlt',
+  beteiligung_doppelt: 'fehler.api.beteiligung_doppelt',
+  rechnungsempfaenger_mehrfach: 'fehler.api.rechnungsempfaenger_mehrfach',
+  ansprechpartner_ungueltig: 'fehler.api.ansprechpartner_ungueltig',
+  provision_summe_ungueltig: 'fehler.api.provision_summe_ungueltig',
+  provision_doppelt: 'fehler.api.provision_doppelt',
 };
 
 /** Ohne JSON-Antwort (z. B. 413 vom Proxy) zählt der HTTP-Status. */
@@ -111,6 +120,12 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
       return mb !== null ? t('fehler.api.audio_zu_gross_mit', { mb }) : t('fehler.api.audio_zu_gross');
     }
     return mb !== null ? t('fehler.api.datei_zu_gross_mit', { mb }) : t('fehler.api.datei_zu_gross');
+  }
+  if (code === 'provision_summe_ungueltig') {
+    const summe = fehlerDetails(fehler).summe;
+    if (typeof summe === 'number') {
+      return t('fehler.api.provision_summe_ungueltig_mit', { summe });
+    }
   }
   const schluessel = code ? FEHLER_SCHLUESSEL[code] : undefined;
   if (schluessel) {

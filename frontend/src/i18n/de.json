@@ -206,7 +206,16 @@
       "mailversand_nicht_konfiguriert": "Der Mailversand ist noch nicht eingerichtet. Bitte die Verwaltung informieren.",
       "stopp_doppelt": "Eine Firma ist doppelt in der Tour.",
       "geo_nicht_konfiguriert": "Die Geokodierung (Adresse zu Koordinaten) ist noch nicht eingerichtet.",
-      "routing_nicht_konfiguriert": "Die Routenplanung ist noch nicht eingerichtet."
+      "routing_nicht_konfiguriert": "Die Routenplanung ist noch nicht eingerichtet.",
+      "verantwortlich_fehlt": "In einer offenen Phase braucht das Projekt einen Verantwortlichen.",
+      "wiedervorlage_fehlt": "In einer offenen Phase braucht das Projekt ein Wiedervorlagedatum.",
+      "verlustgrund_fehlt": "Für ein verlorenes Projekt ist der Verlustgrund Pflicht.",
+      "beteiligung_doppelt": "Diese Firma ist in dieser Rolle schon beteiligt.",
+      "rechnungsempfaenger_mehrfach": "Es darf nur eine Firma Rechnungsempfänger sein.",
+      "ansprechpartner_ungueltig": "Der Ansprechpartner arbeitet nicht bei dieser Firma.",
+      "provision_summe_ungueltig": "Die Provisionsanteile müssen zusammen genau 100 % ergeben. Es wurde nichts gespeichert.",
+      "provision_summe_ungueltig_mit": "Die Provisionsanteile ergeben {{summe}} %, nötig sind genau 100 %. Es wurde nichts gespeichert.",
+      "provision_doppelt": "Ein Verkäufer oder eine Partnerfirma ist doppelt eingetragen."
     }
   },
   "ansichten": {

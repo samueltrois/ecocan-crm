@@ -21,6 +21,7 @@ from app.modelle import Auswahlwert, Benutzer, Firma, Freigabe, Lead, Person, Ve
 from app.rechte import Angemeldet, recht_erforderlich
 from app.schemas import Fehler
 from app.schemas_erfassung import LeadAenderung, LeadAusgabe, LeadNeu
+from app.schemas_projekte import ProjektLeadNeu
 from app.schemas_firmen import FirmaNeu, Seite, WertKurz
 from app.schemas_personen import FirmaKurz, PersonKurz
 from app.email_zuordnung import zuordnen
@@ -194,6 +195,9 @@ def patch_lead(
 ):
     """[K-12] [K-21] Teiländerung. `umgewandelt` setzt nur POST /leads/{id}/umwandeln."""
     lead = _holen(sitzung, angemeldet, lead_id)
+    if eingabe.projekt is not None and not angemeldet.hat("projekt.bearbeiten"):
+        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "projekt.bearbeiten"})
+    projekt_daten = eingabe.projekt.model_dump() if eingabe.projekt is not None else None
     if lead.status == "umgewandelt":
         raise ApiFehler(409, "lead_umgewandelt", "Ein umgewandelter Lead kann nicht mehr geändert werden.")
     daten = eingabe.model_dump(exclude_unset=True)
@@ -229,6 +233,11 @@ class LeadUmwandlung(BaseModel):
     firma_id: int | None = Field(default=None, description="bestehende Firma zuordnen (z. B. aus dubletten_hinweis)")
     firma: FirmaNeu | None = Field(default=None, description="neue Firma: mit firma.anlegen sofort, sonst als Vorschlag (K-04)")
     notiz_uebernehmen: bool = Field(default=True, description="Anfrage als Verlaufseintrag bei der Firma ablegen")
+    projekt: ProjektLeadNeu | None = Field(
+        default=None,
+        description="[K-12] [K-21] optional gleich ein Projekt anlegen (Recht projekt.bearbeiten); Lead-Quelle und Tippgeber "
+        "kommen aus dem Lead, die Firma wird Auftraggeber",
+    )
 
 
 class UmwandlungAntwort(BaseModel):
@@ -237,6 +246,25 @@ class UmwandlungAntwort(BaseModel):
     firma: FirmaKurz | None
     freigabe_id: int | None
     verlauf_id: int | None
+    projekt_id: int | None = Field(default=None, description="[K-12] angelegtes Projekt (bei Firmenvorschlag erst nach der Freigabe)")
+
+
+def lead_projekt_anlegen(sitzung: Session, angemeldet: Angemeldet, lead: Lead, firma: Firma, projekt: dict) -> int:
+    """[K-12] [K-21] Projekt über denselben Dienst wie POST /projekte anlegen: Firma als Auftraggeber,
+    Lead-Quelle und Tippgeber aus dem Lead (sofern im Projekt nicht angegeben), lead.projekt_id setzen."""
+    from app.projekt_dienst import projekt_anlegen
+
+    daten = dict(projekt)
+    if daten.get("lead_quelle") is None:
+        daten["lead_quelle"] = sitzung.get(Auswahlwert, lead.quelle_id).code
+    if daten.get("tippgeber_firma_id") is None:
+        daten["tippgeber_firma_id"] = lead.tippgeber_firma_id
+    if daten.get("tippgeber_person_id") is None:
+        daten["tippgeber_person_id"] = lead.tippgeber_person_id
+    p = projekt_anlegen(sitzung, angemeldet, daten, firma_id=firma.id, firma_rolle="auftraggeber")
+    lead.projekt_id = p.id
+    sitzung.flush()
+    return p.id
 
 
 def lead_abschliessen(sitzung: Session, lead: Lead, firma: Firma, erfasst_von: int | None, notiz: bool = True) -> int | None:
@@ -291,6 +319,9 @@ def post_umwandeln(
     from app.routers.freigaben import entscheider_benachrichtigen
 
     lead = _holen(sitzung, angemeldet, lead_id)
+    if eingabe.projekt is not None and not angemeldet.hat("projekt.bearbeiten"):
+        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "projekt.bearbeiten"})
+    projekt_daten = eingabe.projekt.model_dump() if eingabe.projekt is not None else None
     if lead.status == "umgewandelt":
         raise ApiFehler(409, "lead_umgewandelt", "Dieser Lead ist bereits umgewandelt.", {"firma_id": lead.firma_id})
     if lead.status == "verworfen":
@@ -305,27 +336,40 @@ def post_umwandeln(
     if eingabe.firma_id is not None:
         firma = firma_holen(sitzung, angemeldet, eingabe.firma_id)
         verlauf_id = lead_abschliessen(sitzung, lead, firma, angemeldet.benutzer.id, eingabe.notiz_uebernehmen)
+        projekt_id = lead_projekt_anlegen(sitzung, angemeldet, lead, firma, projekt_daten) if projekt_daten else None
         sitzung.commit()
         sitzung.refresh(lead)
         return UmwandlungAntwort(lead=lead_ausgeben(sitzung, lead, angemeldet), ergebnis="umgewandelt",
-                                 firma=FirmaKurz(id=firma.id, name=firma.name), freigabe_id=None, verlauf_id=verlauf_id)
+                                 firma=FirmaKurz(id=firma.id, name=firma.name), freigabe_id=None, verlauf_id=verlauf_id,
+                                 projekt_id=projekt_id)
     daten = eingabe.firma.model_dump(mode="json")
     quelle = sitzung.get(Auswahlwert, lead.quelle_id)
     daten["lead_quelle"] = daten.get("lead_quelle") or quelle.code
     daten["tippgeber_firma_id"] = daten.get("tippgeber_firma_id") or lead.tippgeber_firma_id
     daten["tippgeber_person_id"] = daten.get("tippgeber_person_id") or lead.tippgeber_person_id
     if angemeldet.hat("firma.anlegen"):
+        if projekt_daten:  # vorab prüfen, damit nicht erst nach Anlage der Firma ein Fehler kommt
+            from app.projekt_dienst import vorpruefen
+
+            vorpruefen(sitzung, projekt_daten)
         firma = firma_anlegen(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt)
         verlauf_id = lead_abschliessen(sitzung, lead, firma, angemeldet.benutzer.id, eingabe.notiz_uebernehmen)
+        projekt_id = lead_projekt_anlegen(sitzung, angemeldet, lead, firma, projekt_daten) if projekt_daten else None
         sitzung.commit()
         sitzung.refresh(lead)
         return UmwandlungAntwort(lead=lead_ausgeben(sitzung, lead, angemeldet), ergebnis="umgewandelt",
-                                 firma=FirmaKurz(id=firma.id, name=firma.name), freigabe_id=None, verlauf_id=verlauf_id)
+                                 firma=FirmaKurz(id=firma.id, name=firma.name), freigabe_id=None, verlauf_id=verlauf_id,
+                                 projekt_id=projekt_id)
     if not angemeldet.hat("firma.vorschlagen"):
         raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "firma.vorschlagen"})
     werte, _, _ = pruefen_fuer_anlage(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt)
     daten["uid"], daten["firmenbuchnummer"] = werte["uid"], werte["firmenbuchnummer"]
     daten["notiz_uebernehmen"] = eingabe.notiz_uebernehmen
+    if projekt_daten:  # [K-12] Projekt entsteht bei der Freigabe der Firma; jetzt nur prüfen
+        from app.projekt_dienst import vorpruefen
+
+        vorpruefen(sitzung, projekt_daten)
+        daten["projekt"] = eingabe.projekt.model_dump(mode="json")
     f = Freigabe(
         typ="firma_anlage", status="offen", erforderliches_recht="firma.anlegen", daten=daten,
         bezug_tabelle="lead", bezug_id=lead.id, beantragt_von=angemeldet.benutzer.id,

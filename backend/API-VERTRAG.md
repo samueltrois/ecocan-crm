@@ -3068,3 +3068,9 @@ DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] [R-01] [R-02] (R6)
   - Derselbe Job schließt abgelaufene Entwürfe (`status entwurf`, `ablauf_am` vorbei → `abgelaufen`) [T-08].
 - `GET /dsgvo-vorgaenge`: neueste zuerst, `pro_seite` Standard 50 (max. 200). Ohne `firma.lesen_alle` fehlen Vorgänge nicht sichtbarer Personen, auch mit `?person_id=` (leere Liste statt 404). Sammeleinträge ohne Person sind sichtbar.
 - **Schutz des Protokolls (0009)**: `TRUNCATE` bleibt möglich (Tests). Downgrade auf 0008 entfernt nur Trigger und Funktion.
+
+## Umsetzung der Entscheidungen §14.13, backend (Stand 23.12.2026) [R-02]
+
+- E1 und E2 wie beschrieben. Die Nachkalkulation läuft mit `response_model_exclude_unset`. Alle übrigen Schlüssel bleiben, auch mit `null`-Werten.
+- E4: Auch ein ausgeblendeter Stopp **ohne Koordinaten** (er steht nur in `route.ohne_koordinaten`) macht `gesamt_km` und `dauer_minuten` zu `null`. Die Regel lautet „mindestens ein Stopp ausgeblendet“. `stopps_ausgeblendet` fehlt nur, wenn die Tour keine gespeicherte Route hat (`route: null`).
+- E5: Die gemeinsame Bedingung heißt `routers/freigaben.freigabe_sichtbar` (bisher `_sichtbar`), die Regel je Bezug steht in `routers/benachrichtigungen.bezug_sichtbar`. Ein Test liest alle `bezug_tabelle`-Werte aus dem Code (Benachrichtigungen und Freigaben) und prüft, dass jede eine Regel hat.

@@ -96,7 +96,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 
 **feld_definition** – [R-03]
 - `id` PK · `objekt` (firma, person, beschaeftigung, projekt, angebot, bestellung, lead) · `code` · UK (`objekt`, `code`) · `bezeichnung` · `uebersetzungen` · `datentyp` (text, zahl, datum, ja_nein, auswahl, mehrfachauswahl) · `auswahlliste` FK · `pflicht` · `aktiv` · `sortierung` · `erstellt_von`
-- Die Werte stehen in `<objekt>.zusatzfelder[code]`. Die API prüft Typ und Pflicht
+- Die Werte stehen in `<objekt>.zusatzfelder[code]`. Die API prüft Typ und Pflicht. Ab 0008 prüft zusätzlich die Datenbank, dass jeder Schlüssel eine Definition hat; Kern-Angaben sind unveränderlich, EK-Codes reserviert (14.3)
 
 **einstellung** – [A-03] [P-08] [P-09] [P-16] [P-18] [A-08] [T-06]
 - `schluessel` PK · `wert` jsonb (NULL = noch nicht festgelegt) · `beschreibung` · `kennungen`
@@ -261,7 +261,7 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 **import_zuordnung** – [Z-01]: welche Datensätze aus welcher Zeile entstanden sind (Herkunftsnachweis)
 **pruefliste_eintrag** – [Z-02] [K-02] [K-03]: `art` (dublette_firma, dublette_person, dublette_projekt, firma_fehlt, wert_unklar, phase_unklar, kuerzel_unbekannt, pflichtfeld_fehlt), Bezug auf Importzeile und/oder Objekt, `kandidat_*`, `aehnlichkeit`, `vorschlag`, `status`. Jeder andere Status als `offen` verlangt `entschieden_von`. Es gibt keine automatische Zusammenlegung
 
-**aenderungsprotokoll** – [T-06]: `zeitpunkt`, `benutzer_id`, `kanal` (web, api, mcp, job, import, integration, abmeldung oder leer; CHECK ab 0002), `tabelle`, `datensatz_id`, `aktion`, `alt`/`neu` jsonb
+**aenderungsprotokoll** – [T-06]: `zeitpunkt`, `benutzer_id`, `kanal` (web, api, mcp, job, import, integration, abmeldung, ab 0005 kunde, oder leer; CHECK ab 0002; `api` bestätigt in 14.5), `tabelle`, `datensatz_id`, `aktion`, `alt`/`neu` jsonb
 **loeschregel** – [T-06]: `objekt` PK, `frist_monate` (NULL = noch nicht festgelegt), `bezugsdatum`, `aktion` (loeschen/anonymisieren), `aktiv`
 **dsgvo_vorgang** – [T-06]: `person_id`, `art` (auskunft, loeschung, berichtigung, widerspruch), `erledigt_am`, `erledigt_von`, `ergebnis`
 
@@ -344,7 +344,7 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 |---|---|---|
 | Anmeldung | `POST /auth/anmelden`, `POST /auth/abmelden`, `GET /auth/ich` (inkl. wirksame Rechte), `POST /auth/token` | R-01, T-08 |
 | Benutzer & Rechte | `GET/POST/PATCH /benutzer`, `PUT /benutzer/{id}/rechte`, `GET /rollenvorlagen`, `GET /rechte` | R-01, R-02, R-03 |
-| Auswahllisten & Felder | `GET /auswahllisten`, `POST /auswahllisten/{code}/werte`, `GET/POST/PATCH /felddefinitionen` | P-01, R-03, T-04 |
+| Auswahllisten & Felder | `GET/POST /auswahllisten`, `PATCH /auswahllisten/{code}`, `POST /auswahllisten/{code}/werte`, `PATCH /auswahllisten/{code}/werte/{id}`, `PUT /auswahllisten/{code}/reihenfolge`, `GET/POST /felddefinitionen`, `PATCH/DELETE /felddefinitionen/{id}` (ab Block R, 14.3, 14.4) | P-01, R-03, T-04 |
 | Einstellungen & Faktoren | `GET/PATCH /einstellungen/{schluessel}`, `GET/PUT /produktgruppen/{id}/faktoren`, `GET/POST /soll-werte` | A-02, A-03, P-09, W-01 |
 | Firmen | `GET /firmen`, `GET /firmen/aehnliche?name=` (beim Tippen), `POST /firmen` (409 bei UID/FN-Dublette, 409 bei ähnlichen Treffern ohne `aehnliche_bestaetigt=true`, 403 ohne `firma.anlegen`), `GET/PATCH /firmen/{id}`, `GET /firmen/{id}/projekte`, `GET /firmen/{id}/verlauf`, `GET /firmen/{id}/ansprechpartner` | K-01–K-04, K-08, K-11, K-12, P-02, R-02 |
 | Firmenvorschläge & Recherche | `POST /firmenvorschlaege`, `POST /firmen/recherche` (Name oder Website), `GET /uid/{uid}/pruefung` | K-04, K-16 |
@@ -375,7 +375,7 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 | Berichte | `GET /berichte`, `POST /berichte/monatsbericht` (manuell auslösen) | W-05 |
 | Veranstaltungen | `GET/POST/PATCH /veranstaltungen`, `PUT /veranstaltungen/{id}/teilnehmer` | Z-04 |
 | Import & Prüfliste | `POST /importe` (Datei + Liste), `GET /importe/{id}`, `GET /pruefliste?status=offen`, `POST /pruefliste/{id}/entscheiden` | Z-01, Z-02 |
-| DSGVO & Protokoll | `GET /personen/{id}/auskunft` (JSON/PDF), `POST /personen/{id}/loeschen` (Anonymisierung inkl. Protokoll), `GET /protokoll?tabelle=&id=` | T-06 |
+| DSGVO & Protokoll | `GET /personen/{id}/auskunft` (JSON + Druckansicht), `GET /personen/{id}/anonymisieren/vorschau`, `POST /personen/{id}/anonymisieren` (statt `/loeschen`; inkl. Protokoll), `GET/PATCH /loeschregeln`, `GET /dsgvo-vorgaenge`, `GET /protokoll?objekt=&objekt_id=&tabelle=&datensatz_id=&benutzer_id=&kanal=&von=&bis=` (ab Block R, 14.6, 14.11) | T-06, R-02 |
 | System | `GET /gesundheit`, `GET /openapi.json` | T-03, T-05 |
 
 ### 5.1 MCP-Server (T-08)
@@ -433,7 +433,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | Auswertungen / Dashboard | Ist-Soll, Umsatz/Marge, Forecast, Pipeline-Ampel, Lead-Quellen, Verlustgründe, Referenzliste | W-01–W-04, P-09, P-16 |
 | Berichte | Monatsberichte | W-05 |
 | Veranstaltungen | Messen mit Teilnehmern | Z-04 |
-| Verwaltung | Benutzer und Rechte, Auswahllisten, eigene Felder, Einstellungen, Faktoren, Soll-Werte, Exportprofile, Textvorlagen, Löschfristen, Protokoll | R-01–R-03, A-01, A-02, A-07, T-06 |
+| Verwaltung | Übersicht mit Kacheln je Recht (14.5): Benutzer und Rechte, Rollenvorlagen (lesend), Auswahllisten, eigene Felder, Einstellungen, Faktoren, Soll-Werte, Exportprofile, Textvorlagen, Datenschutz (Löschfristen, DSGVO-Vorgänge), Protokoll | R-01–R-03, A-01, A-02, A-07, T-06 |
 | Import & Prüfliste | Import starten, Prüfliste entscheiden (Zusammenlegen nur per Klick) | Z-01, Z-02 |
 | Hilfe | Link auf das Handbuch | Z-03 |
 
@@ -511,9 +511,9 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **B-01** | bestellung (status, storno_grund ab 0007), nummernkreis, Trigger bestellnummer_vergeben (unveränderlich, Zähler bei Import ab 0007) und bestellung_regeln, v_bestellung_kennzahlen | /bestellungen, POST /bestellungen/{id}/stornieren, GET /angebote/{id}/bestellvorschlag | Bestellliste, Bestellung-Detail, Angebot-Editor, Firma-Detail | MCP bestellungen_suchen, bestellung_lesen |
 | **B-02** | bestellung.projekt_id (optional), lieferung.projekt_id (NULL = wie Bestellung), lieferung.ek/vk_netto als Anteil + Constraint-Trigger, v_bestellung_projekt | /bestellungen/{id}/lieferungen, /lieferungen, GET /bestellungen?projekt_id= | Bestellung-Detail, Projekt-Detail | – |
 | **B-03** | geschaeftsjahr() und generierte Spalten bestellung/rechnung.geschaeftsjahr, v_bestellung_kennzahlen, `bestellung_dienst.kennzahlen()` | GET /bestellungen?gj=, GET /bestellungen/vergleich | Bestellliste (Vergleichskacheln, Monatsreihe) | MCP bestellungen_vergleich |
-| **R-01** | benutzer, rollenvorlage, recht, rollenvorlage_recht, benutzer_recht, v_benutzer_recht | /benutzer, /rollenvorlagen | Verwaltung | – |
-| **R-02** | recht firma.lesen_alle, preise.ek_sehen, firma.betreuer_id | alle Endpunkte (Zeilen- und Feldfilter) | Verwaltung | – |
-| **R-03** | feld_definition, auswahlliste, auswahlwert, *.zusatzfelder, recht felder.verwalten | /felddefinitionen, /auswahllisten | Verwaltung | – |
+| **R-01** | benutzer, rollenvorlage, recht, rollenvorlage_recht, benutzer_recht, v_benutzer_recht | /benutzer, /rollenvorlagen | Verwaltung | Schutz des letzten Admins (Trigger 0008, 14.2) |
+| **R-02** | recht firma.lesen_alle, preise.ek_sehen, firma.betreuer_id | alle Endpunkte (Zeilen- und Feldfilter), /protokoll | Verwaltung | Querschnittsprüfung über alle GET und MCP-Werkzeuge (14.7) |
+| **R-03** | feld_definition, auswahlliste, auswahlwert, *.zusatzfelder, recht felder.verwalten | /felddefinitionen, /auswahllisten | Verwaltung (Felder, Auswahllisten), Komponente Zusatzfelder | Trigger `zusatzfelder_pruefen` (0008, 14.3) |
 | **W-01** | soll_wert, rechnung, bestellung (Geschäftsjahr) | GET /auswertungen/ist-soll | Auswertungen | – |
 | **W-02** | rechnung, bestellung, konzern, projekt_provision, v_nachkalkulation_verkaeufer | GET /auswertungen/umsatz-marge | Auswertungen | – |
 | **W-03** | v_projekt_forecast, team, v_pipeline_ampel | GET /auswertungen/forecast | Dashboard | – |
@@ -607,6 +607,16 @@ Neue Fragen aus Phase 4, Block B (Startwert vorgegeben, Umsetzung mit Migration 
 36. **Excel-Bestellliste (Liste 3, B-01, Z-01):** Hat die Bestellliste schon Nummern im Format `B-2627-001`? Dann übernimmt der Import sie unverändert, und das CRM zählt danach weiter. Bei einem anderen Format wird beim Import entschieden: alte Nummer als eigenes Feld neben einer neuen CRM-Nummer, oder das alte Format zulassen (13.5). Und: Soll die Lexware-Auftragsnummer an der Bestellung stehen? Das ginge als eigenes Feld ohne Programmänderung (13.11).
 37. **Pflichtangaben und Storno (B-01, B-02):** Startwert: Pflicht sind Kunde, Lieferant, Datum, Verkäufer und VK. Der EK darf zunächst fehlen (dann keine Marge), damit auch Personen ohne Einkaufspreis-Recht Bestellungen erfassen können. Stornieren geht nur, solange nichts geliefert wurde. Fällt der Rest einer teilgelieferten Bestellung weg, wird sie auf „geliefert“ gesetzt und der Betrag auf das Gelieferte korrigiert. Gelöscht werden Bestellungen nie (13.2–13.4). Passt das?
 
+Neue Fragen aus Phase 4, Block R (Startwert vorgegeben, Umsetzung mit Migration 0008 bzw. 0009; Details in Abschnitt 14). Weiter offen und hier nicht neu gestellt: wer `felder.verwalten` bekommt (Frage 17, STATUS Nr. 4), die Zuordnung der Rollenvorlagen (Frage 8) und die Löschfristen (Frage 7).
+
+38. **Rollenvorlagen ändern (R-01):** Startwert: Die Oberfläche zeigt die Vorlagen nur an. Rechte je Person lassen sich dort hinzufügen und entziehen. Die Vorlagen selbst ändern sich nur per Update, nachdem du Frage 8 beantwortet hast. Soll die Geschäftsführung die Vorlagen später selbst in der Oberfläche ändern können (wirkt auf alle Personen der Vorlage auf einmal)?
+39. **Wer sieht den Änderungsverlauf (T-06, R-02):** Startwert: Nur wer `protokoll.lesen` hat (Geschäftsführung). Die Gesamtliste verlangt zusätzlich „alle Kunden lesen“. Ein Reiter „Änderungen“ an Firma, Person, Projekt, Angebot, Bestellung und Lead zeigt den Verlauf dieses Datensatzes. Sollen auch Verkauf und Innendienst den Änderungsverlauf der Datensätze sehen, die sie ohnehin sehen dürfen?
+40. **Pflicht bei eigenen Feldern (R-03):** Startwert: Ein Pflichtfeld wird nur verlangt, wenn eine Person ein Formular speichert. Website-Anfragen, Sprachnotizen, Import und Freigaben legen Datensätze auch ohne das Feld an. Die Detailseite zeigt dann „Pflichtangabe fehlt“. Sonst ginge z. B. eine Website-Anfrage verloren. Passt das?
+41. **Geplante Projektmarge und Einkaufspreise (R-02, P-05, P-06):** Startwert: Die geschätzte Marge % eines Projekts und die erwartete Marge im Forecast sind Schätzungen des Verkäufers, keine Einkaufspreise. Sie bleiben auch für Personen sichtbar, denen „Einkaufspreise sehen“ entzogen ist. Soll R-02 auch diese Planwerte verbergen?
+42. **Eigene Felder mit Einkaufspreisen (R-03, R-02):** Startwert: Eigene Felder dürfen keinen Code haben, der mit `ek_`, `marge`, `materialmarge` oder `faktor` beginnt, weil sie sonst für alle sichtbar wären. Eigene Felder für Einkaufspreise gibt es also nicht. Braucht ihr solche Felder (dann ein Schalter „nur mit Einkaufspreis-Recht“ je Feld, kleine Migration)?
+43. **DSGVO-Löschung einer Person (T-06):** Startwert: Die Person wird anonymisiert, nicht gelöscht. Name wird „Gelöschte Person“, Kontaktdaten und Notizen werden geleert, Rufnummern und Mail-Adressen der Person werden auch im Änderungsprotokoll geschwärzt. Verweise aus Verlauf, Angeboten und Projekten bleiben. Freitexte (Notizen im Verlauf, Lead-Angaben, Sprachnotiz-Texte) werden **nicht** automatisch durchsucht und geändert: Vor der Anonymisierung zeigt das CRM die Treffer, und ein Mensch wählt aus, was geschwärzt wird. Die Auskunft gibt es als Datei (JSON) und als Druckansicht (PDF über den Browser), kein eigenes PDF-Modul. Passt das?
+44. **Aufbewahrungspflicht gegen Löschung (T-06):** Startwert: Angebote, Bestellungen, Rechnungen sowie Betreff und Text von E-Mails bleiben bei einer Löschung unverändert (Geschäftsbriefe, Aufbewahrungspflicht nach UGB/BAO). Nur die Mail-Adresse der Person wird geschwärzt. Das sollte rechtlich geprüft werden (wie Fragen 9 und 28).
+
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
 ---
@@ -665,6 +675,7 @@ Hinweise:
 | `import` | Import der Excel-Listen (Z-01) |
 | `integration` | Eingehende Fremdsysteme ohne Login: Telefonanlage (K-17), Website (K-20) |
 | `abmeldung` | Die Person selbst über den Abmelde-Link (K-19) |
+| `kunde` | Der Kunde über die öffentliche Annahmeseite (A-08, ab 0005) |
 | leer (NULL) | Zugriff ohne Kontext (z. B. `psql` bei der Wartung) |
 
 0002 setzt `CHECK (kanal IS NULL OR kanal IN (…))` und einen Spaltenkommentar. **Folge mit Absicht:** Ein unbekannter Kanal lässt den Protokoll-Eintrag und damit die ganze fachliche Änderung scheitern. Ein Tippfehler fällt also im Test auf und landet nicht still im Protokoll. Ein neuer Kanal braucht eine Migration und einen Eintrag in `KANAELE`.
@@ -2854,3 +2865,684 @@ UPDATE recht SET bezeichnung = 'Bestellungen und Lieferungen bearbeiten', kennun
 - `[P-10]`: Rechnung mit `bestellung_id` und falscher Firma 422; ohne `projekt_id` übernimmt sie das Projekt der Bestellung.
 - `[T-08]`: MCP-Werkzeuge lesen; jeder schreibende Endpunkt mit MCP-Token 403.
 - `[T-06]`: Trigger-Abdeckung unverändert grün; `upgrade → downgrade → upgrade` auf leerer Datenbank und auf einer mit Beispieldaten ohne Storno fehlerfrei.
+
+---
+
+## 14. Nachträge Phase 4 (Block R)
+
+Agent: architekt · Stand 23.12.2026 · Anlass: Start von Block R (R-01 bis R-03), dazu die offenen Rechtefragen aus `STATUS.md` („Offen“), `GET /protokoll` (offen aus Block B) und die noch nicht gebaute DSGVO-Löschung (T-06).
+Grundsatz: Die Rechte-Tabellen aus 0001 (`recht`, `rollenvorlage`, `rollenvorlage_recht`, `benutzer_recht`, Sicht `v_benutzer_recht`) und `feld_definition` bleiben. Es gibt **keine neue Tabelle**, der Pflicht-Test zur Trigger-Abdeckung (10.1) ist nicht betroffen. Die Regeln kommen als **Revision 0008** (`backend/alembic/versions/0008_block_r.py`, Vorgabe 14.10). Der T-06-Teil bekommt eine eigene **Revision 0009** (14.11), damit R-01 bis R-03 nicht darauf warten. Die Endpunkte stehen in `backend/API-VERTRAG.md`, Abschnitt „# Block R“. Jeder Startwert gilt, bis Samuel entscheidet (neue Fragen 38–44 in Abschnitt 9).
+
+**Wichtigste Regel des Blocks (wie Block A und B):** Was R-03 und den Schutz des letzten Admins ausmacht, prüft die **Datenbank** (Trigger aus 0008). Die API prüft dasselbe vorher, um gute Fehlermeldungen zu liefern. So kann kein Weg (REST, MCP, Import, Worker, Duplizieren, Freigabe) ein neues Feld ohne `felder.verwalten` erzeugen oder EcoCan aus der Benutzerverwaltung aussperren.
+
+### 14.1 Benutzer und Rechte in der Oberfläche [R-01] [R-02] [R-03]
+
+**Befund:** Das Backend für Benutzer, Rollenvorlagen und Rechte je Person gibt es seit Phase 3 (`routers/benutzer.py`). Die Ansicht `verwaltung` (`/verwaltung`) zeigt im Frontend nur den Platzhalter (`seiten/register.ts` hat keinen Eintrag). R-01 und R-02 lassen sich also heute nur über die API bedienen. Das ist nicht erfüllt.
+
+**Entscheidung [R-01]: Seite „Benutzer und Rechte“** (`/verwaltung/benutzer`, Recht `benutzer.verwalten`):
+- **Liste:** Kürzel, Name, E-Mail, Rollenvorlage, Login ja/nein, aktiv, Abweichungen als Zählung („2 Abweichungen“). Filter: aktiv / inaktiv / ohne Login (ehemalige Mitarbeiter aus dem Import). Am Handy Karten.
+- **Anlegen:** Kürzel, Vorname, Nachname, E-Mail, Rollenvorlage, Team, Verkäufer ja/nein, Nebenstelle, Sprache, Passwort (optional; ohne Passwort kein Login).
+- **Detail / Bearbeiten:**
+  - Stammdaten wie oben.
+  - „Rollenvorlage ändern“ mit Hinweis, welche wirksamen Rechte sich dadurch ändern (Vorschau im Browser aus `GET /rollenvorlagen` und `rechte_detail`).
+  - „Deaktivieren“ / „Aktivieren“.
+  - „Passwort setzen“ (Admin vergibt ein vorläufiges Passwort und teilt es der Person mit) und „Login entfernen“.
+  - **Rechte (Kern von R-01):** eine Liste aller Rechte aus `GET /rechte`, gruppiert. Je Recht ein Zustand mit drei Stufen:
+    - „wie Vorlage“ (Anzeige: „aus Vorlage: ja/nein“);
+    - „zusätzlich erteilt“;
+    - „entzogen“.
+    Wirksam ja/nein steht daneben. Abweichungen sind farbig markiert. Speichern schickt alle Abweichungen mit `PUT /benutzer/{id}/rechte` (ersetzt).
+  - **Oben eigener Block „Sichtbarkeit und Sonderrechte“** mit drei Schaltern:
+    - „Alle Kunden lesen“ (`firma.lesen_alle`, R-02);
+    - „Einkaufspreise sehen“ (`preise.ek_sehen`, R-02);
+    - „Neue Felder und Auswahlwerte anlegen“ (`felder.verwalten`, R-03).
+    Grund: R-02 verlangt ausdrücklich, dass sich beides **je Person abschalten** lässt, und R-03 verlangt eine eigene, vergebbare Berechtigung. Diese drei Schalter sollen ohne Suchen in der langen Liste erreichbar sein.
+- **Rollenvorlagen** werden angezeigt (Seite „Rollenvorlagen“, nur lesend: Vorlage → Rechte), aber nicht in der Oberfläche geändert. Startwert, **Frage 38**. Grund: Die Zuordnung ist noch nicht bestätigt (Frage 8). Eine Änderung wirkt auf alle Personen der Vorlage auf einmal, darum geht sie bis zur Antwort nur über eine Migration.
+
+**Entscheidung [R-01]: Abweichungen nur speichern, wenn sie wirklich abweichen** (Grundsatz 3.1):
+- `PUT /benutzer/{id}/rechte` verwirft überflüssige Einträge:
+  - `erlaubt: true` für ein Recht, das schon in der Vorlage steht;
+  - `erlaubt: false` für ein Recht, das nicht in der Vorlage steht.
+  Die Antwort nennt sie in `hinweise: ["abweichung_ueberfluessig:<code>", …]`.
+- **Beim Wechsel der Rollenvorlage bleiben Abweichungen erhalten.** Ein Entzug von `preise.ek_sehen` ist eine Entscheidung über die Person, nicht über die Vorlage (R-02). Die API entfernt im selben Aufruf nur Einträge, die nach dem Wechsel überflüssig sind. Das ändert die wirksamen Rechte nicht. Hinweis `abweichungen_bereinigt`.
+- `BenutzerAusgabe` bekommt zusätzlich:
+  - `rechte_detail`: je Recht `vorlage`, `abweichung`, `wirksam`. Die Oberfläche rechnet nichts selbst, es gibt nur eine Regel, nämlich `v_benutzer_recht`.
+  - `ist_letzter_admin`.
+
+**Entscheidung [R-01]: Zugänge beim Deaktivieren und Passwortwechsel.**
+- `angemeldeter_benutzer` lehnt inaktive Personen schon heute bei jeder Anfrage ab, auch mit API- und MCP-Token (`auth.py`). Deaktivieren wirkt also sofort.
+- Zusätzlich widerruft die API in derselben Transaktion **alle** `zugangstoken` der Person (`widerrufen_am = now()`):
+  - beim Deaktivieren;
+  - beim Entfernen des Logins (`passwort: null`);
+  - beim Setzen eines Passworts durch den Admin.
+  Grund: Ein späteres Reaktivieren oder ein neues Passwort soll keine vergessenen Token oder fremde Sitzungen wiederbeleben.
+- **Neu:** `POST /auth/passwort` (eigenes Passwort ändern, mit altem Passwort). Es widerruft alle anderen Token der Person außer der laufenden Sitzung.
+
+### 14.2 Schutz des letzten Admins [R-01] – Datenbank und API
+
+**Definition „Admin“:** `benutzer.aktiv` **und** `passwort_hash IS NOT NULL` **und** `benutzer.verwalten` in `v_benutzer_recht`. Ohne Login kann niemand die Verwaltung bedienen, darum zählt eine Person ohne Passwort nicht.
+
+**Gesperrt, wenn danach kein Admin mehr übrig ist** (auch wenn die Person es selbst tut). Es gibt vier Wege, nicht drei:
+
+| Weg | Endpunkt | `details.grund` |
+|---|---|---|
+| Deaktivieren | `PATCH /benutzer/{id}` `aktiv: false` | `deaktivieren` |
+| Login entfernen | `PATCH /benutzer/{id}` `passwort: null` | `login_entfernen` |
+| Rollenvorlage wechseln (neue Vorlage ohne `benutzer.verwalten`, keine Zusatz-Abweichung) | `PATCH /benutzer/{id}` `rollenvorlage` | `rollenvorlage` |
+| Recht entziehen **oder** Zusatz weglassen (`PUT` ersetzt alle Abweichungen; fehlt ein bisheriges `benutzer.verwalten: true`, ist das Recht weg) | `PUT /benutzer/{id}/rechte` | `recht_entzogen` |
+
+Fehler: **409 `letzter_admin`**, Meldung „Mindestens eine aktive Person mit Login muss Benutzer und Rechte verwalten können.“, `details: {"grund": …, "benutzer_id": …}`. Das bisherige 409 `selbst_deaktivieren` bleibt (es greift vorher).
+
+**Durchsetzung in der Datenbank (0008)** mit einem **verzögerten Constraint-Trigger** `admin_schutz_trg`:
+- Er hängt an `benutzer` (UPDATE von `aktiv`, `passwort_hash`, `rollenvorlage_id`; DELETE), an `benutzer_recht` (INSERT, UPDATE, DELETE) und an `rollenvorlage_recht` (UPDATE, DELETE).
+- **Grund für die Datenbank:** `PUT /rechte` löscht und schreibt neu, und eine Prüfung mitten in der Transaktion sähe einen Zwischenstand. Ein verzögerter Trigger prüft den Endstand beim `COMMIT`. Außerdem gilt die Regel so auch für Wartung, Migrationen und künftige Endpunkte.
+- **Wettlauf:** Zwei Admins entziehen sich gleichzeitig gegenseitig das Recht. Unter READ COMMITTED sähe jede Transaktion den anderen noch als Admin. Darum holt die Prüffunktion **vor dem Zählen** `pg_advisory_xact_lock(hashtext('ecocan:letzter_admin'))`.
+  - Die zweite Transaktion wartet, bis die erste fertig ist.
+  - Ihre Zählabfrage bekommt danach einen neuen Snapshot (PL/pgSQL, READ COMMITTED) und sieht die Änderung der ersten.
+  - Die API nimmt dieselbe Sperre am Anfang jedes Aufrufs, der Admin-Rechte verringern kann, prüft selbst und liefert die gute Meldung. Fehler aus dem `COMMIT` (Meldung beginnt mit `letzter_admin:`) bildet sie ebenfalls auf 409 ab, wie `anteil_zu_hoch` in Block B. `commit()` muss deshalb im Fehler-Mapping stehen.
+- **Nur auslösen, wenn die Änderung einen Admin betreffen konnte:**
+  - bei `benutzer`: Die alte Zeile war aktiv, hatte Login und laut aktueller Rechte-Lage `benutzer.verwalten`;
+  - bei `benutzer_recht` / `rollenvorlage_recht`: Die Änderung betrifft `benutzer.verwalten` und verringert Rechte (DELETE eines `erlaubt = true`, INSERT/UPDATE auf `erlaubt = false`, DELETE aus der Vorlage).
+
+  Und erst dann zählen. Sonst scheitern leere Test-Datenbanken und Fixtures ohne Admin.
+- **Notausgang für die Wartung:** `SET LOCAL app.admin_schutz = 'aus'` schaltet die Prüfung für eine Transaktion ab (nur per `psql`, die API setzt das nie). **Test-Teardown** muss das setzen oder `TRUNCATE` nutzen (TRUNCATE löst keine Zeilen-Trigger aus). Der backend prüft die vorhandenen Fixtures darauf.
+
+### 14.3 Eigene Felder: Validierung aller `zusatzfelder` [R-03]
+
+**Befund (geprüft):**
+- `feld_definition` gibt es seit 0001, aber kein Modell, keinen Router und keine Oberfläche. §5 nennt `/felddefinitionen`, gebaut ist es nicht.
+- `POST/PATCH /angebote` und `/bestellungen` nehmen **beliebige Schlüssel** in `zusatzfelder` an (`schemas_angebote.py`, `schemas_bestellungen.py`). Beim Angebot ersetzt PATCH das ganze Objekt (`angebot_dienst.py:748`).
+- Damit kann jede Person mit `angebot.bearbeiten` oder `bestellung.bearbeiten` ein neues Feld erzeugen. **Das umgeht R-03.**
+- Firma, Person, Projekt und Lead setzen heute immer `{}`.
+
+**Entscheidung [R-03]: Ein Feld gibt es nur, wenn es in `feld_definition` steht.** Ein Modul `app/zusatzfelder.py` prüft für **alle sieben Objekte** gleich: `firma`, `person`, `beschaeftigung`, `projekt`, `angebot`, `bestellung`, `lead`. Jeder Endpunkt, der eines davon anlegt oder ändert, ruft es auf.
+
+| Prüfung | Fehler |
+|---|---|
+| Schlüssel ohne Definition für dieses Objekt | 422 `zusatzfeld_unbekannt`, `details: {"feld": "zusatzfelder.<code>"}` |
+| Neuer oder geänderter Wert für ein **inaktives** Feld | 422 `zusatzfeld_inaktiv` |
+| Typ passt nicht (Tabelle unten) | 422 `zusatzfeld_typ` mit `details: {"feld", "datentyp"}` |
+| `auswahl` / `mehrfachauswahl`: Code nicht in der Liste des Feldes oder inaktiv | 422 `auswahlwert_unbekannt` (bestehende Konvention, `details: {"feld", "liste", "wert"}`) |
+| Pflichtfeld fehlt (nur in den Formular-Wegen, siehe unten) | 422 `zusatzfeld_pflicht`, `details: {"feld"}` |
+
+**Datentypen und Speicherform** (Wert in `<objekt>.zusatzfelder[code]`):
+
+| `datentyp` | JSON-Wert | Regel |
+|---|---|---|
+| `text` | String | getrimmt, 1–2000 Zeichen; leerer String = Schlüssel entfernen |
+| `zahl` | Zahl | kein `bool`, endlich; ganze und Dezimalzahlen |
+| `datum` | String `JJJJ-MM-TT` | gültiges Datum 1900-01-01 bis 2099-12-31 |
+| `ja_nein` | `true` / `false` | |
+| `auswahl` | String = **Code** des Auswahlwerts | wie alle Auswahlwerte der API (Block K: „als Code übergeben“). Codes ändern sich nie (14.4), Bezeichnungen schon |
+| `mehrfachauswahl` | Liste von Codes | ohne Doppelte, nicht leer (leere Liste = Schlüssel entfernen) |
+
+**Schreibweise [R-03]:**
+- `POST`: `zusatzfelder` ist das vollständige Objekt (Standard `{}`).
+- `PATCH`: **Zusammenführen je Schlüssel.** Gesendete Schlüssel werden gesetzt, `null` entfernt einen Schlüssel, nicht gesendete bleiben.
+  - Grund: Die Oberfläche kennt inaktive Felder nicht und würde deren Werte sonst löschen.
+  - Das ändert das heutige Ersetzen beim Angebot und bei der Bestellung. Beides ist im Vertrag als „überholt“ vermerkt.
+- Gespeichert wird nie `null`. Ein Schlüssel ist entweder mit gültigem Wert da oder fehlt.
+
+**Pflichtfelder [R-03] – Startwert, Frage 40:**
+- Pflicht gilt nur in den **Formular-Wegen**: `POST` und `PATCH` der sieben Objekte durch eine Person (Kanal `web` oder `api`) und beim Einreichen eines Firmenvorschlags (`POST /firmenvorschlaege`, die Werte reisen in `freigabe.daten` mit).
+  - Bei `PATCH` wird Pflicht nur geprüft, wenn `zusatzfelder` mitgesendet wird. Dann muss der zusammengeführte Stand alle aktiven Pflichtfelder enthalten. So bleiben alte Datensätze bearbeitbar, wenn ein Feld nachträglich Pflicht wird.
+- **Ausgenommen** sind alle automatischen Wege, die heute `zusatzfelder={}` setzen:
+  - Website-Anfrage (K-20) und Lead aus einem Anruf (K-17);
+  - Sprachnotiz/MCP-Entwurf (K-21);
+  - Ausführung einer Freigabe (Firma `firmen_dienst.py:310`, Person, Auswahlwert);
+  - Lead-Umwandlung;
+  - Import (Z-01);
+  - Duplizieren.
+  Grund: Ein Pflichtfeld am `lead` darf K-20 nicht brechen. Eine Website-Anfrage ginge sonst verloren.
+- Fehlt ein Pflichtfeld, zeigt die Detailseite „Pflichtangabe fehlt: …“ (Feld `zusatzfelder_fehlend` in der Ausgabe).
+
+**Werte deaktivierter Felder [R-03]:**
+- Sie **bleiben gespeichert**. Reaktivieren bringt sie zurück, es geht nichts verloren.
+- Die Ausgabe liefert sie getrennt in `zusatzfelder_inaktiv` (nur lesend), `zusatzfelder` enthält nur aktive Felder.
+- Schreiben ist nur mit `null` möglich (Entfernen).
+- Beim **Duplizieren** eines Angebots (12.7) werden nur aktive Felder kopiert.
+- Bei der **Ausführung einer Freigabe** verwirft die API Werte inzwischen deaktivierter Felder und Auswahlwerte, mit Hinweis `zusatzfeld_verworfen`.
+- Endgültig entfernt werden Werte nur mit dem Datensatz oder über T-06 (14.11).
+
+**Felder sind nach der Anlage in Kern-Angaben unveränderlich [R-03]:**
+- `objekt`, `code`, `datentyp` und `auswahlliste` ändern sich nach der Anlage nicht. 409 `feld_unveraenderlich`, in der Datenbank per Trigger.
+  - Grund: Die Werte hängen am `code`. Ein neuer Datentyp machte gespeicherte Werte ungültig, eine andere Liste ihre Codes sinnlos.
+  - Der Weg für eine Korrektur: neues Feld anlegen, altes deaktivieren.
+- Änderbar sind `bezeichnung`, `uebersetzungen` (T-04), `pflicht`, `aktiv`, `sortierung`.
+- **Löschen** nur, solange kein Datensatz einen Wert hat. Sonst 409 `feld_in_verwendung` mit `details.anzahl` (Tippfehler bei der Anlage). Ein genutztes Feld wird deaktiviert.
+
+**R-02 gilt auch für eigene Felder:**
+- Ein Code, der mit `ek_`, `marge`, `materialmarge` oder `faktor` beginnt, ist **reserviert**. 422 `feldcode_reserviert`, in der Datenbank per CHECK.
+- Grund: Die Ausgabe-Filter für Personen ohne `preise.ek_sehen` erkennen EK-Felder am Namen. Ein eigenes Feld „ek_sonderpreis“ am Angebot wäre für alle sichtbar und würde R-02 umgehen.
+- Eigene Felder mit Einkaufspreis-Bezug gibt es damit nicht. **Frage 42.**
+- Ebenso reserviert sind Codes gleich einem Spaltennamen des Objekts (z. B. `name`), damit es in Exporten keine Verwechslung gibt. Die API prüft das gegen `information_schema.columns`.
+
+**Zweite Sicherung in der Datenbank (0008):**
+- Trigger `zusatzfelder_pruefen(<objekt>)` an den sieben Tabellen (BEFORE INSERT OR UPDATE OF `zusatzfelder`). Er prüft:
+  - Objekt;
+  - jeder Schlüssel hat eine Definition;
+  - ein geänderter Wert gehört zu einem aktiven Feld;
+  - kein `null`;
+  - grober JSON-Typ je `datentyp`.
+- Gültige Auswahl-Codes, Längen und Pflicht prüft nur die API (der Trigger kennt Kanal und Formular nicht).
+- Damit kann **kein** Weg ein neues Feld ohne `feld_definition` erzeugen, und `feld_definition` schreibt nur `felder.verwalten`.
+
+**Kein Feld per MCP.** MCP-Entwürfe setzen keine Zusatzfelder. Lesende MCP-Werkzeuge liefern `zusatzfelder` wie die REST-Antwort.
+
+### 14.4 Auswahllisten verwalten [R-03] [T-04]
+
+Heute gibt es nur `POST /auswahllisten/{liste}/werte` (`felder.verwalten`) und den Vorschlag mit Freigabe (11.3). **Neu** (alle mit `felder.verwalten`):
+
+| Aktion | Regel |
+|---|---|
+| Neue Liste `POST /auswahllisten` | Für eigene Felder vom Typ `auswahl`/`mehrfachauswahl`. `code` `^[a-z][a-z0-9_]*$`, nicht vorhanden (409 `liste_vorhanden`), `erweiterbar = true`, `system = false` |
+| Liste umbenennen `PATCH /auswahllisten/{liste}` | nur `bezeichnung`. Systemlisten (`system = true`) nicht (409 `systemwert_gesperrt`) |
+| Wert anlegen `POST /auswahllisten/{liste}/werte` | wie bisher, nur in erweiterbaren Listen |
+| Wert ändern `PATCH /auswahllisten/{liste}/werte/{id}` | `bezeichnung` (Dublettenprüfung wie beim Anlegen: 409 `auswahlwert_doppelt`), `uebersetzungen`, `sortierung`, `aktiv` |
+| Reihenfolge `PUT /auswahllisten/{liste}/reihenfolge` | Liste aller Wert-Ids in neuer Reihenfolge; vergibt `sortierung` 10, 20, 30 … |
+
+- **`code` und `liste` eines Werts sind unveränderlich** (Trigger in 0008). Gespeicherte Werte in Fachspalten und in `zusatzfelder` hängen daran.
+- **Systemwerte** (`system = true`): Bezeichnung und Übersetzungen dürfen geändert werden. **Deaktivieren nicht** (409 `systemwert_gesperrt`). Der Code verwendet sie (z. B. Phase `verloren`, Status `angebot`, Lead-Quelle `website`).
+- **Reihenfolge fest** in `kundenstatus` (K-09: „Angebote zuerst“) und `projektphase` (P-03: Ablauf der Phasen): 409 `reihenfolge_fest`. Dort ist die Reihenfolge selbst eine Anforderung. In allen anderen Listen ist sie frei.
+- **Deaktivieren eines benutzten Werts** ist erlaubt. Vorhandene Datensätze behalten ihn (Anzeige mit „(inaktiv)“). Neu wählen geht nicht mehr (`auswahlwert_unbekannt`, wie bisher). Die Antwort nennt `anzahl_verwendet` (Fachspalten über `auswahl_pruefen`-Zuordnung plus `zusatzfelder`), damit die Person weiß, was sie tut.
+- **Kein Löschen von Werten.** Deaktivieren genügt, und das Protokoll bleibt lesbar.
+- Ein neuer Wert in einer Liste, die ein Pflicht-Auswahlfeld nutzt, braucht nichts weiter.
+
+### 14.5 Welche Rechte öffnen welche Verwaltungsbereiche [R-01] [R-03] [T-06] – offen aus STATUS
+
+**Entscheidung:** Die Einstiegsseite `/verwaltung` ist eine Übersicht mit Kacheln. Sie erscheint in der Navigation, wenn die Person **mindestens eines** der Rechte der Bereiche hat. Jede Kachel erscheint nur mit ihrem Recht. Die API prüft dasselbe Recht (die Oberfläche blendet nur aus).
+
+| Bereich | Pfad | Recht |
+|---|---|---|
+| Benutzer und Rechte, Rollenvorlagen (lesend) | `/verwaltung/benutzer`, `/verwaltung/rollenvorlagen` | `benutzer.verwalten` |
+| Auswahllisten | `/verwaltung/auswahllisten` | `felder.verwalten` |
+| Eigene Felder | `/verwaltung/felder` | `felder.verwalten` |
+| Einstellungen, Produktgruppen und Faktoren, Lexware-Exportprofile | bestehend | `einstellungen.verwalten` (Faktoren zusätzlich `preise.ek_sehen`, 12.1) |
+| Soll-Werte (W-01) | folgt mit Block W | `einstellungen.verwalten` (Recht-Bezeichnung nennt Soll-Werte schon) |
+| Textvorlagen | bestehend | `textvorlagen.verwalten` |
+| Änderungsprotokoll | `/verwaltung/protokoll` | `protokoll.lesen` (14.6) |
+| Datenschutz: Löschfristen, DSGVO-Vorgänge | `/verwaltung/datenschutz` (Teil 3) | `dsgvo.ausfuehren` |
+| Import und Prüfliste | bestehend (`/import`) | `import.ausfuehren` |
+
+- Die Ansicht `verwaltung` in `ansichten.ts` bekommt `rechte: ['benutzer.verwalten', 'felder.verwalten', 'einstellungen.verwalten', 'textvorlagen.verwalten', 'protokoll.lesen', 'dsgvo.ausfuehren']`.
+- Die Unterseiten stehen mit `nav: 'keine'` in `ansichten.ts` und sind über die Kacheln erreichbar. So bleibt „Mehr“ am Handy kurz.
+- Die schon vorhandenen Unterseiten (Einstellungen, Produktgruppen, Exportprofile, Textvorlagen) wandern ebenfalls unter die Übersicht (`nav: 'keine'`).
+- **Hat niemand `felder.verwalten`** (heute der Fall, Frage 4/17 offen), zeigt die Übersicht Personen mit `benutzer.verwalten` (Abfrage `GET /rechte/inhaber?recht=felder.verwalten`) den Hinweis „Niemand darf neue Felder und Auswahlwerte anlegen. Recht vergeben unter Benutzer und Rechte.“ Der Admin kann es sich selbst geben. Das ist der vorgesehene Weg, bis Samuel entscheidet.
+
+**Mailings, Auswertungen, Berichte in der Navigation (R-01, offen aus STATUS):** Die Navigation folgt den Rechten, die es seit 0001 gibt (§4.1):
+- Mailings: `mailing.versenden` (unverändert).
+- **Auswertungen:** `auswertung.alle` **oder** `auswertung.eigene`. Heute steht in `ansichten.ts` `[]`. Die externe Akquise (§4.1 „–“) sieht den Menüpunkt also, bekommt aber vom einzigen gebauten Endpunkt `GET /auswertungen/pipeline-ampel` schon 403 (`routers/wiedervorlagen.py`: `auswertung.alle` = alle, `auswertung.eigene` = nur eigene Zeile). Die Navigation zieht nach. Block W baut die übrigen Auswertungen nach derselben Regel.
+- **Berichte:** `bericht.empfangen`.
+- Die Zuordnung der Vorlagen selbst bleibt Frage 8.
+
+**Kanal `api` (offen aus STATUS):** **Bestätigt, keine Migration.** Ein Bearer-Token der Art `api` setzt `app.kanal = 'api'` (`auth.py`, `KANAL_JE_TOKENART`). Der CHECK `aenderungsprotokoll_kanal_ck` enthält `api` seit 0002 (ab 0005 zusätzlich `kunde`). Neu ist nur ein Test: Eine Änderung mit API-Token erzeugt einen Protokolleintrag mit `kanal = 'api'` und `benutzer_id` des Token-Inhabers.
+
+### 14.6 Änderungsprotokoll lesen: `GET /protokoll` [T-06] [R-02] [R-01]
+
+**Wer liest (Startwert, Frage 39):**
+- Nur Personen mit `protokoll.lesen` (Startwert GF), in der Verwaltungsseite und im Reiter „Änderungen“ der Detailseiten.
+- Andere Personen sehen keinen Änderungsverlauf. Die vorhandenen Angaben `erstellt_von`, `geaendert_am` und `geaendert_von` an den Datensätzen bleiben für alle sichtbar.
+- Grund: `alt`/`neu` enthalten alle Spalten eines Datensatzes, also auch Werte, die die Lese-API dieser Person ausblendet. Jede Lockerung bräuchte für jede Tabelle einen eigenen Feldfilter. Das Recht gibt es, und es ist bisher niemandem außer der GF zugedacht.
+
+**Zeilenfilter R-02, ohne Nachbau für 50 Tabellen:**
+- **Gesamtliste** (`/verwaltung/protokoll`, Filter frei): verlangt `protokoll.lesen` **und** `firma.lesen_alle`. Sonst 403 `keine_berechtigung` mit `details.recht = "firma.lesen_alle"`.
+  - Grund: Wer nicht alle Kunden sehen darf, darf auch nicht deren Änderungen durchsuchen. Eine Zeilenprüfung über die Fremdschlüssel aller protokollierten Tabellen wäre aufwendig und fehleranfällig.
+  - Die Kombination „Protokoll lesen, aber nicht alle Kunden“ ist ungewöhnlich und bekommt nur den Reiter.
+- **Reiter „Änderungen“ an einem Datensatz** (`objekt` + `objekt_id`): verlangt `protokoll.lesen`, und der Datensatz muss für die Person **sichtbar** sein (gleiche Prüfung wie sein `GET`, sonst 404). Gezeigt werden die Einträge des Datensatzes und seiner direkten Unterdaten:
+
+| `objekt` | Tabellen (Bezug) |
+|---|---|
+| `firma` | `firma` (id), `firma_typ` (firma_id) |
+| `person` | `person` (id), `beschaeftigung` (person_id) |
+| `projekt` | `projekt` (id), `projekt_beteiligung`, `projekt_provision`, `projekt_faktor` (projekt_id) |
+| `angebot` | `angebot` (id), `angebot_position` (angebot_id) |
+| `bestellung` | `bestellung` (id), `lieferung` (bestellung_id) |
+| `lead` | `lead` (id) |
+
+  Der Bezug wird über `coalesce(neu, alt) ->> '<spalte>'` gesucht. Gelöschte Unterzeilen sind so noch zu finden.
+- **Benutzer und Rechte:** Einträge der Tabellen `benutzer`, `benutzer_recht`, `rollenvorlage_recht` und `zugangstoken` (hat keinen Trigger) sieht nur, wer zusätzlich `benutzer.verwalten` hat. Sonst werden sie aus dem Ergebnis gefiltert.
+
+**Feldfilter R-02 (ohne `preise.ek_sehen`):**
+- **Regel:** Das Protokoll zeigt ein Feld nur, wenn die Lese-API desselben Datensatzes es dieser Person zeigt.
+- Umsetzung: eine Tabelle in `app/protokoll.py` (`EK_FELDER_JE_TABELLE` wird erweitert, `ohne_ek` bleibt die einzige Funktion), aus `schema.sql` und 0005 vollständig abgeleitet:
+
+| Tabelle | ohne `preise.ek_sehen` |
+|---|---|
+| `bestellung`, `lieferung` | `ek_netto` entfernt (wie bisher) |
+| `angebot_position` | `ek_einzel`, `ek_gesamt`, `faktor`, `faktor_quelle` entfernt (12.10: Faktor verrät EK) |
+| `artikel` | `ek_listenpreis` entfernt |
+| `aufschlagsfaktor`, `projekt_faktor` | **ganzer Eintrag** ausgeblendet (die Tabelle besteht im Kern aus dem Faktor) |
+| `rechnung` mit `art = 'eingang'` (in `alt` oder `neu`) | **ganzer Eintrag** ausgeblendet (Lieferantenrechnung; `betrag_netto` ist am Namen nicht als EK erkennbar) |
+| `freigabe` | `daten` über `freigabe_daten_filtern(typ, daten, darf_ek)` (12.8), also bei `mindestmarge` nur Angebotsnummer und Begründung |
+
+- Ausgeblendete ganze Einträge filtert die SQL-Abfrage, damit `gesamt` und das Seitenblättern stimmen.
+- Ein Test vergleicht die Tabelle mit allen Spalten in `information_schema.columns`, deren Name mit `ek_`, `faktor` oder `materialmarge` beginnt. Eine neue EK-Spalte ohne Eintrag lässt den Test scheitern. Ausgenommen: `projekt.co2_faktor_g_kwh` (P-16, kein Preis).
+
+**Parameter:** `objekt`+`objekt_id` **oder** `tabelle` (+ `datensatz_id`), `benutzer_id`, `kanal` (wiederholbar), `aktion`, `von`/`bis` (Datum, Europe/Vienna, inklusiv), `seite`/`pro_seite` (max. 200). Neueste zuerst.
+
+**Ausgabe:** `benutzer` als `{id, kuerzel, name}` (auch bei inaktiven), `geaenderte_felder` (bei UPDATE: Schlüssel mit `alt ≠ neu`, ohne `geaendert_am`/`geaendert_von`), `alt`, `neu`.
+
+**Anzeige:**
+- Verwaltungsseite: Filterleiste, Tabelle am PC, Karten am Handy. Je Eintrag nur die geänderten Felder als „alt → neu“, aufklappbar der ganze Stand.
+- Reiter „Änderungen“ in Firma-, Person-, Projekt-, Angebot-, Bestellung- und Lead-Detail, nur mit `protokoll.lesen`.
+- Kein MCP-Werkzeug.
+
+### 14.7 R-02 quer über alle Blöcke: mechanische Prüfung [R-02] [T-07] [T-08]
+
+**Entscheidung:** Der tester schreibt eine **Querschnittsprüfung** (`tests/test_r02_querschnitt.py`, Marker `R-02`). Sie hängt nicht an der Liste der Endpunkte, sondern liest sie aus der Anwendung.
+- **Prüfer:** Person mit Vorlage `verkauf`, Abweichungen `firma.lesen_alle: false` und `preise.ek_sehen: false`. Sie ist Betreuerin einer eigenen Firma E.
+- **Fremddaten:** eine Firma F mit dem Merkmal `R02FREMD` im Namen jedes zugehörigen Datensatzes, also:
+  - Firma, Person und Beschäftigung;
+  - Projekt, Angebot mit EK, Bestellung mit EK, Lieferung;
+  - Kunden- und Lieferantenrechnung, Reklamation;
+  - Verlaufseintrag, Dokument, Aufgabe, Lead;
+  - Anruf mit F's Rufnummer, E-Mail;
+  - ein Konzern mit E **und** F;
+  - eine Tour mit F.
+- **Alle GET-Pfade aus `app.openapi()`:** Pfad-Parameter werden aus einer Zuordnung „Parametername → Id des Fremddatensatzes“ gefüllt. Ein **unbekannter Parametername lässt den Test scheitern**, damit ein neuer Endpunkt nicht ungeprüft bleibt. Listen-Endpunkte werden ohne Filter und mit `firma_id`/`projekt_id` von F aufgerufen.
+  - **Erwartet:** 403/404/422, **oder** 200 ohne `R02FREMD` im Antworttext.
+  - Außerdem darf **kein Schlüssel** (rekursiv, auch in `zusatzfelder`, `daten`, `alt`/`neu`) auf `^ek_`, `marge`, `faktor`, `materialmarge`, `lieferantenrechnungen`, `anzahl_ohne_ek`, `gruende` oder `unter_mindestmarge` passen.
+  - Auch der Text von 403/404-Antworten darf das Merkmal nicht enthalten.
+- **Lesende POST und Downloads** werden ausdrücklich mitgeprüft: `POST /touren/vorschlag`, `POST /angebote/{id}/export` (Angebot von E, die Datei hat keine EK-Spalten), `GET /referenzliste?format=xlsx` (Zellen lesen), Dokument-Download.
+- **Lesende MCP-Werkzeuge:** alle Werkzeuge mit `readOnlyHint` aus der Werkzeugliste des Servers, mit einem MCP-Token des Prüfers, gleiche Prüfung. Ein Werkzeug ohne Testaufruf lässt den Test scheitern.
+- **Ausgenommen** (öffentlich, ohne Anmeldung): `/annahme/{token}`, `/t/{token}.gif`, `/abmelden/{token}`, `/gesundheit`, `/openapi.json`.
+- **Ausnahmen mit Begründung, die der Test zulässt:**
+  - `GET /firmen/aehnliche` und 409-Dublettenantworten: Name, PLZ, Ort **ohne `id`** (K-02/K-03, Block K).
+  - `GET /lieferanten`: nur `{id, name, ort}` von Firmen mit Typ `lieferant` (13.6). F ist darum **kein** Lieferant; ein zweiter fremder Lieferant L prüft genau diese drei Felder.
+  - `GET /telefon/erkennen` (K-17, Startwert): Ein Anruf einer nicht sichtbaren Firma zeigt nur den Namen ohne `id`, ohne Verlauf. Man muss wissen, wer anruft, um abzuheben. Das ist dieselbe Ausnahme wie bei der Dublettenprüfung. Falls der Code heute mehr liefert: anpassen.
+  - **Planwerte des Projekts** (`marge_pct`, `erwartete_marge`, `erwartete_marge_gewichtet`, P-05/P-06) und `co2_faktor_g_kwh*` (P-16): Sie sind Schätzungen bzw. kein Preis, keine Einkaufspreise. Sie sind heute ohne `preise.ek_sehen` sichtbar (`routers/projekte.py`). Startwert, **Frage 41**.
+- **Prüfpunkte, die der tester gezielt ansehen soll** (der architekt hat hier keinen Fehler im Code gesehen, aber auch nicht jeden Pfad gelesen):
+  - Karte und Touren (Fähnchen und Stopps fremder Firmen);
+  - Konzern-Detail (Anzahl und Summen der Gesellschaften);
+  - Heute anrufen;
+  - Anrufliste (`erkannt_firma`);
+  - E-Mails;
+  - Dokumente;
+  - Aufgaben mit verknüpfter fremder Firma (STATUS, offen aus Block P);
+  - Benachrichtigungen (gespeicherter Text nennt Firmen, die die Person inzwischen nicht mehr sehen darf);
+  - Freigaben (`daten`);
+  - Mailing-Empfängervorschau (`mailing.versenden` ohne `firma.lesen_alle` sieht fremde Empfänger);
+  - Referenzliste (nur `als_referenz_freigegeben`; ein nicht freigegebenes Projekt von F darf nicht erscheinen);
+  - Nachkalkulation;
+  - Exporte.
+  Jeder Fund wird ein Befund mit Kennung R-02 und geht an den backend.
+
+### 14.8 Oberfläche (Vorgabe für den frontend) [R-01] [R-02] [R-03] [T-01] [T-04] [T-06]
+
+- **Verwaltung-Übersicht** und **Benutzer und Rechte** wie 14.1 und 14.5. Alle Unterseiten am Handy bedienbar (T-01): Rechte-Liste als Akkordeon nach Gruppen, Schalter mit Text (nicht nur Farbe).
+- **Eigene Felder** (`/verwaltung/felder`):
+  - Auswahl des Objekts (Firma, Person, Ansprechpartner/Beschäftigung, Projekt, Angebot, Bestellung, Lead);
+  - Liste mit Bezeichnung, Code, Datentyp, Liste, Pflicht, aktiv, Sortierung (Ziehen oder Pfeile);
+  - „Feld anlegen“: Bezeichnung, Code (wird aus der Bezeichnung vorgeschlagen, änderbar bis zum Speichern), Datentyp, bei Auswahl die Liste oder „neue Liste anlegen“, Pflicht.
+  - Nach der Anlage sind Code, Typ und Liste gesperrt, mit Hinweis warum. „Löschen“ nur ohne Werte, sonst „Deaktivieren“.
+- **Auswahllisten** (`/verwaltung/auswahllisten`): Listen links, Werte rechts (am Handy nacheinander). Umbenennen, Übersetzung (it), aktiv, Reihenfolge, neuer Wert. Systemwerte mit Schloss-Symbol und Erklärung. In `kundenstatus` und `projektphase` keine Reihenfolge-Griffe.
+- **Eine Komponente `Zusatzfelder`** (Anzeige und Bearbeitung) für alle sieben Objekte. Sie lädt `GET /felddefinitionen?objekt=` und rendert je Datentyp (Text, Zahl, Datum, Ja/Nein, Auswahl, Mehrfachauswahl). Pflichtfelder markiert, Fehler am Feld aus `details.feld`. Inaktive Werte grau und nur lesend.
+  - Einbau: Firma anlegen/vorschlagen und Firma-Detail (Stammdaten), Person-Detail, Ansprechpartner-Dialog (Beschäftigung), Projekt anlegen/Detail, Angebot-Editor (Kopf), Bestellung anlegen/Detail, Lead-Detail.
+  - Ohne definierte Felder erscheint nichts (kein leerer Kasten).
+- **Änderungsprotokoll** und Reiter „Änderungen“ wie 14.6.
+- **Navigation:** Auswertungen und Berichte nach Rechten (14.5).
+- Alle Texte in `de.json` (T-04).
+
+### 14.9 Rechte-Katalog: Bezeichnungen [R-01] [R-03] [T-06]
+
+Keine neuen Rechte. 0008 passt nur Bezeichnungen und Kennungen an, damit die Rechte-Liste in der Oberfläche verständlich ist:
+- `felder.verwalten`: „Eigene Felder und Auswahllisten anlegen und ändern“, `R-03`;
+- `benutzer.verwalten`: „Benutzer, Rollenvorlagen und Rechte je Person verwalten“, `R-01, R-02, R-03`;
+- `protokoll.lesen`: „Änderungsprotokoll lesen“, `T-06`;
+- `dsgvo.ausfuehren`: „Auskunft, Anonymisierung und Löschfristen“, `T-06`.
+
+### 14.10 Vorgabe für Migration 0008 (SQL-Skizze)
+
+Alles in einer Transaktion, Kontext `app.kanal = 'job'`. Vorher die Namen der unbenannten Constraints in `pg_constraint` prüfen.
+
+```sql
+-- 0008_block_r  [R-01] [R-02] [R-03] [T-06]
+
+-- 0. Vorprüfungen (Abbruch mit Meldung statt stiller Änderung)
+DO $$
+DECLARE
+  v text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM (
+       SELECT zusatzfelder z FROM firma UNION ALL SELECT zusatzfelder FROM person
+       UNION ALL SELECT zusatzfelder FROM beschaeftigung UNION ALL SELECT zusatzfelder FROM projekt
+       UNION ALL SELECT zusatzfelder FROM angebot UNION ALL SELECT zusatzfelder FROM bestellung
+       UNION ALL SELECT zusatzfelder FROM lead) t WHERE jsonb_typeof(t.z) <> 'object') THEN
+    RAISE EXCEPTION 'Migration 0008: zusatzfelder ist nicht überall ein JSON-Objekt; bitte von Hand klären.';
+  END IF;
+  SELECT string_agg(DISTINCT t.objekt || '.' || k, ', ') INTO v
+  FROM (SELECT 'firma' objekt, zusatzfelder z FROM firma UNION ALL SELECT 'person', zusatzfelder FROM person
+        UNION ALL SELECT 'beschaeftigung', zusatzfelder FROM beschaeftigung UNION ALL SELECT 'projekt', zusatzfelder FROM projekt
+        UNION ALL SELECT 'angebot', zusatzfelder FROM angebot UNION ALL SELECT 'bestellung', zusatzfelder FROM bestellung
+        UNION ALL SELECT 'lead', zusatzfelder FROM lead) t
+  CROSS JOIN LATERAL jsonb_object_keys(t.z) k
+  WHERE NOT EXISTS (SELECT 1 FROM feld_definition d WHERE d.objekt = t.objekt AND d.code = k);
+  IF v IS NOT NULL THEN
+    RAISE EXCEPTION 'Migration 0008: Zusatzfelder ohne feld_definition: % – Feld anlegen oder Werte von Hand entfernen (R-03).', v;
+  END IF;
+  IF EXISTS (SELECT 1 FROM feld_definition WHERE code ~ '^(ek_|marge|materialmarge|faktor)') THEN
+    RAISE EXCEPTION 'Migration 0008: Felddefinition mit reserviertem Code (EK/Marge/Faktor, R-02); bitte von Hand klären.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM feld_definition f JOIN auswahlliste l ON l.code = f.auswahlliste
+             WHERE f.datentyp NOT IN ('auswahl', 'mehrfachauswahl')) THEN
+    RAISE EXCEPTION 'Migration 0008: auswahlliste an einem Feld ohne Auswahl-Typ; bitte von Hand klären.';
+  END IF;
+END $$;
+
+-- 1. Felddefinitionen: reservierte Codes, Liste nur bei Auswahl, Kern unveränderlich, Löschen nur ohne Werte [R-03] [R-02] (14.3)
+ALTER TABLE feld_definition ADD CONSTRAINT feld_definition_code_reserviert_ck
+  CHECK (code !~ '^(ek_|marge|materialmarge|faktor)');
+ALTER TABLE feld_definition ADD CONSTRAINT feld_definition_liste_ck
+  CHECK ((datentyp IN ('auswahl', 'mehrfachauswahl')) = (auswahlliste IS NOT NULL));
+
+CREATE FUNCTION feld_definition_regeln() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_benutzt boolean;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.objekt IS DISTINCT FROM OLD.objekt OR NEW.code IS DISTINCT FROM OLD.code
+       OR NEW.datentyp IS DISTINCT FROM OLD.datentyp OR NEW.auswahlliste IS DISTINCT FROM OLD.auswahlliste THEN
+      RAISE EXCEPTION 'feld_unveraenderlich: objekt, code, datentyp und auswahlliste bleiben nach der Anlage gleich [R-03]'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I WHERE zusatzfelder ? %L)', OLD.objekt, OLD.code) INTO v_benutzt;
+  IF v_benutzt THEN
+    RAISE EXCEPTION 'feld_in_verwendung: Feld % hat Werte; bitte deaktivieren [R-03]', OLD.code USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN OLD;
+END $$;
+CREATE TRIGGER feld_definition_regeln_trg BEFORE UPDATE OR DELETE ON feld_definition
+  FOR EACH ROW EXECUTE FUNCTION feld_definition_regeln();
+
+-- 2. Zusatzfelder nur mit Definition [R-03] (14.3); TG_ARGV[0] = objekt
+CREATE FUNCTION zusatzfelder_pruefen() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  k   text;
+  v   jsonb;
+  d   feld_definition%ROWTYPE;
+  ok  boolean;
+BEGIN
+  IF NEW.zusatzfelder IS NULL OR jsonb_typeof(NEW.zusatzfelder) <> 'object' THEN
+    RAISE EXCEPTION 'zusatzfeld_typ: zusatzfelder muss ein Objekt sein [R-03]' USING ERRCODE = 'check_violation';
+  END IF;
+  FOR k, v IN SELECT * FROM jsonb_each(NEW.zusatzfelder) LOOP
+    SELECT * INTO d FROM feld_definition WHERE objekt = TG_ARGV[0] AND code = k;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'zusatzfeld_unbekannt: % [R-03]', k USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT d.aktiv AND (TG_OP = 'INSERT' OR (OLD.zusatzfelder -> k) IS DISTINCT FROM v) THEN
+      RAISE EXCEPTION 'zusatzfeld_inaktiv: % [R-03]', k USING ERRCODE = 'check_violation';
+    END IF;
+    ok := CASE d.datentyp
+            WHEN 'text'            THEN jsonb_typeof(v) = 'string'
+            WHEN 'zahl'            THEN jsonb_typeof(v) = 'number'
+            WHEN 'ja_nein'         THEN jsonb_typeof(v) = 'boolean'
+            WHEN 'datum'           THEN jsonb_typeof(v) = 'string' AND (v #>> '{}') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            WHEN 'auswahl'         THEN jsonb_typeof(v) = 'string'
+            WHEN 'mehrfachauswahl' THEN jsonb_typeof(v) = 'array' AND jsonb_array_length(v) > 0
+          END;
+    IF NOT ok THEN
+      RAISE EXCEPTION 'zusatzfeld_typ: % erwartet % [R-03]', k, d.datentyp USING ERRCODE = 'check_violation';
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END $$;
+-- je Tabelle (firma, person, beschaeftigung, projekt, angebot, bestellung, lead):
+CREATE TRIGGER firma_zusatzfelder_trg BEFORE INSERT OR UPDATE OF zusatzfelder ON firma
+  FOR EACH ROW EXECUTE FUNCTION zusatzfelder_pruefen('firma');
+-- … ebenso person, beschaeftigung, projekt, angebot, bestellung, lead
+
+-- 3. Auswahlwerte: Code und Liste fest, Systemwerte bleiben aktiv [R-03] (14.4)
+CREATE FUNCTION auswahlwert_regeln() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.code IS DISTINCT FROM OLD.code OR NEW.liste IS DISTINCT FROM OLD.liste THEN
+    RAISE EXCEPTION 'auswahlwert_unveraenderlich: code und liste bleiben gleich [R-03]' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD.system AND NOT NEW.aktiv THEN
+    RAISE EXCEPTION 'systemwert_gesperrt: Systemwert % kann nicht deaktiviert werden [R-03]', OLD.code USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER auswahlwert_regeln_trg BEFORE UPDATE ON auswahlwert
+  FOR EACH ROW EXECUTE FUNCTION auswahlwert_regeln();
+
+-- 4. Schutz des letzten Admins [R-01] (14.2)
+CREATE FUNCTION admin_anzahl() RETURNS integer
+LANGUAGE sql STABLE AS $$
+  SELECT count(*)::int FROM benutzer b
+  WHERE b.aktiv AND b.passwort_hash IS NOT NULL
+    AND EXISTS (SELECT 1 FROM v_benutzer_recht v WHERE v.benutzer_id = b.id AND v.recht_code = 'benutzer.verwalten')
+$$;
+
+CREATE FUNCTION admin_schutz_pruefen() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_betroffen boolean := false;
+BEGIN
+  IF current_setting('app.admin_schutz', true) = 'aus' THEN
+    RETURN NULL;
+  END IF;
+  IF TG_TABLE_NAME = 'benutzer' THEN
+    -- alte Zeile war Admin (Vorlage oder Zusatz, kein Entzug)
+    v_betroffen := OLD.aktiv AND OLD.passwort_hash IS NOT NULL AND (
+         (EXISTS (SELECT 1 FROM rollenvorlage_recht WHERE rollenvorlage_id = OLD.rollenvorlage_id AND recht_code = 'benutzer.verwalten')
+          AND NOT EXISTS (SELECT 1 FROM benutzer_recht WHERE benutzer_id = OLD.id AND recht_code = 'benutzer.verwalten' AND NOT erlaubt))
+      OR EXISTS (SELECT 1 FROM benutzer_recht WHERE benutzer_id = OLD.id AND recht_code = 'benutzer.verwalten' AND erlaubt));
+  ELSIF TG_TABLE_NAME = 'benutzer_recht' THEN
+    v_betroffen := (TG_OP = 'DELETE' AND OLD.recht_code = 'benutzer.verwalten' AND OLD.erlaubt)
+                OR (TG_OP IN ('INSERT', 'UPDATE') AND NEW.recht_code = 'benutzer.verwalten' AND NOT NEW.erlaubt)
+                OR (TG_OP = 'UPDATE' AND OLD.recht_code = 'benutzer.verwalten' AND OLD.erlaubt);
+  ELSE  -- rollenvorlage_recht
+    v_betroffen := OLD.recht_code = 'benutzer.verwalten';
+  END IF;
+  IF NOT v_betroffen THEN
+    RETURN NULL;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('ecocan:letzter_admin'));   -- gegen den Wettlauf (14.2)
+  IF admin_anzahl() = 0 THEN
+    RAISE EXCEPTION 'letzter_admin: Mindestens eine aktive Person mit Login muss Benutzer und Rechte verwalten können [R-01]'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER benutzer_admin_schutz_trg AFTER UPDATE OF aktiv, passwort_hash, rollenvorlage_id OR DELETE ON benutzer
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION admin_schutz_pruefen();
+CREATE CONSTRAINT TRIGGER benutzer_recht_admin_schutz_trg AFTER INSERT OR UPDATE OR DELETE ON benutzer_recht
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION admin_schutz_pruefen();
+CREATE CONSTRAINT TRIGGER rollenvorlage_recht_admin_schutz_trg AFTER UPDATE OR DELETE ON rollenvorlage_recht
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION admin_schutz_pruefen();
+-- Hinweis: Bei benutzer wird OLD mit dem Rechte-Stand zum Prüfzeitpunkt bewertet. Ändert dieselbe Transaktion
+-- auch benutzer_recht, fängt der zweite Trigger den Fall; geprüft wird in beiden Fällen der Endstand.
+
+-- 5. Recht-Bezeichnungen [R-01] [R-03] [T-06] (14.9)
+UPDATE recht SET bezeichnung = 'Eigene Felder und Auswahllisten anlegen und ändern', kennungen = 'R-03' WHERE code = 'felder.verwalten';
+UPDATE recht SET bezeichnung = 'Benutzer, Rollenvorlagen und Rechte je Person verwalten', kennungen = 'R-01, R-02, R-03' WHERE code = 'benutzer.verwalten';
+UPDATE recht SET bezeichnung = 'Auskunft, Anonymisierung und Löschfristen', kennungen = 'T-06' WHERE code = 'dsgvo.ausfuehren';
+
+COMMENT ON COLUMN aenderungsprotokoll.kanal IS
+  'web = Oberfläche, api = REST mit persönlichem Token (bestätigt in Block R), mcp = MCP-Server, job = Worker/Migration, import = Excel-Import, integration = Telefonanlage/Website ohne Login, abmeldung = Person über Abmelde-Link, kunde = Annahmeseite; NULL = ohne Kontext. [T-06]';
+```
+
+**Downgrade** (vollständig umkehrbar): Trigger und Funktionen aus 1–4 löschen, die beiden CHECKs an `feld_definition` löschen, Recht-Bezeichnungen auf den Stand von 0007 (`schema.sql` bzw. 0007), Spaltenkommentar wie 0005. Keine Daten gehen verloren.
+
+**Code-Anpassungen, die zu 0008 gehören (backend):**
+- `modelle.py`: Klasse `FeldDefinition`.
+- Neu `app/zusatzfelder.py`: `pruefen(sitzung, objekt, eingabe, bisher, formular: bool) -> dict`, `ausgeben(sitzung, objekt, werte) -> (aktiv, inaktiv, fehlend)`, Abbildung der Trigger-Codes.
+- Neu `routers/felddefinitionen.py`.
+- `routers/auswahl.py`: neue Endpunkte aus 14.4.
+- Alle Schreib-Endpunkte der sieben Objekte nehmen `zusatzfelder` an und rufen `pruefen` auf:
+  - Firma, Firmenvorschlag, Person, Beschäftigung/Ansprechpartner, Projekt, Lead (PATCH);
+  - Angebot und Bestellung auf Zusammenführen umstellen;
+  - Duplizieren kopiert nur aktive Felder.
+- Ausgaben ergänzen um `zusatzfelder_inaktiv` und `zusatzfelder_fehlend`.
+- `routers/benutzer.py`:
+  - Sperre und Prüfung `letzter_admin`;
+  - `rechte_detail`, `ist_letzter_admin`;
+  - Bereinigen überflüssiger Abweichungen;
+  - Token widerrufen.
+- `routers/auth.py`: `POST /auth/passwort`.
+- `routers/protokoll.py` (14.6) und `protokoll.py` (Tabelle EK-Felder).
+- Fehler-Mapping für `letzter_admin` auch um `commit()`.
+- Test-Fixtures auf `app.admin_schutz` bzw. TRUNCATE prüfen.
+- `firmen_dienst.py` (Ausführung der Freigabe `firma_anlage`): `daten.zusatzfelder` übernehmen statt fest `{}`. Werte inaktiver oder gelöschter Felder bzw. Auswahlwerte verwerfen, Hinweis `zusatzfeld_verworfen`.
+- **Vorhandene Tests und Daten mit freien Schlüsseln:** `tests/test_a04_a05_aehnliche_duplizieren.py` legt ein Angebot mit `{"rahmenvertrag": "RV-1"}` ohne Definition an. Nach 0008 ist das 422.
+  - Der Test legt zuerst eine `feld_definition` (`angebot`, `rahmenvertrag`, `text`) an.
+  - Die Vorprüfung von 0008 bricht auf einer Entwicklungs-Datenbank mit solchen Altwerten ab. Dort die Werte von Hand entfernen oder das Feld anlegen (nicht in der Migration raten).
+- Ändert ein Admin per `PATCH /benutzer/{id}` sein **eigenes** Passwort, bleibt seine laufende Sitzung bestehen (wie `POST /auth/passwort`).
+- Beschäftigung: `zusatzfelder` in `POST /personen` (Objekt `beschaeftigung`), `POST /personen/{id}/beschaeftigungen`, `PATCH /beschaeftigungen/{id}`, `POST /personen/{id}/firmenwechsel`. Lead: `POST /leads` (manuell, Formular-Weg mit Pflicht) und `PATCH /leads/{id}`.
+
+### 14.11 Teil 3: DSGVO-Löschung, Auskunft, Löschfristen [T-06] – eigener Vertrag, Migration 0009
+
+T-06 ist keine R-Kennung, hängt aber an denselben Rechten (`dsgvo.ausfuehren`, `protokoll.lesen`). Der Teil kommt **nach** Teil 1 und 2 und blockiert sie nicht.
+
+**Auskunft** (`GET /personen/{id}/auskunft`, `dsgvo.ausfuehren`, Person muss sichtbar sein):
+- Liefert JSON mit allem zur Person:
+  - Stammdaten, Beschäftigungen, Zusatzfelder;
+  - Verlaufseinträge mit `person_id`, Aufgaben, Projektbeteiligungen als Ansprechpartner, Angebote als Ansprechpartner;
+  - E-Mails mit einer ihrer Adressen in Absender/Empfänger, Anrufe mit `erkannt_person_id` oder ihrer Rufnummer;
+  - Mailing-Empfänger, Freigaben (`person_anlage`/`person_aenderung`), Leads mit ihr als Tippgeber, Veranstaltungsteilnahmen;
+  - DSGVO-Vorgänge und die Protokolleinträge dieser Datensätze.
+- Legt einen `dsgvo_vorgang` (`auskunft`) an.
+- Die Oberfläche bietet „Herunterladen (JSON)“ und eine **Druckansicht** (PDF über den Druckdialog des Browsers). Es kommt kein PDF-Modul ins Backend (§1, Standardbausteine). Startwert, Teil von Frage 43.
+
+**Anonymisieren auf Knopfdruck** (`POST /personen/{id}/anonymisieren`, `dsgvo.ausfuehren`). Vorher zeigt `GET /personen/{id}/anonymisieren/vorschau`, was sich ändert, und eine **Trefferliste in Freitexten**.
+
+Startwert Frage 43: **Anonymisieren statt Zeile löschen.**
+- Verweise aus Verlauf, Angeboten und Projekten bleiben gültig. Die Person heißt danach „Gelöschte Person“.
+
+Was im selben Aufruf geschieht, in einer Transaktion:
+
+| Datensatz | Änderung |
+|---|---|
+| `person` | `anrede`, `titel`, `mobil`, `notiz`, `werbung_*` (außer `werbung_widerspruch_am`), `abmelde_token` → NULL; `vorname` = „Gelöschte“, `nachname` = „Person“; `zusatzfelder` = `{}`; `anonymisiert_am` = now() |
+| `beschaeftigung` der Person | `telefon`, `email` → NULL; `zusatzfelder` = `{}`; Funktion und Abteilung bleiben (geschäftlich, ohne Name kein Personenbezug) |
+| `anruf` mit `erkannt_person_id` | `rufnummer` geschwärzt (Wert nach den Constraints der Spalte, der backend prüft sie), Zuordnung bleibt |
+| `email_nachricht` | Adressen der Person in `absender`/`empfaenger` → „[geschwärzt]“; Betreff und Inhalt bleiben (Frage 44) und erscheinen in der Trefferliste |
+| `mailing_empfaenger` der Person | Adresse und Name geschwärzt, Status bleibt (Nachweis K-19) |
+| `freigabe` `person_anlage`/`person_aenderung` mit Bezug auf die Person | personenbezogene Schlüssel in `daten` → „[geschwärzt]“ |
+| ausgewählte Freitext-Treffer (`freitext_schwaerzen`) | Name, E-Mail und Rufnummern der Person im Text → „[geschwärzt]“: Verlaufseinträge, `lead` (Rohangaben), `erfassung_entwurf.eingabe_text`, Notizen |
+| `aenderungsprotokoll` | In **allen** Einträgen der oben geänderten Datensätze werden die personenbezogenen Werte in `alt`/`neu` geschwärzt. Das gilt **einschließlich der Einträge, die dieser Aufruf gerade selbst geschrieben hat** (deren `alt` enthält die gelöschten Werte). Darum läuft das Schwärzen als letzter Schritt in derselben Transaktion. |
+| `dsgvo_vorgang` | `loeschung` mit `erledigt_von`, `ergebnis` = Zusammenfassung (Anzahlen, keine gelöschten Werte) |
+
+- Ein **Pflicht-Test** prüft: Nach dem Anonymisieren steht kein ursprünglicher Name, keine Adresse und keine Rufnummer der Person mehr in irgendeiner Spalte von `aenderungsprotokoll`.
+  - Die Testperson hat Mobilnummer, Durchwahl, E-Mail, Anruf, Mailing, Freigabe, Zusatzfeld und Verlauf.
+  - Geprüft wird per `alt::text`/`neu::text LIKE`.
+- **Belege mit Aufbewahrungspflicht** (Angebote, Bestellungen, Rechnungen, E-Mail-Inhalte) bleiben unverändert. Startwert, **Frage 44** (rechtlich prüfen).
+- **Backups** enthalten die alten Werte, bis sie nach `backup_aufbewahrung_tage` gelöscht sind. Das steht in der Antwort der Auskunft und in `ABNAHME.md`.
+- 409 `bereits_anonymisiert`. Die Bestätigung verlangt den bisherigen Nachnamen im Body (gegen Fehlklicks), sonst 422 `bestaetigung_falsch`.
+
+**Protokoll ist nur zum Schwärzen änderbar (0009):**
+- Neuer Trigger `aenderungsprotokoll_schutz_trg` (BEFORE UPDATE OR DELETE ON `aenderungsprotokoll`). Er lehnt jede Änderung ab, außer:
+  - `app.dsgvo = 'schwaerzen'` (nur der Anonymisieren-Endpunkt setzt das per `SET LOCAL`);
+  - `app.kanal = 'job'` mit `app.dsgvo = 'loeschfrist'` (Worker, Löschfristen).
+- Grund: Ein Änderungsprotokoll, das jeder Code-Pfad still ändern kann, ist kein Nachweis.
+- Der Trigger heißt nicht `*_protokoll_trg`, der Abdeckungstest (10.1) bleibt unberührt.
+- **Test-Teardown:** `DELETE FROM aenderungsprotokoll` scheitert danach. Fixtures nutzen `TRUNCATE` (löst keine Zeilen-Trigger aus) oder `SET LOCAL app.dsgvo = 'schwaerzen'`. Der backend prüft die Fixtures vor 0009.
+
+**Löschfristen** (`GET /loeschregeln`, `PATCH /loeschregeln/{objekt}` mit `frist_monate`, `aktiv`; Recht `dsgvo.ausfuehren`):
+- Der Worker-Job wendet nur aktive Regeln mit gesetzter Frist an. Startwerte bleiben leer und inaktiv, bis Frage 7 beantwortet ist. Bis dahin wird nichts automatisch gelöscht.
+- Jeder Lauf erzeugt einen `dsgvo_vorgang` je betroffener Person bzw. einen Sammeleintrag je Objekt.
+
+**Oberfläche:**
+- Person-Detail: Knöpfe „Auskunft“ und „Anonymisieren“ mit Vorschau, Trefferliste und Bestätigung (nur mit `dsgvo.ausfuehren`).
+- Verwaltung „Datenschutz“: Löschfristen, Liste der DSGVO-Vorgänge.
+
+```sql
+-- 0009_t06_dsgvo  [T-06]
+CREATE FUNCTION aenderungsprotokoll_schutz() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_setting('app.dsgvo', true) = 'schwaerzen'
+     OR (current_setting('app.dsgvo', true) = 'loeschfrist' AND current_setting('app.kanal', true) = 'job') THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  RAISE EXCEPTION 'protokoll_unveraenderlich: das Änderungsprotokoll wird nur beim Schwärzen nach DSGVO geändert [T-06]'
+    USING ERRCODE = 'check_violation';
+END $$;
+CREATE TRIGGER aenderungsprotokoll_schutz_trg BEFORE UPDATE OR DELETE ON aenderungsprotokoll
+  FOR EACH ROW EXECUTE FUNCTION aenderungsprotokoll_schutz();
+-- Downgrade: Trigger und Funktion löschen.
+```
+
+### 14.12 Umsetzung in Scheiben
+
+**Teil 1 – R-03 Felder und Auswahllisten, Admin-Schutz, Kanal `api` (Migration 0008)**
+- Backend:
+  - 0008 nach 14.10;
+  - `FeldDefinition`, `app/zusatzfelder.py`, `routers/felddefinitionen.py`;
+  - Auswahllisten-Endpunkte (14.4);
+  - Validierung und Zusammenführen in allen sieben Objekten;
+  - Benutzer-Endpunkte (Admin-Schutz, `rechte_detail`, `ist_letzter_admin`, Bereinigung, Token widerrufen), `POST /auth/passwort`;
+  - `GET /rechte/inhaber?recht=` für den Hinweis „niemand hat `felder.verwalten`“ (14.5);
+  - Beispieldaten: je ein eigenes Feld an Firma (Auswahl) und Projekt (Datum), erfundene Namen.
+- Frontend:
+  - Verwaltung-Übersicht, Benutzer und Rechte, Rollenvorlagen (lesend);
+  - Eigene Felder, Auswahllisten;
+  - Komponente `Zusatzfelder` in allen sieben Formularen und Detailseiten;
+  - Navigation Auswertungen/Berichte nach Rechten.
+- Tests je Kennung:
+  - `[R-01]`:
+    - Benutzer anlegen, Vorlage wechseln (Abweichungen bleiben, überflüssige werden bereinigt), deaktivieren (Token widerrufen, Anfrage mit altem API-Token 401);
+    - alle vier Admin-Wege 409 `letzter_admin`, auch als die Person selbst;
+    - zwei gleichzeitige Entzüge (zwei Verbindungen, Barriere) → genau einer scheitert;
+    - mit zwei Admins geht der Entzug bei einem;
+    - Oberfläche: Admin vergibt einer Person ein Recht, die Person sieht danach den Bereich.
+  - `[R-02]`:
+    - Schalter „Alle Kunden lesen“ aus → fremde Firma 404, eigene sichtbar;
+    - „Einkaufspreise sehen“ aus → EK-Felder fehlen im Angebot;
+    - beides über die Oberfläche gesetzt und über die API nachgeprüft;
+    - Feldcode `ek_test` → 422 `feldcode_reserviert`.
+  - `[R-03]`:
+    - `felder.verwalten` in keiner Vorlage (Abfrage `rollenvorlage_recht`);
+    - ohne das Recht 403 auf `POST /felddefinitionen`, `POST /auswahllisten`, `PATCH …/werte/{id}`;
+    - **unbekannter Schlüssel in `zusatzfelder` an allen sieben Objekten 422** (REST) und **in der Datenbank abgelehnt** (direktes UPDATE);
+    - Datentyp, Auswahl-Code, inaktives Feld, Pflicht (Formular ja, Website-Lead nein);
+    - PATCH führt zusammen, `null` entfernt;
+    - Datentyp-Änderung 409; Löschen mit Werten 409;
+    - Systemwert deaktivieren 409; Reihenfolge `kundenstatus` 409; Umbenennen sichtbar in der Firmenliste;
+    - Duplizieren kopiert nur aktive Felder.
+  - `[T-06]`:
+    - Änderung mit API-Token → `kanal = 'api'`;
+    - Trigger-Abdeckung grün;
+    - `upgrade → downgrade → upgrade` fehlerfrei.
+
+**Teil 2 – Protokoll lesen, Anzeigen, R-02-Querschnitt**
+- Backend: `GET /protokoll` (14.6) mit Zeilen- und Feldfilter, Abdeckungstest der EK-Spalten. Befunde aus der Querschnittsprüfung beheben.
+- Frontend: `/verwaltung/protokoll`, Reiter „Änderungen“ in sechs Detailseiten.
+- Tests je Kennung:
+  - `[T-06]`:
+    - Filter Tabelle, Datensatz, Benutzer, Zeitraum, Kanal; Seitenblättern;
+    - `geaenderte_felder` stimmt;
+    - Objekt `angebot` zeigt auch Positionen, Objekt `bestellung` auch Lieferungen.
+  - `[R-01]`:
+    - ohne `protokoll.lesen` 403;
+    - Einträge zu `benutzer_recht` nur mit `benutzer.verwalten`.
+  - `[R-02]`:
+    - Gesamtliste ohne `firma.lesen_alle` 403;
+    - Reiter einer nicht sichtbaren Firma 404;
+    - ohne `preise.ek_sehen` fehlen die EK-Felder je Tabelle aus 14.6, `aufschlagsfaktor`- und Eingangsrechnungs-Einträge fehlen ganz, `gesamt` stimmt;
+    - **Querschnittsprüfung 14.7** (tester, unabhängig) grün oder mit Befunden.
+
+**Teil 3 – T-06 (Migration 0009, eigener Vertrag)**
+- Backend:
+  - 0009;
+  - Auskunft;
+  - Vorschau und Anonymisieren mit Schwärzen (14.11);
+  - Löschfristen-Endpunkte und Worker-Job (wirkt erst mit Frist);
+  - DSGVO-Vorgänge.
+- Frontend: Person-Detail (Auskunft, Anonymisieren), Verwaltung „Datenschutz“.
+- Tests je Kennung:
+  - `[T-06]`:
+    - Auskunft enthält alle Bereiche der Testperson und legt einen Vorgang an;
+    - nach dem Anonymisieren steht kein ursprünglicher Wert in `aenderungsprotokoll` (auch nicht im Eintrag der Anonymisierung selbst), in `anruf`, `email_nachricht`-Adressen, `mailing_empfaenger`, `freigabe.daten`;
+    - ausgewählte Freitexte geschwärzt, nicht ausgewählte unverändert;
+    - zweiter Aufruf 409;
+    - `UPDATE aenderungsprotokoll` ohne Kontext scheitert;
+    - Löschfrist leer → Job löscht nichts.
+  - `[R-01]`: ohne `dsgvo.ausfuehren` 403.
+  - `[R-02]`: Auskunft zu einer Person einer nicht sichtbaren Firma 404.

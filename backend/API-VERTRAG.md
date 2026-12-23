@@ -2637,3 +2637,276 @@ Umgesetzt wie oben, mit diesen Präzisierungen und Ergänzungen (backend-Agent, 
 
   Außerhalb: 422 `validierung`, `details[].feld` = `query.gj`, `query.stichtag` (Query-Parameter mit Präfix `query.`, wie überall) bzw. `bestelldatum`, `lieferdatum` (Body), `fehler` = `greater_than_equal` oder `less_than_equal`. Nie 500. Keine Migration.
 - **MCP `bestellungen_suchen`** (Abnahme Block B, Hinweis H-B1) [T-08]: Antwort `{"gesamt", "treffer": [BestellungKurz]}` statt einer reinen Liste, wie die anderen Such-Werkzeuge (`angebote_suchen`, `meine_wiedervorlagen`, `projekt_suchen`); Tabelle oben angepasst.
+
+---
+
+# Block R: Rechte je Person, eigene Felder und Auswahllisten, Admin-Schutz, Änderungsprotokoll, DSGVO [R-01] [R-02] [R-03] [T-06] [T-07] [T-08]
+
+Grundlage: `docs/architektur.md` §14 (Migration 0008, Teil 3 mit 0009). Es gelten die Regeln aus Block K bis B:
+- Auswahlwerte als `code`;
+- `Seite[...]`;
+- Fehler `{code, meldung, details}`;
+- unbekannte Felder im Body ergeben 422 `validierung`.
+
+Zusätzlich gilt:
+- **MCP-Token:** Alle schreibenden Endpunkte dieses Blocks ergeben 403 `mcp_nur_ueber_entwurf`. Es gibt keine neuen MCP-Werkzeuge.
+- **Datenbankfehler:** Trigger aus 0008/0009 melden `check_violation`, die Meldung beginnt mit dem Code (`zusatzfeld_unbekannt:`, `zusatzfeld_inaktiv:`, `zusatzfeld_typ:`, `feld_unveraenderlich:`, `feld_in_verwendung:`, `auswahlwert_unveraenderlich:`, `systemwert_gesperrt:`, `letzter_admin:`, `protokoll_unveraenderlich:`). Die API bildet sie auf die Codes unten ab, nie 500. `letzter_admin` kommt aus einem **verzögerten** Trigger und erscheint erst beim `COMMIT`: Das Mapping muss `commit()` umschließen.
+
+Die Umsetzung kommt in drei Teilen (§14.12): **Teil 1** = Abschnitte R1–R4, **Teil 2** = R5, **Teil 3** = R6.
+
+## R1. Benutzer und Rechte [R-01] [R-02] [R-03] (§14.1, §14.2) – Teil 1
+
+Bestehende Endpunkte aus Phase 3 bleiben. Änderungen und Ergänzungen:
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/benutzer?aktiv=&hat_login=` | `benutzer.verwalten` | 200 `[BenutzerAusgabe]` (neu: Filter, beide optional) |
+| GET | `/benutzer/{id}` | `benutzer.verwalten` | 200 `BenutzerAusgabe` |
+| POST | `/benutzer` | `benutzer.verwalten` | wie bisher |
+| PATCH | `/benutzer/{id}` | `benutzer.verwalten` | 200 `BenutzerAusgabe`; 409 `selbst_deaktivieren`, **`letzter_admin`**, `kuerzel_vergeben`, `email_vergeben`; 422 wie bisher |
+| PUT | `/benutzer/{id}/rechte` | `benutzer.verwalten` | 200 `BenutzerAusgabe`; 409 **`letzter_admin`**; 422 `recht_unbekannt`, `recht_doppelt` |
+| GET | `/rollenvorlagen` | `benutzer.verwalten` | wie bisher (nur lesend; kein Schreib-Endpunkt, Frage 38) |
+| GET | `/rechte` | `benutzer.verwalten` | 200 `[{"code","bezeichnung","kennungen"}]` |
+| POST | `/auth/passwort` | angemeldet (nicht MCP) | 204; 422 `passwort_falsch` (altes Passwort), `validierung` (neu < 8 Zeichen) |
+
+```jsonc
+// BenutzerAusgabe – neu dazu:
+{ …,
+ "ist_letzter_admin": false,          // true: Deaktivieren, Login entfernen, Vorlage ohne Recht, Entzug ergeben 409
+ "rechte_detail": [                    // alle Rechte aus GET /rechte, sortiert nach code
+   {"code": "preise.ek_sehen", "bezeichnung": "Einkaufspreise sehen", "kennungen": "R-02, A-01, B-01, P-10",
+    "vorlage": true,                   // steht in der Rollenvorlage
+    "abweichung": false,               // true = zusätzlich, false = entzogen, null = keine Abweichung
+    "wirksam": false}],                // aus v_benutzer_recht
+ "hinweise": []}                       // nur in Antworten auf PATCH/PUT, siehe unten
+
+// POST /auth/passwort
+{"altes_passwort": "…", "neues_passwort": "…"}   // neues mind. 8 Zeichen
+```
+
+**Regeln:**
+- **`PUT /benutzer/{id}/rechte` speichert nur echte Abweichungen.**
+  - `erlaubt: true` für ein Recht der Vorlage und `erlaubt: false` für ein Recht außerhalb der Vorlage werden verworfen.
+  - Hinweis `abweichung_ueberfluessig:<code>` je verworfenem Eintrag.
+  - Leere Liste = genau die Vorlage (wie bisher).
+- **`PATCH` mit `rollenvorlage`:** Abweichungen bleiben (z. B. Entzug von `preise.ek_sehen`). Nach dem Wechsel überflüssige werden im selben Aufruf gelöscht. Hinweis `abweichungen_bereinigt:<code>,<code>`. Die wirksamen Rechte ändern sich dadurch nicht.
+- **Token widerrufen:** Bei `aktiv: false`, bei `passwort: null` und bei `passwort: "<neu>"` durch den Admin setzt die API für **alle** `zugangstoken` der Person (Sitzung, API, MCP) `widerrufen_am`.
+  - Ändert die Person sich selbst (`{id}` = angemeldete Person), bleibt die laufende Sitzung bestehen.
+  - `POST /auth/passwort` widerruft alle Token der Person außer der laufenden Sitzung.
+- **Letzter Admin** (§14.2):
+  - Admin = aktiv **und** mit Login **und** `benutzer.verwalten` wirksam.
+  - Die API holt `pg_advisory_xact_lock(hashtext('ecocan:letzter_admin'))`, bevor sie prüft, bei jedem `PATCH` mit `aktiv`, `passwort` oder `rollenvorlage` und bei jedem `PUT …/rechte`.
+  - Bleibt danach kein Admin übrig: 409 `letzter_admin`, `details: {"grund": "deaktivieren"|"login_entfernen"|"rollenvorlage"|"recht_entzogen", "benutzer_id": …}`.
+  - Gilt auch, wenn die Person sich selbst ändert. `selbst_deaktivieren` greift weiterhin zuerst.
+
+## R2. Eigene Felder [R-03] [R-02] [T-04] (§14.3) – Teil 1
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/felddefinitionen?objekt=&nur_aktive=true` | angemeldet | 200 `[FeldDefinition]`, sortiert nach `objekt`, `sortierung`, `code` |
+| POST | `/felddefinitionen` | `felder.verwalten` | 201 `FeldDefinition`; 403; 409 `feld_vorhanden` (gleicher `code` am Objekt); 422 `feldcode_reserviert`, `auswahlliste_unbekannt`, `validierung` |
+| PATCH | `/felddefinitionen/{id}` | `felder.verwalten` | 200 `FeldDefinition`; 403; 404; 409 `feld_unveraenderlich`; 422 `validierung` |
+| DELETE | `/felddefinitionen/{id}` | `felder.verwalten` | 204; 403; 404; 409 `feld_in_verwendung` (`details.anzahl`) |
+
+```jsonc
+// FeldDefinitionNeu (POST)
+{"objekt": "firma"|"person"|"beschaeftigung"|"projekt"|"angebot"|"bestellung"|"lead",
+ "code": "region",                 // ^[a-z][a-z0-9_]*$, max. 40; nicht ^(ek_|marge|materialmarge|faktor) und kein Spaltenname des Objekts -> 422 feldcode_reserviert
+ "bezeichnung": "Region",          // 1–100
+ "uebersetzungen": {"it": "Regione"},
+ "datentyp": "text"|"zahl"|"datum"|"ja_nein"|"auswahl"|"mehrfachauswahl",
+ "auswahlliste": "region"|null,    // Pflicht genau bei auswahl/mehrfachauswahl (sonst 422 validierung); Liste muss existieren (422 auswahlliste_unbekannt)
+ "pflicht": false, "sortierung": 100}
+
+// FeldDefinitionAenderung (PATCH) – nur diese Felder; objekt, code, datentyp, auswahlliste -> 409 feld_unveraenderlich
+{"bezeichnung": "…", "uebersetzungen": {…}, "pflicht": true, "aktiv": false, "sortierung": 20}
+
+// FeldDefinition
+{"id": 4, "objekt": "firma", "code": "region", "bezeichnung": "Region", "uebersetzungen": {},
+ "datentyp": "auswahl", "auswahlliste": "region", "pflicht": false, "aktiv": true, "sortierung": 100,
+ "erstellt_am": "…", "erstellt_von": {"id", "kuerzel", "name"},
+ "anzahl_werte": 12,               // Datensätze mit einem Wert (für "Löschen" vs. "Deaktivieren")
+ "anzahl_ohne_wert": 3}            // nur bei pflicht = true: Datensätze, denen der Wert fehlt
+```
+
+**Zusatzfelder an den sieben Objekten** (gilt für jeden Schreib-Endpunkt):
+
+| Objekt | Endpunkte mit `zusatzfelder` im Body |
+|---|---|
+| `firma` | `POST /firmen`, `PATCH /firmen/{id}`, `POST /firmenvorschlaege` (Werte reisen in `freigabe.daten`, werden bei der Freigabe gegen den dann gültigen Stand geprüft) |
+| `person` | `POST /personen`, `PATCH /personen/{id}` |
+| `beschaeftigung` | `POST /personen` (im Objekt `beschaeftigung`), `POST /personen/{id}/beschaeftigungen`, `PATCH /beschaeftigungen/{id}`, `POST /personen/{id}/firmenwechsel` (Werte für die neue Beschäftigung; die alte behält ihre) |
+| `projekt` | `POST /projekte`, `PATCH /projekte/{id}` |
+| `angebot` | `POST /angebote`, `PATCH /angebote/{id}` |
+| `bestellung` | `POST /bestellungen`, `PATCH /bestellungen/{id}` (auch nach Storno erlaubt, wie bisher) |
+| `lead` | `POST /leads` (manuell, Formular-Weg), `PATCH /leads/{id}` |
+
+- **POST:** `zusatzfelder` vollständig (Standard `{}`).
+- **PATCH: Zusammenführen je Schlüssel.** Gesendete Schlüssel werden gesetzt, `null` entfernt einen Schlüssel, nicht gesendete bleiben. **Ersetzt** das bisherige Ersetzen bei Angebot und Bestellung.
+- **Werte:**
+  - `text`: String, getrimmt, max. 2000, `""` = entfernen;
+  - `zahl`: JSON-Zahl, kein bool;
+  - `datum`: `"JJJJ-MM-TT"`, 1900-01-01 bis 2099-12-31;
+  - `ja_nein`: bool;
+  - `auswahl`: Code;
+  - `mehrfachauswahl`: Liste von Codes, ohne Doppelte, `[]` = entfernen.
+- **Fehler** (422, `details.feld` = `"zusatzfelder.<code>"`):
+  - `zusatzfeld_unbekannt`;
+  - `zusatzfeld_inaktiv` (nur bei neuem/geändertem Wert; `null` zum Entfernen geht);
+  - `zusatzfeld_typ` (`details.datentyp`);
+  - `auswahlwert_unbekannt` (`details.liste`, `details.wert`);
+  - `zusatzfeld_pflicht`.
+- **Pflicht** wird nur in den Formular-Wegen geprüft: `POST` der Endpunkte oben (auch `POST /leads` und `POST /firmenvorschlaege`) und `PATCH`, wenn `zusatzfelder` mitgesendet wird (dann für den zusammengeführten Stand).
+  - Nicht geprüft bei: Website-Anfrage, Lead aus Anruf, Entwürfen/MCP, Ausführung von Freigaben, Lead-Umwandlung, Import, Duplizieren.
+- **Duplizieren** (`POST /angebote/{id}/duplizieren`): kopiert nur Werte **aktiver** Felder.
+- **Freigabe-Ausführung** (`firma_anlage`): Die neue Firma bekommt `daten.zusatzfelder` (heute setzt `firmen_dienst.py` fest `{}`, das wird geändert). Werte inzwischen inaktiver oder gelöschter Felder bzw. Auswahlwerte werden verworfen, Hinweis `zusatzfeld_verworfen:<code>`. Pflicht wird hier nicht geprüft.
+- **Ausgabe** (alle Detail-Antworten der sieben Objekte; Listen nur `zusatzfelder`):
+```jsonc
+{"zusatzfelder": {"region": "tirol", "erstkontakt": "2026-03-01"},   // nur aktive Felder
+ "zusatzfelder_inaktiv": {"alte_kennung": "X-17"},                  // gespeichert, Feld deaktiviert, nur lesend
+ "zusatzfelder_fehlend": ["kundennummer_alt"]}                      // aktive Pflichtfelder ohne Wert
+```
+  Die Bezeichnung von Auswahl-Codes holt die Oberfläche aus `GET /auswahllisten?nur_aktive=false`.
+
+## R3. Auswahllisten verwalten [R-03] [T-04] (§14.4) – Teil 1
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/auswahllisten?nur_aktive=` | angemeldet | wie bisher |
+| POST | `/auswahllisten` | `felder.verwalten` | 201 `Auswahlliste`; 409 `liste_vorhanden`; 422 `validierung` |
+| PATCH | `/auswahllisten/{liste}` | `felder.verwalten` | 200 `Auswahlliste`; 404; 409 `systemwert_gesperrt` (Systemliste) |
+| POST | `/auswahllisten/{liste}/werte` | `felder.verwalten` | wie bisher (201; 409 `auswahlwert_doppelt`; 422 `liste_nicht_erweiterbar`) |
+| PATCH | `/auswahllisten/{liste}/werte/{id}` | `felder.verwalten` | 200 `Auswahlwert` + `anzahl_verwendet`; 404 (auch: Wert gehört nicht zur Liste); 409 `auswahlwert_doppelt`, `systemwert_gesperrt`, `reihenfolge_fest` |
+| PUT | `/auswahllisten/{liste}/reihenfolge` | `felder.verwalten` | 200 `Auswahlliste`; 409 `reihenfolge_fest`; 422 `validierung` (nicht genau alle Werte der Liste) |
+| POST | `/auswahllisten/{liste}/vorschlaege` | angemeldet | wie bisher (Block P) |
+
+```jsonc
+// POST /auswahllisten
+{"code": "region", "bezeichnung": "Region"}     // code ^[a-z][a-z0-9_]*$; erweiterbar = true, system = false
+// PATCH /auswahllisten/{liste}
+{"bezeichnung": "…"}
+// PATCH /auswahllisten/{liste}/werte/{id} – alle optional; code und liste sind nicht änderbar (422 validierung)
+{"bezeichnung": "…", "uebersetzungen": {"it": "…"}, "sortierung": 30, "aktiv": false}
+// PUT /auswahllisten/{liste}/reihenfolge
+{"ids": [7, 3, 9, 12]}                            // alle Werte der Liste (auch inaktive); sortierung = 10, 20, 30 …
+```
+
+- **Systemwerte** (`system: true`): Erlaubt sind `bezeichnung` und `uebersetzungen`. `aktiv: false` ergibt 409 `systemwert_gesperrt`. `sortierung` richtet sich nach der nächsten Regel.
+- **`reihenfolge_fest`:** Listen `kundenstatus` (K-09) und `projektphase` (P-03). Jede Änderung der Sortierung, auch per `PUT …/reihenfolge`, ergibt 409.
+- **Deaktivieren eines benutzten Werts** ist erlaubt. `anzahl_verwendet` = Datensätze mit diesem Wert (Fachspalten und `zusatzfelder`). Neu wählen ergibt danach 422 `auswahlwert_unbekannt`.
+- **Es gibt kein DELETE** für Werte und Listen (405).
+
+## R4. Navigation, Verwaltung, Kanal `api` [R-01] [T-06] (§14.5) – Teil 1
+
+- **Navigation (Frontend):**
+  - `verwaltung` erscheint mit einem der Rechte `benutzer.verwalten`, `felder.verwalten`, `einstellungen.verwalten`, `textvorlagen.verwalten`, `protokoll.lesen`, `dsgvo.ausfuehren`;
+  - Unterseiten siehe §14.5;
+  - `auswertungen` mit `auswertung.alle` oder `auswertung.eigene`;
+  - `berichte` mit `bericht.empfangen`.
+- **Backend:** `GET /auswertungen/pipeline-ampel` prüft das schon so (Block P: `auswertung.alle` = alle Verkäufer, `auswertung.eigene` = nur die eigene Zeile, sonst 403). Die Navigation zieht damit nur nach. Alle künftigen `/auswertungen/*` (Block W) folgen derselben Regel.
+- **Hinweis „niemand hat `felder.verwalten`“:** `GET /rechte/inhaber?recht=felder.verwalten` (`benutzer.verwalten`) → `[{"id","kuerzel","name"}]` (aktive Personen mit dem wirksamen Recht).
+- **Kanal `api`:** keine Änderung. Bearer-Token der Art `api` schreibt `aenderungsprotokoll.kanal = 'api'` (Test, §14.5).
+
+## R5. Änderungsprotokoll lesen [T-06] [R-01] [R-02] (§14.6) – Teil 2
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/protokoll?objekt=&objekt_id=` | `protokoll.lesen`; Datensatz sichtbar | 200 `Seite[Protokolleintrag]`; 403; 404 (Datensatz nicht sichtbar oder nicht vorhanden **und** keine Einträge) |
+| GET | `/protokoll?tabelle=&datensatz_id=&benutzer_id=&kanal=&aktion=&von=&bis=` | `protokoll.lesen` **und** `firma.lesen_alle` | 200 `Seite[Protokolleintrag]`; 403 `keine_berechtigung` (`details.recht`) |
+
+- `objekt` ∈ `firma`, `person`, `projekt`, `angebot`, `bestellung`, `lead`.
+  - Enthält die Einträge des Datensatzes und der Unterdaten: `firma_typ`; `beschaeftigung`; `projekt_beteiligung`, `projekt_provision`, `projekt_faktor`; `angebot_position`; `lieferung`.
+  - Bezug über `coalesce(neu, alt) ->> '<fk>'`.
+  - `objekt` zusammen mit `tabelle` ergibt 422 `validierung`.
+- Weitere Parameter:
+  - `kanal` wiederholbar (`web`, `api`, `mcp`, `job`, `import`, `integration`, `abmeldung`, `kunde`, `ohne`);
+  - `aktion` = `INSERT` | `UPDATE` | `DELETE`;
+  - `von`/`bis` als Datum (Europe/Vienna, inklusiv, 2000–2099);
+  - `seite`, `pro_seite` (max. 200);
+  - sortiert nach `id` absteigend.
+- **Einträge der Tabellen `benutzer`, `benutzer_recht`, `rollenvorlage_recht`** nur mit `benutzer.verwalten` (sonst aus dem Ergebnis gefiltert).
+- **Ohne `preise.ek_sehen`** (Filter in SQL, `gesamt` stimmt):
+  - `bestellung`, `lieferung`: `ek_netto` fehlt;
+  - `angebot_position`: `ek_einzel`, `ek_gesamt`, `faktor`, `faktor_quelle` fehlen;
+  - `artikel`: `ek_listenpreis` fehlt;
+  - `aufschlagsfaktor`, `projekt_faktor` und `rechnung` mit `art = 'eingang'` (in `alt` oder `neu`): Eintrag fehlt ganz;
+  - `freigabe`: `daten` wie in `GET /freigaben` (`freigabe_daten_filtern`).
+
+```jsonc
+// Protokolleintrag
+{"id": 812, "zeitpunkt": "2026-12-23T09:14:02Z",
+ "benutzer": {"id": 3, "kuerzel": "TVK", "name": "Viktor Probst"}|null,
+ "kanal": "web"|"api"|…|null,
+ "tabelle": "firma", "datensatz_id": "12"|null, "aktion": "UPDATE",
+ "geaenderte_felder": ["status_id", "naechster_kontakt"],   // nur bei UPDATE; ohne geaendert_am, geaendert_von
+ "alt": {…}|null, "neu": {…}|null}
+```
+
+## R6. DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] (§14.11) – Teil 3, Migration 0009
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/personen/{id}/auskunft` | `dsgvo.ausfuehren`; Person sichtbar | 200 `Auskunft` (JSON, `Content-Disposition: attachment` mit `?download=true`); 404 |
+| GET | `/personen/{id}/anonymisieren/vorschau` | `dsgvo.ausfuehren`; Person sichtbar | 200 `AnonymisierungVorschau`; 404; 409 `bereits_anonymisiert` |
+| POST | `/personen/{id}/anonymisieren` | `dsgvo.ausfuehren`; Person sichtbar | 200 `DsgvoVorgang`; 404; 409 `bereits_anonymisiert`; 422 `bestaetigung_falsch`, `validierung` |
+| GET | `/dsgvo-vorgaenge?person_id=&art=&seite=&pro_seite=` | `dsgvo.ausfuehren` | 200 `Seite[DsgvoVorgang]` |
+| GET | `/loeschregeln` | `dsgvo.ausfuehren` | 200 `[{"objekt","frist_monate","bezugsdatum","aktion","aktiv"}]` |
+| PATCH | `/loeschregeln/{objekt}` | `dsgvo.ausfuehren` | 200; 404; 422 `validierung` (`frist_monate` > 0 oder null; `aktiv: true` nur mit Frist) |
+
+```jsonc
+// Auskunft
+{"erstellt_am": "…", "person": {…, "zusatzfelder": {…}}, "beschaeftigungen": [...],
+ "verlauf": [...], "aufgaben": [...], "projekte_als_ansprechpartner": [...], "angebote_als_ansprechpartner": [...],
+ "emails": [...], "anrufe": [...], "mailings": [...], "freigaben": [...], "leads_als_tippgeber": [...],
+ "veranstaltungen": [...], "dsgvo_vorgaenge": [...], "protokoll": [Protokolleintrag],
+ "hinweis_backups": "Sicherungskopien enthalten diese Daten bis zu <n> Tage (backup_aufbewahrung_tage)."}
+// Legt dsgvo_vorgang art = auskunft an (erledigt sofort).
+
+// AnonymisierungVorschau
+{"aenderungen": {"person": 1, "beschaeftigungen": 2, "anrufe": 4, "emails": 3, "mailing_empfaenger": 1,
+                 "freigaben": 1, "protokolleintraege": 37},
+ "freitext_treffer": [{"tabelle": "verlaufseintrag"|"lead"|"erfassung_entwurf"|"person"|"beschaeftigung",
+                       "id": 55, "feld": "text", "ausschnitt": "… mit [Treffer] besprochen …", "treffer": "nachname"|"email"|"telefon"}],
+ "bleibt_unveraendert": ["angebote", "bestellungen", "rechnungen", "email_inhalte"]}   // Frage 44
+
+// POST /personen/{id}/anonymisieren
+{"bestaetigung": "<bisheriger Nachname>",      // sonst 422 bestaetigung_falsch
+ "freitext_schwaerzen": [{"tabelle": "verlaufseintrag", "id": 55, "feld": "text"}],   // Auswahl aus der Vorschau, sonst 422 validierung
+ "notiz": "Anfrage per Mail vom 20.12."|null}
+
+// DsgvoVorgang
+{"id": 9, "person_id": 41, "art": "auskunft"|"loeschung"|"berichtigung"|"widerspruch",
+ "angefordert_am": "…", "erledigt_am": "…", "erledigt_von": {"id","kuerzel","name"},
+ "ergebnis": "anonymisiert: 1 Person, 2 Beschäftigungen, 4 Anrufe, 37 Protokolleinträge geschwärzt", "notiz": …}
+```
+
+**Ablauf `POST …/anonymisieren`** (eine Transaktion, `SET LOCAL app.dsgvo = 'schwaerzen'`):
+1. Datensätze ändern (Tabelle in §14.11).
+2. Ausgewählte Freitexte schwärzen (Name, E-Mail-Adressen und Rufnummern der Person → `[geschwärzt]`).
+3. **Zuletzt** in `aenderungsprotokoll` alle Einträge der geänderten Datensätze schwärzen, auch die in Schritt 1 und 2 gerade entstandenen.
+4. `dsgvo_vorgang` anlegen.
+
+Danach steht kein ursprünglicher Wert mehr im Protokoll (Pflicht-Test).
+
+**Schutz des Protokolls (0009):** `UPDATE`/`DELETE` auf `aenderungsprotokoll` ohne `app.dsgvo = 'schwaerzen'` (bzw. `'loeschfrist'` mit Kanal `job`) ergibt `protokoll_unveraenderlich`. Über die API gibt es dafür keinen Weg.
+
+## Überholte Zeilen
+
+- Phase 3, „Benutzer und Rechte“: `PUT /benutzer/{id}/rechte` speichert überflüssige Abweichungen nicht mehr (R1). `PATCH /benutzer/{id}` kennt zusätzlich 409 `letzter_admin` und widerruft Token (R1).
+- Block A, `AngebotAenderung.zusatzfelder` und Block B, `BestellungAenderung.zusatzfelder`: **ersetzen** gilt nicht mehr. Ab Block R wird **je Schlüssel zusammengeführt**, und jeder Schlüssel braucht eine Felddefinition (R2).
+- `docs/architektur.md` §5: `POST /personen/{id}/loeschen` heißt `POST /personen/{id}/anonymisieren` (R6). `GET /protokoll?tabelle=&id=` heißt `datensatz_id` bzw. `objekt`/`objekt_id` (R5).
+- Block B, Ergänzungen: „`GET /protokoll` gibt es noch nicht“ ist durch R5 ersetzt.
+- Navigation: `auswertungen` und `berichte` waren für alle Angemeldeten sichtbar. Ab Block R gelten die Rechte aus R4.
+
+## Neue Fehlercodes und Hinweise (Block R)
+
+| HTTP | code |
+|---|---|
+| 403 | `keine_berechtigung` (u. a. `felder.verwalten`, `protokoll.lesen`, `firma.lesen_alle` für die Gesamtliste, `dsgvo.ausfuehren`, `auswertung.eigene`) |
+| 404 | `nicht_gefunden` (Felddefinition, Auswahlwert, Protokoll-Objekt nicht sichtbar, Person) |
+| 405 | DELETE auf Auswahllisten und -werte |
+| 409 | `letzter_admin`, `feld_vorhanden`, `feld_unveraenderlich`, `feld_in_verwendung`, `liste_vorhanden`, `systemwert_gesperrt`, `reihenfolge_fest`, `auswahlwert_doppelt`, `bereits_anonymisiert` |
+| 422 | `zusatzfeld_unbekannt`, `zusatzfeld_inaktiv`, `zusatzfeld_typ`, `zusatzfeld_pflicht`, `feldcode_reserviert`, `auswahlliste_unbekannt`, `auswahlwert_unbekannt`, `passwort_falsch`, `bestaetigung_falsch`, `validierung` |
+| 500 → nie | `protokoll_unveraenderlich` kommt nur bei einem Programmfehler vor und wird als 409 `konflikt` gemeldet |
+
+Hinweise (Feld `hinweise`): `abweichung_ueberfluessig:<code>`, `abweichungen_bereinigt:<codes>`, `zusatzfeld_verworfen:<code>`.

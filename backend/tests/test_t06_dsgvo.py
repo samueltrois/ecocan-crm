@@ -561,3 +561,35 @@ def test_t06_freitext_einer_anderen_person_laesst_deren_verlauf_im_protokoll(cli
     alles = str([(e.alt, e.neu) for e in eintraege])
     assert "+436647770001" in alles and "Nachbarin" in alles   # Bs eigener Verlauf bleibt
     assert NACHNAME not in alles
+
+
+def test_t06_benachrichtigung_und_annahme_name_werden_geschwaerzt(client, testnutzer):
+    """Befund B-R2: Benachrichtigungen (Titel, Text) und angebot.angenommen_name nennen den Namen -> geschwärzt."""
+    from tests.hilfen_angebote import als_versendet, angebot_anlegen, gruppen_und_faktoren, pos, positionen
+
+    d = dsgvo_person(client)
+    pid = d["person_id"]
+    tid = benutzer_id("TID")
+    n1 = sql("INSERT INTO benachrichtigung (benutzer_id, art, titel, text, schluessel) VALUES (:b, 'test', 'Neuer Ansprechpartner', "
+             ":t, 'brt:1') RETURNING id", b=tid, t=f"TVK: Ing. {VORNAME} {NACHNAME} bei DSGVO Kunde Test GmbH (Vorschlag)")
+    n2 = sql("INSERT INTO benachrichtigung (benutzer_id, art, titel, text, schluessel) VALUES (:b, 'test', 'Anderes', 'Frau Huber', "
+             "'brt:2') RETURNING id", b=tid)
+    gruppen_und_faktoren(client)
+    angebot = angebot_anlegen(client, d["firma"]["id"], kuerzel="TGF")
+    positionen(client, angebot["id"], [pos(menge=1, ek_einzel=100, produktgruppe="leuchten")])
+    als_versendet(angebot["id"])
+    als(client, "TGF")
+    r = client.patch(f"{API}/angebote/{angebot['id']}", json={"status": "angenommen", "angenommen_name": f"{VORNAME} {NACHNAME}"})
+    assert r.status_code == 200, r.text
+    als(client, "TGF")
+    v = client.get(f"{API}/personen/{pid}/anonymisieren/vorschau").json()
+    assert v["aenderungen"]["benachrichtigungen"] == 1 and v["aenderungen"]["angebote_annahme_name"] == 1
+    r = client.post(f"{API}/personen/{pid}/anonymisieren", json={"bestaetigung": NACHNAME, "freitext_schwaerzen": _treffer_alle(v)})
+    assert r.status_code == 200, r.text
+    assert "1 Benachrichtigungen" in r.json()["ergebnis"]
+    assert sql("SELECT text FROM benachrichtigung WHERE id = :i", i=n1) == "TVK: Ing. [geschwärzt] bei DSGVO Kunde Test GmbH (Vorschlag)"
+    assert sql("SELECT text FROM benachrichtigung WHERE id = :i", i=n2) == "Frau Huber"
+    assert sql("SELECT angenommen_name FROM angebot WHERE id = :a", a=angebot["id"]) == "[geschwärzt]"
+    with neue_sitzung() as s:
+        for t in ("benachrichtigung", "angebot", "aenderungsprotokoll"):
+            assert s.execute(text("SELECT count(*) FROM " + t + " x WHERE x::text ILIKE :v"), {"v": "%" + NACHNAME + "%"}).scalar_one() == 0, t

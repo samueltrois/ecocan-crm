@@ -215,6 +215,35 @@ def betroffene(sitzung: Session, person_id: int, w: Werte) -> dict[str, list[int
     }
 
 
+def benachrichtigungen_mit_werten(sitzung: Session, w: Werte) -> list[int]:
+    """[T-06] Befund B-R2: Benachrichtigungen, deren Titel oder Text Name, Adresse oder Nummer der Person nennt."""
+    begriffe = ["%" + b + "%" for b in [w.nachname, *sorted(w.emails)] if b]
+    ziffern = ["%" + z + "%" for z in w.ziffern_suche() if z]
+    zeilen = sitzung.execute(
+        text(
+            "SELECT id, titel, text FROM benachrichtigung WHERE titel ILIKE ANY(CAST(:b AS text[])) "
+            "OR text ILIKE ANY(CAST(:b AS text[])) "
+            "OR regexp_replace(coalesce(titel, '') || ' ' || coalesce(text, ''), '[^0-9]', '', 'g') LIKE ANY(CAST(:z AS text[])) "
+            "ORDER BY id"
+        ),
+        {"b": begriffe, "z": ziffern},
+    )
+    return [int(z.id) for z in zeilen if w.erster_treffer(z.titel or "") or w.erster_treffer(z.text or "")]
+
+
+def angebote_mit_annahme_name(sitzung: Session, person_id: int, w: Werte) -> list[int]:
+    """[T-06] Befund B-R2: angebot.angenommen_name, wenn er den Namen der Person nennt (sie ist Ansprechpartnerin oder bei
+    der Firma des Angebots beschäftigt)."""
+    zeilen = sitzung.execute(
+        text(
+            "SELECT id, angenommen_name FROM angebot WHERE angenommen_name IS NOT NULL AND (ansprechpartner_id = :p "
+            "OR firma_id IN (SELECT firma_id FROM beschaeftigung WHERE person_id = :p)) ORDER BY id"
+        ),
+        {"p": person_id},
+    )
+    return [int(z.id) for z in zeilen if w.erster_treffer(z.angenommen_name)]
+
+
 def _protokoll_umfang_sql(umfang: dict[str, list[int]]) -> tuple[str, dict[str, Any]]:
     """Bedingung „Eintrag gehört zu einem dieser Datensätze“; Tabellennamen als Parameter."""
     paare = [(t, str(i)) for t, ids in umfang.items() for i in ids]
@@ -290,6 +319,8 @@ def vorschau(sitzung: Session, person_id: int) -> dict[str, Any]:
             "person": 1, "beschaeftigungen": len(b["beschaeftigung"]), "anrufe": len(b["anruf"]),
             "emails": len(b["email_nachricht"]), "mailing_empfaenger": len(b["mailing_empfaenger"]),
             "freigaben": len(b["freigabe"]),
+            "benachrichtigungen": len(benachrichtigungen_mit_werten(sitzung, w)),
+            "angebote_annahme_name": len(angebote_mit_annahme_name(sitzung, person_id, w)),
             "protokolleintraege": protokoll_anzahl(sitzung, {**b, "dsgvo_vorgang": _vorgaenge(sitzung, person_id)}),
         },
         "freitext_treffer": freitext_treffer(sitzung, person_id, w),
@@ -427,6 +458,18 @@ def anonymisieren(
 
     # 3. ausgewählte Freitexte
     freitext = _freitext_schwaerzen(sitzung, auswahl, w)
+    # 3a. Benachrichtigungen (Titel, Text) und Name bei der Annahme eines Angebots (Befund B-R2) per Textsuche
+    nachrichten = benachrichtigungen_mit_werten(sitzung, w)
+    for nid in nachrichten:
+        z = sitzung.execute(text("SELECT titel, text FROM benachrichtigung WHERE id = :i FOR UPDATE"), {"i": nid}).one()
+        sitzung.execute(text("UPDATE benachrichtigung SET titel = :t, text = :x WHERE id = :i"),
+                        {"t": w.schwaerzen(z.titel), "x": w.schwaerzen(z.text), "i": nid})
+    angebote = angebote_mit_annahme_name(sitzung, person_id, w)
+    for aid in angebote:
+        name = sitzung.execute(text("SELECT angenommen_name FROM angebot WHERE id = :i FOR UPDATE"), {"i": aid}).scalar_one()
+        sitzung.execute(text("UPDATE angebot SET angenommen_name = :n WHERE id = :i"), {"n": w.schwaerzen(name), "i": aid})
+    if angebote:
+        freitext["angebot"] = angebote  # Protokolleinträge dieser Angebote nur per Textsuche schwärzen
 
     # 4. Vorgang (vor dem Schwärzen des Protokolls, damit sein Eintrag im Umfang liegt)
     umfang: dict[str, list[int]] = {k: list(v) for k, v in b.items()}
@@ -437,7 +480,9 @@ def anonymisieren(
     teile = [
         "anonymisiert: 1 Person", str(len(b["beschaeftigung"])) + " Beschäftigungen", str(len(b["anruf"])) + " Anrufe",
         str(len(b["email_nachricht"])) + " E-Mails (Adressen)", str(len(b["mailing_empfaenger"])) + " Mailing-Empfänger",
-        str(len(b["freigabe"])) + " Freigaben", str(sum(len(v) for v in freitext.values())) + " Freitexte",
+        str(len(b["freigabe"])) + " Freigaben",
+        str(sum(len(v) for k, v in freitext.items() if k != "angebot")) + " Freitexte",
+        str(len(nachrichten)) + " Benachrichtigungen", str(len(angebote)) + " Angebote (Name bei Annahme)",
         str(anzahl_protokoll) + " Protokolleinträge geschwärzt",
     ]
     ergebnis = ", ".join(teile) + (" (" + grund + ")" if grund else "")

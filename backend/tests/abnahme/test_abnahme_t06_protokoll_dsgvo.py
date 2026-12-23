@@ -371,8 +371,6 @@ def test_abnahme_t06_loeschfrist_leer_loescht_nichts(client, testnutzer, loeschr
     assert client.patch(f"{API}/loeschregeln/gibt_es_nicht", json={"frist_monate": 1}).status_code == 404
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="Befund B-R2 (docs/abnahme-block-r.md): benachrichtigung.text behält den Namen nach dem Anonymisieren")
 def test_abnahme_t06_befund_br2_benachrichtigung_mit_namen_wird_geschwaerzt(client, testnutzer):
     """Echter Weg: Ansprechpartner-Vorschlag (Entwurf, K-21) -> Freigabe person_anlage -> Benachrichtigung an alle mit
     person.freigeben (Text nennt den Namen) -> Freigabe -> Person. Nach dem Anonymisieren darf der Name nirgends mehr stehen."""

@@ -116,3 +116,10 @@ def feld_anlegen(objekt: str, code: str, datentyp: str = "text", auswahlliste: s
         ).scalar_one()
         s.commit()
         return fid
+
+
+def oeffnungsverfolgung_an() -> None:
+    """[A-08] Startwert ist ab 0010 false (Art. 25 DSGVO); Tests zum Pixel schalten die Verfolgung selbst ein."""
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("UPDATE einstellung SET wert = 'true' WHERE schluessel = 'angebot_oeffnung_verfolgen'"))
+        s.commit()

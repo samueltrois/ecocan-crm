@@ -3,6 +3,8 @@
 Mail-Adapter im Testmodus (MAIL_ADAPTER=test). Nur synthetische Testdaten.
 """
 
+from tests.hilfen import oeffnungsverfolgung_an
+
 import email
 
 import pytest
@@ -42,6 +44,7 @@ def _senden(client, angebot_id, **daten):
 
 
 def test_a07_a08_versand_aus_standardvorlage(client, testnutzer, startvorlagen):
+    oeffnungsverfolgung_an()   # [A-08] Startwert ab 0010 false
     a = _bereit(client)
     r = _senden(client, a["id"])
     assert r.status_code == 200, r.text
@@ -286,6 +289,7 @@ def test_a07_allgemeine_mail_aus_vorlage_ohne_angebot(client, testnutzer):
 
 
 def test_a07_allgemeine_mail_mit_angebot_und_pixel(client, testnutzer, startvorlagen):
+    oeffnungsverfolgung_an()   # [A-08] Startwert ab 0010 false
     a = _bereit(client)
     assert _senden(client, a["id"]).status_code == 200
     bs = sql("SELECT ansprechpartner_id FROM angebot WHERE id = :a", a=a["id"])

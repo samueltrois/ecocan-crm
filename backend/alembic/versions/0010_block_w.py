@@ -9,6 +9,8 @@
 6.  Sicht v_rechnung_zuordnung (je Rechnung eine Zeile je Anteil, ungerundet, 15.3)
 7.  Indizes für Zeitraum-Abfragen
 8.  Bezeichnungen der Rechte auswertung.alle, auswertung.eigene, bericht.empfangen (keine neuen Rechte)
+9.  Datenschutz durch Voreinstellung (Art. 25 DSGVO): Startwert angebot_oeffnung_verfolgen = false, nur wenn der Wert
+    noch dem alten, unbestätigten Startwert true aus 0005 entspricht (geaendert_von leer) [A-08] [T-06]
 
 Keine neue Tabelle. bericht bleibt ohne Protokoll-Trigger (10.1), soll_wert und team haben ihn seit 0001.
 Downgrade: vollständig umkehrbar; Abbruch, wenn ein Bericht mehr als einen KI-Hinweis hat (sonst ginge etwas verloren).
@@ -112,6 +114,9 @@ CREATE INDEX IF NOT EXISTS lead_quelle_eingang_idx ON lead (quelle_id, eingang_a
 UPDATE recht SET bezeichnung = 'Auswertungen aller Verkäufer und Teams', kennungen = 'W-01 bis W-05, K-06, P-09' WHERE code = 'auswertung.alle';
 UPDATE recht SET bezeichnung = 'Eigene Auswertungen (eigene Bestellungen, eigene Rechnungsanteile, eigene Projekte)', kennungen = 'W-01 bis W-03, P-09' WHERE code = 'auswertung.eigene';
 UPDATE recht SET bezeichnung = 'Monatsbericht empfangen (mit allen Kunden lesen und Auswertungen aller) und Überfälligkeitswarnungen', kennungen = 'W-05, P-08' WHERE code = 'bericht.empfangen';
+
+-- 9. Datenschutz durch Voreinstellung (Art. 25 DSGVO): Öffnungsverfolgung per Pixel standardmäßig aus [A-08]
+UPDATE einstellung SET wert = 'false' WHERE schluessel = 'angebot_oeffnung_verfolgen' AND wert = 'true'::jsonb AND geaendert_von IS NULL;
 """
 
 DOWNGRADE = r"""
@@ -122,6 +127,9 @@ BEGIN
     RAISE EXCEPTION 'Downgrade 0010: Berichte mit mehreren KI-Hinweisen vorhanden (die Liste ginge verloren); bitte von Hand klären.';
   END IF;
 END $$;
+
+-- 9. Startwert der Öffnungsverfolgung wie 0005
+UPDATE einstellung SET wert = 'true' WHERE schluessel = 'angebot_oeffnung_verfolgen' AND wert = 'false'::jsonb AND geaendert_von IS NULL;
 
 -- 8. Rechte-Bezeichnungen wie 0001
 UPDATE recht SET bezeichnung = 'Auswertungen aller Verkäufer', kennungen = 'W-01 bis W-04' WHERE code = 'auswertung.alle';

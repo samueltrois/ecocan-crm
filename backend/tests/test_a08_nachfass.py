@@ -4,6 +4,8 @@ Mail-Adapter im Testmodus. Der Job bekommt einen Stichtag, damit die Tests nicht
 Nur synthetische Testdaten.
 """
 
+from tests.hilfen import oeffnungsverfolgung_an
+
 import email
 from datetime import date, timedelta
 
@@ -48,6 +50,7 @@ def test_a08_nachfass_job_ist_taeglich_um_8_und_umgesetzt():
 
 
 def test_a08_nachfass_zwei_stufen_mit_vorlage_pixel_und_ende(client, testnutzer, startvorlagen):
+    oeffnungsverfolgung_an()   # [A-08] Startwert ab 0010 false
     a = versendet(client)
     TestVersand.GESENDET.clear()
     # vor dem Termin: nichts

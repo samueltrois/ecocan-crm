@@ -3,6 +3,8 @@
 Mail-Adapter im Testmodus. Nur synthetische Testdaten.
 """
 
+from tests.hilfen import oeffnungsverfolgung_an
+
 import logging
 import uuid
 
@@ -65,6 +67,7 @@ def _ohne_login(client):
 
 
 def test_a08_pixel_zaehlt_ohne_login_und_meldet_erste_oeffnung_einmal(client, testnutzer, startvorlagen):
+    oeffnungsverfolgung_an()   # [A-08] Startwert ab 0010 false
     a = versendet(client)
     _ohne_login(client)
     protokoll_vorher = sql("SELECT count(*) FROM aenderungsprotokoll WHERE tabelle = 'email_nachricht'")

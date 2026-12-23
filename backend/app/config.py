@@ -29,6 +29,10 @@ class Einstellungen(BaseSettings):
     sitzung_stunden: int = 12
     sitzung_cookie_secure: bool = False     # hinter HTTPS (Caddy in der Cloud) auf true setzen
     token_tage_standard: int = 90
+    # Schutz gegen Passwort-Raten [T-02] (Art. 32 DSGVO): Grenze je Login und je IP im gleitenden Fenster
+    anmeldung_max_versuche: int = 5
+    anmeldung_sperre_minuten: int = 15
+    anmeldung_vertraute_proxies: str = ""   # kommagetrennt; nur von dort wird X-Forwarded-For genutzt
 
     # Worker / Backup [T-06]
     backup_skript: str = str(PROJEKT_DIR / "scripts" / "backup.sh")

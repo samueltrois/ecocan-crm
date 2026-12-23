@@ -44,13 +44,14 @@ def _stand() -> dict:
         "spalten": _wert("SELECT count(*) FROM information_schema.columns WHERE table_name = 'bericht' AND column_name IN ('ki_status', 'erstellt_von')"),
         "checks": _wert("SELECT count(*) FROM pg_constraint WHERE conname IN ('soll_wert_gj_ck', 'bericht_monat_ck')"),
         "recht": _wert("SELECT bezeichnung FROM recht WHERE code = 'auswertung.alle'"),
+        "oeffnung": _wert("SELECT wert FROM einstellung WHERE schluessel = 'angebot_oeffnung_verfolgen'"),
     }
 
 
 HOCH = {"sichten": 2, "indizes": 5, "einstellung": 1, "ki_typ": "jsonb", "spalten": 2, "checks": 2,
-        "recht": "Auswertungen aller Verkäufer und Teams"}
+        "recht": "Auswertungen aller Verkäufer und Teams", "oeffnung": False}
 RUNTER = {"sichten": 0, "indizes": 0, "einstellung": 0, "ki_typ": "text", "spalten": 0, "checks": 0,
-          "recht": "Auswertungen aller Verkäufer"}
+          "recht": "Auswertungen aller Verkäufer", "oeffnung": True}
 
 
 def test_t02_kopf_ist_0010():
@@ -62,6 +63,7 @@ def test_t02_kopf_ist_0010():
 @pytest.mark.anforderung("W-05")
 def test_t06_migration_0010_leer_hin_zurueck_hin():
     cfg = _cfg()
+    _sql("UPDATE einstellung SET wert = 'false' WHERE schluessel = 'angebot_oeffnung_verfolgen'")   # Startwert ab 0010
     assert _stand() == HOCH
     assert _wert("SELECT wert #>> '{}' FROM einstellung WHERE schluessel = 'auswertung_ist_basis'") == "auftragseingang"
     command.downgrade(cfg, "0009")

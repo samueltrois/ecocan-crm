@@ -12,8 +12,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 class ApiFehler(Exception):
     """Fachlicher Fehler mit HTTP-Status, Code und deutscher Meldung."""
 
-    def __init__(self, status: int, code: str, meldung: str, details: Any = None):
+    def __init__(self, status: int, code: str, meldung: str, details: Any = None, headers: dict[str, str] | None = None):
         super().__init__(meldung)
+        self.headers = headers
         self.status = status
         self.code = code
         self.meldung = meldung
@@ -28,6 +29,7 @@ STANDARD_MELDUNGEN = {
     405: ("methode_nicht_erlaubt", "Diese Methode ist hier nicht erlaubt."),
     409: ("konflikt", "Der Eintrag steht im Konflikt mit vorhandenen Daten."),
     422: ("validierung", "Die Eingaben sind unvollständig oder ungültig."),
+    429: ("zu_viele_versuche", "Zu viele Anfragen. Bitte später erneut versuchen."),
     500: ("serverfehler", "Ein unerwarteter Fehler ist aufgetreten."),
 }
 
@@ -111,7 +113,7 @@ def trigger_fehler(e: Exception, details: Any = None) -> "ApiFehler | None":
 def registrieren(app: FastAPI) -> None:
     @app.exception_handler(ApiFehler)
     async def _api_fehler(_: Request, exc: ApiFehler):
-        return fehler_antwort(exc.status, exc.code, exc.meldung, exc.details)
+        return fehler_antwort(exc.status, exc.code, exc.meldung, exc.details, headers=getattr(exc, "headers", None))
 
     from app.integrationen import AdapterNichtKonfiguriert
 

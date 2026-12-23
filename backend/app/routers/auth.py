@@ -14,6 +14,7 @@ from app.auth import (
     token_anlegen,
     token_pruefen,
 )
+from app import anmeldeschutz
 from app.config import einstellungen
 from app.db import db_sitzung, kontext_setzen
 from app.fehler import ApiFehler
@@ -66,13 +67,18 @@ def _cookie_setzen(response: Response, wert: str) -> None:
     "/anmelden",
     response_model=AnmeldenAntwort,
     summary="Anmelden (setzt das Sitzungs-Cookie)",
-    responses=FEHLER_401,
+    responses={**FEHLER_401, 429: {"model": Fehler, "description": "zu_viele_versuche (mit Retry-After)"}},
 )
-def post_anmelden(eingabe: AnmeldenEingabe, response: Response, sitzung: Session = Depends(db_sitzung)):
-    """[R-01] Login mit Kürzel oder E-Mail und Passwort. Setzt das httpOnly-Cookie `ecocan_sitzung`."""
+def post_anmelden(eingabe: AnmeldenEingabe, request: Request, response: Response, sitzung: Session = Depends(db_sitzung)):
+    """[R-01] Login mit Kürzel oder E-Mail und Passwort. Setzt das httpOnly-Cookie `ecocan_sitzung`.
+    [T-02] Nach ANMELDUNG_MAX_VERSUCHE Fehlversuchen je Login oder IP in ANMELDUNG_SPERRE_MINUTEN: 429 (app.anmeldeschutz)."""
+    ip = anmeldeschutz.client_ip(request)
+    anmeldeschutz.pruefen(eingabe.login, ip)
     benutzer = anmelden(sitzung, eingabe.login, eingabe.passwort)
     if benutzer is None:
+        anmeldeschutz.fehlschlag(eingabe.login, ip)
         raise ApiFehler(401, "anmeldung_fehlgeschlagen", "Anmeldename oder Passwort ist falsch.")
+    anmeldeschutz.erfolg(eingabe.login)
     kontext_setzen(sitzung, benutzer.id, "web")
     _, klartext = sitzung_anlegen(sitzung, benutzer.id)
     sitzung.commit()

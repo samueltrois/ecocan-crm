@@ -69,7 +69,8 @@ def _freitext_suche_sql(tabelle: str, felder: tuple[str, ...]) -> str:
     teile = []
     for f in felder:
         als_text = "CAST(" + f + " AS text)"
-        teile.append("regexp_replace(coalesce(" + als_text + ", ''), '[^0-9]', '', 'g') LIKE ANY(:z) OR " + als_text + " ILIKE ANY(:b)")
+        teile.append("regexp_replace(coalesce(" + als_text + ", ''), '[^0-9]', '', 'g') LIKE ANY(CAST(:z AS text[])) OR " + als_text
+                     + " ILIKE ANY(CAST(:b AS text[]))")
     sql = "SELECT id, " + ", ".join(felder) + " FROM " + tabelle + " WHERE (" + " OR ".join(teile) + ")"
     if tabelle == "person":
         sql += " AND id <> :p"
@@ -250,7 +251,7 @@ def freitext_treffer(sitzung: Session, person_id: int, w: Werte) -> list[dict[st
     Person entfällt beim Anonymisieren ohnehin und steht nicht in der Liste."""
     treffer: list[dict[str, Any]] = []
     begriffe = ["%" + b + "%" for b in [w.nachname, *sorted(w.emails)] if b]
-    ziffern = ["%" + z + "%" for z in w.ziffern_suche() if z] or ["\x00"]
+    ziffern = ["%" + z + "%" for z in w.ziffern_suche() if z]  # leer: LIKE ANY über ein leeres Feld ist false
     for tabelle, felder in FREITEXT_FELDER.items():
         zeilen = sitzung.execute(text(_SQL_FREITEXT_SUCHE[tabelle]), {"b": begriffe, "z": ziffern, "p": person_id})
         for z in zeilen:
@@ -311,11 +312,14 @@ def _freigabe_daten_schwaerzen(daten: Any, w: Werte) -> Any:
     return aus
 
 
-def _eintrag_schwaerzen(tabelle: str, wert: Any, stand: dict | None, w: Werte) -> Any:
+def _eintrag_schwaerzen(tabelle: str, wert: Any, stand: dict | None, w: Werte, schluesselweise: bool) -> Any:
+    """schluesselweise = Datensatz der Person selbst (Person, Beschäftigung, Anruf, Freigabe zu ihr). Fremde Datensätze,
+    die nur über die Freitext-Auswahl im Umfang sind (Notiz einer anderen Person), werden nur per Textsuche geschwärzt,
+    damit deren eigener Verlauf (alte Nummern, alte Namen) erhalten bleibt."""
     if not isinstance(wert, dict):
         return w.schwaerzen_json(wert)
     aus = dict(wert)
-    for k in PROTOKOLL_SCHLUESSEL.get(tabelle, ()):
+    for k in (PROTOKOLL_SCHLUESSEL.get(tabelle, ()) if schluesselweise else ()):
         if k not in aus or aus[k] in (None, {}, ""):
             continue
         if stand is not None and stand.get(k) == aus[k]:
@@ -324,13 +328,16 @@ def _eintrag_schwaerzen(tabelle: str, wert: Any, stand: dict | None, w: Werte) -
             aus[k] = {kk: GESCHWAERZT for kk in aus[k]}
         else:
             aus[k] = GESCHWAERZT
-    if tabelle == "freigabe" and "daten" in aus:
+    if schluesselweise and tabelle == "freigabe" and "daten" in aus:
         aus["daten"] = _freigabe_daten_schwaerzen(aus["daten"], w)
     return w.schwaerzen_json(aus)
 
 
-def protokoll_schwaerzen(sitzung: Session, umfang: dict[str, list[int]], w: Werte) -> int:
-    """Letzter Schritt: alle Einträge der geänderten Datensätze schwärzen (Wartungsschalter muss gesetzt sein)."""
+def protokoll_schwaerzen(sitzung: Session, umfang: dict[str, list[int]], w: Werte,
+                         eigene: dict[str, list[int]] | None = None) -> int:
+    """Letzter Schritt: alle Einträge der geänderten Datensätze schwärzen (Wartungsschalter muss gesetzt sein).
+    `eigene`: Datensätze der Person (schlüsselweise geschwärzt); alle anderen nur per Textsuche."""
+    eigene_ids = {(t, str(i)) for t, ids in (eigene if eigene is not None else umfang).items() for i in ids}
     bedingung, werte = _protokoll_umfang_sql(umfang)
     zeilen = sitzung.execute(
         text("SELECT id, tabelle, datensatz_id, alt, neu FROM aenderungsprotokoll WHERE " + bedingung + " ORDER BY id FOR UPDATE"),
@@ -343,8 +350,9 @@ def protokoll_schwaerzen(sitzung: Session, umfang: dict[str, list[int]], w: Wert
             stand[tabelle] = {z.id: z.j for z in sitzung.execute(text(_SQL_STAND[tabelle]), {"i": ids})}
     for z in zeilen:
         jetzt = stand.get(z.tabelle, {}).get(z.datensatz_id)
-        alt = _eintrag_schwaerzen(z.tabelle, z.alt, jetzt, w)
-        neu = _eintrag_schwaerzen(z.tabelle, z.neu, jetzt, w)
+        schluesselweise = (z.tabelle, z.datensatz_id) in eigene_ids
+        alt = _eintrag_schwaerzen(z.tabelle, z.alt, jetzt, w, schluesselweise)
+        neu = _eintrag_schwaerzen(z.tabelle, z.neu, jetzt, w, schluesselweise)
         if alt != z.alt or neu != z.neu:
             sitzung.execute(
                 text("UPDATE aenderungsprotokoll SET alt = CAST(:a AS jsonb), neu = CAST(:n AS jsonb) WHERE id = :i"),
@@ -442,7 +450,7 @@ def anonymisieren(
     ).scalar_one()
 
     # 5. zuletzt: Protokoll schwärzen, auch die Einträge aus 2 bis 4
-    protokoll_schwaerzen(sitzung, {**umfang, "dsgvo_vorgang": [*vorgaenge_vorher, vid]}, w)
+    protokoll_schwaerzen(sitzung, {**umfang, "dsgvo_vorgang": [*vorgaenge_vorher, vid]}, w, eigene=b)
     return int(vid)
 
 

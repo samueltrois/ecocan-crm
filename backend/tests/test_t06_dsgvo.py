@@ -400,17 +400,16 @@ def _alte_daten() -> dict:
         verlauf = s.execute(text("INSERT INTO verlaufseintrag (firma_id, art_id, zeitpunkt, email_nachricht_id) VALUES (:f, "
                                  "(SELECT id FROM auswahlwert WHERE liste = 'verlaufsart' AND code = 'email'), now() - interval '5 years', :m) "
                                  "RETURNING id"), {"f": firma, "m": mail}).scalar_one()
-        lead = s.execute(text("INSERT INTO lead (kanal, quelle_id, firmenname, status) VALUES ('manuell', "
-                              "(SELECT id FROM auswahlwert WHERE liste = 'lead_quelle' AND code = 'messe'), 'Verworfen Test', 'verworfen') "
-                              "RETURNING id")).scalar_one()
+        # geaendert_am gleich alt einfügen (der Zeitstempel-Trigger wirkt nur beim UPDATE)
+        lead = s.execute(text("INSERT INTO lead (kanal, quelle_id, firmenname, status, geaendert_am) VALUES ('manuell', "
+                              "(SELECT id FROM auswahlwert WHERE liste = 'lead_quelle' AND code = 'messe'), 'Verworfen Test', 'verworfen', "
+                              "now() - interval '5 years') RETURNING id")).scalar_one()
         entwurf = s.execute(text("INSERT INTO erfassung_entwurf (benutzer_id, kanal, eingabe_text, zusammenfassung, erstellt_am, ablauf_am) "
                                  "VALUES (:b, 'app_sprachnotiz', 'altes Diktat', 'alt', now() - interval '5 years', "
                                  "now() - interval '5 years') RETURNING id"), {"b": tid}).scalar_one()
         s.commit()
     with neue_sitzung(kanal="job") as s:
-        # zeitstempel_trg setzt geaendert_am beim UPDATE neu: Trigger kurz umgehen geht nicht, darum direkt per Replikationsrolle
-        s.execute(text("SET LOCAL session_replication_role = replica"))
-        s.execute(text("UPDATE lead SET geaendert_am = now() - interval '5 years' WHERE id = :i"), {"i": lead})
+        s.execute(text("SELECT set_config('app.dsgvo', 'schwaerzen', true)"))  # Protokoll zurückdatieren (Schutz ab 0009)
         s.execute(text("UPDATE aenderungsprotokoll SET zeitpunkt = now() - interval '5 years'"))
         s.commit()
     return {"anruf": anruf, "mail": mail, "verlauf": verlauf, "lead": lead, "entwurf": entwurf}
@@ -521,3 +520,44 @@ def test_t08_job_schliesst_abgelaufene_entwuerfe(client, testnutzer):
     assert loeschfristen_entwuerfe()["entwuerfe_abgelaufen"] == 1
     assert sql("SELECT status FROM erfassung_entwurf WHERE zusammenfassung = 'alt'") == "abgelaufen"
     assert sql("SELECT status FROM erfassung_entwurf WHERE zusammenfassung = 'frisch'") == "entwurf"
+
+
+def test_t06_person_ohne_nummer_und_adresse_vorschau_anonymisieren_auskunft(client, testnutzer):
+    """Nur Nachname, keine Beschäftigung, keine Adresse, keine Nummer: leere Suchlisten dürfen nicht stören."""
+    firma = firma_anlegen(client, "Minimal Test GmbH")
+    als(client, "TID")
+    p = client.post(f"{API}/personen", json={"nachname": "Einzelkind"}).json()
+    vid = _verlauf(client, firma["id"], p["id"], "Frau Einzelkind kurz getroffen")
+    als(client, "TGF")
+    v = client.get(f"{API}/personen/{p['id']}/anonymisieren/vorschau")
+    assert v.status_code == 200, v.text
+    assert v.json()["aenderungen"]["beschaeftigungen"] == 0 and v.json()["aenderungen"]["anrufe"] == 0
+    assert {"tabelle": "verlaufseintrag", "id": vid, "feld": "text"} in _treffer_alle(v.json())
+    assert client.get(f"{API}/personen/{p['id']}/auskunft").status_code == 200
+    r = client.post(f"{API}/personen/{p['id']}/anonymisieren",
+                    json={"bestaetigung": "Einzelkind", "freitext_schwaerzen": [{"tabelle": "verlaufseintrag", "id": vid, "feld": "text"}]})
+    assert r.status_code == 200, r.text
+    assert sql("SELECT text FROM verlaufseintrag WHERE id = :i", i=vid) == "Frau [geschwärzt] kurz getroffen"
+    assert _vorkommen("Einzelkind") == KEINE
+
+
+def test_t06_freitext_einer_anderen_person_laesst_deren_verlauf_im_protokoll(client, testnutzer):
+    """Die Notiz von Person B nennt A. Wird sie mitgeschwärzt, bleibt Bs eigener Verlauf (alte Mobilnummer) im Protokoll,
+    nur As Name verschwindet aus Bs Einträgen."""
+    d = dsgvo_person(client)
+    als(client, "TID")
+    b = client.post(f"{API}/personen", json={"nachname": "Nachbarin", "mobil": "+436647770001",
+                                            "notiz": f"Kennt {NACHNAME} vom Verein"}).json()
+    assert client.patch(f"{API}/personen/{b['id']}", json={"mobil": "+436647770002"}).status_code == 200
+    als(client, "TGF")
+    auswahl = [{"tabelle": "person", "id": b["id"], "feld": "notiz"}]
+    assert auswahl[0] in _treffer_alle(client.get(f"{API}/personen/{d['person_id']}/anonymisieren/vorschau").json())
+    r = client.post(f"{API}/personen/{d['person_id']}/anonymisieren", json={"bestaetigung": NACHNAME, "freitext_schwaerzen": auswahl})
+    assert r.status_code == 200, r.text
+    assert sql("SELECT notiz FROM person WHERE id = :p", p=b["id"]) == "Kennt [geschwärzt] vom Verein"
+    with neue_sitzung() as s:
+        eintraege = s.execute(text("SELECT alt, neu FROM aenderungsprotokoll WHERE tabelle = 'person' AND datensatz_id = :p ORDER BY id"),
+                              {"p": str(b["id"])}).all()
+    alles = str([(e.alt, e.neu) for e in eintraege])
+    assert "+436647770001" in alles and "Nachbarin" in alles   # Bs eigener Verlauf bleibt
+    assert NACHNAME not in alles

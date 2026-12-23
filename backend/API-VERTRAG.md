@@ -3054,6 +3054,7 @@ DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] [R-01] [R-02] (R6)
   - Die `notiz` des Vorgangs wird vor dem Speichern ebenfalls geschwärzt (Name, Adresse, Nummer).
   - Reihenfolge: Datensätze, Freitexte, dann `dsgvo_vorgang` anlegen, **zuletzt** Protokoll schwärzen. So liegt auch der Eintrag des Vorgangs im Umfang. `ergebnis` zählt die Einträge im Umfang („… N Protokolleinträge geschwärzt“).
   - Im Protokoll werden in allen Einträgen dieser Datensätze (Person, Beschäftigungen, Anrufe, Mails, Mailing-Empfänger, Freigaben, ausgewählte Freitexte, DSGVO-Vorgänge der Person) die personenbezogenen Schlüssel durch „[geschwärzt]“ ersetzt. Bei `zusatzfelder` geschieht das je Schlüssel. Danach werden alle Texte nach Name, Adressen und Nummern durchsucht. Der neue Stand („Gelöschte“, `NULL`, neues Token) bleibt lesbar.
+  - Datensätze **anderer** Personen, die nur über die Freitext-Auswahl im Umfang sind (z. B. die Notiz von Person B, die A nennt), werden im Protokoll nur per Textsuche geschwärzt. Deren eigener Verlauf (alte Nummern, alter Name von B) bleibt erhalten.
 - **Bekannter Rest** (nicht in §14.11 genannt, Frage an den orchestrator): `benachrichtigung.text` kann den Namen der Person enthalten (z. B. „Neuer Ansprechpartner-Vorschlag: …“). Er wird nicht geschwärzt. Betroffen ist auch `angebot.angenommen_name` (Beleg, Frage 44).
 - **Löschfristen**:
   - `PATCH /loeschregeln/{objekt}` mit Body `{"frist_monate"?: int > 0 (≤ 1200) | null, "aktiv"?: bool}`. Mindestens ein Feld ist nötig, sonst 422.

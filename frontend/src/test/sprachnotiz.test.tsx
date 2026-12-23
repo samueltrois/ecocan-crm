@@ -283,6 +283,34 @@ describe('k21: Sprachnotiz – Eingabe und Entwurf', () => {
     expect(schreibend(protokoll).map((a) => a.pfad)).toEqual(['/sprachnotizen', '/entwuerfe/1/verwerfen']);
     expect(dialog.getByTestId('sprachnotiz-eingabe')).toBeInTheDocument();
   });
+
+  it('[R-02] [K-21] ausgeblendeter Entwurf (B-R1): nur Hinweis und „Verwerfen“, kein Bestätigen, keine leeren Abschnitte', async () => {
+    const protokoll: TestAnfrage[] = [];
+    const ausgeblendet = entwurf({
+      ausgeblendet: true,
+      erkannte_firma: null,
+      eingabe_text: null,
+      aktionen: [],
+      entfernt: [],
+      hinweise: [],
+      ergebnis: null,
+      zusammenfassung: 'Dieser Entwurf enthält Daten, die Sie nicht (mehr) sehen dürfen.',
+    });
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, { sprachnotiz: () => [201, ausgeblendet] }) });
+    const { user, dialog } = await dialogOeffnen();
+    await user.type(dialog.getByLabelText(de.sprachnotiz.textEingeben), 'War gerade bei Firma Testbau Nord');
+    await user.click(dialog.getByRole('button', { name: de.sprachnotiz.auswerten }));
+    const bereich = within(await dialog.findByTestId('sprachnotiz-ausgeblendet'));
+    expect(bereich.getByText(de.sprachnotiz.ausgeblendet)).toBeInTheDocument();
+    expect(dialog.queryByTestId('sprachnotiz-entwurf')).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: de.sprachnotiz.bestaetigen })).not.toBeInTheDocument();
+    expect(dialog.queryByText(de.sprachnotiz.keineFirma)).not.toBeInTheDocument();
+    expect(dialog.queryByText(de.sprachnotiz.keineAktionen)).not.toBeInTheDocument();
+    expect(dialog.queryByText(de.sprachnotiz.aktionen)).not.toBeInTheDocument();
+    await user.click(bereich.getByRole('button', { name: de.sprachnotiz.verwerfen }));
+    expect(await dialog.findByText(de.sprachnotiz.verworfenMeldung)).toBeInTheDocument();
+    expect(schreibend(protokoll).map((a) => a.pfad)).toEqual(['/sprachnotizen', '/entwuerfe/1/verwerfen']);
+  });
 });
 
 describe('k21: Sprachnotiz – Firma', () => {

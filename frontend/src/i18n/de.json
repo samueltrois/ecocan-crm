@@ -125,7 +125,8 @@
       "lead": "Lead angelegt",
       "leadBereitsOffen": "Dieser Tipp war schon als Lead offen",
       "sonstiges": "Gespeichert."
-    }
+    },
+    "ausgeblendet": "Dieser Entwurf enthält Daten, die Sie nicht (mehr) sehen dürfen. Er lässt sich nicht bestätigen, nur verwerfen."
   },
   "fehler": {
     "keineBerechtigung": {

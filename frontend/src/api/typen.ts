@@ -414,6 +414,11 @@ export interface EntwurfAusgabe {
   bestaetigt_am: string | null;
   ausgefuehrt_am: string | null;
   ergebnis: EntwurfErgebnis[] | null;
+  /**
+   * [R-02] B-R1: true, wenn der Entwurf eine für die Person nicht (mehr) sichtbare Firma oder Person nennt. Dann fehlen alle
+   * Inhalte (erkannte_firma, eingabe_text, ergebnis null; aktionen, entfernt, hinweise leer). Fehlt = false.
+   */
+  ausgeblendet?: boolean;
 }
 
 export interface EntwurfKorrektur {

@@ -305,6 +305,38 @@ export function SprachnotizDialog({ firmaVorgabeId, schliessen }: SprachnotizDia
     setText(vorbelegt);
   }
 
+  // ---------------------------------------------------------------- Ausgeblendet [R-02] B-R1
+  // Der Entwurf nennt eine Firma oder Person, die die Person nicht (mehr) sehen darf: nur Hinweis und „Verwerfen“.
+  if (entwurf && entwurf.ausgeblendet === true) {
+    const offen = entwurf.status === 'entwurf';
+    return (
+      <Stack gap="md" data-testid="sprachnotiz-ausgeblendet">
+        <Alert color="orange" variant="light" role="note" icon={<IconAlertTriangle size={18} />}>
+          {t('sprachnotiz.ausgeblendet')}
+        </Alert>
+        <Fehlerhinweis fehler={fehler} />
+        <Group gap="xs" grow>
+          {offen ? (
+            <Button
+              variant="default"
+              color="red"
+              leftSection={<IconTrash size={18} />}
+              onClick={() => void verwerfen()}
+              loading={sendet === 'verwerfen'}
+              disabled={sendet !== null && sendet !== 'verwerfen'}
+            >
+              {t('sprachnotiz.verwerfen')}
+            </Button>
+          ) : (
+            <Button variant="default" onClick={() => neuBeginnen('')}>
+              {t('sprachnotiz.neueNotiz')}
+            </Button>
+          )}
+        </Group>
+      </Stack>
+    );
+  }
+
   // ---------------------------------------------------------------- Ergebnis
   if (entwurf && entwurf.status === 'ausgefuehrt') {
     return (

@@ -2738,6 +2738,33 @@
       "ungleich": "Die beiden Eingaben stimmen nicht überein.",
       "speichern": "Passwort ändern",
       "geaendert": "Ihr Passwort ist geändert."
+    },
+    "listen": {
+      "neueListe": "Neue Liste",
+      "neuerWert": "Neuer Wert",
+      "listeUmbenennen": "Liste umbenennen",
+      "bezeichnung": "Bezeichnung",
+      "code": "Code",
+      "codeHinweis": "Kleinbuchstaben, Ziffern und _; beginnt mit einem Buchstaben. Wird aus der Bezeichnung vorgeschlagen und ist danach nicht mehr änderbar.",
+      "codeMuster": "Nur Kleinbuchstaben, Ziffern und _, Beginn mit einem Buchstaben.",
+      "uebersetzungIt": "Übersetzung (Italienisch)",
+      "uebersetzungHinweis": "Leer lassen, wenn es keine Übersetzung gibt.",
+      "itKurz": "it: {{text}}",
+      "systemwert": "Systemwert",
+      "systemliste": "Systemliste",
+      "systemwertErklaerung": "Systemwert: wird vom Programm verwendet und lässt sich nicht deaktivieren. Bezeichnung und Übersetzung sind änderbar.",
+      "inaktiv": "inaktiv",
+      "aktivVon": "„{{wert}}“ aktiv",
+      "nachOben": "„{{wert}}“ nach oben",
+      "nachUnten": "„{{wert}}“ nach unten",
+      "wertBearbeiten": "„{{wert}}“ bearbeiten",
+      "deaktiviertVerwendet": "„{{wert}}“ ist deaktiviert. {{anzahl}} Datensätze behalten den Wert (Anzeige mit „inaktiv“), neu wählen lässt er sich nicht mehr.",
+      "zuDenListen": "Zu den Listen",
+      "reihenfolgeFest": "Die Reihenfolge dieser Liste ist fest vorgegeben und lässt sich nicht ändern.",
+      "nichtErweiterbar": "Diese Liste ist nicht erweiterbar.",
+      "keineWerte": "Diese Liste hat noch keine Werte.",
+      "anzahlWerte": "{{anzahl}} Werte",
+      "listeWaehlen": "Bitte links eine Liste wählen."
     }
   }
 }

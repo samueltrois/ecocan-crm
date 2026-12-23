@@ -27,6 +27,7 @@ import { ProjektDetail } from './projekt/ProjektDetail';
 import { Projekte } from './projekt/Projekte';
 import { ReferenzlisteSeite } from './ReferenzlisteSeite';
 import { Textvorlagen } from './Textvorlagen';
+import { Auswahllisten } from './verwaltung/Auswahllisten';
 import { BenutzerDetail } from './verwaltung/BenutzerDetail';
 import { BenutzerListe } from './verwaltung/BenutzerListe';
 import { Rollenvorlagen } from './verwaltung/Rollenvorlagen';
@@ -69,5 +70,6 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   verwaltungBenutzer: BenutzerListe,
   verwaltungBenutzerDetail: BenutzerDetail,
   rollenvorlagen: Rollenvorlagen,
+  auswahllisten: Auswahllisten,
   referenzliste: ReferenzlisteSeite,
 };

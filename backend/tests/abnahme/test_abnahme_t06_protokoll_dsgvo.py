@@ -328,7 +328,14 @@ def test_abnahme_t06_dsgvo_rechte_mcp_und_ohne_firma_lesen_alle(client, testnutz
 # ---------------------------------------------------------------- Löschfristen
 
 
-def test_abnahme_t06_loeschfrist_leer_loescht_nichts(client, testnutzer):
+@pytest.fixture
+def loeschregeln_zurueck():
+    """Die Fixture `sauber` setzt loeschregel nicht zurück: nach dem Test wieder auf den Startwert (leer, inaktiv)."""
+    yield
+    _sql("UPDATE loeschregel SET frist_monate = NULL, aktiv = false WHERE frist_monate IS NOT NULL OR aktiv")
+
+
+def test_abnahme_t06_loeschfrist_leer_loescht_nichts(client, testnutzer, loeschregeln_zurueck):
     d = _testperson(client)
     # alles sehr alt machen (10 Jahre), Lead verworfen
     _sql("UPDATE anruf SET beginn = now() - interval '10 years'")

@@ -204,11 +204,28 @@ describe('r03: Zusatzfelder an Projekt, Angebot, Bestellung und Lead', () => {
     const detail = within(await screen.findByTestId('lead-detail'));
     await detail.findByTestId('zusatzwert-foerdernummer');
     anzeigePruefen();
-    await user.click(detail.getByRole('button', { name: de.person.zusatzBearbeiten }));
+    await user.click(detail.getByRole('button', { name: de.zusatzfelder.bearbeiten }));
     const formular = within(detail.getByTestId('lead-zusatz-bearbeiten'));
     await user.type(formular.getByLabelText('Anzahl Hallen', { exact: false }), '2');
     await user.click(formular.getByRole('button', { name: de.allgemein.speichern }));
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/leads/4')).toHaveLength(1));
     expect(anfragen(protokoll, 'PATCH', '/leads/4')[0]?.body).toEqual({ zusatzfelder: { hallen: 2 } });
+  });
+
+  it('[R-03] Lead umgewandelt: eigene Felder nur lesend (PATCH ergäbe 409 lead_umgewandelt)', async () => {
+    bildschirmSetzen('pc');
+    const lead = { id: 4, eingang_am: '2026-12-20T09:00:00Z', kanal: 'website', quelle: { code: 'website', bezeichnung: 'Website' }, tippgeber_firma: null, tippgeber_person: null, firmenname: 'Musterhallen GmbH', kontaktname: null, email: null, telefon: null, nachricht: null, firma: { id: 5, name: 'Musterhallen GmbH' }, projekt_id: null, zugewiesen_an: null, status: 'umgewandelt', erstellt_von: null, erstellt_am: '2026-12-20T09:00:00Z', geaendert_am: '2026-12-20T09:00:00Z', ...ZUSATZ } as LeadAusgabe;
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_VERKAUF),
+      routen: (a) => {
+        if (a.pfad === '/leads' && a.methode === 'GET') return [200, { eintraege: [lead], gesamt: 1, seite: 1, pro_seite: 20 }];
+        if (a.pfad === '/leads/4' && a.methode === 'GET') return [200, lead];
+        return felddefinitionen(a);
+      },
+    });
+    appRendern('/leads?lead=4&status=alle');
+    const detail = within(await screen.findByTestId('lead-detail'));
+    await detail.findByTestId('zusatzwert-foerdernummer');
+    expect(detail.queryByRole('button', { name: de.zusatzfelder.bearbeiten })).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,8 @@
 // [K-12] [K-21] Leads-Eingang: Liste mit Filter nach Status und Lead-Quelle, Detail mit Verweis auf den
 // Tippgeber (Kundentipp aus der Sprachnotiz), Status ändern mit firma.bearbeiten (PATCH /leads/{id}).
 // [K-20] Website-Anfragen mit Dublettenhinweis (mögliche vorhandene Firmen) und „Umwandeln“.
-// [R-03] Eigene Felder des Leads: Anzeige und Bearbeiten (PATCH /leads/{id}, nur geänderte Schlüssel).
+// [R-03] Eigene Felder des Leads: Anzeige und Bearbeiten (PATCH /leads/{id}, nur geänderte Schlüssel);
+// umgewandelte Leads nur lesend (PATCH ergäbe 409 lead_umgewandelt).
 import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Loader, NativeSelect, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
@@ -182,7 +183,7 @@ function LeadZusatzfelder({ l, darfAendern, geaendert }: { l: LeadAusgabe; darfA
       <ZusatzfelderAnzeige definitionen={zusatz.definitionen} werte={l.zusatzfelder} inaktiv={l.zusatzfelder_inaktiv} fehlend={l.zusatzfelder_fehlend} />
       {darfAendern && aktiveFelder(zusatz.definitionen).length > 0 && (
         <Button size="xs" variant="subtle" w="fit-content" px={0} onClick={() => setOffen(true)}>
-          {t('person.zusatzBearbeiten')}
+          {t('zusatzfelder.bearbeiten')}
         </Button>
       )}
     </Stack>
@@ -292,7 +293,7 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
       <LeadZusatzfelder
         key={l.geaendert_am}
         l={l}
-        darfAendern={darfAendern}
+        darfAendern={darfAendern && l.status !== 'umgewandelt'}
         geaendert={() => {
           lead.neuLaden();
           geaendert();

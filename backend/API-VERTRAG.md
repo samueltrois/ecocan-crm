@@ -2932,3 +2932,25 @@ Benutzer [R-01]
 - `GET /rechte/inhaber?recht=` mit unbekanntem Code ergibt 422 `recht_unbekannt` (`details.rechte`). Gezählt werden aktive Personen, auch ohne Login.
 - `GET /rechte` liefert keine Gruppe. Das Frontend gruppiert nach dem Teil vor dem Punkt (`firma.`, `preise.` …). So ist es bestätigt, ein Umbau ist nicht nötig.
 - Token-Widerruf: Ändert der Admin sein eigenes Passwort per PATCH, bleibt seine laufende Sitzung erhalten. Bei `POST /auth/passwort` bleibt ebenfalls nur die laufende Sitzung.
+
+## Ergänzungen aus Block R, backend (Teil 2, Stand 23.12.2026)
+
+Änderungsprotokoll `GET /protokoll` [T-06] [R-01] [R-02] (R5)
+- Prüfreihenfolge:
+  1. `protokoll.lesen` fehlt → 403 (`details.recht = "protokoll.lesen"`);
+  2. Parameter → 422 `validierung` (`details.feld`);
+  3. Gesamtliste ohne `firma.lesen_alle` → 403 (`details.recht = "firma.lesen_alle"`);
+  4. Reiter: Datensatz nicht sichtbar → 404.
+- 422 `validierung` auch bei: `objekt` ohne `objekt_id` (und umgekehrt), `objekt` zusammen mit `tabelle` **oder** `datensatz_id`, `datensatz_id` ohne `tabelle`, `von` > `bis`, Datum außerhalb 2000–2099, unbekannter `kanal` oder `objekt`.
+- Standard `pro_seite` = 50.
+- **Gelöschter Datensatz im Reiter:** Seine Sichtbarkeit lässt sich nicht mehr prüfen. Der Verlauf erscheint darum nur mit `firma.lesen_alle`, sonst 404. Gibt es den Datensatz nicht und auch keine Einträge, kommt immer 404.
+- `kanal=ohne` findet Einträge ohne Kanal (`kanal: null`). Er ist mit anderen Kanälen kombinierbar.
+- `datensatz_id` ist `null` bei Tabellen ohne Spalte `id` (`firma_typ`, `projekt_faktor`, `aufschlagsfaktor`). Im Reiter werden sie über den Fremdschlüssel gefunden.
+- `geaenderte_felder` wird **nach** dem Feldfilter berechnet und ist alphabetisch sortiert. Ohne `preise.ek_sehen` steht dort also nie ein EK-Feld.
+  - Betraf eine Änderung nur EK-Felder, bleibt der Eintrag in der Liste. `geaenderte_felder` ist dann leer (`[]`).
+  - Die Oberfläche zeigt dafür z. B. „keine sichtbaren Änderungen“.
+- `benutzer` ist `{id, kuerzel, name}`, auch bei inaktiven Personen. Ohne Benutzer (`integration`, `abmeldung`, `kunde`, `job` ohne Person) ist er `null`.
+- Ohne `benutzer.verwalten` fehlen auch Einträge der Tabelle `zugangstoken`, falls es sie einmal gibt.
+- Die Filterlisten stehen in `app/protokoll.py`: `EK_FELDER_JE_TABELLE`, `EK_TABELLEN_GANZ`, `BENUTZER_TABELLEN`, `OBJEKT_TABELLEN`.
+  - Der Abdeckungstest prüft alle Spalten echter Tabellen, deren Name mit `ek_` beginnt, auf `_ek` endet oder `faktor`, `marge` oder `einkauf` enthält.
+  - Ausnahmen mit Begründung: `projekt.marge_pct` (Planwert, Frage 41) und `projekt.co2_faktor_g_kwh` (P-16).

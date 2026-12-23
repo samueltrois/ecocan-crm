@@ -422,9 +422,11 @@ def filter_bedingungen(angemeldet: Angemeldet, f: BestellFilter) -> list[ColumnE
     return b
 
 
-def kennzahlen(sitzung: Session, bedingungen: list, von: date, bis: date, je_monat: bool = False) -> dict | dict[str, dict]:
+def kennzahlen(sitzung: Session, bedingungen: list, von: date, bis: date, je_monat: bool = False, gruppe=None) -> dict | dict[Any, dict]:
     """Die eine Kennzahlen-Funktion (13.7) auf v_bestellung_kennzahlen: Anzahl, Σ VK, Σ EK, Marge € und % (nur über
-    Bestellungen mit EK), Anzahl ohne EK. Stornierte zählen nie. Mit `je_monat` je Monat ('JJJJ-MM')."""
+    Bestellungen mit EK), Anzahl ohne EK. Stornierte zählen nie. Mit `je_monat` je Monat ('JJJJ-MM').
+    [W-01] [W-02] (15.4) Mit `gruppe` (Spaltenausdruck auf bestellung, z. B. Bestellung.verkaeufer_id oder eine korrelierte
+    Unterabfrage) je Gruppenwert; zusammen mit `je_monat` ist der Schlüssel (monat, gruppenwert)."""
     mit_ek = kz.c.marge_eur.is_not(None)
     spalten = [
         func.count().label("anzahl"),
@@ -435,14 +437,15 @@ def kennzahlen(sitzung: Session, bedingungen: list, von: date, bis: date, je_mon
         func.count().filter(kz.c.ek_netto.is_(None)).label("anzahl_ohne_ek"),
     ]
     monat = func.to_char(Bestellung.bestelldatum, "YYYY-MM")
+    gruppen = ([monat.label("monat")] if je_monat else []) + ([gruppe.label("gruppe")] if gruppe is not None else [])
     q = (
-        select(*([monat.label("monat")] if je_monat else []), *spalten)
+        select(*gruppen, *spalten)
         .select_from(Bestellung)
         .join(kz, kz.c.bestellung_id == Bestellung.id)
         .where(*bedingungen, Bestellung.status != "storniert", Bestellung.bestelldatum >= von, Bestellung.bestelldatum <= bis)
     )
-    if je_monat:
-        q = q.group_by(monat)
+    if gruppen:
+        q = q.group_by(*[g.element for g in gruppen])
 
     def werte(z) -> dict:
         marge = z.marge_eur
@@ -454,6 +457,10 @@ def kennzahlen(sitzung: Session, bedingungen: list, von: date, bis: date, je_mon
             "marge_eur": Decimal(marge) if marge is not None else Decimal(0), "marge_pct": pct, "anzahl_ohne_ek": int(z.anzahl_ohne_ek),
         }
 
+    if je_monat and gruppe is not None:
+        return {(z.monat, z.gruppe): werte(z) for z in sitzung.execute(q)}
+    if gruppe is not None:
+        return {z.gruppe: werte(z) for z in sitzung.execute(q)}
     if je_monat:
         return {z.monat: werte(z) for z in sitzung.execute(q)}
     return werte(sitzung.execute(q).one())

@@ -3441,3 +3441,18 @@ Zusätzlich gilt:
 | `monat_nicht_abgeschlossen` | 422 | Bericht für laufenden oder künftigen Monat |
 
 Keine neuen Benachrichtigungen. Die Auslassungen stehen im Bericht (`empfaenger`).
+
+## Ergänzungen aus Block W, backend (Teil 1, Stand 23.12.2026)
+
+Gebaut: W1 (Teams), W2 (Soll-Werte), W3 (Ist-Soll), W4 (Umsatz/Marge, K-06), W10 (Einstellung). Teile 2 und 3 (W5–W9) sind **noch nicht gebaut**.
+
+- **`stichtag`** (optional, Datum 2000-01-01 … 2099-12-31) zusätzlich an `GET /auswertungen/ist-soll` und `GET /auswertungen/umsatz-marge`, wie an `GET /bestellungen/vergleich` (testbar, Standard heute).
+- **Rundung:** Rechnungsanteile werden erst je Zeile summiert und dann mit größtem Rest auf Cent verteilt, sodass Σ Zeilen = `summe` exakt gilt (auch bei 60/40 von 100,01 → 60,01 + 40,00). Ebenso die zwölf Monate in W3 (Σ `monate.umsatz_rechnung` = `summe.umsatz_rechnung`). `anzahl_rechnungen` zählt je Zeile verschiedene Ausgangsrechnungen; eine aufgeteilte Rechnung zählt in jeder Verkäuferzeile, die einen Anteil hat (Σ Anzahl ≠ `summe.anzahl_rechnungen` möglich).
+- **`gruppe=konzern`:** Eingangsrechnungen ohne ableitbaren Kunden (nur mit EK-Recht) stehen ebenfalls in `ohne_konzern` (sonst wäre Σ Zeilen ≠ `summe`).
+- **Sortierung:** ohne `sortierung` gilt `-ist`; ein Name ohne `-` sortiert aufsteigend (`ist` = aufsteigend). Gleichstand nach Name. Unbekannter Wert → 422 `validierung`. `gruppe=monat` ist immer chronologisch und ohne Blättern (`seite: 1`, `pro_seite` = Anzahl).
+- **Zeitraum:** nur `von` → bis Ende des Geschäftsjahres von `von`; nur `bis` → ab 1.7. des Geschäftsjahres von `bis`.
+- **Ist-Soll:** `ebene=team` mit `benutzer_id` bzw. `ebene=verkaeufer` mit `team_id` → 422 `validierung`. Nur `auswertung.eigene` mit `ebene=verkaeufer` ohne Id → eigene Zeile. Unbekannter Benutzer/Team → 422 `benutzer_unbekannt`/`team_unbekannt`. `soll_bis_stichtag` ist `null`, wenn kein Monat gesetzt ist; `erreichung_pct` `null`, wenn `soll_bis_stichtag` 0 oder `null`. `abgeschlossen` = Monatsende vor dem Stichtag. Ebene ohne Id (`verkaeufer`): alle aktiven Verkäufer plus jede Person mit Soll oder Werten im GJ.
+- **`GET /soll-werte`** ohne beide Rechte: 403 mit `details.recht = "auswertung.alle"`. `gj` 2000–2098 (wie der CHECK aus 0010); `ebene` optional als Filter.
+- **`GET /einstellungen`:** `werte` steht in jeder Einstellung (bei anderen Typen `null`). `typ` kennt zusätzlich `"auswahl"`.
+- **Migration 0010:** In der Skizze §15.11 war `projekt_id` im ersten Zweig von `v_rechnung_zuordnung` mehrdeutig (`p` und `projekt_provision`). Die Spalten sind dort mit `p.` qualifiziert. Inhaltlich gleich.
+- **Beispieldaten:** `app.seed_test.auswertung_beispiele_anlegen()` (über `python -m app.seed_test`): Teams „Team Beispiel Nord“ (TVK, TEA) und „Team Beispiel Süd“, Gesamt-Soll 5 000 € und TVK-Soll 3 000 € je Monat im laufenden GJ, Konzern „Beispiel Sonnenschein Holding“ mit zwei Gesellschaften, Bestellungen in diesem und im Vorjahr, Ausgangsrechnungen mit einer Gutschrift.

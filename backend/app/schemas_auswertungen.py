@@ -1,0 +1,191 @@
+"""Schemas Block W: Teams, Soll-Werte, Ist-Soll, Umsatz und Marge [W-01] [W-02] [W-03] [K-06] [R-02] (Vertrag W1–W4).
+
+EK-/Margenfelder sind optional und werden nur gesetzt, wenn die Person preise.ek_sehen hat; die Endpunkte geben mit
+response_model_exclude_unset=True aus, sodass sie ohne Recht ganz fehlen (nicht null).
+"""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas_firmen import BenutzerKurz
+
+
+class IdName(BaseModel):
+    id: int
+    name: str
+
+
+class LieferantKurz(BaseModel):
+    id: int
+    name: str
+    sichtbar: bool
+
+
+class Zeitraum(BaseModel):
+    von: date
+    bis: date
+
+
+# ---------------------------------------------------------------- Teams (W1)
+
+
+class TeamNeu(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100, description="1–100 Zeichen, getrimmt")
+
+    @field_validator("name")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name darf nicht leer sein")
+        return v
+
+
+class TeamAenderung(TeamNeu):
+    pass
+
+
+class TeamAusgabe(BaseModel):
+    id: int
+    name: str
+    mitglieder: list[BenutzerKurz]
+
+
+# ---------------------------------------------------------------- Soll-Werte (W2)
+
+
+class SollMonatEingabe(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    monat: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="JJJJ-MM")
+    betrag: float | None = Field(default=None, ge=0, description="null löscht den Monat; höchstens zwei Nachkommastellen")
+
+
+class SollEingabe(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    gj: int = Field(ge=2000, le=2098)
+    benutzer_id: int | None = None
+    team_id: int | None = None
+    monate: list[SollMonatEingabe] = Field(min_length=1)
+
+
+class SollMonat(BaseModel):
+    monat: str
+    betrag: float | None
+
+
+class SollZeile(BaseModel):
+    gj: int
+    ebene: Literal["gesamt", "team", "verkaeufer"]
+    benutzer: BenutzerKurz | None
+    team: IdName | None
+    monate: list[SollMonat]
+    summe: float
+
+
+class SollUebersicht(BaseModel):
+    gj: int
+    zeilen: list[SollZeile]
+    summe_verkaeufer: float
+    summe_teams: float
+
+
+# ---------------------------------------------------------------- Kopf (W0)
+
+
+class Kopf(BaseModel):
+    ist_basis: Literal["auftragseingang", "rechnung"]
+    nur_sichtbare_firmen: bool
+    ek_sichtbar: bool
+    nur_eigene: bool
+    stichtag: date
+
+
+# ---------------------------------------------------------------- Ist-Soll (W3)
+
+
+class IstSollSumme(BaseModel):
+    soll: float | None
+    soll_bis_stichtag: float | None
+    ist: float
+    auftragseingang: float
+    umsatz_rechnung: float
+    vorjahr_ist: float
+    vorjahr_auftragseingang: float
+    vorjahr_umsatz_rechnung: float
+    erreichung_pct: float | None
+    veraenderung_pct: float | None
+
+
+class IstSollMonat(BaseModel):
+    monat: str
+    abgeschlossen: bool
+    soll: float | None
+    ist: float
+    auftragseingang: float
+    umsatz_rechnung: float
+    vorjahr_ist: float
+    vorjahr_auftragseingang: float
+    vorjahr_umsatz_rechnung: float
+    erreichung_pct: float | None
+
+
+class IstSollZeile(BaseModel):
+    benutzer: BenutzerKurz | None = None
+    team: IdName | None = None
+    summe: IstSollSumme
+
+
+class IstSoll(Kopf):
+    gj: int
+    vorjahr: int
+    vergleich: Literal["zeitraum", "ganzes_jahr"]
+    zeitraum: Zeitraum
+    vorjahr_zeitraum: Zeitraum
+    ebene: Literal["gesamt", "team", "verkaeufer"]
+    benutzer: BenutzerKurz | None
+    team: IdName | None
+    summe: IstSollSumme | None
+    monate: list[IstSollMonat] | None
+    zeilen: list[IstSollZeile] | None
+
+
+# ---------------------------------------------------------------- Umsatz und Marge (W4)
+
+
+class Werte(BaseModel):
+    ist: float
+    auftragseingang: float
+    anzahl_bestellungen: int
+    umsatz_rechnung: float
+    anzahl_rechnungen: int
+    # nur mit preise.ek_sehen (sonst fehlen die Schlüssel ganz, auswertung_dienst.EK_SCHLUESSEL)
+    ek_bestellung: float | None = None
+    marge_bestellung_eur: float | None = None
+    marge_bestellung_pct: float | None = None
+    anzahl_ohne_ek: int | None = None
+    ek_rechnung: float | None = None
+    marge_rechnung_eur: float | None = None
+    marge_rechnung_pct: float | None = None
+
+
+class UmsatzZeile(Werte):
+    art: Literal["eintrag", "partneranteile", "nicht_zugeordnet", "ohne_team", "ohne_konzern", "ohne_kunde", "ohne_lieferant"]
+    verkaeufer: BenutzerKurz | None = None
+    team: IdName | None = None
+    kunde: IdName | None = None
+    konzern: IdName | None = None
+    lieferant: LieferantKurz | None = None
+    monat: str | None = None
+
+
+class UmsatzMarge(Kopf):
+    gruppe: Literal["verkaeufer", "team", "kunde", "konzern", "lieferant", "monat"]
+    zeitraum: Zeitraum
+    summe: Werte
+    eintraege: list[UmsatzZeile]
+    gesamt: int
+    seite: int
+    pro_seite: int

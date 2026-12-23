@@ -33,6 +33,7 @@ from app.schemas_projekte_b import (
     RechnungAusgabe,
     RechnungNeu,
 )
+from app import sichtbarkeit
 from app.sichtbarkeit import firma_ist_sichtbar, firma_sichtbar, projekt_sichtbar
 
 router = APIRouter(tags=["Rechnungen und Nachkalkulation"])
@@ -52,14 +53,8 @@ def ek_sichtbar(angemeldet: Angemeldet) -> bool:
 
 
 def rechnung_sichtbar(angemeldet: Angemeldet):
-    """[R-02] Firma sichtbar oder Projekt sichtbar; Eingangsrechnungen nur mit preise.ek_sehen."""
-    bedingung = or_(
-        firma_sichtbar(angemeldet, Rechnung.firma_id),
-        Rechnung.projekt_id.is_not(None) & projekt_sichtbar(angemeldet, Rechnung.projekt_id),
-    )
-    if not ek_sichtbar(angemeldet):
-        bedingung = bedingung & (Rechnung.art == "ausgang")
-    return bedingung
+    """[R-02] Firma sichtbar oder Projekt sichtbar; Eingangsrechnungen nur mit preise.ek_sehen (Regel in app.sichtbarkeit, 15.2)."""
+    return sichtbarkeit.rechnung_sichtbar(angemeldet, Rechnung.art, Rechnung.firma_id, Rechnung.projekt_id)
 
 
 def rechnungen_ausgeben(sitzung: Session, rechnungen: list[Rechnung]) -> list[RechnungAusgabe]:

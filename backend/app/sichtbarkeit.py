@@ -128,3 +128,14 @@ def projekt_pruefen(sitzung: Session, angemeldet: Angemeldet, projekt_id: int) -
     )
     if gefunden is None:
         raise ApiFehler(404, "nicht_gefunden", "Das Projekt wurde nicht gefunden.", {"projekt_id": projekt_id})
+
+
+def rechnung_sichtbar(angemeldet: Angemeldet, art, firma_id, projekt_id) -> ColumnElement[bool]:
+    """Rechnungen [R-02] [P-10] [W-02] (11.6, 15.2): Firma sichtbar oder Projekt sichtbar; Eingangsrechnungen nur mit
+    preise.ek_sehen. Auf Spalten parametrisiert, damit dieselbe Regel auf `rechnung` und auf `v_rechnung_zuordnung` gilt."""
+    from app.rechte import RECHT_PREISE_EK_SEHEN
+
+    bedingung = or_(firma_sichtbar(angemeldet, firma_id), projekt_id.is_not(None) & projekt_sichtbar(angemeldet, projekt_id))
+    if not angemeldet.hat(RECHT_PREISE_EK_SEHEN):
+        bedingung = bedingung & (art == "ausgang")
+    return bedingung

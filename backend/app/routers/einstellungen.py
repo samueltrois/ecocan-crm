@@ -42,9 +42,12 @@ TYPEN: dict[str, tuple[str, float | None, float | None]] = {
     "garantie_erinnerung_tage": ("int", 0, None),       # [P-18]
     "angebot_gueltig_tage": ("int", 1, 365),            # [A-08] (12.6, Frage 23)
     "angebot_oeffnung_verfolgen": ("bool", None, None),  # [A-08] (12.12)
+    "auswertung_ist_basis": ("auswahl", None, None),     # [W-01] [W-02] (15.1, Frage 4)
 }
+# Typ auswahl: erlaubte Werte je Schlüssel [W-01] [W-02]
+AUSWAHL: dict[str, list[str]] = {"auswertung_ist_basis": ["auftragseingang", "rechnung"]}
 # [A-03] Ohne Mindestmarge bräuchte jedes Angebot eine Freigabe (fail closed, 12.4); null ist nicht erlaubt.
-PFLICHT = {"mindestmarge_pct"}
+PFLICHT = {"mindestmarge_pct", "auswertung_ist_basis"}   # [W-01] Ist-Basis nie null (15.1)
 
 
 def _pruefen(schluessel: str, wert):
@@ -57,6 +60,11 @@ def _pruefen(schluessel: str, wert):
     def fehler():
         return ApiFehler(422, "validierung", "Der Wert passt nicht zu dieser Einstellung.", {"feld": "wert", "schluessel": schluessel})
 
+    if typ == "auswahl":
+        if not isinstance(wert, str) or wert not in AUSWAHL[schluessel]:
+            raise ApiFehler(422, "validierung", "Der Wert passt nicht zu dieser Einstellung.",
+                            {"feld": "wert", "schluessel": schluessel, "erlaubt": AUSWAHL[schluessel]})
+        return wert
     if typ == "bool":
         if not isinstance(wert, bool):
             raise fehler()
@@ -79,7 +87,7 @@ def _pruefen(schluessel: str, wert):
     return wert
 
 
-TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool", "liste": "liste_ganzzahl", "liste_auf": "liste_ganzzahl"}
+TYP_NAME = {"int": "ganzzahl", "zahl": "dezimal", "bool": "bool", "liste": "liste_ganzzahl", "liste_auf": "liste_ganzzahl", "auswahl": "auswahl"}
 
 
 def _aus(sitzung: Session, z) -> EinstellungAusgabe:
@@ -98,6 +106,7 @@ def _aus(sitzung: Session, z) -> EinstellungAusgabe:
         typ=TYP_NAME.get(typ, "text"),
         min=mini,
         max=maxi,
+        werte=AUSWAHL.get(z["schluessel"]),
     )
 
 

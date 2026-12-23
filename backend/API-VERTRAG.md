@@ -3088,3 +3088,356 @@ DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] [R-01] [R-02] (R6)
   - `benachrichtigung.titel` und `.text` aller Benutzer;
   - `angebot.angenommen_name`, wenn er den Namen der Person nennt (Angebote, bei denen sie Ansprechpartnerin ist oder bei deren Firma sie beschäftigt ist bzw. war). Die Protokolleinträge dieser Angebote werden per Textsuche geschwärzt.
   - Vorschau `aenderungen` bekommt die Zähler `benachrichtigungen` und `angebote_annahme_name`; `ergebnis` des Vorgangs nennt „N Benachrichtigungen, M Angebote (Name bei Annahme)“.
+
+---
+
+# Block W: Auswertungen, Soll, Teams, Forecast, Lead-Quellen, Monatsbericht [W-01] [W-02] [W-03] [W-04] [W-05] [K-06] [P-09] [R-01] [R-02] [T-05] [T-06] [T-08]
+
+Grundlage: `docs/architektur.md` §15 (Migration 0010). Es gelten die Regeln aus Block K bis R:
+- Auswahlwerte als `code`; `Seite[...]`; Fehler `{code, meldung, details}`; unbekannte Felder im Body → 422 `validierung`;
+- Beträge als Zahl mit zwei Nachkommastellen (gerundet wird erst die Summe), Prozente mit zwei Nachkommastellen, `null` bei Division durch 0;
+- Monate immer als `"JJJJ-MM"`, Geschäftsjahr `gj` = Startjahr (2026 = 1.7.2026–30.6.2027);
+- Stichtag aus `stichtag_oder_heute` (testbar).
+
+Zusätzlich gilt:
+- **MCP-Token:** Alle schreibenden Endpunkte dieses Blocks → 403 `mcp_nur_ueber_entwurf`. Zwei neue lesende Werkzeuge (W9).
+- **Alle Query-Parameter sind optional** und haben einen Standard (für die R-02-Querschnittsprüfung). Neue Pfadparameter: `team_id`, `bericht_id`.
+- **Umsetzung in drei Teilen (§15.12):** Teil 1 = W1–W4, Teil 2 = W5–W7 und W9, Teil 3 = W8.
+
+## W0. Gemeinsame Regeln aller Auswertungen [R-02] (§15.2, §15.3)
+
+**Rechte:**
+
+| Endpunkt | `auswertung.alle` | nur `auswertung.eigene` | keines |
+|---|---|---|---|
+| `ist-soll` | alle Ebenen | nur `ebene=verkaeufer` mit eigener `benutzer_id` (Standard); sonst 403 | 403 |
+| `umsatz-marge` | alle Gruppen | nur eigene Anteile (unten); `gruppe=team` 403; `benutzer_id` ≠ ich 403 | 403 |
+| `forecast`, `pipeline`, `pipeline-ampel` | alle | nur Projekte mit `verantwortlich_id` = ich; `gruppe=team` bzw. `team_id` 403; `benutzer_id` ≠ ich 403 | 403 |
+| `lead-quellen`, `verlustgruende` | ja | 403 | 403 |
+
+403 immer als `keine_berechtigung` mit `details.recht` (`auswertung.alle` bzw. `auswertung.eigene`).
+
+**Basisfilter (immer, in der SQL-Abfrage):**
+- Bestellung: `bestellung_sichtbar` **und** Kunde `firma_sichtbar`;
+- Rechnung (über `v_rechnung_zuordnung`): `rechnung_sichtbar` (parametrisiert, Eingangsrechnungen nur mit `preise.ek_sehen`) **und** (`kunde_firma_id IS NULL` **oder** Kunde `firma_sichtbar`);
+- Projekt: `projekt_sichtbar`; Lead: `lead_sichtbar`; Firma: `firma_sichtbar`.
+
+**„Eigen“** (nur `auswertung.eigene`): Bestellung `verkaeufer_id` = ich; Rechnung nur Zeilen von `v_rechnung_zuordnung` mit `benutzer_id` = ich (Betrag = `betrag_anteil`); Projekt `verantwortlich_id` = ich.
+
+**Größen (§15.1):**
+- `auftragseingang` = Σ `bestellung.vk_netto` nach `bestelldatum`, ohne `status = 'storniert'` (`bestellung_dienst.kennzahlen()`, erweitert um `gruppe`); `anzahl_bestellungen`;
+- `umsatz_rechnung` = Σ `betrag_anteil` der Ausgangsrechnungen nach `rechnungsdatum` (Gutschriften negativ); `anzahl_rechnungen` (verschiedene Rechnungen);
+- **nur mit `preise.ek_sehen`** (sonst fehlen die Schlüssel ganz):
+  - `ek_bestellung` (Σ EK der Bestellungen **mit** EK), `marge_bestellung_eur`, `marge_bestellung_pct` (über Bestellungen mit EK), `anzahl_ohne_ek`;
+  - `ek_rechnung` (Σ Eingangsrechnungen), `marge_rechnung_eur` = `umsatz_rechnung − ek_rechnung`, `marge_rechnung_pct` = `marge_rechnung_eur / umsatz_rechnung × 100`.
+- Diese sieben EK-Schlüssel stehen in **einer** Liste `auswertung_dienst.EK_SCHLUESSEL`; `ohne_ek()` entfernt sie überall (API, Export, Bericht). Sortierung nach einem davon ohne Recht → 403 `ek_recht_noetig`.
+
+**Kopf jeder Antwort** (W2–W7):
+```jsonc
+{"ist_basis": "auftragseingang"|"rechnung",   // einstellung.auswertung_ist_basis
+ "nur_sichtbare_firmen": false,                // = nicht firma.lesen_alle (eigenes Recht, kein Datenmerkmal)
+ "ek_sichtbar": true,                          // = preise.ek_sehen
+ "nur_eigene": false,                          // true = nur auswertung.eigene
+ "stichtag": "2026-12-23", ...}
+```
+
+**Zeitraum (W3, W6, W7):** `gj` **oder** `von`/`bis` (Datum, inklusiv). Beides → 422 `validierung`. Standard: laufendes Geschäftsjahr (1.7. bis 30.6.). `von > bis` → 422. Jahre 2000–2099 (sonst 422, wie Block B).
+
+**Export (Teil 2):** `format=json|csv|xlsx` (Standard `json`) an `ist-soll`, `umsatz-marge`, `forecast`, `lead-quellen`, `verlustgruende`.
+- Datei mit denselben Zeilen ohne Blättern (max. 10 000, sonst 422 `zu_viele_zeilen`). Spalten = Zeilenschlüssel, Objekte flach (`kunde.name`, `verkaeufer.kuerzel`), EK-Spalten nur mit Recht.
+- csv: `;`, Dezimalkomma, UTF-8 mit BOM, `text/csv`. xlsx: erste Zeile Überschriften (Texte aus der API, deutsch).
+- Dateiname `auswertung-<art>-<gj oder von_bis>.<format>`.
+
+## W1. Teams [W-03] [R-01] (§15.9) – Teil 1
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/teams` | angemeldet | 200 `[Team]`, nach Name |
+| POST | `/teams` | `benutzer.verwalten` | 201 `Team`; 409 `team_vorhanden` (Name ohne Groß/Klein und Leerzeichen am Rand); 422 `validierung` |
+| PATCH | `/teams/{team_id}` | `benutzer.verwalten` | 200 `Team`; 404; 409 `team_vorhanden` |
+| DELETE | `/teams/{team_id}` | `benutzer.verwalten` | 204; 404; 409 `team_in_verwendung` mit `details: {"benutzer": 2, "soll_werte": 12}` |
+
+```jsonc
+// TeamNeu / TeamAenderung
+{"name": "Team Süd"}                           // 1–100 Zeichen, getrimmt
+// Team
+{"id": 1, "name": "Team Süd", "mitglieder": [{"id": 3, "kuerzel": "TVK", "name": "…"}]}   // aktive und inaktive, nach Kürzel
+```
+- Mitglieder setzt `PATCH /benutzer/{id}` mit `team_id` (vorhanden, 422 `team_unbekannt`).
+
+## W2. Soll-Werte [W-01] (§15.4) – Teil 1
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/soll-werte?gj=&ebene=gesamt\|team\|verkaeufer` | `einstellungen.verwalten` **oder** `auswertung.alle` | 200 `SollUebersicht` |
+| PUT | `/soll-werte` | `einstellungen.verwalten` | 200 `SollZeile`; 422 `validierung`, `monat_ausserhalb_gj`, `kein_verkaeufer`, `benutzer_unbekannt`, `team_unbekannt` |
+
+```jsonc
+// PUT /soll-werte – setzt nur die gesendeten Monate; betrag null löscht den Monat
+{"gj": 2026,
+ "benutzer_id": 3,            // höchstens eines von benutzer_id / team_id; keines = Gesamtziel
+ "team_id": null,
+ "monate": [{"monat": "2026-07", "betrag": 25000.00}, {"monat": "2027-01", "betrag": null}]}
+// betrag >= 0, zwei Nachkommastellen; monat muss im GJ liegen (2026-07 … 2027-06), sonst 422 monat_ausserhalb_gj
+// benutzer muss ist_verkaeufer sein (422 kein_verkaeufer); doppelter Monat -> 422 validierung
+
+// SollZeile
+{"gj": 2026, "ebene": "gesamt"|"team"|"verkaeufer",
+ "benutzer": {"id","kuerzel","name"}|null, "team": {"id","name"}|null,
+ "monate": [{"monat": "2026-07", "betrag": 25000.00|null}, …],   // immer 12, Juli bis Juni
+ "summe": 300000.00}                                              // Σ der gesetzten Monate (Jahres-Soll, nicht gespeichert)
+
+// SollUebersicht (GET)
+{"gj": 2026, "zeilen": [SollZeile, …],     // ohne ebene: alle; Reihenfolge gesamt, Teams (Name), Verkäufer (Kürzel)
+ "summe_verkaeufer": 280000.00, "summe_teams": 300000.00}   // Hinweis neben dem Gesamtziel (Frage 46)
+```
+- Gespeichert wird je Monat eine Zeile in `soll_wert` (Kalendermonat, §15.11). Ein unverändert gesendeter Betrag schreibt nichts (kein Protokolleintrag).
+- Verkäufer-Zeilen erscheinen für alle aktiven Verkäufer, auch ohne Soll (dann 12 × `null`, `summe: 0`).
+
+## W3. Ist-Soll [W-01] (§15.4) – Teil 1
+
+`GET /auswertungen/ist-soll?gj=&ebene=gesamt|team|verkaeufer&benutzer_id=&team_id=&vergleich=zeitraum|ganzes_jahr&format=`
+
+- Standard: mit `auswertung.alle` `ebene=gesamt`; nur mit `eigene` `ebene=verkaeufer` und `benutzer_id` = ich.
+- `benutzer_id` setzt `ebene=verkaeufer`, `team_id` setzt `ebene=team`. Beides → 422.
+- **Eine Einheit** (gesamt, oder mit `benutzer_id`/`team_id`): Antwort mit `monate`.
+- **Ebene ohne Id** (`ebene=verkaeufer` oder `team` ohne Id, nur `auswertung.alle`): `zeilen` je Verkäufer bzw. Team, jeweils nur `summe`, keine `monate`.
+- `vergleich`: wie `GET /bestellungen/vergleich` (laufendes GJ `zeitraum`, sonst `ganzes_jahr`).
+
+```jsonc
+{ /* Kopf W0 */
+ "gj": 2026, "vorjahr": 2025, "vergleich": "zeitraum",
+ "zeitraum": {"von": "2026-07-01", "bis": "2026-12-23"}, "vorjahr_zeitraum": {"von": "2025-07-01", "bis": "2025-12-23"},
+ "ebene": "gesamt", "benutzer": null, "team": null,
+ "summe": {
+   "soll": 300000.00,              // Σ 12 Monate, null wenn kein Monat gesetzt
+   "soll_bis_stichtag": 146774.19, // vergangene Monate + laufender anteilig (Tag/Monatstage); abgeschlossenes GJ = soll
+   "ist": 151000.00,               // = auftragseingang oder umsatz_rechnung (ist_basis), im Zeitraum
+   "auftragseingang": 151000.00, "umsatz_rechnung": 98000.00,
+   "vorjahr_ist": 140000.00, "vorjahr_auftragseingang": 140000.00, "vorjahr_umsatz_rechnung": 90000.00,
+   "erreichung_pct": 102.88,       // ist / soll_bis_stichtag × 100; null ohne Soll
+   "veraenderung_pct": 7.86},      // ist gegen vorjahr_ist; null bei vorjahr_ist = 0
+ "monate": [                       // immer 12, Juli bis Juni
+   {"monat": "2026-07", "abgeschlossen": true, "soll": 25000.00|null,
+    "ist": 27000.00, "auftragseingang": 27000.00, "umsatz_rechnung": 15000.00,
+    "vorjahr_ist": 21000.00, "vorjahr_auftragseingang": 21000.00, "vorjahr_umsatz_rechnung": 12000.00,
+    "erreichung_pct": 108.00|null}],
+ "zeilen": null}                   // bei Ebene ohne Id: [{"benutzer"|"team": …, "summe": {…}}], dann "monate": null
+```
+- Monat im laufenden Monat: `abgeschlossen: false`, Ist bis Stichtag, Vorjahr bis zum selben Tag (bei `vergleich=zeitraum`). Künftige Monate: Ist und Vorjahres-Ist 0, bei `zeitraum` ist das Vorjahr dort 0 (außerhalb des Vergleichszeitraums).
+- Team = Σ der Verkäufer mit aktuellem `team_id` (Zuordnung §15.3). Gesamt = alle Zeilen des Basisfilters (auch Partneranteile, nicht zugeordnet).
+- Kein EK-Schlüssel in dieser Antwort.
+
+## W4. Umsatz und Marge, Konzernumsatz [W-02] [K-06] (§15.5) – Teil 1
+
+`GET /auswertungen/umsatz-marge?gruppe=verkaeufer|team|kunde|konzern|lieferant|monat&gj=|von=&bis=&benutzer_id=&team_id=&kunde_id=&konzern_id=&lieferant_id=&sortierung=&seite=1&pro_seite=50&format=`
+
+- `gruppe` Standard `verkaeufer`. `pro_seite` ≤ 200.
+- Filter wirken vor dem Gruppieren:
+  - `konzern_id` = Kunde gehört zum Konzern;
+  - `benutzer_id`/`team_id` = Anteile dieser Verkäufer;
+  - `kunde_id` und `lieferant_id` wie Zuordnung §15.3.
+- `sortierung`: `ist` (Standard, absteigend), `name`, `auftragseingang`, `umsatz_rechnung`; mit EK-Recht auch `marge_bestellung_eur`, `marge_rechnung_eur` (ohne Recht 403 `ek_recht_noetig`). Präfix `-` = absteigend, z. B. `-umsatz_rechnung`. Sonderzeilen stehen immer am Ende.
+- `gruppe=monat`: alle Monate des Zeitraums (auch leere), kein Blättern.
+
+```jsonc
+{ /* Kopf W0 */
+ "gruppe": "kunde", "zeitraum": {"von": "2026-07-01", "bis": "2027-06-30"},
+ "summe": Werte,                    // über alle Zeilen (nicht nur die Seite); Σ zeilen = summe
+ "eintraege": [Zeile, …], "gesamt": 37, "seite": 1, "pro_seite": 50}
+
+// Zeile: genau ein Gruppenschlüssel (bei art = "eintrag"), dazu Werte
+{"art": "eintrag",
+ "verkaeufer": {"id","kuerzel","name"},       // gruppe=verkaeufer
+ "team": {"id","name"},                        // gruppe=team
+ "kunde": {"id","name"},                       // gruppe=kunde (nur sichtbare Firmen, Basisfilter)
+ "konzern": {"id","name"},                     // gruppe=konzern
+ "lieferant": {"id","name","sichtbar"},        // gruppe=lieferant, genau diese drei Schlüssel (§14.13 E3)
+ "monat": "2026-07",                           // gruppe=monat
+ "ist": 12000.00,                              // = Wert der ist_basis
+ "auftragseingang": 12000.00, "anzahl_bestellungen": 3,
+ "umsatz_rechnung": 8000.00, "anzahl_rechnungen": 2,
+ // nur mit preise.ek_sehen:
+ "ek_bestellung": 8000.00, "marge_bestellung_eur": 4000.00, "marge_bestellung_pct": 33.33, "anzahl_ohne_ek": 0,
+ "ek_rechnung": 5000.00, "marge_rechnung_eur": 3000.00, "marge_rechnung_pct": 37.50}
+```
+
+**Sonderzeilen** (`art`, ohne Gruppenschlüssel, nur wenn ein Wert ≠ 0):
+
+| Gruppe | `art` | Inhalt |
+|---|---|---|
+| verkaeufer | `partneranteile` | Rechnungsanteile mit `partner_firma_id` (kein Firmenname) |
+| verkaeufer | `nicht_zugeordnet` | `zuordnung = 'keine'`; Bestellungen ohne `verkaeufer_id` |
+| team | `ohne_team` | Verkäufer ohne Team, Partneranteile, nicht zugeordnet |
+| konzern | `ohne_konzern` | Kunden ohne `konzern_id` |
+| kunde | `ohne_kunde` | Eingangsrechnungen ohne ableitbaren Kunden (nur mit EK-Recht) |
+| lieferant | `ohne_lieferant` | Ausgangsrechnungen ohne Bestellung |
+
+- **Zuordnung** nach §15.3: Bestellung → `verkaeufer_id`, Kunde, Lieferant der Bestellung; Rechnung → Zeilen von `v_rechnung_zuordnung`. Team = aktuelles `team_id` des Verkäufers. Konzern = aktuelles `konzern_id` des Kunden.
+- Mit nur `auswertung.eigene`: `gruppe=verkaeufer` liefert nur die eigene Zeile, keine Sonderzeilen. Andere Gruppen nur über eigene Anteile.
+- **K-06 (Konzern-Detail):** `?gruppe=konzern&konzern_id={id}` → eine Zeile `art: "eintrag"` (oder keine, wenn nichts sichtbar ist; `summe` dann 0). Dazu `?gruppe=kunde&konzern_id={id}` → je sichtbarer Gesellschaft. Ohne Auswertungsrecht 403, die Kachel fehlt dann.
+
+## W5. Forecast und Pipeline-Dashboard [W-03] [P-06] [P-09] (§15.6) – Teil 2
+
+`GET /auswertungen/forecast?gruppe=monat|verkaeufer|team|gesamt&von=JJJJ-MM&bis=JJJJ-MM&umfang=pipeline|offen&benutzer_id=&team_id=&format=`
+
+- `gruppe` Standard `monat`, `umfang` Standard `pipeline` (Anfrage bis Verhandlung; `offen` = mit Auftrag/Lieferung).
+- `von`/`bis`: bei `gruppe=monat` Standard laufender Monat bis +11, bei anderen Gruppen kein Monatsfilter, wenn nicht gesendet.
+- Grundlage `v_projekt_forecast` mit Basisfilter. Zuordnung `verantwortlich_id`, Team über dessen `team_id`.
+
+```jsonc
+{ /* Kopf W0 */
+ "gruppe": "monat", "umfang": "pipeline", "von": "2026-12", "bis": "2027-11",
+ "summe": Werte,
+ "zeilen": [
+   {"art": "eintrag", "monat": "2026-12", /* bzw. "verkaeufer" | "team" */ ...Werte},
+   {"art": "ueberfaellig", ...Werte},   // nur gruppe=monat: Vergabemonat vor dem laufenden Monat
+   {"art": "spaeter", ...Werte},        // nur gruppe=monat: nach "bis"
+   {"art": "ohne_monat", ...Werte}]}    // nur gruppe=monat: ohne Vergabemonat
+// Werte (Planwerte, Frage 3/41: für alle sichtbar, Ausnahme §14.7/§15.2)
+{"anzahl": 4, "budget": 220000.00, "gewichteter_umsatz": 88000.00,
+ "erwartete_marge": 55000.00, "erwartete_marge_gewichtet": 22000.00}
+```
+- Bei `gruppe=monat` erscheinen alle Monate von `von` bis `bis`, auch leere. Σ zeilen = summe.
+- Andere Gruppen: eine Zeile je Verkäufer/Team mit mindestens einem Projekt. `team`: Sonderzeile `ohne_team`. `gesamt`: eine Zeile `art: "eintrag"` ohne Gruppenschlüssel.
+
+`GET /auswertungen/pipeline?benutzer_id=&team_id=`
+```jsonc
+{ /* Kopf W0 */
+ "phasen": [                          // alle offenen Phasen in der Reihenfolge von P-03, auch leere
+   {"phase": {"code": "anfrage", "bezeichnung": "Anfrage"}, "ist_pipeline": true,
+    "anzahl": 6, "budget": 310000.00, "gewichteter_umsatz": 62000.00,
+    "erwartete_marge": 77500.00, "erwartete_marge_gewichtet": 15500.00, "anzahl_ueberfaellig": 2}],
+ "summe_pipeline": Werte + {"anzahl_ueberfaellig"},   // nur ist_pipeline
+ "summe_offen": Werte + {"anzahl_ueberfaellig"}}      // alle offenen
+```
+
+`GET /auswertungen/pipeline-ampel` (Block P, Scheibe B) **ändert sich**:
+- Basisfilter `projekt_sichtbar` (bisher ohne). Mit `firma.lesen_alle` gleiche Werte wie `v_pipeline_ampel`.
+- Neuer optionaler Filter `team_id` (nur `auswertung.alle`, sonst 403).
+- Ausgabe unverändert.
+
+## W6. Lead-Quellen [W-04] [K-12] (§15.7) – Teil 2
+
+`GET /auswertungen/lead-quellen?gj=|von=&bis=&format=` (nur `auswertung.alle`)
+
+```jsonc
+{ /* Kopf W0 */
+ "zeitraum": {"von": "2026-07-01", "bis": "2027-06-30"},
+ "zeilen": [                         // je Wert der Liste lead_quelle (Sortierung der Liste; inaktive nur, wenn benutzt), dann "ohne_quelle"
+   {"art": "eintrag", "quelle": {"code": "messe", "bezeichnung": "Messe", "aktiv": true},
+    "leads": 12, "leads_umgewandelt": 5, "leads_verworfen": 3, "leads_offen": 4,   // lead.eingang_am im Zeitraum, heutiger Status
+    "firmen_neu": 4,                                                                // firma.lead_quelle_id, erstellt_am im Zeitraum
+    "projekte_neu": 6, "projekte_gewonnen": 2, "projekte_verloren": 1, "projekte_offen": 3,  // projekt.lead_quelle_id, erstellt_am im Zeitraum
+    "gewinnquote_pct": 66.67,                                                       // gewonnen / (gewonnen + verloren); null bei 0
+    "ist": 40000.00, "auftragseingang": 40000.00, "umsatz_rechnung": 25000.00}],   // im Zeitraum aus Projekten mit dieser Quelle
+ "summe": {…gleiche Werte…}}
+```
+- Gewonnen = heutige Phase `auftrag`, `lieferung`, `abgeschlossen`; verloren = `verloren`; offen = übrige offenen Phasen (Frage 50).
+- Auftragseingang je Projekt über `v_bestellung_projekt` (Anteile, B-02) mit Datum und Status der Bestellung. Rechnungen über `rechnung.projekt_id`. Umsatz ohne Projekt zählt nirgends.
+- `ohne_quelle`: Projekte ohne `lead_quelle_id` (Leads und Firmen haben immer bzw. optional eine Quelle; Firmen ohne Quelle zählen hier).
+
+## W7. Verlustgründe [W-04] [P-07] (§15.7) – Teil 2
+
+`GET /auswertungen/verlustgruende?gj=|von=&bis=&benutzer_id=&format=` (nur `auswertung.alle`). Projekte in Phase `verloren` mit `phase_seit` im Zeitraum, Basisfilter; `benutzer_id` = Verantwortlicher.
+
+```jsonc
+{ /* Kopf W0 */
+ "zeitraum": {…},
+ "summe": {"anzahl": 9, "budget": 410000.00, "vergabepreis_summe": 150000.00, "anzahl_mit_vergabepreis": 3},
+ "je_grund": [
+   {"art": "eintrag", "grund": {"code": "preis", "bezeichnung": "Preis zu hoch"},
+    "anzahl": 4, "budget": 200000.00, "vergabepreis_summe": 90000.00, "anzahl_mit_vergabepreis": 2, "anteil_pct": 44.44},
+   {"art": "ohne_grund", …}],                       // nur Altdaten
+ "je_mitbewerber": [
+   {"art": "eintrag", "mitbewerber": {"code": "…", "bezeichnung": "…"}, "anzahl": 3, "budget": …, "vergabepreis_summe": …, "anzahl_mit_vergabepreis": …},
+   {"art": "unbekannt", …}]}                        // ohne mitbewerber_id
+```
+- Sortierung: Anzahl absteigend, dann Bezeichnung. **Kein Schlüssel** enthält `gruende` (§14.7).
+- Export `format=csv|xlsx`: zwei Blätter (`Gründe`, `Mitbewerber`) bzw. bei csv nur `je_grund` und `je_mitbewerber` untereinander mit Spalte `art_tabelle`.
+
+## W8. Monatsbericht [W-05] [R-02] (§15.8) – Teil 3
+
+**Berichtsberechtigt** = `bericht.empfangen` **und** `auswertung.alle` **und** `firma.lesen_alle`. Sonst 403 `keine_berechtigung`, `details.recht` = das erste fehlende Recht.
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/berichte?seite=&pro_seite=` | berichtsberechtigt | 200 `Seite[BerichtKurz]`, neueste zuerst |
+| GET | `/berichte/{bericht_id}` | berichtsberechtigt | 200 `Bericht`; 404 |
+| POST | `/berichte/monatsbericht` | berichtsberechtigt | 201 `Bericht` (neu) bzw. 200 (neu berechnet); 409 `bericht_vorhanden`, `bericht_versendet`; 422 `monat_nicht_abgeschlossen`, `validierung` |
+| POST | `/berichte/{bericht_id}/versenden` | berichtsberechtigt | 200 `Bericht`; 404 |
+
+```jsonc
+// POST /berichte/monatsbericht
+{"monat": "2026-11",            // Standard: Vormonat; laufender oder künftiger Monat -> 422 monat_nicht_abgeschlossen
+ "neu_berechnen": false,        // true nur, solange an niemanden versendet (sonst 409 bericht_versendet)
+ "versenden": true}             // false = nur erstellen
+
+// BerichtKurz
+{"id": 4, "monat": "2026-11", "zeitraum": {"von": "2026-11-01", "bis": "2026-11-30"},
+ "erstellt_am": "…", "erstellt_von": {"id","kuerzel","name"}|null,   // null = Job
+ "versendet_am": "…"|null, "anzahl_versendet": 2, "anzahl_ausgelassen": 1, "anzahl_fehler": 0, "ki_status": "ok"|"fehler"|"aus"}
+
+// Bericht = BerichtKurz +
+{"ist_basis": "auftragseingang", "ek_sichtbar": true,
+ "inhalt": {                     // für den Leser gefiltert (ohne_ek)
+   "version": 1, "monat": "2026-11", "gj": 2026, "stichtag": "2026-11-30", "ist_basis": "auftragseingang",
+   "ist_soll": {"monat": {soll, ist, auftragseingang, umsatz_rechnung, vorjahr_ist, erreichung_pct},
+                "gj_kumuliert": <summe aus W3>, "je_verkaeufer": [<zeilen aus W3>], "je_team": [<zeilen aus W3>]},
+   "umsatz_marge": {"gesamt_monat": <summe W4>, "gesamt_gj": <summe W4>, "top_kunden": [<10 Zeilen W4, gruppe=kunde, GJ>],
+                    "top_konzerne": [<5 Zeilen W4, gruppe=konzern, GJ>], "je_verkaeufer": [<Zeilen W4, Monat>]},
+   "forecast": {"naechste_monate": [<3 Zeilen W5, gruppe=monat>], "je_verkaeufer": [<Zeilen W5>]},
+   "pipeline": {"phasen": [...], "summe_pipeline": {...}, "ampel": [<AmpelZeile>]},
+   "lead_quellen": [<Zeilen W6, Monat>], "verlust": {<W7, Monat>}},
+ "ki_hinweise": [{"text": "…"}],  // Hinweise mit ek: true nur bei preise.ek_sehen; Schlüssel "ek" wird nicht ausgegeben
+ "empfaenger": [{"benutzer": {"id","kuerzel","name"}, "status": "versendet"|"fehler"|"ausgelassen",
+                 "grund": null|"recht_fehlt:firma.lesen_alle"|"recht_fehlt:auswertung.alle"|"keine_email"|"<Fehlertext>",
+                 "zeitpunkt": "…"}]}
+```
+
+**Ablauf:**
+- **Job** `monatsbericht` (1. des Monats 06:30, Kanal `job`) = `POST /berichte/monatsbericht` mit Standardwerten ohne Person.
+  - Gibt es den Bericht schon, wird nur nachversendet (kein 409 im Job).
+  - Inhalt mit voller Sicht berechnet (alle Firmen, mit EK), Stichtag = Monatsende.
+- **Empfänger:** alle aktiven Personen mit `bericht.empfangen`. Ohne `auswertung.alle` oder `firma.lesen_alle` → `ausgelassen` mit Grund, keine Mail. Ohne E-Mail → `ausgelassen`, `keine_email`.
+- **Versand** je Empfänger mit Status ≠ `versendet` (idempotent). Fehler des Mail-Adapters → `fehler` mit Text, die anderen werden trotzdem versendet. `versendet_am` = erster erfolgreicher Versand.
+- **Mail** (Mail-Adapter, Testmodus wie A-07):
+  - Betreff „EcoCan CRM – Monatsbericht November 2026“;
+  - HTML und Text: Ist/Soll Monat und GJ, Vorjahr, Forecast der nächsten 3 Monate, rote Ampeln, Top 5 Kunden, Hinweise, Link `/berichte/{id}`;
+  - je Empfänger mit `ohne_ek` gefiltert, `ek`-Hinweise nur mit Recht.
+- **KI** (`bericht_hinweise`): zwei Aufrufe (ohne EK / nur Margen), Eingabe ohne Firmen-, Konzern- und Personennamen (nur Kürzel). Fehler → `ki_status: "fehler"`, `ki_hinweise: []`, Bericht wird trotzdem erstellt und versendet. Adapter abgeschaltet → `"aus"`.
+- **Test-Adapter-Regeln** (deterministisch, deutscher Beispieltext): §15.8, sieben Regeln.
+
+## W9. MCP-Werkzeuge (lesend) [T-08] [W-01] [W-03] – Teil 2
+
+| Werkzeug | REST-Aufruf | Kennungen |
+|---|---|---|
+| `ist_soll_lesen(gj?, benutzer_id?)` | `GET /auswertungen/ist-soll` | T-08, W-01 |
+| `forecast_lesen(gruppe?)` | `GET /auswertungen/forecast` | T-08, W-03 |
+
+`readOnlyHint`, Rechte des Token-Inhabers. Beide gehören in die R-02-Querschnittsprüfung.
+
+## W10. Einstellungen (Ergänzung) [W-01] [W-02] (§15.1) – Teil 1
+
+- `auswertung_ist_basis`: Typ `auswahl` mit den Werten `"auftragseingang"`, `"rechnung"`. Nicht `null` (422 `wert_pflicht`), anderer Wert → 422 `validierung`. Startwert `"auftragseingang"` (Markierung „Startwert – noch nicht bestätigt“ wie §11.2).
+- `GET /einstellungen` liefert für Typ `auswahl` zusätzlich `werte: ["auftragseingang", "rechnung"]`, damit die Oberfläche eine Auswahl zeigt.
+
+## W11. Überholte Zeilen
+
+- Block P, Scheibe B, „Pipeline-Ampel“: „ohne Sichtbarkeitsfilter“ gilt nicht mehr; Basisfilter nach W0 (§15.2).
+- `bericht.ki_hinweise` ist ab 0010 eine Liste `[{text, ek}]` statt Text.
+
+## W12. Neue Fehlercodes und Benachrichtigungen (Block W)
+
+| Code | Status | Wann |
+|---|---|---|
+| `team_vorhanden` | 409 | Teamname schon vergeben |
+| `team_in_verwendung` | 409 | Team hat Mitglieder oder Soll-Werte |
+| `monat_ausserhalb_gj` | 422 | Soll-Monat nicht im Geschäftsjahr |
+| `kein_verkaeufer` | 422 | Soll für eine Person ohne `ist_verkaeufer` |
+| `zu_viele_zeilen` | 422 | Export über 10 000 Zeilen |
+| `bericht_vorhanden` | 409 | Monatsbericht gibt es schon (ohne `neu_berechnen`) |
+| `bericht_versendet` | 409 | `neu_berechnen` nach dem ersten Versand |
+| `monat_nicht_abgeschlossen` | 422 | Bericht für laufenden oder künftigen Monat |
+
+Keine neuen Benachrichtigungen. Die Auslassungen stehen im Bericht (`empfaenger`).

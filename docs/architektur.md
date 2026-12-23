@@ -252,8 +252,9 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 #### Betrieb, Auswertung, Import, DSGVO
 
 **benachrichtigung** – [P-08] [P-12] [P-17] [P-18] [K-04] [A-03]: `benutzer_id`, `art`, `titel`, `text`, Bezug, `schluessel` UK (keine doppelten Erinnerungen), `gelesen_am`, `email_gesendet_am`
-**soll_wert** – [W-01] [W-03]: `geschaeftsjahr`, `monat`, optional `benutzer_id` oder `team_id`, `betrag`; UK NULLS NOT DISTINCT
-**bericht** – [W-05]: `art` (monatsbericht), Zeitraum, `inhalt` jsonb, `ki_hinweise`, `versendet_am`, `empfaenger`
+**soll_wert** – [W-01] [W-03]: `geschaeftsjahr`, `monat` (Kalendermonat), optional `benutzer_id` oder `team_id`, `betrag`; UK NULLS NOT DISTINCT; ab 0010 CHECK GJ 2000–2098 (15.4)
+**bericht** – [W-05]: `art` (monatsbericht), Zeitraum (ab 0010 genau ein Kalendermonat), `inhalt` jsonb, `ki_hinweise` (ab 0010 jsonb `[{text, ek}]`), `ki_status`, `erstellt_von` (ab 0010), `versendet_am`, `empfaenger` (15.8)
+**Sichten ab 0010** – [W-01] [W-02]: `v_projekt_kunde` (Kunde eines Projekts), `v_rechnung_zuordnung` (Rechnung → Kunde, Lieferant, Verkäufer-Anteile), 15.3
 **tour**, **tour_stopp** – [K-18]: gespeicherte Tour mit Route (jsonb) und Reihenfolge der Firmen
 
 **import_lauf** – [Z-01]: `liste` (Freitext: `liste1_kunden_projekte`, später `liste2_uebersicht`, `liste3_bestellungen`), `dateiname`, `sha256` (UK je Liste: dieselbe Datei nicht zweimal), `status`, `zeilen_gesamt`
@@ -371,8 +372,9 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 | Artikel, Produktgruppen, Exportprofile, Textvorlagen | `GET/POST/PATCH /artikel`, `GET/POST/PATCH /produktgruppen`, `GET/PUT /produktgruppen/{id}/faktoren`, `/lexware-exportprofile`, `/textvorlagen`, `GET /textvorlagen/platzhalter?verwendung=` | A-01, A-02, A-04, A-07 |
 | Bestellungen | `GET /bestellungen?gj=&…`, `GET /bestellungen/vergleich?gj=&vergleich=` (Vorjahresvergleich, ersetzt `vorjahr=true`), `GET /bestellungen/{id}`, `POST /bestellungen` (Nummer automatisch, optional `aus_angebot`), `PATCH /bestellungen/{id}`, `POST /bestellungen/{id}/stornieren` (kein DELETE), `GET /angebote/{id}/bestellvorschlag`, `GET /lieferanten?suche=` (Auswahl, 13.6) (ab Block B, 13.7, 13.11) | B-01–B-03, A-01 |
 | Rechnungen | `GET/POST/PATCH /rechnungen` | P-10, W-01, W-02 |
-| Auswertungen | `GET /auswertungen/ist-soll?gj=`, `/umsatz-marge?gruppe=verkaeufer\|kunde\|konzern\|lieferant`, `/forecast?gruppe=monat\|verkaeufer\|team\|gesamt`, `/pipeline-ampel`, `/lead-quellen`, `/verlustgruende` | W-01–W-04, P-09 |
-| Berichte | `GET /berichte`, `POST /berichte/monatsbericht` (manuell auslösen) | W-05 |
+| Auswertungen | `GET /auswertungen/ist-soll?gj=`, `/umsatz-marge?gruppe=verkaeufer\|team\|kunde\|konzern\|lieferant\|monat`, `/forecast?gruppe=monat\|verkaeufer\|team\|gesamt`, `/pipeline` (je Phase, ab Block W), `/pipeline-ampel`, `/lead-quellen`, `/verlustgruende`; Export mit `format=csv\|xlsx` (ab Block W, 15.10) | W-01–W-04, K-06, P-09 |
+| Soll-Werte, Teams (ab Block W) | `GET/PUT /soll-werte`, `GET/POST/PATCH/DELETE /teams` (15.4, 15.9) | W-01, W-03, R-01 |
+| Berichte | `GET /berichte`, `GET /berichte/{id}`, `POST /berichte/monatsbericht` (manuell auslösen), `POST /berichte/{id}/versenden` (ab Block W, 15.8) | W-05 |
 | Veranstaltungen | `GET/POST/PATCH /veranstaltungen`, `PUT /veranstaltungen/{id}/teilnehmer` | Z-04 |
 | Import & Prüfliste | `POST /importe` (Datei + Liste), `GET /importe/{id}`, `GET /pruefliste?status=offen`, `POST /pruefliste/{id}/entscheiden` | Z-01, Z-02 |
 | DSGVO & Protokoll | `GET /personen/{id}/auskunft` (JSON + Druckansicht), `GET /personen/{id}/anonymisieren/vorschau`, `POST /personen/{id}/anonymisieren` (statt `/loeschen`; inkl. Protokoll), `GET/PATCH /loeschregeln`, `GET /dsgvo-vorgaenge`, `GET /protokoll?objekt=&objekt_id=&tabelle=&datensatz_id=&benutzer_id=&kanal=&von=&bis=` (ab Block R, 14.6, 14.11) | T-06, R-02 |
@@ -419,7 +421,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | Firma-Detail | Stammdaten, Typen, Konzern, Status + nächster Kontakt, Tabs: Ansprechpartner, Verlauf (Notizen, Mails, Anrufe), Projekte mit Rolle, Angebote, Bestellungen, Aufgaben, Dokumente | K-01, K-05–K-14, K-17, P-02, P-14 |
 | Person-Detail | Beschäftigungen (aktuell und früher), Firmenwechsel, Werbeeinwilligung, DSGVO-Auskunft/Löschung | K-05, K-07, K-19, T-06 |
 | Konzerne (`/konzerne`) | Liste der Konzerne mit Suche und Seitenblättern, „Konzern anlegen“ (Name, Notiz); erreichbar über „Mehr“ | K-06 |
-| Konzern-Detail (`/konzerne/:id`) | Gesellschaften des Konzerns (nur sichtbare, R-02); Konzernumsatz folgt mit den Auswertungen (W-02) | K-06, W-02 |
+| Konzern-Detail (`/konzerne/:id`) | Gesellschaften des Konzerns (nur sichtbare, R-02); Kachel „Konzernumsatz“ je Geschäftsjahr mit Gesellschaften, nur über sichtbare Gesellschaften (ab Block W, 15.5) | K-06, W-02 |
 | Projektliste / Pipeline | Liste und Kanban nach Phase, Filter Verkäufer | P-03, W-03 |
 | Projekt-Detail | Beteiligte mit Rollen, Phase, Vertriebsweg, Forecast (gewichteter Umsatz und erwartete Marge getrennt, KI-Schätzung daneben), Verlust, Wiedervorlage, Provisionen, Faktoren, Nachkalkulation, Ausschreibung, Förderungen, Energie/CO₂, Dokumente, Aufgaben, Reklamationen | P-01–P-19 |
 | Meine Wiedervorlagen & Aufgaben | tägliche Liste je Verkäufer, Termine | P-08, P-14, P-15 |
@@ -433,7 +435,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | Auswertungen / Dashboard | Ist-Soll, Umsatz/Marge, Forecast, Pipeline-Ampel, Lead-Quellen, Verlustgründe, Referenzliste | W-01–W-04, P-09, P-16 |
 | Berichte | Monatsberichte | W-05 |
 | Veranstaltungen | Messen mit Teilnehmern | Z-04 |
-| Verwaltung | Übersicht mit Kacheln je Recht (14.5): Benutzer und Rechte, Rollenvorlagen (lesend), Auswahllisten, eigene Felder, Einstellungen, Faktoren, Soll-Werte, Exportprofile, Textvorlagen, Datenschutz (Löschfristen, DSGVO-Vorgänge), Protokoll | R-01–R-03, A-01, A-02, A-07, T-06 |
+| Verwaltung | Übersicht mit Kacheln je Recht (14.5): Benutzer und Rechte, Rollenvorlagen (lesend), Auswahllisten, eigene Felder, Einstellungen, Faktoren, Soll-Werte (`/verwaltung/soll-werte`), Teams (`/verwaltung/teams`, ab Block W), Exportprofile, Textvorlagen, Datenschutz (Löschfristen, DSGVO-Vorgänge), Protokoll | R-01–R-03, A-01, A-02, A-07, T-06 |
 | Import & Prüfliste | Import starten, Prüfliste entscheiden (Zusammenlegen nur per Klick) | Z-01, Z-02 |
 | Hilfe | Link auf das Handbuch | Z-03 |
 
@@ -465,7 +467,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **K-03** | firma.name_normalisiert (Trigramm), firma.aehnliche_bestaetigt_* | GET /firmen/aehnliche, POST /firmen | Firma anlegen (Live-Vorschläge) | – |
 | **K-04** | freigabe (firma_anlage), recht firma.anlegen / firma.vorschlagen | POST /firmenvorschlaege, /freigaben | Firma anlegen, Freigaben | Benachrichtigung |
 | **K-05** | person, beschaeftigung | /personen, /firmen/{id}/ansprechpartner | Firma-Detail, Person-Detail | – |
-| **K-06** | konzern, firma.konzern_id | /konzerne, /auswertungen/umsatz-marge?gruppe=konzern | Konzerne, Konzern-Detail | – |
+| **K-06** | konzern, firma.konzern_id, v_rechnung_zuordnung (ab 0010) | /konzerne, /auswertungen/umsatz-marge?gruppe=konzern\|kunde&konzern_id= | Konzerne, Konzern-Detail (Kachel Konzernumsatz) | – |
 | **K-07** | beschaeftigung (von/bis), verlaufseintrag.firma_id | POST /personen/{id}/firmenwechsel | Person-Detail | – |
 | **K-08** | firma.status_id, firma.naechster_kontakt (NOT NULL) | PATCH /firmen/{id} | Firma-Detail, Heute anrufen | – |
 | **K-09** | v_heute_anrufen, auswahlwert.sortierung | GET /heute-anrufen | Heute anrufen | MCP faellige_kunden |
@@ -489,7 +491,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **P-06** | v_projekt_forecast (gewichteter_umsatz, erwartete_marge) | GET /projekte/{id}, /auswertungen/forecast | Projekt-Detail, Dashboard | – |
 | **P-07** | projekt.verlustgrund_id, mitbewerber_id, vergabepreis, Trigger, Startwerte verlustgrund, freigabe auswahlwert_anlage (neuer Mitbewerber, 11.3) | PATCH /projekte/{id}, /freigaben | Projekt-Detail | – |
 | **P-08** | projekt.wiedervorlage_am, verantwortlich_id, Trigger, v_wiedervorlage, benachrichtigung, einstellung wiedervorlage_warnung_tage | GET /wiedervorlagen | Meine Wiedervorlagen | täglicher Warn-Job |
-| **P-09** | v_pipeline_ampel (ab 0003 mit anzahl_pipeline, volumen_pipeline_gewichtet), einstellung ampel_rot_ab_ueberfaellig | GET /auswertungen/pipeline-ampel | Dashboard | – |
+| **P-09** | v_pipeline_ampel (ab 0003 mit anzahl_pipeline, volumen_pipeline_gewichtet), einstellung ampel_rot_ab_ueberfaellig | GET /auswertungen/pipeline-ampel (ab Block W mit Sichtbarkeitsfilter R-02, 15.2) | Dashboard | – |
 | **P-10** | rechnung, v_nachkalkulation, v_nachkalkulation_verkaeufer (ab 0003 mit Rückfall auf den Verantwortlichen), recht rechnung.bearbeiten | GET /projekte/{id}/nachkalkulation, /rechnungen | Projekt-Detail | – |
 | **P-11** | projekt_provision (Summe 100 %, Constraint-Trigger), recht provision.bearbeiten | PUT /projekte/{id}/provisionen | Projekt-Detail | – |
 | **P-12** | ausschreibung, benachrichtigung | /ausschreibungen | Projekt-Detail | Fristen-Job |
@@ -514,11 +516,11 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **R-01** | benutzer, rollenvorlage, recht, rollenvorlage_recht, benutzer_recht, v_benutzer_recht | /benutzer, /rollenvorlagen | Verwaltung | Schutz des letzten Admins (Trigger 0008, 14.2) |
 | **R-02** | recht firma.lesen_alle, preise.ek_sehen, firma.betreuer_id | alle Endpunkte (Zeilen- und Feldfilter), /protokoll | Verwaltung | Querschnittsprüfung über alle GET und MCP-Werkzeuge (14.7) |
 | **R-03** | feld_definition, auswahlliste, auswahlwert, *.zusatzfelder, recht felder.verwalten | /felddefinitionen, /auswahllisten | Verwaltung (Felder, Auswahllisten), Komponente Zusatzfelder | Trigger `zusatzfelder_pruefen` (0008, 14.3) |
-| **W-01** | soll_wert, rechnung, bestellung (Geschäftsjahr) | GET /auswertungen/ist-soll | Auswertungen | – |
-| **W-02** | rechnung, bestellung, konzern, projekt_provision, v_nachkalkulation_verkaeufer | GET /auswertungen/umsatz-marge | Auswertungen | – |
-| **W-03** | v_projekt_forecast, team, v_pipeline_ampel | GET /auswertungen/forecast | Dashboard | – |
-| **W-04** | firma/projekt/lead lead_quelle, projekt.verlustgrund_id | GET /auswertungen/lead-quellen, /verlustgruende | Auswertungen | – |
-| **W-05** | bericht, recht bericht.empfangen | /berichte | Berichte | Monatsbericht-Job, KI-Adapter, SMTP |
+| **W-01** | soll_wert, rechnung, bestellung (Geschäftsjahr), einstellung auswertung_ist_basis, v_rechnung_zuordnung (ab 0010) | GET /auswertungen/ist-soll, GET/PUT /soll-werte | Auswertungen, Verwaltung Soll-Werte | – |
+| **W-02** | rechnung, bestellung, konzern, projekt_provision, v_rechnung_zuordnung, v_projekt_kunde (ab 0010) | GET /auswertungen/umsatz-marge | Auswertungen, Konzern-Detail | – |
+| **W-03** | v_projekt_forecast, team, v_pipeline_ampel | GET /auswertungen/forecast, /pipeline, /pipeline-ampel, /teams | Dashboard, Verwaltung Teams | MCP forecast_lesen |
+| **W-04** | firma/projekt/lead lead_quelle, projekt.verlustgrund_id, v_bestellung_projekt | GET /auswertungen/lead-quellen, /verlustgruende | Auswertungen | – |
+| **W-05** | bericht (ki_hinweise jsonb ab 0010), recht bericht.empfangen | /berichte, POST /berichte/monatsbericht, /berichte/{id}/versenden | Berichte | Monatsbericht-Job, KI-Adapter bericht_hinweise, Mail-Adapter |
 | **Z-01** | import_lauf, import_zeile, import_zuordnung, benutzer.kuerzel | POST /importe | Import & Prüfliste | Import-Befehl `python -m app.import` |
 | **Z-02** | pruefliste_eintrag (keine automatische Zusammenlegung) | /pruefliste | Import & Prüfliste | – |
 | **Z-03** | – | – | Hilfe-Link | `docs/handbuch.md` (Agent doku, laufend) |
@@ -616,6 +618,15 @@ Neue Fragen aus Phase 4, Block R (Startwert vorgegeben, Umsetzung mit Migration 
 42. **Eigene Felder mit Einkaufspreisen (R-03, R-02):** Startwert: Eigene Felder dürfen keinen Code haben, der mit `ek_`, `marge`, `materialmarge` oder `faktor` beginnt, weil sie sonst für alle sichtbar wären. Eigene Felder für Einkaufspreise gibt es also nicht. Braucht ihr solche Felder (dann ein Schalter „nur mit Einkaufspreis-Recht“ je Feld, kleine Migration)?
 43. **DSGVO-Löschung einer Person (T-06):** Startwert: Die Person wird anonymisiert, nicht gelöscht. Name wird „Gelöschte Person“, Kontaktdaten und Notizen werden geleert, Rufnummern und Mail-Adressen der Person werden auch im Änderungsprotokoll geschwärzt. Verweise aus Verlauf, Angeboten und Projekten bleiben. Freitexte (Notizen im Verlauf, Lead-Angaben, Sprachnotiz-Texte) werden **nicht** automatisch durchsucht und geändert: Vor der Anonymisierung zeigt das CRM die Treffer, und ein Mensch wählt aus, was geschwärzt wird. Die Auskunft gibt es als Datei (JSON) und als Druckansicht (PDF über den Browser), kein eigenes PDF-Modul. Passt das?
 44. **Aufbewahrungspflicht gegen Löschung (T-06):** Startwert: Angebote, Bestellungen, Rechnungen sowie Betreff und Text von E-Mails bleiben bei einer Löschung unverändert (Geschäftsbriefe, Aufbewahrungspflicht nach UGB/BAO). Nur die Mail-Adresse der Person wird geschwärzt. Das sollte rechtlich geprüft werden (wie Fragen 9 und 28).
+
+Neue Fragen aus Phase 4, Block W (Startwert vorgegeben, Umsetzung mit Migration 0010; Details in Abschnitt 15). Frage 4 bekommt einen Startwert (Nr. 45), Frage 8 (wer den Monatsbericht empfängt) bleibt offen und wird in Nr. 49 präzisiert.
+
+45. **Ist und Umsatz (W-01, W-02; Startwert zu Frage 4):** Das CRM rechnet immer beides: **Auftragseingang** (VK der Bestellungen nach Bestelldatum, ohne Stornos) und **Umsatz laut Rechnungen** (Ausgangsrechnungen nach Rechnungsdatum, Gutschriften negativ), mit Einkaufspreis-Recht auch beide Margen. Eine Einstellung bestimmt, was als „Ist“ gegen das Soll läuft. Startwert: **Auftragseingang**, weil voraussichtlich nur die Bestellliste (Liste 3) beim Import Daten und Vorjahreswerte mitbringt (die Datenanalyse von Liste 3 steht noch aus). Rechnungen entstehen in Lexware und werden im CRM bisher nur von Hand je Projekt erfasst (15.1). Welche Größe soll das Ist sein? Und sollen Rechnungsbeträge künftig aus Lexware ins CRM kommen (Export/Import) oder weiter von Hand?
+46. **Soll-Werte (W-01):** Startwert: Soll je Monat für das ganze Unternehmen, je Team und je Verkäufer, jeweils eigene Vorgaben. Das Gesamtziel ist nicht automatisch die Summe der Verkäuferziele, die Summe steht als Hinweis daneben. „Erreichung bis heute“ rechnet das Soll des laufenden Monats anteilig nach Kalendertagen. Passt das?
+47. **Wem Umsatz zugerechnet wird (W-02, P-11):** Startwert: Bestellungen zählen zu 100 % beim Verkäufer der Bestellung. Rechnungen werden wie die Nachkalkulation nach der Provisionsaufteilung des Projekts verteilt, ohne Aufteilung beim Verantwortlichen. Forecast und Pipeline zählen beim Verantwortlichen des Projekts. Partneranteile stehen als eigene Zeile. Soll auch der Auftragseingang nach der Provisionsaufteilung verteilt werden?
+48. **Teams (W-03):** Startwert: Teams legt an, wer Benutzer verwaltet (Geschäftsführung). Die Zugehörigkeit steht an der Person. Es gibt keine Team-Historie: Wechselt jemand das Team, zählen auch seine früheren Zahlen zum neuen Team. Gibt es bei euch Teams, und braucht ihr die Historie?
+49. **Monatsbericht (W-05):** Startwert: Am 1. jedes Monats um 06:30 geht der Bericht über den Vormonat an alle aktiven Personen mit dem Recht „Monatsbericht empfangen“, die zusätzlich alle Kunden und alle Auswertungen sehen dürfen (der Bericht nennt Kunden und Summen über alle Firmen). Ohne „Einkaufspreise sehen“ fehlen Margen und Margen-Hinweise. Die „Verkaufsleitung“ bekommt das Recht je Person. An die KI gehen nur Beträge und Verkäufer-Kürzel, keine Firmen- oder Personennamen. Wer genau soll den Bericht bekommen, und passt der Zeitpunkt?
+50. **Lead-Quellen (W-04):** Startwert: Als „gewonnen“ gelten Projekte in den Phasen Auftrag, Lieferung und Abgeschlossen. Ausgewertet werden die im Zeitraum angelegten Projekte und eingegangenen Leads (mit ihrem heutigen Stand). Umsatz je Quelle zählt nur über Projekte, nicht über die Quelle der Firma. Passt das?
 
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
@@ -3058,7 +3069,8 @@ Heute gibt es nur `POST /auswahllisten/{liste}/werte` (`felder.verwalten`) und d
 | Auswahllisten | `/verwaltung/auswahllisten` | `felder.verwalten` |
 | Eigene Felder | `/verwaltung/felder` | `felder.verwalten` |
 | Einstellungen, Produktgruppen und Faktoren, Lexware-Exportprofile | bestehend | `einstellungen.verwalten` (Faktoren zusätzlich `preise.ek_sehen`, 12.1) |
-| Soll-Werte (W-01) | folgt mit Block W | `einstellungen.verwalten` (Recht-Bezeichnung nennt Soll-Werte schon) |
+| Soll-Werte (W-01) | `/verwaltung/soll-werte` (ab Block W, 15.4) | `einstellungen.verwalten` (Recht-Bezeichnung nennt Soll-Werte schon) |
+| Teams (W-03) | `/verwaltung/teams` (ab Block W, 15.9) | `benutzer.verwalten` |
 | Textvorlagen | bestehend | `textvorlagen.verwalten` |
 | Änderungsprotokoll | `/verwaltung/protokoll` | `protokoll.lesen` (14.6) |
 | Datenschutz: Löschfristen, DSGVO-Vorgänge | `/verwaltung/datenschutz` (Teil 3) | `dsgvo.ausfuehren` |
@@ -3158,6 +3170,7 @@ Heute gibt es nur `POST /auswahllisten/{liste}/werte` (`felder.verwalten`) und d
   - **Nicht** ausgenommen (14.13 E1, E2): `lieferantenrechnungen`, `materialmarge`, `materialmarge_anteil` (Nachkalkulation) und `anzahl_ohne_ek` (Angebot, Vergleich, Bestellvorschlag, `freigabe.daten`). Sie fehlen ohne `preise.ek_sehen` ganz.
   - `GET /telefon/erkennen` (K-17, Startwert): Ein Anruf einer nicht sichtbaren Firma zeigt nur den Namen ohne `id`, ohne Verlauf. Man muss wissen, wer anruft, um abzuheben. Das ist dieselbe Ausnahme wie bei der Dublettenprüfung. Falls der Code heute mehr liefert: anpassen.
   - **Planwerte des Projekts** (`marge_pct`, `erwartete_marge`, `erwartete_marge_gewichtet`, P-05/P-06) und `co2_faktor_g_kwh*` (P-16): Sie sind Schätzungen bzw. kein Preis, keine Einkaufspreise. Sie sind heute ohne `preise.ek_sehen` sichtbar (`routers/projekte.py`). Startwert, **Frage 41**.
+  - **Ab Block W (15.2):** dieselben Planwerte `erwartete_marge`, `erwartete_marge_gewichtet` in Zeilen und Summen von `GET /auswertungen/forecast` und `GET /auswertungen/pipeline` (sonst nirgends in den Auswertungen); `lieferant: {id, name, sichtbar}` in den Zeilen von `GET /auswertungen/umsatz-marge?gruppe=lieferant`; `nur_sichtbare_firmen` (Wahrheitswert, eigenes Recht, wie `ek_sichtbar`). Neue Pfadparameter: `team_id`, `bericht_id`. Exporte `format=xlsx|csv` werden mit gelesenen Zellen geprüft.
 - **Prüfpunkte, die der tester gezielt ansehen soll** (der architekt hat hier keinen Fehler im Code gesehen, aber auch nicht jeden Pfad gelesen):
   - Karte und Touren (Fähnchen und Stopps fremder Firmen); Touren genau nach 14.13 E4: Stopp F fehlt in `stopps` und `route`, `gesamt_km`, `dauer_minuten` und `km_vom_vorherigen` beim Stopp G sind `null`, beim Stopp E unverändert, `stopps_ausgeblendet: true`;
   - Konzern-Detail (Anzahl und Summen der Gesellschaften);
@@ -3661,3 +3674,417 @@ Anlass: Der backend hat bei seiner Stichprobe zu 14.7 Widersprüche zwischen 14.
 **Tests des backend (neu):**
 - `[R-02] [K-18]`: Tour mit Stopps E, F, G (E und G eigene Firmen, F danach nicht sichtbar) → zwei Stopps, `gesamt_km`/`dauer_minuten` `null`, `km_vom_vorherigen` beim Stopp G `null`, beim Stopp E unverändert, `stopps_ausgeblendet: true`; Tour mit F am Ende → `rueckweg_km` `null`; Tour ohne fremde Stopps → Werte wie bisher, `stopps_ausgeblendet: false`.
 - `[R-02]`: Benachrichtigung mit Bezug auf ein nicht sichtbares Projekt fehlt in Liste, `gesamt` und `anzahl`, `…/gelesen` 404, `alle-gelesen` markiert sie nicht; Recht zurück → wieder da und ungelesen. Je `bezug_tabelle` der Tabelle oben ein Fall; Aufgabe mit fremder Firma; gelöschter Bezug mit und ohne `firma.lesen_alle`.
+
+---
+
+## 15. Nachträge Phase 4 (Block W)
+
+Agent: architekt · Stand 23.12.2026 · Anlass: Start von Block W (W-01 bis W-05) und K-06 (Konzernumsatz, wartet auf W-02).
+Grundsatz: Es gibt **keine neue Tabelle**. `soll_wert`, `team`, `bericht`, `rechnung`, `bestellung` und die Sichten aus 0001/0003/0007 reichen. Neu sind zwei Sichten, eine Einstellung, kleine Prüfungen und eine Typänderung an `bericht` (unbenutzte Tabelle). Alles kommt als **Revision 0010** (`backend/alembic/versions/0010_block_w.py`, Vorgabe 15.11). Der Pflicht-Test zur Trigger-Abdeckung (10.1) ist nicht betroffen: `bericht` bleibt in der Ausnahmeliste, `soll_wert` und `team` haben den Protokoll-Trigger seit 0001. Die Endpunkte stehen in `backend/API-VERTRAG.md`, Abschnitt „# Block W“. Jeder Startwert gilt, bis Samuel entscheidet (Frage 4 und neue Fragen 45–50 in Abschnitt 9).
+
+**Wichtigste Regel des Blocks:** Jede Auswertung rechnet **nur über Datensätze**, die die anfragende Person auch einzeln lesen dürfte (15.2). Es gibt keine Summe, keine Restzeile und kein Merkmal, aus dem sich etwas über nicht sichtbare Firmen ableiten lässt. Ohne `preise.ek_sehen` **fehlen** alle EK- und Margenschlüssel (Grundregel 14.13).
+
+### 15.1 Frage 4: Grundlage für „Ist“, „Umsatz“ und „Marge“ [W-01] [W-02] [P-10] – Startwert, Umbau-frei
+
+**Befund:** Frage 4 ist unbeantwortet. Es gibt zwei fachlich verschiedene Größen, und beide liegen im Datenmodell schon vor:
+
+| Größe | Quelle | Datum | Gutschrift / Storno | Marge |
+|---|---|---|---|---|
+| **Auftragseingang** | `bestellung.vk_netto` | `bestelldatum` | stornierte Bestellungen zählen nie (13.4, 13.7) | **Bestellmarge** = VK − EK, nur über Bestellungen mit EK (`kennzahlen()`, 13.7), dazu `anzahl_ohne_ek` |
+| **Umsatz laut Rechnungen** | `rechnung` mit `art = 'ausgang'` | `rechnungsdatum` | Gutschriften sind negativ und zählen im Monat ihres Datums (11.6) | **Rechnungsmarge** = Ausgangs- minus Eingangsrechnungen im Zeitraum (wie P-10, nur nach Datum statt nach Projekt) |
+
+**Entscheidung:** Die API berechnet und liefert **immer beide** Größen nebeneinander (Felder `auftragseingang` und `umsatz_rechnung`, mit EK-Recht dazu beide Margen). Eine neue Einstellung **`auswertung_ist_basis`** (`"auftragseingang"` | `"rechnung"`) bestimmt nur:
+- welche Größe in W-01 als „Ist“ gegen das Soll läuft (Feld `ist`);
+- welche Größe in W-02 und im Monatsbericht (W-05) als Hauptwert vorne steht und die Standardsortierung bestimmt.
+
+Antwortet Samuel anders als der Startwert, wird nur die Einstellung geändert. Code, Schema und Oberfläche bleiben gleich. Will er nur eine Größe sehen, blendet die Oberfläche die andere aus. Das ist eine Anzeige-Änderung ohne Umbau.
+
+**Startwert `auftragseingang`.** Begründung (prüfbar, kein Raten):
+- Nach Phase 5 hat voraussichtlich nur die Bestellbasis Daten: B-01 nennt für die Bestellliste (Liste 3) Datum, EK, VK und Verkäufer, und sie wird importiert (Z-01), erwartbar mit Vorjahreswerten. Das bestätigt erst die noch ausstehende Datenanalyse von Liste 3. Ohne Vorjahr wäre W-01 („mit Vorjahresvergleich“) leer.
+- `rechnung` hat keine Importquelle. Die Rechnungen entstehen in Lexware (A-01, 13.11). Im CRM werden sie bisher nur von Hand und projektbezogen für die Nachkalkulation erfasst (11.6). Ein „Ist“ nach Rechnungen wäre heute fast leer.
+- B-03 nutzt schon dieselbe Grundlage (Vorjahresvergleich der Bestellungen). Beide Zahlen stimmen so überein.
+
+Die zweite Teilfrage aus Frage 4 (wie Rechnungsbeträge ins CRM kommen: von Hand, Lexware-Export oder Import) bleibt offen. `rechnung.quelle` kennt `lexware` und `import` seit 0001, ein späterer Import braucht keine Schemaänderung. **Frage 45.**
+
+**Rechnungsmarge im Zeitraum:** Eine Eingangsrechnung zählt im Monat ihres eigenen Datums. Monatswerte der Rechnungsmarge schwanken dadurch, über das Geschäftsjahr stimmen sie. Die genaue Marge je Projekt bleibt die Nachkalkulation (P-10, unverändert).
+
+### 15.2 R-02 für Summen: eine Regel für alle Auswertungen [R-02] [K-06] [W-01] … [W-05]
+
+**Basisfilter (verbindlich, keine eigene neue Sichtbarkeitsregel):** Eine Auswertung summiert nur Zeilen, die beide Bedingungen erfüllen:
+1. Der Datensatz ist nach **seiner** vorhandenen Lese-Regel sichtbar:
+   - Bestellung: `bestellung_sichtbar` (13.10);
+   - Rechnung: `rechnung_sichtbar` (heute in `routers/rechnungen.py`; wird in ein Dienstmodul verschoben und auf Spalten parametrisiert, damit sie auch auf der Sicht `v_rechnung_zuordnung` gilt). Eingangsrechnungen sind ohne `preise.ek_sehen` damit schon ausgeschlossen;
+   - Projekt (Forecast, Pipeline, Verlust, Lead-Quellen): `projekt_sichtbar`;
+   - Lead: `lead_sichtbar`; Firma (neue Firmen je Lead-Quelle): `firma_sichtbar`.
+2. **Hat der Datensatz einen Kunden** (Bestellung: `kunde_firma_id`; Rechnung: Kunde aus `v_rechnung_zuordnung`), muss dieser Kunde sichtbar sein (`firma_sichtbar`). Grund: Eine Bestellung ist z. B. auch für ihren Verkäufer sichtbar, wenn er den Kunden nicht sehen darf (13.10). In einer Auswertung je Kunde oder Konzern stünde der Kunde dann mit Namen und Betrag da. Mit Bedingung 2 gibt es dafür keine Ausnahme und keine Sammelzeile „nicht sichtbar“, die sich als Differenz zurückrechnen ließe. Und alle Gruppierungen einer Person ergeben dieselbe Gesamtsumme.
+
+Mit `firma.lesen_alle` sind beide Bedingungen `true`. Der Filter läuft in der SQL-Abfrage, nicht nach dem Blättern.
+
+**Konzernumsatz (K-06):** Summe über die **sichtbaren** Gesellschaften, also über die Zeilen, die den Basisfilter erfüllen. Wie bei `anzahl_firmen` in `GET /konzerne` (Block K) gibt es **kein** Datenmerkmal „weitere Gesellschaften ausgeblendet“, denn es würde ihre Existenz verraten. Die Antwort trägt stattdessen `nur_sichtbare_firmen: true|false`. Der Wert nennt nur das **eigene** Recht der Person (`= nicht firma.lesen_alle`), wie `ek_sichtbar` (14.13 E1). Die Oberfläche schreibt dann „Umsatz der für dich sichtbaren Gesellschaften“.
+
+**`auswertung.alle` ohne `firma.lesen_alle`:** kein 403 (anders als die Protokoll-Gesamtliste in 14.6). Grund: Hier gibt es keine fremden Freitexte (`alt`/`neu`), nur Summen über sichtbare Zeilen, und die lassen sich mit dem Basisfilter genau eingrenzen. Die Person bekommt die Auswertung über ihre sichtbaren Daten mit `nur_sichtbare_firmen: true`.
+
+**`auswertung.eigene` (je Quelle festgelegt):**
+
+| Quelle | „eigen“ heißt |
+|---|---|
+| Bestellung | `verkaeufer_id` = ich |
+| Rechnung | mein **Anteil** laut `v_rechnung_zuordnung` (`benutzer_id` = ich, Betrag × `anteil_pct`) |
+| Projekt (Forecast, Pipeline, Ampel) | `verantwortlich_id` = ich |
+| Soll | eigenes Verkäufer-Soll |
+
+- Gruppen `verkaeufer`: nur die eigene Zeile. `kunde`, `konzern`, `lieferant`, `monat`: erlaubt, aber nur mit den eigenen Anteilen.
+- Gruppe `team` und Ebene `gesamt` in W-01: **403** `keine_berechtigung` mit `details.recht = "auswertung.alle"`. Ein Team- oder Firmenziel ist keine eigene Auswertung.
+- W-04 (Lead-Quellen, Verlust): nur `auswertung.alle`. Das Recht `auswertung.eigene` nennt seit 0001 nur W-01 bis W-03.
+- Ohne beide Rechte: 403.
+
+**Pipeline-Ampel (P-09) zieht nach:** `GET /auswertungen/pipeline-ampel` rechnet heute über `v_pipeline_ampel` **ohne** Sichtbarkeitsfilter. Ab Block W gilt auch dort der Basisfilter (nur sichtbare Projekte). Das ist eine Code-Änderung ohne Migration: Die Werte werden aus `v_projekt_forecast` und `v_wiedervorlage` mit `projekt_sichtbar` gebildet. Die Sicht `v_pipeline_ampel` bleibt bestehen und gibt für Personen mit `firma.lesen_alle` dieselben Zahlen (Test). Die Antwort bleibt gleich (ergänzt um den optionalen Filter `team_id`).
+
+**EK und Marge (R-02):** Ohne `preise.ek_sehen` fehlen die Schlüssel `ek_rechnung`, `marge_rechnung_eur`, `marge_rechnung_pct`, `ek_bestellung`, `marge_bestellung_eur`, `marge_bestellung_pct` und `anzahl_ohne_ek` ganz. Sortierung oder Filter danach ergeben 403 `ek_recht_noetig` (wie 13.10). Es gibt **eine** Funktion `auswertung_dienst.ohne_ek(zeile)` mit **einer** Schlüsselliste. API, Export und Monatsbericht nutzen sie. Ein Test vergleicht die Liste mit allen Feldern der Ausgabe-Schemas, die auf die Muster aus 14.7 passen.
+
+**Planwerte im Forecast (Frage 41, Startwert):** `erwartete_marge` und `erwartete_marge_gewichtet` sind Schätzungen des Verkäufers, keine Einkaufspreise. Sie bleiben in W-03 (Forecast und Pipeline je Phase) für alle sichtbar, wie im Projekt. Dafür bekommt 14.7 eine **an den Ort gebundene** Ausnahme: nur in den Zeilen und Summen von `GET /auswertungen/forecast` und `GET /auswertungen/pipeline` sowie in `bericht.inhalt.forecast`/`.pipeline`. Die Namen sind die der Projekt-API (`erwartete_marge_gewichtet`, nicht `gewichtete_marge` aus der Sicht). Die Alternative wäre, die Planmarge im Forecast ohne EK-Recht wegzulassen, im Projekt aber zu zeigen. Das widerspräche dem Startwert von Frage 41. Entscheidet Samuel bei Frage 41 „verbergen“, entfallen beide Stellen gemeinsam über eine Funktion `planwerte_sichtbar(angemeldet)` (heute immer `true`).
+
+**Lieferant als Gruppe (W-02):** Eine Zeile nennt den Lieferanten nur als Objekt `lieferant: {id, name, sichtbar}`, genau wie in Bestellungen (14.13 E3). Grund: Die Zeile summiert sichtbare Bestellungen, deren Lieferant die Person dort ohnehin mit Namen sieht. 14.7 bekommt `GET /auswertungen/umsatz-marge?gruppe=lieferant` als weitere Stelle dieser Ausnahme. Mehr Schlüssel (Ort usw.) sind ein Fund.
+
+**Schlüsselnamen:** Kein Ausgabeschlüssel enthält `gruende`, `faktor` oder `unter_mindestmarge` (Muster aus 14.7, auch mit vollem Recht ein Fund). Verlustgründe heißen in der Ausgabe `grund` und `je_grund`.
+
+### 15.3 Zuordnung zum Verkäufer, Kunden und Lieferanten [W-02] [P-10] [P-11] [B-01] – Frage 47, Startwert
+
+| Quelle | Verkäufer | Kunde | Lieferant |
+|---|---|---|---|
+| Bestellung | `bestellung.verkaeufer_id`, 100 % (eigene Angabe der Bestellung, B-01, 13.6) | `kunde_firma_id` | `lieferant_firma_id` |
+| Ausgangsrechnung | über das Projekt: Provisionsaufteilung (P-11) → sonst Verantwortlicher → ohne Projekt: Verkäufer der Bestellung (`bestellung_id`) → sonst „nicht zugeordnet“ | `rechnung.firma_id` | Lieferant der Bestellung (`bestellung_id`), sonst keiner |
+| Eingangsrechnung | wie Ausgangsrechnung | Kunde der Bestellung, sonst Kunde des Projekts (`v_projekt_kunde`), sonst keiner | `rechnung.firma_id` |
+| Projekt (Forecast, Pipeline) | `verantwortlich_id` (wie Ampel P-09) | – | – |
+
+- **Eine Stelle für die Rechnungsregel:** neue Sicht `v_rechnung_zuordnung` (15.11). Sie liefert je Rechnung eine Zeile je Anteil (`benutzer_id`, `partner_firma_id`, `anteil_pct`, `betrag_anteil`, `zuordnung` = `provision` | `verantwortlich` | `bestellung` | `keine`), dazu `kunde_firma_id` und `lieferant_firma_id`. `betrag_anteil` wird in der Sicht **nicht** gerundet. Gerundet wird erst die Summe, damit Σ Anteile = Rechnungsbetrag bleibt (die Provision ist 100 % je Projekt, Constraint-Trigger seit 0001).
+- Die Regel folgt `v_nachkalkulation_verkaeufer` (11.6), damit P-10 und W-02 denselben Verkäufer nennen.
+- **Kunde eines Projekts** (`v_projekt_kunde`): die Beteiligung mit `ist_rechnungsempfaenger` (P-04), sonst die Rolle `auftraggeber` mit der kleinsten Id. Das ist abgeleitet, nicht gespeichert (3.1).
+- **Partneranteile** (Provision an `partner_firma_id`) erscheinen in der Gruppe `verkaeufer` als **eine** Zeile `art: "partneranteile"` ohne Firmennamen. Der Anteil gehört der Firma EcoCan, nicht einem Verkäufer. Rechnungen mit `zuordnung = 'keine'` und Bestellungen ohne Verkäufer (Import) stehen in `art: "nicht_zugeordnet"`. So ist Σ Zeilen = Gesamtsumme.
+- **Team** = aktuelles `benutzer.team_id` des Verkäufers. Es gibt keine Team-Historie. Wechselt jemand das Team, wandern auch seine früheren Zahlen mit (wie heute in `v_projekt_forecast.team_id`). Startwert, **Frage 48**.
+- **Konzern** = aktuelles `firma.konzern_id` des Kunden. Ordnet jemand eine Gesellschaft einem Konzern zu, zählt ihr ganzer Umsatz dorthin, auch rückwirkend. Das ist gewollt: K-06 fragt nach dem Umsatz der Gesellschaften des Konzerns.
+- Warum Bestellungen nicht nach Provision aufgeteilt werden: Die Bestellung trägt ihren Verkäufer selbst (B-01), und er darf vom Projekt abweichen (13.6). Eine zweite Regel darüber würde dieselbe Angabe doppelt bestimmen. Will Samuel auch den Auftragseingang nach Provision aufteilen, betrifft das nur die Gruppierungsfunktion. **Frage 47.**
+
+### 15.4 W-01: Ist-Soll je Monat und Geschäftsjahr [W-01] [B-03] – Frage 46, Startwert
+
+**Soll-Werte (`soll_wert`, seit 0001):** ein Betrag je Geschäftsjahr, Kalendermonat und Ebene: gesamt (`benutzer_id` und `team_id` leer), Team oder Verkäufer. `monat` ist der **Kalendermonat**: GJ 2026 mit Monat 1 ist Januar 2027. Die API spricht nur `"JJJJ-MM"` und rechnet beides um.
+- **Jahres-Soll wird nicht gespeichert**, es ist Σ der zwölf Monate (3.1). Die Oberfläche bietet „Jahressoll gleichmäßig verteilen“ an (Rechnung im Browser: Betrag / 12 auf Cent gerundet, die Rundungsdifferenz in den Juni). Gespeichert werden danach zwölf Monatswerte.
+- **Das Gesamt-Soll ist eine eigene Vorgabe**, nicht die Summe der Verkäufer- oder Teamziele. Grund: Ein Unternehmensziel ist eine eigene Entscheidung der Geschäftsführung und enthält auch Umsatz ohne Verkäufer (Partneranteile, nicht zugeordnet). Würde es aus den Verkäuferzielen gerechnet, gäbe es zwei Quellen für dieselbe Zahl. Die Oberfläche zeigt daneben Σ Verkäufer-Soll und Σ Team-Soll als Hinweis („Summe der Verkäuferziele: …“). **Frage 46.**
+- Soll nur für Benutzer mit `ist_verkaeufer` (422 `kein_verkaeufer`).
+- **Pflegen:** Recht `einstellungen.verwalten` (Bezeichnung nennt Soll-Werte seit 0001, Kachel in 14.5). Lesen über die Auswertung (Rechte 15.2).
+- Neu in 0010: CHECK `geschaeftsjahr BETWEEN 2000 AND 2098` wie bei Bestellungen (Befund B-B1).
+
+**Ist:** nach `auswertung_ist_basis` (15.1), mit Basisfilter (15.2). Für Verkäufer nach 15.3, für Teams Σ der aktuellen Teammitglieder (ohne Partneranteile und Nicht-Zugeordnetes), für gesamt alle sichtbaren Zeilen.
+
+**Vorjahresvergleich (wie B-03, Frage 34):**
+- Laufendes Geschäftsjahr: gleicher Zeitraum (1.7. bis Stichtag gegen 1.7. bis zum selben Tag im Vorjahr). Abgeschlossenes Jahr: ganzes Jahr. Umschalter `vergleich=zeitraum|ganzes_jahr`.
+- **Eine Umsetzung:** `bestellung_dienst.zeitraeume()` und `tag_im_gj()` werden wiederverwendet (nicht kopiert). Stichtag aus `stichtag_oder_heute` (testbar). Der Auftragseingang kommt aus `bestellung_dienst.kennzahlen()`, das um einen Parameter `gruppe` (Spaltenausdruck) erweitert wird. Die Regel aus 13.7 bleibt: Summen über Bestellungen rechnet nur diese Funktion.
+- **Monatsreihe** Juli bis Juni: je Monat Soll, Ist (beide Größen), Vorjahres-Ist (beide), Erreichung %. Im laufenden Monat endet das Vorjahr am selben Tag. Künftige Monate haben `ist: 0`, `abgeschlossen: false`.
+- **Soll bis Stichtag** (für die Kachel „Erreichung bis heute“): Σ Soll der vergangenen Monate + Soll des laufenden Monats × (Tag / Tage des Monats). Bei abgeschlossenem Jahr das ganze Soll. Teil von **Frage 46**.
+- **Gutschriften** zählen negativ im Monat ihres Datums. **Stornierte Bestellungen** zählen nie, auch rückwirkend nicht. Ein vergangener Monat kann sich also durch ein Storno noch ändern. Der Monatsbericht hält den Stand zum Zeitpunkt seiner Erstellung fest (15.8).
+
+### 15.5 W-02 und K-06: Umsatz und Marge je Verkäufer, Kunde, Konzern, Lieferant [W-02] [K-06]
+
+- Ein Endpunkt `GET /auswertungen/umsatz-marge` mit `gruppe = verkaeufer | team | kunde | konzern | lieferant | monat` (Standard `verkaeufer`), Zeitraum `gj` **oder** `von`/`bis`, Filter `benutzer_id`, `team_id`, `kunde_id`, `konzern_id`, `lieferant_id`. Jede Zeile hat beide Größen (15.1), mit EK-Recht beide Margen.
+- **Sonderzeilen** (Feld `art`, ohne Firmennamen), damit Σ Zeilen = `summe`:
+  - `verkaeufer`: `partneranteile`, `nicht_zugeordnet`;
+  - `team`: `ohne_team`;
+  - `konzern`: `ohne_konzern`;
+  - `kunde`: `ohne_kunde` (nur Eingangsrechnungen ohne Kundenbezug, also nur mit EK-Recht);
+  - `lieferant`: `ohne_lieferant` (Ausgangsrechnungen ohne Bestellung).
+  Sonderzeilen enthalten nur Zeilen, die den Basisfilter erfüllen. Sie sind keine „Rest“-Zeilen über Verborgenes.
+- **Lieferant:** Auftragseingang, EK und Bestellmarge der Bestellungen bei diesem Lieferanten; `umsatz_rechnung` = Ausgangsrechnungen mit Bestellung bei ihm; `ek_rechnung` = seine Eingangsrechnungen (nur mit EK-Recht).
+- Kunden und Lieferanten können viele sein: Seitenblättern, `summe` immer über alle Zeilen. Standardsortierung: Hauptwert nach `auswertung_ist_basis` absteigend, dann Name.
+- **K-06 auf der Konzern-Seite:** `GET /auswertungen/umsatz-marge?gruppe=konzern&konzern_id=…` (eine Zeile: Konzernumsatz) und `?gruppe=kunde&konzern_id=…` (je Gesellschaft). Die Kachel „Konzernumsatz“ in Konzern-Detail zeigt beides für das gewählte Geschäftsjahr. Ohne Auswertungsrecht fehlt die Kachel (die API gibt 403). K-06 ist damit erfüllt: Jede Gesellschaft bleibt eine Firma, der Konzernumsatz ist die Summe ihrer Umsätze, nicht gespeichert.
+
+### 15.6 W-03: Forecast und Pipeline-Dashboard [W-03] [P-06] [P-09] – Fragen 3 und 13, Startwert
+
+- **Forecast** `GET /auswertungen/forecast?gruppe=monat|verkaeufer|team|gesamt` aus `v_projekt_forecast`, Basisfilter `projekt_sichtbar`, Zuordnung `verantwortlich_id`.
+- Werte je Zeile: `anzahl`, `budget`, `gewichteter_umsatz`, `erwartete_marge`, `erwartete_marge_gewichtet` (Startwert Frage 3: beide Margen, beschriftet wie 11.4).
+- **Umfang (Startwert Frage 13):** `umfang=pipeline` (Standard: Anfrage bis Verhandlung) oder `umfang=offen` (mit Auftrag/Lieferung).
+- **Gruppe `monat`** nach `vergabemonat` (P-05): alle Monate von `von` bis `bis` (Standard: laufender Monat und die elf folgenden), auch leere. Dazu Sonderzeilen `ueberfaellig` (Vergabemonat vor dem laufenden Monat, Projekt noch offen), `spaeter` (nach `bis`) und `ohne_monat`. So ist nichts verloren, und Σ Zeilen = `summe`.
+- **Andere Gruppen** zählen alle Projekte des Umfangs. Mit `von`/`bis` nur Projekte mit Vergabemonat im Bereich.
+- **Pipeline-Dashboard:** `GET /auswertungen/pipeline` liefert je offener Phase (Reihenfolge P-03) Anzahl, Budget, gewichteten Umsatz, beide Planmargen und überfällige Wiedervorlagen, dazu Summen „Pipeline“ und „alle offenen“. Das erledigt auch den offenen Punkt aus Block P („Pipeline über 200 Projekte braucht einen Summen-Endpunkt je Phase“). Das Dashboard kombiniert diesen Endpunkt mit der Ampel (P-09) und dem Forecast der nächsten drei Monate.
+
+### 15.7 W-04: Lead-Quellen und Verlustgründe [W-04] [K-12] [P-07] – Frage 50, Startwert
+
+**Lead-Quellen** (`GET /auswertungen/lead-quellen`, Zeitraum `gj` oder `von`/`bis`), je Wert der Liste `lead_quelle` (auch inaktive, wenn benutzt) und Sonderzeile `ohne_quelle`:
+- **Leads:** Anzahl nach `lead.eingang_am` im Zeitraum, davon `umgewandelt`, `verworfen`, `offen` (`neu` + `in_bearbeitung`), jeweils der heutige Status;
+- **neue Firmen** mit dieser Quelle (`firma.lead_quelle_id`, `erstellt_am` im Zeitraum);
+- **Projekte** mit dieser Quelle (`projekt.lead_quelle_id`), angelegt im Zeitraum (Kohorte): `neu`, `gewonnen` (heutige Phase `auftrag`, `lieferung` oder `abgeschlossen`), `verloren`, `offen`; `gewinnquote_pct` = gewonnen / (gewonnen + verloren);
+- **Umsatz:** beide Größen im Zeitraum aus Projekten mit dieser Quelle, unabhängig vom Anlagedatum des Projekts. Auftragseingang über `v_bestellung_projekt` (Teillieferungen beim richtigen Projekt, B-02), Rechnungen über `rechnung.projekt_id`. Umsatz ohne Projekt hat keine Quelle (keine Zuordnung über die Quelle der Firma, sonst gäbe es zwei Regeln für dieselbe Zahl).
+- „Gewonnen“ als feste Phasenliste ist ein Startwert. **Frage 50.** Importierte Projekte haben als `erstellt_am` den Importzeitpunkt. Die Kohorte ist für Altdaten daher nur eingeschränkt aussagekräftig (Phase 5).
+
+**Verlustgründe** (`GET /auswertungen/verlustgruende`): Projekte in Phase `verloren` mit `phase_seit` im Zeitraum (Zeitpunkt des Verlusts). Ausgabe:
+- Summe: Anzahl, Budget (Σ `budgetpreis`), Σ bekannter Vergabepreise und deren Anzahl;
+- `je_grund`: je `verlustgrund` Anzahl, Budget, Vergabepreise, Anteil %; Sonderzeile `ohne_grund` (nur Altdaten, P-07 verlangt den Grund);
+- `je_mitbewerber`: je `mitbewerber` Anzahl, Budget, Vergabepreise; `mitbewerber: null` = unbekannt. Offene Mitbewerber-Vorschläge (11.3) zählen als unbekannt.
+
+### 15.8 W-05: Monatsbericht [W-05] [R-02] [T-06] – Frage 49, Startwert
+
+**Empfänger (Startwert, Frage 8 bleibt offen):** alle **aktiven** Personen mit `bericht.empfangen`. Die „Verkaufsleitung“ gibt es nicht als Rollenvorlage. Sie bekommt das Recht je Person (R-01), so wie heute schon die Überfälligkeitswarnung (P-08).
+
+**Volle Sicht ist Voraussetzung (R-02):** Der Bericht wird **einmal** gespeichert und mit voller Sicht berechnet (Job, alle Firmen, mit EK). Er enthält Firmennamen (Top-Kunden, Konzerne) und Summen über alle Firmen. Deshalb gilt für Empfang und Ansicht:
+- **Berichtsberechtigt** = `bericht.empfangen` **und** `auswertung.alle` **und** `firma.lesen_alle` (eine Funktion `darf_berichte`).
+- Wer `bericht.empfangen` hat, aber eines der beiden anderen nicht, bekommt **keine** Mail. In `bericht.empfaenger` steht `status: "ausgelassen"`, `grund: "recht_fehlt:<code>"`. Die Seite „Berichte“ zeigt Berichtsberechtigten diese Auslassungen, damit ein Admin das Recht vergeben kann. `GET /berichte` gibt ihnen 403 mit dem fehlenden Recht.
+- **Ohne `preise.ek_sehen`** wird je Leser gefiltert, beim Lesen und beim Versand: `ohne_ek()` (15.2) entfernt die EK-Schlüssel aus `inhalt`, und Hinweise mit `ek: true` fehlen.
+
+**Inhalt** (`bericht.inhalt`, `version: 1`): Vormonat (`zeitraum_von` = 1. des Monats, `zeitraum_bis` = Monatsende = Stichtag):
+- Ist-Soll des Monats und kumuliert im Geschäftsjahr mit Vorjahr (gesamt, je Verkäufer, je Team);
+- Umsatz und Marge: gesamt (Monat und GJ), Top 10 Kunden und Top 5 Konzerne (GJ kumuliert), je Verkäufer (Monat);
+- Forecast der nächsten drei Monate (gesamt und je Verkäufer), Pipeline je Phase, Ampel;
+- Lead-Quellen und Verlust des Monats.
+
+Jeder Teil besteht aus genau den Zeilen der Auswertungs-Endpunkte (gleiche Funktionen, gleiche Schlüssel), berechnet mit voller Sicht. So gibt es nur eine Rechenregel.
+
+**KI-Hinweise zu Auffälligkeiten** über den vorhandenen KI-Adapter, neue Methode `bericht_hinweise(kennzahlen, kontext) -> list[str]`:
+- **Datenschutz:** Die KI bekommt nur Kennzahlen **ohne** Firmen-, Konzern- und Personennamen. Verkäufer erscheinen nur mit Kürzel, Lead-Quellen und Verlustgründe mit ihrer Bezeichnung. Top-Kunden und Top-Konzerne gehen nicht an die KI. Bei einem externen KI-Dienst gehen also nur Beträge und Kürzel hinaus (gehört zu Frage 8).
+- **Zwei Aufrufe:** Der erste bekommt die Kennzahlen ohne EK-Schlüssel, seine Hinweise sind `ek: false`. Der zweite bekommt nur die Margen-Kennzahlen, seine Hinweise sind `ek: true`. So lässt sich jeder Hinweis je Leser sicher filtern, ohne den Text zu deuten.
+- **Testmodus** (Adapter `test`, deterministisch, feste Regeln mit Beispieltext):
+  - Ist kumuliert unter 90 % des Solls bis Stichtag;
+  - Monat ±20 % oder mehr gegen den Vorjahresmonat;
+  - Verkäufer mit roter Ampel;
+  - Verlustgrund mit mindestens drei Verlusten im Monat oder dem größten Anteil;
+  - Lead-Quelle mit Leads, aber ohne Umwandlung;
+  - (`ek: true`) Bestellmarge des Monats unter `mindestmarge_pct`;
+  - (`ek: true`) Bestellungen ohne EK im Monat.
+- **Fehler:** Scheitert der Adapter, wird der Bericht ohne Hinweise erstellt und versendet (`ki_status = 'fehler'`, die Mail sagt „KI-Hinweise nicht verfügbar“).
+- Gespeichert in `bericht.ki_hinweise` als Liste `[{text, ek}]`. Die Spalte wird in 0010 von `text` auf `jsonb` umgestellt. Die Tabelle ist leer, weil der Job bisher ein Platzhalter ist.
+
+**Ablauf, Idempotenz:**
+- Job `monatsbericht` (vorhanden, 1. des Monats 06:30) erstellt den Bericht des Vormonats, wenn es ihn noch nicht gibt (UNIQUE (`art`, `zeitraum_von`) seit 0001). Danach versendet er an alle Empfänger, die noch nicht `versendet` sind. Ein zweiter Lauf erzeugt nichts Neues und schickt niemandem doppelt.
+- **Manuell:** `POST /berichte/monatsbericht` (berichtsberechtigt) für einen vergangenen Monat. Gibt es ihn schon: 409 `bericht_vorhanden`. Mit `neu_berechnen: true` nur, solange noch an niemanden versendet wurde (sonst 409 `bericht_versendet`): Ein versendeter Bericht ist der Beleg dessen, was verschickt wurde. `POST /berichte/{id}/versenden` holt fehlgeschlagene oder neu hinzugekommene Empfänger nach.
+- **Versand** über den Mail-Adapter (A-07). Die Mail enthält eine kurze Zusammenfassung (Kacheln Ist/Soll, Vorjahr, Forecast, rote Ampeln, Top 5 Kunden, Hinweise) und den Link auf `/berichte/{id}`. Je Empfänger wird nach EK-Recht gefiltert. Empfänger ohne E-Mail: `ausgelassen`, `grund: "keine_email"`.
+- **T-06:** `bericht` bleibt ohne Protokoll-Trigger (10.1). Er ist erzeugter Inhalt, keine Eingabe. `empfaenger` hält Versand und Auslassungen je Person fest. Neue Spalte `erstellt_von` (NULL = Job).
+
+### 15.9 Teams pflegen [W-03] [R-01] – Frage 48, Startwert
+
+**Befund:** `team` und `benutzer.team_id` gibt es seit 0001, und `PATCH /benutzer/{id}` prüft `team_id` (422 `team_unbekannt`). Es gibt aber keinen Endpunkt und keine Oberfläche, um Teams anzulegen (Hinweis des frontend aus Block R).
+
+**Entscheidung:**
+- `GET /teams` für alle Angemeldeten (Name und Mitglieder als Kürzel/Name, gebraucht für Filter und Benutzerformular).
+- `POST`, `PATCH`, `DELETE /teams` mit `benutzer.verwalten`. Grund: Teamzugehörigkeit ist eine Personenangabe wie die Rollenvorlage.
+- Löschen nur, solange kein Benutzer und kein Soll-Wert das Team nutzt (409 `team_in_verwendung` mit Anzahlen).
+- Name eindeutig ohne Groß/Klein (neuer Index in 0010, 409 `team_vorhanden`).
+- Mitglieder werden im Benutzerformular gesetzt (Auswahl „Team“), nicht doppelt auf der Team-Seite. Die Team-Seite zeigt sie nur an.
+- Oberfläche: Kachel „Teams“ in der Verwaltung (`/verwaltung/teams`, Recht `benutzer.verwalten`).
+- Keine Team-Historie (15.3). **Frage 48.**
+
+### 15.10 Exporte, MCP, Oberfläche [W-01] … [W-04] [T-01] [T-04] [T-08] [R-02]
+
+**Exporte:** Die Auswertungen ersetzen Auswertungen, die heute in Excel entstehen. Deshalb bekommen `ist-soll`, `umsatz-marge`, `forecast`, `lead-quellen` und `verlustgruende` den Parameter `format=json|csv|xlsx` (Standard `json`).
+- Gleiche Filter und dieselbe Ausgabefunktion. Die Spalten sind die Schlüssel der Zeilen (Objekte flach: `kunde.name`, `verkaeufer.kuerzel`).
+- **Ohne EK-Recht fehlen die EK-Spalten** (`ohne_ek`).
+- csv: Semikolon, Dezimalkomma, UTF-8 mit BOM. xlsx über die vorhandene Bibliothek der Referenzliste.
+- Alle Zeilen ohne Blättern (höchstens 10 000, sonst 422 `zu_viele_zeilen`).
+- Der R-02-Querschnitt muss die xlsx-Zellen lesen wie bei der Referenzliste (eine gezippte Datei wäre sonst ungeprüft).
+
+**MCP (T-08):** zwei lesende Werkzeuge für die Sprachnutzung unterwegs:
+- `ist_soll_lesen(gj?, benutzer_id?)` → `GET /auswertungen/ist-soll`;
+- `forecast_lesen(gruppe?)` → `GET /auswertungen/forecast`.
+
+Beide mit `readOnlyHint` und den Rechten des Token-Inhabers. Schreibende Endpunkte dieses Blocks (Soll, Teams, Berichte) ergeben mit MCP-Token 403 `mcp_nur_ueber_entwurf`.
+
+**Oberfläche (Vorgabe für den frontend):**
+- **Auswertungen** (`/auswertungen`), Reiter:
+  - Übersicht mit Kennzahlen-Kacheln (Ist/Soll GJ bis heute mit Erreichung %, Ist Monat, Vorjahr und Veränderung, Forecast der nächsten 3 Monate gewichtet, Anzahl roter Ampeln);
+  - Ist-Soll (Monatsreihe als Balken und Tabelle, Ebene gesamt/Team/Verkäufer);
+  - Umsatz & Marge (Gruppe wählbar, beide Größen, die Hauptgröße nach Einstellung hervorgehoben und beschriftet „Ist-Basis: Auftragseingang“);
+  - Forecast & Pipeline (Phasen, Ampel, Monate);
+  - Lead-Quellen & Verlust (nur `auswertung.alle`);
+  - Referenzliste wie bisher.
+- Geschäftsjahr-Wahl wie in der Bestellliste. Export-Knopf je Reiter. Hinweis bei `nur_sichtbare_firmen`.
+- **Handy (T-01):** Kacheln einspaltig, Tabellen als Karten. Keine neue Diagramm-Abhängigkeit ohne Not (einfache Balken reichen).
+- **Konzern-Detail:** Kachel „Konzernumsatz“ mit Gesellschaften (K-06).
+- **Verwaltung:**
+  - Kachel „Soll-Werte“ (`/verwaltung/soll-werte`, `einstellungen.verwalten`): GJ, Ebene, zwölf Monatsfelder, „Jahressoll verteilen“, Summen der Verkäufer- und Teamziele als Hinweis;
+  - Kachel „Teams“ (15.9);
+  - Einstellung `auswertung_ist_basis` als Auswahl mit Erklärung.
+- **Berichte** (`/berichte`): Liste, Detail (Kennzahlen, Hinweise, Empfänger mit Status), „Bericht erstellen“ und „Erneut versenden“ für Berichtsberechtigte. Ohne volle Sicht ein Hinweis statt der Liste.
+- Alle Texte in `de.json` (T-04).
+
+### 15.11 Vorgabe für Migration 0010 (SQL-Skizze)
+
+Alles in einer Transaktion, Kontext `app.kanal = 'job'`, ohne `app.benutzer_id` (Startwert-Markierung wie 11.2).
+
+```sql
+-- 0010_block_w  [W-01] [W-02] [W-03] [W-04] [W-05] [K-06] [R-02]
+
+-- 1. Ist-Basis (Frage 4, 15.1)
+INSERT INTO einstellung (schluessel, wert, beschreibung, kennungen) VALUES
+  ('auswertung_ist_basis', '"auftragseingang"',
+   'Welche Größe als Ist gegen das Soll läuft und in Umsatz/Marge vorne steht: auftragseingang (Bestellungen) oder rechnung (Ausgangsrechnungen). Beide werden immer berechnet.',
+   'W-01, W-02, W-05')
+ON CONFLICT (schluessel) DO NOTHING;
+
+-- 2. Soll-Werte (15.4)
+ALTER TABLE soll_wert ADD CONSTRAINT soll_wert_gj_ck CHECK (geschaeftsjahr BETWEEN 2000 AND 2098);
+COMMENT ON COLUMN soll_wert.monat IS 'Kalendermonat; GJ 2026 + Monat 1 = Januar 2027. Jahres-Soll = Summe, nicht gespeichert. [W-01]';
+
+-- 3. Teams (15.9)
+CREATE UNIQUE INDEX team_name_lower_uk ON team (lower(btrim(name)));
+
+-- 4. Bericht (15.8); Tabelle bisher leer
+ALTER TABLE bericht
+  ALTER COLUMN ki_hinweise TYPE jsonb USING CASE WHEN ki_hinweise IS NULL THEN '[]'::jsonb
+       ELSE jsonb_build_array(jsonb_build_object('text', ki_hinweise, 'ek', true)) END,
+  ALTER COLUMN ki_hinweise SET DEFAULT '[]',
+  ALTER COLUMN ki_hinweise SET NOT NULL,
+  ADD COLUMN ki_status text NOT NULL DEFAULT 'ok' CHECK (ki_status IN ('ok', 'fehler', 'aus')),
+  ADD COLUMN erstellt_von bigint REFERENCES benutzer(id),
+  ADD CONSTRAINT bericht_monat_ck CHECK (
+    extract(day FROM zeitraum_von) = 1
+    AND zeitraum_bis = (zeitraum_von + interval '1 month' - interval '1 day')::date);
+COMMENT ON COLUMN bericht.ki_hinweise IS 'Liste [{text, ek}]; ek = nur für Leser mit preise.ek_sehen. [W-05] [R-02]';
+COMMENT ON COLUMN bericht.empfaenger IS 'Liste [{benutzer_id, status: versendet|fehler|ausgelassen, grund, zeitpunkt}]. [W-05]';
+
+-- 5. Kunde eines Projekts (15.3): Rechnungsempfänger (P-04), sonst erster Auftraggeber
+CREATE VIEW v_projekt_kunde AS
+SELECT DISTINCT ON (b.projekt_id) b.projekt_id, b.firma_id AS kunde_firma_id
+FROM projekt_beteiligung b
+JOIN auswahlwert r ON r.id = b.rolle_id
+WHERE b.ist_rechnungsempfaenger OR r.code = 'auftraggeber'
+ORDER BY b.projekt_id, b.ist_rechnungsempfaenger DESC, b.id;
+COMMENT ON VIEW v_projekt_kunde IS 'Kunde eines Projekts für Auswertungen: Rechnungsempfänger, sonst erster Auftraggeber. [W-02] [P-04]';
+
+-- 6. Rechnung -> Kunde, Lieferant, Verkäufer-Anteile (15.3); Anteile ungerundet
+CREATE VIEW v_rechnung_zuordnung AS
+WITH r AS (
+  SELECT r.id AS rechnung_id, r.art, r.firma_id, r.projekt_id, r.bestellung_id, r.rechnungsdatum, r.geschaeftsjahr, r.betrag_netto,
+         CASE WHEN r.art = 'ausgang' THEN r.firma_id ELSE coalesce(bs.kunde_firma_id, pk.kunde_firma_id) END AS kunde_firma_id,
+         CASE WHEN r.art = 'eingang' THEN r.firma_id ELSE bs.lieferant_firma_id END AS lieferant_firma_id,
+         bs.verkaeufer_id AS bestell_verkaeufer_id
+  FROM rechnung r
+  LEFT JOIN bestellung bs ON bs.id = r.bestellung_id
+  LEFT JOIN v_projekt_kunde pk ON pk.projekt_id = r.projekt_id
+), p AS (
+  SELECT r.*, pr.verantwortlich_id,
+         EXISTS (SELECT 1 FROM projekt_provision pv WHERE pv.projekt_id = r.projekt_id) AS hat_provision
+  FROM r LEFT JOIN projekt pr ON pr.id = r.projekt_id
+)
+SELECT rechnung_id, art, firma_id, projekt_id, bestellung_id, rechnungsdatum, geschaeftsjahr, betrag_netto, kunde_firma_id, lieferant_firma_id,
+       pv.benutzer_id, pv.partner_firma_id, pv.anteil_pct, p.betrag_netto * pv.anteil_pct / 100 AS betrag_anteil, 'provision'::text AS zuordnung
+FROM p JOIN projekt_provision pv ON pv.projekt_id = p.projekt_id
+UNION ALL
+SELECT rechnung_id, art, firma_id, projekt_id, bestellung_id, rechnungsdatum, geschaeftsjahr, betrag_netto, kunde_firma_id, lieferant_firma_id,
+       verantwortlich_id, NULL::bigint, 100::numeric(5,2), betrag_netto, 'verantwortlich'
+FROM p WHERE projekt_id IS NOT NULL AND NOT hat_provision AND verantwortlich_id IS NOT NULL
+UNION ALL
+SELECT rechnung_id, art, firma_id, projekt_id, bestellung_id, rechnungsdatum, geschaeftsjahr, betrag_netto, kunde_firma_id, lieferant_firma_id,
+       bestell_verkaeufer_id, NULL::bigint, 100::numeric(5,2), betrag_netto, 'bestellung'
+FROM p WHERE projekt_id IS NULL AND bestell_verkaeufer_id IS NOT NULL
+UNION ALL
+SELECT rechnung_id, art, firma_id, projekt_id, bestellung_id, rechnungsdatum, geschaeftsjahr, betrag_netto, kunde_firma_id, lieferant_firma_id,
+       NULL::bigint, NULL::bigint, 100::numeric(5,2), betrag_netto, 'keine'
+FROM p WHERE (projekt_id IS NULL AND bestell_verkaeufer_id IS NULL)
+          OR (projekt_id IS NOT NULL AND NOT hat_provision AND verantwortlich_id IS NULL);
+COMMENT ON VIEW v_rechnung_zuordnung IS
+  'Je Rechnung eine Zeile je Anteil: Provision (P-11) -> Verantwortlicher -> Verkäufer der Bestellung -> keine; Kunde und Lieferant abgeleitet. Summe betrag_anteil = betrag_netto. [W-01] [W-02] [P-10]';
+
+-- 7. Indizes für Zeitraum-Abfragen
+CREATE INDEX IF NOT EXISTS rechnung_art_datum_idx ON rechnung (art, rechnungsdatum);
+CREATE INDEX IF NOT EXISTS bestellung_datum_idx   ON bestellung (bestelldatum);
+CREATE INDEX IF NOT EXISTS projekt_lead_quelle_idx ON projekt (lead_quelle_id);
+CREATE INDEX IF NOT EXISTS lead_quelle_eingang_idx ON lead (quelle_id, eingang_am);
+
+-- 8. Rechte-Bezeichnungen (keine neuen Rechte)
+UPDATE recht SET bezeichnung = 'Auswertungen aller Verkäufer und Teams', kennungen = 'W-01 bis W-05, K-06, P-09' WHERE code = 'auswertung.alle';
+UPDATE recht SET bezeichnung = 'Eigene Auswertungen (eigene Bestellungen, eigene Rechnungsanteile, eigene Projekte)', kennungen = 'W-01 bis W-03, P-09' WHERE code = 'auswertung.eigene';
+UPDATE recht SET bezeichnung = 'Monatsbericht empfangen (mit allen Kunden lesen und Auswertungen aller) und Überfälligkeitswarnungen', kennungen = 'W-05, P-08' WHERE code = 'bericht.empfangen';
+```
+
+**Downgrade:**
+- Sichten `v_rechnung_zuordnung`, `v_projekt_kunde` und die vier Indizes entfernen.
+- `bericht`: CHECK und neue Spalten entfernen, `ki_hinweise` zurück auf `text` (`string_agg` der Texte). Abbruch, wenn Berichte existieren und `ki_hinweise` mehr als einen Eintrag hat (sonst ginge etwas verloren).
+- `team_name_lower_uk`, `soll_wert_gj_ck` und den Spaltenkommentar entfernen.
+- `einstellung.auswertung_ist_basis` löschen. Die Rechte-Bezeichnungen auf den Stand aus 0001/0008 zurücksetzen.
+
+**Code-Anpassungen, die zur Migration gehören (backend):**
+- `routers/einstellungen.py`: neuer Typ `auswahl` mit erlaubten Werten. `auswertung_ist_basis` nur `"auftragseingang"` oder `"rechnung"`, sonst 422 `validierung`; nicht `null` (in `PFLICHT`). Heute gehen unbekannte Schlüssel ungeprüft durch (`not in TYPEN`), darum muss der Schlüssel in `TYPEN`.
+- `modelle.py`: `Bericht` (ki_hinweise jsonb, ki_status, erstellt_von), `SollWert`. `Team` ist vorhanden.
+- `rechnung_sichtbar` aus `routers/rechnungen.py` in ein Dienstmodul, parametrisiert auf Spalten (15.2).
+- `bestellung_dienst.kennzahlen()` um `gruppe` erweitern (15.4).
+- Worker: `monatsbericht` statt Platzhalter (15.8).
+- KI-Adapter: `bericht_hinweise` in der Schnittstelle, im Test-Adapter (Regeln 15.8) und mit `_fehlt` im echten Adapter, bis Frage 8 entschieden ist.
+
+### 15.12 Umsetzung in Scheiben
+
+**Teil 1 – W-01, W-02, K-06, Teams, Soll (Migration 0010)**
+- Backend:
+  - 0010 nach 15.11;
+  - Dienstmodul `app/auswertung_dienst.py` mit Basisfilter (15.2), Zuordnung (15.3), `ohne_ek`, `planwerte_sichtbar`;
+  - `GET /auswertungen/ist-soll`, `GET /auswertungen/umsatz-marge`;
+  - `GET/PUT /soll-werte`; `GET/POST/PATCH/DELETE /teams`;
+  - Einstellung `auswertung_ist_basis`;
+  - Beispieldaten: zwei Teams, Soll-Werte für das laufende GJ, Rechnungen mit Gutschrift, Vorjahresbestellungen, ein Konzern mit zwei Gesellschaften (erfundene Namen).
+- Frontend:
+  - Auswertungen: Übersicht-Kacheln, Reiter Ist-Soll und Umsatz & Marge;
+  - Konzern-Detail: Kachel Konzernumsatz;
+  - Verwaltung: Soll-Werte, Teams, Team-Auswahl im Benutzerformular, Einstellung Ist-Basis.
+- Tests je Kennung:
+  - `[W-01]`:
+    - Soll je Monat speichern, Kalendermonat ↔ `JJJJ-MM` (GJ 2026, `2027-01`);
+    - Jahres-Soll = Σ;
+    - Ist nach beiden Basen, Umschalten der Einstellung ändert nur `ist`;
+    - Gutschrift mindert den Monat; stornierte Bestellung zählt nicht;
+    - Vorjahr gleicher Zeitraum am Stichtag und ganzes Jahr (wie B-03, auch 29.2.);
+    - Soll bis Stichtag anteilig;
+    - Ebene Team = Σ Mitglieder;
+    - `eigene`: Ebene gesamt/Team 403, fremder `benutzer_id` 403;
+    - PUT ohne `einstellungen.verwalten` 403; Soll für Nicht-Verkäufer 422;
+    - Einstellung mit unbekanntem Wert 422.
+  - `[W-02]`:
+    - je Gruppe Σ Zeilen = `summe`;
+    - Rechnung mit Provision 60/40 verteilt (auch ungerade Beträge: Σ = Betrag);
+    - ohne Provision → Verantwortlicher; ohne Projekt → Verkäufer der Bestellung; sonst `nicht_zugeordnet`;
+    - Partneranteil in `partneranteile`;
+    - Bestellmarge nur über Bestellungen mit EK;
+    - Lieferant-Zeile `{id, name, sichtbar}`;
+    - ohne `preise.ek_sehen` fehlen alle Schlüssel aus `ohne_ek` (`not in`), Sortierung nach Marge 403.
+  - `[K-06]`:
+    - Konzernumsatz = Σ Umsatz der Gesellschaften;
+    - ohne `firma.lesen_alle` = Σ nur der sichtbaren Gesellschaften, kein Betrag der fremden im Antworttext, `nur_sichtbare_firmen: true`;
+    - Abnahmetest `test_abnahme_k06_konzernumsatz_auswertbar` (tester) prüft zusätzlich die Summe, nicht nur 200.
+  - `[R-02]`:
+    - Basisfilter (eigene Bestellung mit nicht sichtbarem Kunden zählt nicht);
+    - Ampel ohne `firma.lesen_alle` zählt nur sichtbare Projekte, mit dem Recht gleich `v_pipeline_ampel`;
+    - Querschnitt (tester) mit den neuen Pfadparametern `team_id` und `bericht_id` und den Ausnahmen aus 15.2.
+  - `[R-01]`: Teams nur mit `benutzer.verwalten`; Löschen eines benutzten Teams 409.
+  - `[T-06]`: Änderungen an `soll_wert` und `team` stehen im Protokoll; `upgrade → downgrade → upgrade`.
+
+**Teil 2 – W-03, W-04, Exporte, MCP**
+- Backend: `GET /auswertungen/forecast`, `GET /auswertungen/pipeline`, `GET /auswertungen/lead-quellen`, `GET /auswertungen/verlustgruende`; Ampel mit Basisfilter und `team_id`; `format=csv|xlsx`; MCP `ist_soll_lesen`, `forecast_lesen`.
+- Frontend: Reiter Forecast & Pipeline (Dashboard) und Lead-Quellen & Verlust; Export-Knöpfe.
+- Tests je Kennung:
+  - `[W-03]`:
+    - Monatsreihe mit Sonderzeilen `ueberfaellig`, `spaeter`, `ohne_monat`, Σ = `summe`;
+    - `umfang=pipeline` ohne Auftrag/Lieferung;
+    - je Team, je Verkäufer, gesamt;
+    - Phasen in P-03-Reihenfolge;
+    - Planmargen vorhanden (Frage 41).
+  - `[W-04]`:
+    - Leads je Quelle mit Status, Kohorte gewonnen/verloren, Gewinnquote;
+    - Umsatz je Quelle über `v_bestellung_projekt` (Teillieferung beim anderen Projekt zählt dort);
+    - Verlust je Grund und Mitbewerber, `phase_seit` im Zeitraum, Vergabepreis nur bekannte;
+    - kein Schlüssel mit `gruende`;
+    - `eigene` 403.
+  - `[R-02]`: Export ohne EK hat keine EK-Spalten (Zellen gelesen); MCP-Werkzeuge im Querschnitt.
+  - `[T-08]`: Werkzeuge mit `readOnlyHint`, Rechte des Token-Inhabers.
+
+**Teil 3 – W-05**
+- Backend: Job `monatsbericht`, `GET /berichte`, `GET /berichte/{id}`, `POST /berichte/monatsbericht`, `POST /berichte/{id}/versenden`; KI-Methode `bericht_hinweise` mit Test-Regeln; Mail-Vorlage.
+- Frontend: Seite Berichte (Liste, Detail, Erstellen, Erneut versenden).
+- Tests je Kennung:
+  - `[W-05]`:
+    - Job am 1. erstellt den Bericht des Vormonats genau einmal, zweiter Lauf erzeugt nichts und versendet nicht doppelt;
+    - Mail an alle aktiven Berichtsberechtigten (Test-Mailadapter);
+    - Inhalt = Zeilen der Auswertungs-Endpunkte;
+    - Test-KI liefert die Regel-Hinweise;
+    - KI-Fehler → Bericht trotzdem, `ki_status = 'fehler'`;
+    - manuell 409 `bericht_vorhanden`, `neu_berechnen` nach Versand 409 `bericht_versendet`;
+    - laufender oder künftiger Monat 422.
+  - `[R-02]`:
+    - Empfänger mit `bericht.empfangen` ohne `firma.lesen_alle` → `ausgelassen` mit Grund, keine Mail;
+    - ohne `preise.ek_sehen` fehlen EK-Schlüssel und Hinweise mit `ek: true` in Mail und `GET`;
+    - KI-Eingabe enthält keinen Firmennamen (Test-Adapter zeichnet die Eingabe auf).
+  - `[T-06]`: Trigger-Abdeckung unverändert grün (`bericht` bleibt Ausnahme).

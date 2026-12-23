@@ -57,7 +57,8 @@ def test_r03_unbekannter_schluessel_an_allen_sieben_objekten_422(client, testnut
         als(client, kuerzel)
         r = getattr(client, methode)(f"{API}{pfad}", json=body)
         assert r.status_code == 422, (objekt, methode, pfad, r.text)
-        assert r.json()["code"] == "zusatzfeld_unbekannt" and r.json()["details"]["feld"] == "zusatzfelder.frei_erfunden", (pfad, r.text)
+        erwartet = "beschaeftigung.zusatzfelder.frei_erfunden" if "beschaeftigung" in body else "zusatzfelder.frei_erfunden"
+        assert r.json()["code"] == "zusatzfeld_unbekannt" and r.json()["details"]["feld"] == erwartet, (pfad, r.text)
     # nichts gespeichert
     for objekt in OBJEKTE:
         assert sql(ANZAHL_GEFUELLT[objekt]) == 0, objekt

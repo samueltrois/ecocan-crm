@@ -111,10 +111,10 @@ def _aktiv_bei(sitzung: Session, person_id: int, firma_id: int) -> Beschaeftigun
     ).first()
 
 
-def _beschaeftigung_anlegen(sitzung: Session, angemeldet: Angemeldet, person_id: int, daten: dict) -> Beschaeftigung:
+def _beschaeftigung_anlegen(sitzung: Session, angemeldet: Angemeldet, person_id: int, daten: dict, praefix: str = "") -> Beschaeftigung:
     firma_holen(sitzung, angemeldet, daten["firma_id"])  # 404, wenn nicht sichtbar [R-02]
     # [R-03] Formular-Weg (POST /personen, /beschaeftigungen, /firmenwechsel): Pflicht wird geprüft
-    zusatz = zf.pruefen(sitzung, "beschaeftigung", daten.get("zusatzfelder"), None, formular=True)
+    zusatz = zf.pruefen(sitzung, "beschaeftigung", daten.get("zusatzfelder"), None, formular=True, praefix=praefix)
     if _aktiv_bei(sitzung, person_id, daten["firma_id"]):
         raise ApiFehler(
             409,
@@ -246,7 +246,7 @@ def post_person(eingabe: PersonNeu, angemeldet: Angemeldet = Depends(bearbeiten)
     sitzung.add(p)
     sitzung.flush()
     if eingabe.beschaeftigung is not None:
-        _beschaeftigung_anlegen(sitzung, angemeldet, p.id, eingabe.beschaeftigung.model_dump())
+        _beschaeftigung_anlegen(sitzung, angemeldet, p.id, eingabe.beschaeftigung.model_dump(), praefix="beschaeftigung.")
     sitzung.commit()
     sitzung.refresh(p)
     return person_ausgeben(sitzung, angemeldet, p)

@@ -113,12 +113,26 @@ def _auswahl_pruefen(sitzung: Session, d: FeldDefinition, wert, bisher) -> None:
             )
 
 
-def pruefen(sitzung: Session, objekt: str, eingabe: dict | None, bisher: dict | None, formular: bool) -> dict:
+def pruefen(sitzung: Session, objekt: str, eingabe: dict | None, bisher: dict | None, formular: bool, praefix: str = "") -> dict:
     """[R-03] Eingabe prüfen und den neuen Stand liefern (ohne zu speichern).
 
     bisher=None: Neuanlage, `eingabe` ist vollständig. Sonst PATCH: je Schlüssel zusammenführen.
     formular=True: aktive Pflichtfelder müssen im Ergebnis stehen (422 zusatzfeld_pflicht).
+    praefix: vor details.feld, z. B. "beschaeftigung." bei POST /personen mit verschachtelter Beschäftigung.
     """
+    try:
+        return _pruefen(sitzung, objekt, eingabe, bisher, formular)
+    except ApiFehler as f:
+        if praefix and isinstance(f.details, dict):
+            for k in ("feld",):
+                if isinstance(f.details.get(k), str):
+                    f.details[k] = praefix + f.details[k]
+            if isinstance(f.details.get("felder"), list):
+                f.details["felder"] = [praefix + x for x in f.details["felder"]]
+        raise
+
+
+def _pruefen(sitzung: Session, objekt: str, eingabe: dict | None, bisher: dict | None, formular: bool) -> dict:
     _objekt_pruefen(objekt)
     eingabe = eingabe or {}
     if not isinstance(eingabe, dict):

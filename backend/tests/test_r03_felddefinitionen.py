@@ -5,7 +5,7 @@ Nur synthetische Daten.
 
 import pytest
 
-from tests.hilfen import API, als, als_admin, firma_anlegen
+from tests.hilfen import API, als, als_admin, feld_anlegen, firma_anlegen
 from tests.hilfen_r import feld_api, felder_recht_geben, sql
 
 
@@ -119,3 +119,14 @@ def test_r03_t08_mcp_token_schreibt_keine_felder(client, testnutzer):
     r = client.post(f"{API}/felddefinitionen", headers=kopf, json={"objekt": "firma", "code": "region", "bezeichnung": "Region", "datentyp": "text"})
     assert r.status_code == 403 and r.json()["code"] == "mcp_nur_ueber_entwurf"
     assert client.get(f"{API}/felddefinitionen", headers=kopf).status_code == 200
+
+
+@pytest.mark.anforderung("R-03")
+def test_r03_inaktive_felddefinitionen_fuer_alle_lesbar(client, testnutzer):
+    feld_anlegen("firma", "altes_merkmal", aktiv=False)
+    feld_anlegen("firma", "neues_merkmal")
+    for kuerzel in ("TVK", "TEA"):
+        als(client, kuerzel)
+        r = client.get(f"{API}/felddefinitionen", params={"objekt": "firma", "nur_aktive": False})
+        assert r.status_code == 200 and {f["code"] for f in r.json()} == {"altes_merkmal", "neues_merkmal"}, r.text
+        assert [f["code"] for f in client.get(f"{API}/felddefinitionen", params={"objekt": "firma"}).json()] == ["neues_merkmal"]

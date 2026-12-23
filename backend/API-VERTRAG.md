@@ -2910,3 +2910,25 @@ Danach steht kein ursprünglicher Wert mehr im Protokoll (Pflicht-Test).
 | 500 → nie | `protokoll_unveraenderlich` kommt nur bei einem Programmfehler vor und wird als 409 `konflikt` gemeldet |
 
 Hinweise (Feld `hinweise`): `abweichung_ueberfluessig:<code>`, `abweichungen_bereinigt:<codes>`, `zusatzfeld_verworfen:<code>`.
+
+## Ergänzungen aus Block R, backend (Teil 1, Stand 23.12.2026)
+
+Eigene Felder [R-03]
+- Alle Ausgaben der sieben Objekte (Detail **und** Listen) liefern `zusatzfelder`, `zusatzfelder_inaktiv` und `zusatzfelder_fehlend`. Das gilt auch für `BeschaeftigungAusgabe` (in `PersonAusgabe.beschaeftigungen` und als Antwort von `PATCH /beschaeftigungen/{id}`). `AnsprechpartnerAusgabe.zusatzfelder` enthält nur die aktiven Werte der Beschäftigung.
+- `GET /felddefinitionen` darf jede angemeldete Person lesen, auch mit `nur_aktive=false`. Anzeigen brauchen die Namen inaktiver Felder. Nur Schreiben braucht `felder.verwalten`.
+- `details.feld` nennt das Objekt: `zusatzfelder.<code>` für das Objekt selbst. Bei `POST /personen` mit verschachtelter Beschäftigung steht für deren Werte `beschaeftigung.zusatzfelder.<code>`. Bei `zusatzfeld_pflicht` hat `details.felder` dieselbe Form und enthält alle fehlenden Pflichtfelder, `details.feld` nennt das erste.
+- `zusatzfelder: null` im PATCH bedeutet „keine Änderung“. Ein einzelner Schlüssel mit `null` oder `""` entfernt den Wert.
+- Doppelte Codes in `mehrfachauswahl` ergeben 422 `zusatzfeld_typ`, `[]` entfernt den Wert.
+- Werte inaktiver Felder und inaktive Auswahlwerte, die unverändert mitgeschickt werden, werden akzeptiert. Nur neue oder geänderte Werte werden darauf geprüft.
+- `FeldDefinitionAusgabe.anzahl_ohne_wert` ist `null`, wenn das Feld keine Pflicht ist.
+- `FreigabeAusgabe.hinweise` (`zusatzfeld_verworfen:<code>`) steht nur in der Antwort auf das Entscheiden eines Firmenvorschlags. Sonst ist es `[]`.
+- Ändert jemand per SQL `code` oder `liste` eines Auswahlwerts (Trigger `auswahlwert_unveraenderlich`), meldet die API 422 `validierung`. Über die API sind beide Felder ohnehin nicht änderbar (`extra=forbid`).
+- Auswahllisten: `PATCH …/werte/{id}` ändert `sortierung` in `kundenstatus` und `projektphase` nur dann mit 409 `reihenfolge_fest`, wenn sich der Wert tatsächlich ändert. Gleicher Wert ist erlaubt. `PUT …/reihenfolge` mit doppelten, fehlenden oder fremden Ids ergibt 422 `validierung`.
+- Beispieldaten: Es gibt keinen Seed für Fachdaten. `python -m app.seed_test` legt deshalb neben den Testnutzern die Liste `messe_kontakt`, das Feld `firma.messe_kontakt` (Auswahl) und `projekt.foerderantrag_bis` (Datum) an, alle mit ausgedachten Namen und idempotent.
+
+Benutzer [R-01]
+- `BenutzerAusgabe.hinweise` ist nur in Antworten auf `PATCH /benutzer/{id}` und `PUT /benutzer/{id}/rechte` befüllt, sonst `[]`.
+- Für die Prüfung auf den letzten Admin zählt jeder Admin mit Login, auch die eigene laufende Sitzung. `selbst_deaktivieren` wird vor `letzter_admin` geprüft.
+- `GET /rechte/inhaber?recht=` mit unbekanntem Code ergibt 422 `recht_unbekannt` (`details.rechte`). Gezählt werden aktive Personen, auch ohne Login.
+- `GET /rechte` liefert keine Gruppe. Das Frontend gruppiert nach dem Teil vor dem Punkt (`firma.`, `preise.` …). So ist es bestätigt, ein Umbau ist nicht nötig.
+- Token-Widerruf: Ändert der Admin sein eigenes Passwort per PATCH, bleibt seine laufende Sitzung erhalten. Bei `POST /auth/passwort` bleibt ebenfalls nur die laufende Sitzung.

@@ -17,6 +17,7 @@ import {
   IconFileUpload,
   IconForms,
   IconHelp,
+  IconHistory,
   IconInbox,
   IconList,
   IconLock,
@@ -502,6 +503,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'keine',
     icon: IconTemplate,
     kennungen: ['A-07', 'A-08', 'K-19'],
+  },
+  {
+    // [T-06] [R-01] [R-02] §14.6: Änderungsprotokoll; Gesamtliste zusätzlich mit firma.lesen_alle (API prüft)
+    code: 'protokoll',
+    pfad: '/verwaltung/protokoll',
+    titelSchluessel: 'ansichten.protokoll.titel',
+    kurzSchluessel: 'ansichten.protokoll.kurz',
+    beschreibungSchluessel: 'ansichten.protokoll.beschreibung',
+    rechte: ['protokoll.lesen'],
+    nav: 'keine',
+    icon: IconHistory,
+    kennungen: ['T-06', 'R-01', 'R-02'],
   },
   {
     code: 'import',

@@ -11,7 +11,7 @@ import { useAuth } from '../../auth/kontext';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 
-/** Bereiche der Verwaltung in der Reihenfolge der Kacheln (§14.5). Protokoll und Datenschutz folgen mit Teil 2/3. */
+/** Bereiche der Verwaltung in der Reihenfolge der Kacheln (§14.5). Datenschutz folgt mit Teil 3. */
 export const VERWALTUNG_BEREICHE: readonly string[] = [
   'verwaltungBenutzer',
   'rollenvorlagen',
@@ -21,6 +21,7 @@ export const VERWALTUNG_BEREICHE: readonly string[] = [
   'produktgruppen',
   'exportprofile',
   'textvorlagen',
+  'protokoll',
   'import',
 ];
 

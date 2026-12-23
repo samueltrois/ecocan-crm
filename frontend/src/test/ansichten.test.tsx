@@ -50,6 +50,7 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
         'auswahllisten',
         'felder',
         'referenzliste',
+        'protokoll',
       ].sort(),
     );
   });

@@ -517,6 +517,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kennungen: ['T-06', 'R-01', 'R-02'],
   },
   {
+    // [T-06] §14.11: Löschfristen und DSGVO-Vorgänge
+    code: 'datenschutz',
+    pfad: '/verwaltung/datenschutz',
+    titelSchluessel: 'ansichten.datenschutz.titel',
+    kurzSchluessel: 'ansichten.datenschutz.kurz',
+    beschreibungSchluessel: 'ansichten.datenschutz.beschreibung',
+    rechte: ['dsgvo.ausfuehren'],
+    nav: 'keine',
+    icon: IconShieldCheck,
+    kennungen: ['T-06', 'R-01'],
+  },
+  {
     code: 'import',
     pfad: '/import',
     titelSchluessel: 'ansichten.import.titel',

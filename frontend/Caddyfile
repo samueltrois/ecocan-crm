@@ -25,6 +25,10 @@
 	}
 
 	header {
+		# Datenschutz/Sicherheit (Art. 32 DSGVO): nur HTTPS (wirkt erst mit Hostname + Zertifikat),
+		# Mikrofon (Sprachnotiz K-21) und Standort (Tour K-18) nur für die eigene Seite, keine Kamera
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Permissions-Policy "microphone=(self), geolocation=(self), camera=()"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY

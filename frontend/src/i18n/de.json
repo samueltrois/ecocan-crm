@@ -310,7 +310,15 @@
       "zusatzfeld_pflicht": "Pflichtangabe fehlt.",
       "feld_in_verwendung_mit": "Das Feld hat schon Werte in {{anzahl}} Datensätzen und kann nicht gelöscht werden. Bitte deaktivieren.",
       "bereits_anonymisiert": "Diese Person ist bereits anonymisiert. Es gibt nichts mehr zu löschen.",
-      "bestaetigung_falsch": "Die Bestätigung stimmt nicht: Bitte den bisherigen Nachnamen genau so eingeben, wie er angezeigt wird."
+      "bestaetigung_falsch": "Die Bestätigung stimmt nicht: Bitte den bisherigen Nachnamen genau so eingeben, wie er angezeigt wird.",
+      "team_vorhanden": "Ein Team mit diesem Namen gibt es schon.",
+      "team_in_verwendung": "Das Team wird noch verwendet (Mitglieder oder Soll-Werte) und kann nicht gelöscht werden.",
+      "monat_ausserhalb_gj": "Der Monat liegt nicht im gewählten Geschäftsjahr.",
+      "kein_verkaeufer": "Soll-Werte gibt es nur für Personen, die als Verkäufer markiert sind.",
+      "zu_viele_zeilen": "Der Export hätte mehr als 10.000 Zeilen. Bitte den Zeitraum oder die Filter einschränken.",
+      "bericht_vorhanden": "Für diesen Monat gibt es schon einen Bericht.",
+      "bericht_versendet": "Der Bericht wurde bereits versendet und kann nicht mehr neu berechnet werden.",
+      "monat_nicht_abgeschlossen": "Berichte gibt es nur für abgeschlossene Monate."
     },
     "preisFehltGrund": {
       "ohne_produktgruppe": "Sie hat keine Produktgruppe, daher gibt es keinen Aufschlagsfaktor. Bitte eine Produktgruppe wählen oder den VK direkt eingeben.",
@@ -545,6 +553,16 @@
       "titel": "Datenschutz",
       "kurz": "Datenschutz",
       "beschreibung": "Löschfristen festlegen und alle DSGVO-Vorgänge (Auskunft, Löschung) nachsehen."
+    },
+    "sollWerte": {
+      "titel": "Soll-Werte",
+      "kurz": "Soll",
+      "beschreibung": "Ziele je Geschäftsjahr und Monat: gesamt, je Team und je Verkäufer."
+    },
+    "teams": {
+      "titel": "Teams",
+      "kurz": "Teams",
+      "beschreibung": "Verkaufsteams anlegen und umbenennen. Mitglieder werden im Benutzerformular zugeordnet."
     }
   },
   "liste": {
@@ -926,7 +944,6 @@
   },
   "konzern": {
     "hinweis": "Jede Gesellschaft ist ein eigener Kunde. Zugeordnet wird in den Stammdaten der Firma („Gehört zu Konzern“).",
-    "umsatzFolgt": "Der Konzernumsatz wird mit den Auswertungen (W-02) ergänzt.",
     "gesellschaften": "Gesellschaften ({{count}})",
     "keineFirmen": "Diesem Konzern sind noch keine (für Sie sichtbaren) Gesellschaften zugeordnet."
   },
@@ -1738,8 +1755,7 @@
     "keineSchwelle": "Keine Grenze festgelegt: Die Ampel wird nie rot.",
     "schwelleAendern": "Grenze ändern",
     "leer": "Keine Verkäufer mit offenen Projekten.",
-    "ohneRecht": "Für Auswertungen fehlt Ihnen das Recht.",
-    "weitereFolgen": "Weitere Auswertungen (Ist-Soll, Umsatz und Marge, Forecast, Lead-Quellen, Verlustgründe) folgen in Phase 4."
+    "ohneRecht": "Für Auswertungen fehlt Ihnen das Recht."
   },
   "einstellungen": {
     "namen": {
@@ -1754,7 +1770,8 @@
       "foerderung_erinnerung_tage": "Erinnerung an Förderfristen (Tage vorher)",
       "garantie_erinnerung_tage": "Erinnerung vor Garantieablauf (Tage vorher)",
       "angebot_gueltig_tage": "Angebote gültig für … Tage",
-      "angebot_oeffnung_verfolgen": "Öffnen von Angebotsmails verfolgen"
+      "angebot_oeffnung_verfolgen": "Öffnen von Angebotsmails verfolgen",
+      "auswertung_ist_basis": "Grundlage für „Ist“ in den Auswertungen"
     },
     "wert": "Wert",
     "speichern": "Speichern",
@@ -1776,7 +1793,8 @@
       "bereich": "Der Wert liegt außerhalb des erlaubten Bereichs.",
       "liste": "Bitte ganze Zahlen durch Komma getrennt eingeben, z. B. 7, 2.",
       "listeLeer": "Bitte mindestens einen Wert eingeben.",
-      "listeDoppelt": "Jeder Wert darf nur einmal vorkommen."
+      "listeDoppelt": "Jeder Wert darf nur einmal vorkommen.",
+      "auswahl": "Bitte einen Wert aus der Liste wählen."
     },
     "nurAnzeige": "Wert: {{wert}}",
     "geaendert": "Zuletzt gespeichert von {{name}} am {{zeitpunkt}}",
@@ -1789,7 +1807,12 @@
     "bereichListeVonBis": "ganze Zahlen von {{min}} bis {{max}}, durch Komma getrennt, ohne Doppelte",
     "listeBeispiel": "z. B. 7, 2",
     "hinweise": {
-      "angebot_oeffnung_verfolgen": "Datenschutz: Ist diese Einstellung an, enthalten Angebots- und Nachfass-Mails ein unsichtbares Bild (Zählpixel). Gespeichert werden nur der Zeitpunkt der ersten Öffnung und die Anzahl, keine IP-Adresse und kein Mailprogramm. Ob das ohne Einwilligung des Empfängers zulässig ist und in die Datenschutzerklärung gehört, sollte rechtlich geprüft werden. „Nein“ schaltet das Zählpixel ab; Nachfass und digitale Annahme bleiben."
+      "angebot_oeffnung_verfolgen": "Datenschutz: Ist diese Einstellung an, enthalten Angebots- und Nachfass-Mails ein unsichtbares Bild (Zählpixel). Gespeichert werden nur der Zeitpunkt der ersten Öffnung und die Anzahl, keine IP-Adresse und kein Mailprogramm. Ob das ohne Einwilligung des Empfängers zulässig ist und in die Datenschutzerklärung gehört, sollte rechtlich geprüft werden. „Nein“ schaltet das Zählpixel ab; Nachfass und digitale Annahme bleiben.",
+      "auswertung_ist_basis": "Auftragseingang = Summe der Bestellungen (VK netto, ohne Stornos) nach Bestelldatum. Umsatz laut Rechnungen = Ausgangsrechnungen nach Rechnungsdatum, Gutschriften mindern. Die Auswertungen zeigen immer beide Größen; diese Einstellung legt fest, welche als „Ist“ gegen das Soll gerechnet und hervorgehoben wird."
+    },
+    "auswahlWerte": {
+      "auftragseingang": "Auftragseingang (Bestellungen)",
+      "rechnung": "Umsatz laut Rechnungen"
     }
   },
   "referenzliste": {
@@ -2696,7 +2719,9 @@
       "loginEntfernen": "Login entfernen",
       "loginEntfernenFrage": "Login von {{name}} entfernen? Die Person kann sich danach nicht mehr anmelden; alle Sitzungen und Token werden widerrufen.",
       "loginEntfernt": "Der Login ist entfernt.",
-      "tokenHinweis": "Deaktivieren, Passwort setzen und Login entfernen widerrufen alle Sitzungen und API-/MCP-Token der Person."
+      "tokenHinweis": "Deaktivieren, Passwort setzen und Login entfernen widerrufen alle Sitzungen und API-/MCP-Token der Person.",
+      "team": "Team",
+      "keinTeam": "Kein Team"
     },
     "rechte": {
       "gruppen": {
@@ -3281,5 +3306,176 @@
         "ergebnis": "Ergebnis"
       }
     }
+  },
+  "auswertung": {
+    "reiter": {
+      "uebersicht": "Übersicht",
+      "istSoll": "Ist-Soll",
+      "umsatz": "Umsatz & Marge",
+      "pipeline": "Forecast & Pipeline",
+      "leads": "Lead-Quellen & Verlust",
+      "referenzliste": "Referenzliste"
+    },
+    "geschaeftsjahr": "Geschäftsjahr",
+    "istBasis": {
+      "auftragseingang": "Auftragseingang",
+      "rechnung": "Umsatz laut Rechnungen"
+    },
+    "istBasisLabel": "Ist-Basis: {{basis}}",
+    "istBasisKurz": "Ist-Basis",
+    "stichtag": "Stand {{datum}}",
+    "nurEigene": "Sie sehen nur Ihre eigenen Zahlen (Recht „Auswertungen eigene“).",
+    "nurSichtbareFirmen": "Summen nur über die Firmen, die Sie sehen dürfen.",
+    "keinZugriff": "Für diese Ansicht fehlt Ihnen das Recht.",
+    "keinZugriffRecht": "Für diese Ansicht fehlt Ihnen das Recht „{{recht}}“.",
+    "leer": "Keine Werte im gewählten Zeitraum.",
+    "summe": "Summe",
+    "groesse": {
+      "titel": "Angezeigte Größe",
+      "auftragseingang": "Auftragseingang",
+      "umsatz_rechnung": "Umsatz laut Rechnungen"
+    },
+    "ebene": {
+      "titel": "Ebene",
+      "gesamt": "Gesamt",
+      "team": "Team",
+      "verkaeufer": "Verkäufer",
+      "alleTeams": "Alle Teams (Vergleich)",
+      "alleVerkaeufer": "Alle Verkäufer (Vergleich)"
+    },
+    "spalten": {
+      "monat": "Monat",
+      "soll": "Soll",
+      "vorjahr": "Vorjahr",
+      "erreichungBasis": "Erreichung (Ist-Basis)",
+      "veraenderungBasis": "Veränderung zum Vorjahr (Ist-Basis)",
+      "stand": "Stand",
+      "einheit": "Name",
+      "sollBisStichtag": "Soll bis Stichtag",
+      "anzahlBestellungen": "Bestellungen",
+      "anzahlRechnungen": "Rechnungen",
+      "ekBestellung": "EK Bestellungen",
+      "margeBestellung": "Marge Bestellungen",
+      "margeBestellungPct": "Marge Bestellungen %",
+      "ohneEk": "Bestellungen ohne EK",
+      "ekRechnung": "EK laut Eingangsrechnungen",
+      "margeRechnung": "Marge laut Rechnungen",
+      "margeRechnungPct": "Marge laut Rechnungen %"
+    },
+    "istSoll": {
+      "titel": "Ist-Soll je Monat",
+      "legendeIst": "Ist {{gj}}",
+      "legendeSoll": "Soll",
+      "legendeVorjahr": "Vorjahr {{gj}}",
+      "balkenText": "Ist {{ist}} · Soll {{soll}} · Vorjahr {{vorjahr}}",
+      "balkenIst": "Ist {{monat}}",
+      "balkenSoll": "Soll {{monat}}",
+      "balkenVorjahr": "Vorjahr {{monat}}",
+      "abgeschlossen": "abgeschlossen",
+      "offen": "laufend/offen",
+      "sollGj": "Soll {{gj}}",
+      "sollBisStichtag": "Soll bis Stichtag: {{wert}}",
+      "vorjahrWert": "Vorjahr: {{wert}}",
+      "erreichung": "Erreichung bis Stichtag",
+      "erreichungHinweis": "Ist-Basis gegen Soll bis Stichtag",
+      "keinSoll": "Kein Soll festgelegt",
+      "veraenderung": "Veränderung zum Vorjahr",
+      "andereGroesse": "{{groesse}}: {{wert}} (Vorjahr {{vorjahr}})",
+      "hinweisAndereGroesse": "Angezeigt wird nicht die Ist-Basis ({{basis}}). Erreichung und Veränderung beziehen sich auf die Ist-Basis.",
+      "fuer": "Für: {{name}}"
+    },
+    "uebersicht": {
+      "titel": "Kennzahlen {{gj}}",
+      "gjBisHeute": "Ist/Soll Geschäftsjahr bis heute",
+      "istVonSoll": "Ist {{ist}} von Soll {{soll}}",
+      "istMonat": "Ist {{monat}}",
+      "monatSoll": "Soll {{soll}} · Vorjahr {{vorjahr}}",
+      "vorjahr": "Veränderung zum Vorjahr",
+      "vorjahrText": "Ist {{ist}} · Vorjahr {{vorjahr}}",
+      "roteAmpeln": "Rote Ampeln",
+      "roteAmpelnText": "von {{anzahl}} Verkäufern"
+    },
+    "gruppe": {
+      "titel": "Gruppiert nach",
+      "verkaeufer": "Verkäufer",
+      "team": "Team",
+      "kunde": "Kunde",
+      "konzern": "Konzern",
+      "lieferant": "Lieferant",
+      "monat": "Monat"
+    },
+    "sortierung": {
+      "titel": "Sortierung",
+      "standard": "Ist-Basis absteigend (Standard)",
+      "name": "Name",
+      "auftragseingang": "Auftragseingang absteigend",
+      "umsatz_rechnung": "Umsatz laut Rechnungen absteigend",
+      "marge_bestellung_eur": "Marge Bestellungen absteigend",
+      "marge_rechnung_eur": "Marge laut Rechnungen absteigend"
+    },
+    "sonderzeile": {
+      "partneranteile": "Partneranteile",
+      "nicht_zugeordnet": "Nicht zugeordnet",
+      "ohne_team": "Ohne Team",
+      "ohne_konzern": "Kunden ohne Konzern",
+      "ohne_kunde": "Eingangsrechnungen ohne Kunde",
+      "ohne_lieferant": "Rechnungen ohne Bestellung",
+      "ueberfaellig": "Überfällig (Vergabemonat vorbei)",
+      "spaeter": "Später",
+      "ohne_monat": "Ohne Vergabemonat",
+      "ohne_quelle": "Ohne Quelle",
+      "ohne_grund": "Ohne Grund (Altdaten)",
+      "unbekannt": "Unbekannt",
+      "sonstige": "Sonstige"
+    },
+    "umsatz": {
+      "titel": "Umsatz und Marge",
+      "hauptgroesse": "Hervorgehoben ist die Ist-Basis laut Einstellung ({{basis}})."
+    },
+    "konzern": {
+      "titel": "Konzernumsatz",
+      "gesellschaft": "Gesellschaft",
+      "anzahlGesellschaften": "aus {{count}} Gesellschaften",
+      "anzahlGesellschaften_one": "aus 1 Gesellschaft",
+      "anzahlGesellschaften_other": "aus {{count}} Gesellschaften",
+      "margeText": "{{pct}} · Marge laut Rechnungen {{rechnung}}",
+      "keineUmsaetze": "Im gewählten Geschäftsjahr keine Umsätze der (für Sie sichtbaren) Gesellschaften.",
+      "summe": "Konzern gesamt"
+    }
+  },
+  "teams": {
+    "hinweis": "Mitglieder ordnen Sie im Benutzerformular zu (Auswahl „Team“).",
+    "zuBenutzern": "Zu Benutzer und Rechte",
+    "name": "Teamname",
+    "nameLaenge": "Bitte 1 bis 100 Zeichen eingeben.",
+    "anlegen": "Team anlegen",
+    "umbenennen": "Umbenennen",
+    "umbenennenFuer": "Team {{name}} umbenennen",
+    "loeschen": "Löschen",
+    "loeschenFuer": "Team {{name}} löschen",
+    "loeschenTitel": "Team löschen",
+    "loeschenFrage": "Team „{{name}}“ wirklich löschen?",
+    "inVerwendung": "Das Team wird noch verwendet: {{benutzer}} Mitglieder, {{soll}} Soll-Werte. Bitte zuerst die Mitglieder einem anderen Team zuordnen und die Soll-Werte entfernen.",
+    "mitglieder": "Mitglieder ({{count}}):",
+    "mitglieder_one": "Mitglieder (1):",
+    "mitglieder_other": "Mitglieder ({{count}}):",
+    "leer": "Noch keine Teams angelegt."
+  },
+  "soll": {
+    "erklaerung": "Das Jahres-Soll ist die Summe der zwölf Monate. Das Gesamtziel ist eine eigene Vorgabe und nicht die Summe der Verkäufer- oder Teamziele.",
+    "gesamtziel": "Gesamtziel des Unternehmens",
+    "teams": "Teams",
+    "verkaeufer": "Verkäufer",
+    "keineTeams": "Keine Teams angelegt.",
+    "keineVerkaeufer": "Keine aktiven Verkäufer.",
+    "summe": "Jahres-Soll {{summe}} ({{anzahl}} von 12 Monaten gesetzt)",
+    "hinweisSummen": "Summe der Verkäuferziele: {{verkaeufer}} · Summe der Teamziele: {{teams}}",
+    "bearbeiten": "Bearbeiten",
+    "bearbeitenFuer": "Soll für {{name}} bearbeiten",
+    "jahressoll": "Jahres-Soll (€)",
+    "verteilen": "Jahressoll gleichmäßig verteilen",
+    "verteilenFuer": "Jahressoll für {{name}} gleichmäßig verteilen",
+    "speichernFuer": "Soll für {{name}} speichern",
+    "betragUngueltig": "Bitte einen Betrag ab 0 mit höchstens zwei Nachkommastellen eingeben."
   }
 }

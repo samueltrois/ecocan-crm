@@ -15,9 +15,11 @@ import { useAnfrage } from '../../werkzeuge/useAnfrage';
 export const VERWALTUNG_BEREICHE: readonly string[] = [
   'verwaltungBenutzer',
   'rollenvorlagen',
+  'teams',
   'felder',
   'auswahllisten',
   'einstellungen',
+  'sollWerte',
   'produktgruppen',
   'exportprofile',
   'textvorlagen',

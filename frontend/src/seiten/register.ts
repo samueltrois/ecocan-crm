@@ -34,6 +34,8 @@ import { Datenschutz } from './verwaltung/Datenschutz';
 import { EigeneFelder } from './verwaltung/EigeneFelder';
 import { Protokoll } from './verwaltung/Protokoll';
 import { Rollenvorlagen } from './verwaltung/Rollenvorlagen';
+import { SollWerte } from './verwaltung/SollWerte';
+import { Teams } from './verwaltung/Teams';
 import { Verwaltung } from './verwaltung/Verwaltung';
 import { Wiedervorlagen } from './Wiedervorlagen';
 
@@ -78,4 +80,6 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   protokoll: Protokoll,
   datenschutz: Datenschutz,
   referenzliste: ReferenzlisteSeite,
+  sollWerte: SollWerte,
+  teams: Teams,
 };

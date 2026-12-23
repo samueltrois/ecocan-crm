@@ -33,6 +33,8 @@ import {
   IconTimeline,
   IconUser,
   IconUsers,
+  IconUsersGroup,
+  IconTarget,
   type Icon,
 } from '@tabler/icons-react';
 
@@ -467,6 +469,30 @@ export const ANSICHTEN: readonly Ansicht[] = [
     nav: 'keine',
     icon: IconAdjustments,
     kennungen: ['P-08', 'P-09', 'T-06'],
+  },
+  {
+    // [W-01] Soll-Werte je Geschäftsjahr, Monat und Ebene (§15.4; Recht-Bezeichnung nennt Soll-Werte)
+    code: 'sollWerte',
+    pfad: '/verwaltung/soll-werte',
+    titelSchluessel: 'ansichten.sollWerte.titel',
+    kurzSchluessel: 'ansichten.sollWerte.kurz',
+    beschreibungSchluessel: 'ansichten.sollWerte.beschreibung',
+    rechte: ['einstellungen.verwalten'],
+    nav: 'keine',
+    icon: IconTarget,
+    kennungen: ['W-01'],
+  },
+  {
+    // [W-03] [R-01] Teams pflegen (§15.9); Mitglieder im Benutzerformular
+    code: 'teams',
+    pfad: '/verwaltung/teams',
+    titelSchluessel: 'ansichten.teams.titel',
+    kurzSchluessel: 'ansichten.teams.kurz',
+    beschreibungSchluessel: 'ansichten.teams.beschreibung',
+    rechte: ['benutzer.verwalten'],
+    nav: 'keine',
+    icon: IconUsersGroup,
+    kennungen: ['W-03', 'R-01'],
   },
   {
     // [A-02] Produktgruppen und Aufschlagsfaktoren; Faktoren zusätzlich nur mit preise.ek_sehen (R-02, §12.1)

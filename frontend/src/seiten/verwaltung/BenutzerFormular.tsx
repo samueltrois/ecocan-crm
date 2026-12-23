@@ -1,6 +1,6 @@
 // [R-01] Benutzer anlegen (POST /benutzer) bzw. Stammdaten ändern (PATCH /benutzer/{id}, nur geänderte Felder).
-// Beim Anlegen: Rollenvorlage und optional ein Passwort (ohne Passwort kein Login). Team: kein Endpunkt im Vertrag,
-// daher hier nicht wählbar (Frage im Bericht).
+// Beim Anlegen: Rollenvorlage und optional ein Passwort (ohne Passwort kein Login).
+// [W-03] [R-01] Team-Auswahl aus GET /teams (Block W, W1); gesendet als team_id (422 team_unbekannt).
 import { Button, Checkbox, Group, NativeSelect, PasswordInput, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { benutzerAendern, benutzerAnlegen, rollenvorlagenLaden, type BenutzerAen
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { fehlerCode, feldFehler } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { teamsLaden } from '../../api/auswertungen';
 
 /** Sprachen laut Vertrag (BenutzerNeu.sprache). */
 const SPRACHEN: Readonly<Record<string, string>> = { de: 'verwaltung.benutzer.sprachen.de', it: 'verwaltung.benutzer.sprachen.it' };
@@ -22,6 +23,8 @@ interface Werte {
   ist_verkaeufer: boolean;
   rollenvorlage: string;
   passwort: string;
+  /** '' = kein Team */
+  team_id: string;
 }
 
 function werteAus(b: BenutzerAusgabe | null): Werte {
@@ -35,6 +38,7 @@ function werteAus(b: BenutzerAusgabe | null): Werte {
     ist_verkaeufer: b?.ist_verkaeufer ?? false,
     rollenvorlage: b?.rollenvorlage.code ?? '',
     passwort: '',
+    team_id: b?.team_id ? String(b.team_id) : '',
   };
 }
 
@@ -51,6 +55,7 @@ export function BenutzerFormular({ benutzer = null, abbrechen, gespeichert }: Pr
   const { t } = useTranslation();
   const neu = benutzer === null;
   const vorlagen = useAnfrage(neu ? 'rollenvorlagen' : null, (signal) => rollenvorlagenLaden(signal));
+  const teams = useAnfrage('teams', (signal) => teamsLaden(signal));
   const [w, setW] = useState<Werte>(() => werteAus(benutzer));
   const [pruef, setPruef] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);
@@ -87,6 +92,7 @@ export function BenutzerFormular({ benutzer = null, abbrechen, gespeichert }: Pr
           nebenstelle: leerZuNull(w.nebenstelle),
           sprache: w.sprache,
           aktiv: true,
+          team_id: w.team_id ? Number(w.team_id) : null,
         };
         gespeichert(await benutzerAnlegen(daten));
       } else {
@@ -99,6 +105,7 @@ export function BenutzerFormular({ benutzer = null, abbrechen, gespeichert }: Pr
         if (leerZuNull(w.nebenstelle) !== leerZuNull(alt.nebenstelle)) diff.nebenstelle = leerZuNull(w.nebenstelle);
         if (w.sprache !== alt.sprache) diff.sprache = w.sprache;
         if (w.ist_verkaeufer !== alt.ist_verkaeufer) diff.ist_verkaeufer = w.ist_verkaeufer;
+        if (w.team_id !== alt.team_id) diff.team_id = w.team_id ? Number(w.team_id) : null;
         if (Object.keys(diff).length === 0) {
           abbrechen();
           return;
@@ -152,6 +159,18 @@ export function BenutzerFormular({ benutzer = null, abbrechen, gespeichert }: Pr
             value={w.sprache}
             onChange={(e) => setzen({ sprache: e.currentTarget.value })}
             data={Object.entries(SPRACHEN).map(([value, schluessel]) => ({ value, label: t(schluessel) }))}
+          />
+          <NativeSelect
+            label={t('verwaltung.benutzer.team')}
+            value={w.team_id}
+            onChange={(e) => setzen({ team_id: e.currentTarget.value })}
+            data={[
+              { value: '', label: t('verwaltung.benutzer.keinTeam') },
+              ...(teams.daten ?? []).map((x) => ({ value: String(x.id), label: x.name })),
+              // gespeichertes Team, auch wenn die Liste (noch) nicht geladen ist
+              ...(w.team_id && !(teams.daten ?? []).some((x) => String(x.id) === w.team_id) ? [{ value: w.team_id, label: w.team_id }] : []),
+            ]}
+            error={fehlerAm('team_id') ?? (code === 'team_unbekannt' ? t('fehler.api.team_unbekannt') : undefined)}
           />
           {neu && (
             <PasswordInput

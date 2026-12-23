@@ -1,7 +1,6 @@
 // [K-06] Konzern mit seinen Gesellschaften. Jede Gesellschaft ist eine eigene Firma.
-// Der Konzernumsatz kommt mit den Auswertungen (W-02); hier wird keine Zahl gezeigt.
-import { Alert, Anchor, Badge, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
-import { IconChartBar } from '@tabler/icons-react';
+// [K-06] [W-02] Kachel „Konzernumsatz“ je Geschäftsjahr (Summe der sichtbaren Gesellschaften, nicht gespeichert).
+import { Anchor, Badge, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -12,6 +11,7 @@ import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { StatusBadge } from '../komponenten/StatusBadge';
 import { datumAnzeigen } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
+import { KonzernUmsatz } from './auswertung/KonzernUmsatz';
 
 const PRO_SEITE = 50;
 
@@ -37,9 +37,7 @@ export function KonzernDetail() {
           <Text size="sm" c="dimmed">
             {t('konzern.hinweis')}
           </Text>
-          <Alert color="gray" variant="light" icon={<IconChartBar size={18} />} role="note" data-testid="konzernumsatz-hinweis">
-            {t('konzern.umsatzFolgt')}
-          </Alert>
+          <KonzernUmsatz konzernId={id} />
           <Title order={2} size="h4">
             {t('konzern.gesellschaften', { count: k.anzahl_firmen })}
           </Title>

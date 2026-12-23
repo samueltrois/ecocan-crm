@@ -52,6 +52,8 @@ export interface BenutzerNeu {
   nebenstelle: string | null;
   sprache: string;
   aktiv: boolean;
+  /** [W-03] Block W: Team (GET /teams) */
+  team_id?: number | null;
 }
 
 /** Alle Felder optional; `passwort: null` entfernt den Login. */

@@ -26,7 +26,7 @@ describe('r01: Verwaltung-Übersicht mit Kacheln je Recht', () => {
     expect(screen.queryByTestId('hinweis-felder-niemand')).not.toBeInTheDocument();
   });
 
-  it('[R-01] benutzer.verwalten: Kacheln Benutzer und Rechte, Rollenvorlagen; Hinweis, solange niemand felder.verwalten hat', async () => {
+  it('[R-01] [W-03] benutzer.verwalten: Kacheln Benutzer und Rechte, Rollenvorlagen, Teams; Hinweis, solange niemand felder.verwalten hat', async () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(['benutzer.verwalten']), routen: routen(protokoll, []) });
     appRendern('/verwaltung');
@@ -34,7 +34,7 @@ describe('r01: Verwaltung-Übersicht mit Kacheln je Recht', () => {
     expect(hinweis).toHaveTextContent(de.verwaltung.niemandFelder);
     expect(within(hinweis).getByRole('link', { name: de.verwaltung.zuBenutzern })).toHaveAttribute('href', '/verwaltung/benutzer');
     expect(protokoll.find((a) => a.pfad === '/rechte/inhaber')?.parameter.get('recht')).toBe('felder.verwalten');
-    expect(kacheln()).toEqual(['kachel-verwaltungBenutzer', 'kachel-rollenvorlagen']);
+    expect(kacheln()).toEqual(['kachel-verwaltungBenutzer', 'kachel-rollenvorlagen', 'kachel-teams']);
   });
 
   it('[R-03] Hinweis verschwindet, sobald eine Person felder.verwalten hat', async () => {

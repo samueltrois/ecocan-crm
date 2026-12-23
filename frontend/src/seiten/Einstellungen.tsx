@@ -17,7 +17,7 @@ import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { zahlFuerEingabe, zahlLesen } from './projekt/werkzeug';
 
 /** Typ und Grenzen (einschließlich) liefert GET /einstellungen (Block P, Scheibe C). */
-type Typ = Pick<Einstellung, 'typ' | 'min' | 'max'>;
+type Typ = Pick<Einstellung, 'typ' | 'min' | 'max'> & { werte?: string[] };
 
 /** Bekannte Schlüssel mit Namen aus der Sprachdatei. */
 const NAMEN: Readonly<Record<string, string>> = {
@@ -34,17 +34,26 @@ const NAMEN: Readonly<Record<string, string>> = {
   // Block A [A-03] [A-08]
   angebot_gueltig_tage: 'einstellungen.namen.angebot_gueltig_tage',
   angebot_oeffnung_verfolgen: 'einstellungen.namen.angebot_oeffnung_verfolgen',
+  // Block W [W-01] [W-02]
+  auswertung_ist_basis: 'einstellungen.namen.auswertung_ist_basis',
+};
+
+/** [W-01] Texte der Werte bei typ auswahl (Wert -> Schlüssel); unbekannte Werte erscheinen roh. */
+const AUSWAHL_WERTE: Readonly<Record<string, string>> = {
+  auftragseingang: 'einstellungen.auswahlWerte.auftragseingang',
+  rechnung: 'einstellungen.auswahlWerte.rechnung',
 };
 
 /** Zusätzliche Hinweise je Schlüssel (z. B. Datenschutz beim Öffnungspixel, A-08). */
 const HINWEISE: Readonly<Record<string, string>> = {
   angebot_oeffnung_verfolgen: 'einstellungen.hinweise.angebot_oeffnung_verfolgen',
+  auswertung_ist_basis: 'einstellungen.hinweise.auswertung_ist_basis',
 };
 
 function textAusWert(typ: Typ, wert: unknown): string {
   if (wert === null || wert === undefined) return '';
   if (typ.typ === 'bool') return wert === true ? 'true' : wert === false ? 'false' : '';
-  if (typ.typ === 'text') return String(wert);
+  if (typ.typ === 'text' || typ.typ === 'auswahl') return String(wert);
   if (typ.typ === 'liste_ganzzahl') return Array.isArray(wert) ? wert.join(', ') : String(wert);
   return typeof wert === 'number' ? zahlFuerEingabe(wert) : String(wert);
 }
@@ -53,6 +62,8 @@ function textAusWert(typ: Typ, wert: unknown): string {
 export function wertLesen(typ: Typ, text: string, schluessel = ''): [unknown, string | null] {
   // Listen dürfen nicht leer sein (Vertrag), daher vor „leer = nicht festgelegt“
   if (typ.typ === 'liste_ganzzahl') return listeLesen(typ, text, AUFSTEIGEND.has(schluessel));
+  // [W-01] auswahl: nie null (422 wert_pflicht), nur Werte aus der Liste
+  if (typ.typ === 'auswahl') return typ.werte?.includes(text) ? [text, null] : [undefined, 'einstellungen.ungueltig.auswahl'];
   if (text.trim() === '') return [null, null];
   if (typ.typ === 'bool') return [text === 'true', null];
   if (typ.typ === 'text') return [text.trim(), null];
@@ -90,7 +101,7 @@ function listeLesen(typ: Typ, text: string, aufsteigend = false): [unknown, stri
 }
 
 function bereichText(typ: Typ, t: TFunction): string {
-  if (typ.typ === 'bool') return '';
+  if (typ.typ === 'bool' || typ.typ === 'auswahl') return '';
   if (typ.typ === 'text') return t('einstellungen.bereichText');
   if (typ.typ === 'liste_ganzzahl') {
     return typ.min !== null && typ.max !== null
@@ -105,11 +116,11 @@ function bereichText(typ: Typ, t: TFunction): string {
 }
 
 /** Bekannte Typen laut Vertrag; ein unbekannter `typ` wird nur angezeigt. */
-const TYPEN: ReadonlySet<string> = new Set(['ganzzahl', 'dezimal', 'bool', 'liste_ganzzahl', 'text']);
+const TYPEN: ReadonlySet<string> = new Set(['ganzzahl', 'dezimal', 'bool', 'liste_ganzzahl', 'text', 'auswahl']);
 
 function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstellung) => void }) {
   const { t, i18n } = useTranslation();
-  const typ: Typ | null = TYPEN.has(e.typ) ? { typ: e.typ, min: e.min ?? null, max: e.max ?? null } : null;
+  const typ: Typ | null = TYPEN.has(e.typ) ? { typ: e.typ, min: e.min ?? null, max: e.max ?? null, werte: e.werte } : null;
   const [text, setText] = useState(() => (typ ? textAusWert(typ, e.wert) : ''));
   const [pruef, setPruef] = useState<string | null>(null);
   const [fehler, setFehler] = useState<unknown>(null);
@@ -174,7 +185,18 @@ function Zeile({ e, gespeichert }: { e: Einstellung; gespeichert: (neu: Einstell
         )}
         {typ ? (
           <Group align="flex-end" gap="xs" wrap="wrap">
-            {typ.typ === 'bool' ? (
+            {typ.typ === 'auswahl' ? (
+              <NativeSelect
+                label={t('einstellungen.wert')}
+                value={text}
+                onChange={(ev) => {
+                  setText(ev.currentTarget.value);
+                  setPruef(null);
+                }}
+                data={(typ.werte ?? []).map((w) => ({ value: w, label: AUSWAHL_WERTE[w] ? t(AUSWAHL_WERTE[w] ?? '') : w }))}
+                error={pruef ? t(pruef) : server}
+              />
+            ) : typ.typ === 'bool' ? (
               <NativeSelect
                 label={t('einstellungen.wert')}
                 value={text}

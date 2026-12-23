@@ -986,10 +986,12 @@ export interface Einstellung {
   geaendert_von: BenutzerKurz | null;
   startwert_unbestaetigt: boolean;
   /** Block P, Scheibe C: Typ und Grenzen (einschließlich) */
-  typ: 'ganzzahl' | 'dezimal' | 'bool' | 'liste_ganzzahl' | 'text';
+  typ: 'ganzzahl' | 'dezimal' | 'bool' | 'liste_ganzzahl' | 'text' | 'auswahl';
   /** bei liste_ganzzahl: Grenzen je Eintrag */
   min: number | null;
   max: number | null;
+  /** [W-01] Block W, W10: erlaubte Werte bei typ auswahl (z. B. auswertung_ist_basis) */
+  werte?: string[];
 }
 
 export type RechnungArt = 'ausgang' | 'eingang';

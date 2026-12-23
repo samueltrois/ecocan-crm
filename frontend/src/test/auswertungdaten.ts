@@ -1,0 +1,97 @@
+// Synthetische Testdaten für Block W (Auswertungen) nach backend/API-VERTRAG.md „# Block W“. Nur erfundene Werte.
+import type { IstSoll, IstSollMonat, UmsatzMarge, UmsatzZeile } from '../api/auswertungen';
+import { betragAnzeigen } from '../seiten/projekt/werkzeug';
+import { monateDesGj } from '../seiten/verwaltung/SollWerte';
+
+export const KOPF = { ist_basis: 'auftragseingang' as const, nur_sichtbare_firmen: false, ek_sichtbar: true, nur_eigene: false, stichtag: '2026-12-23' };
+
+export function istSollMonate(gj = 2026): IstSollMonat[] {
+  return monateDesGj(gj).map((monat, i) => ({
+    monat,
+    abgeschlossen: i < 5,
+    soll: 25000,
+    ist: i <= 5 ? 20000 + i * 1000 : 0,
+    auftragseingang: i <= 5 ? 20000 + i * 1000 : 0,
+    umsatz_rechnung: i <= 5 ? 11000 + i * 100 : 0,
+    vorjahr_ist: i <= 5 ? 18000 : 0,
+    vorjahr_auftragseingang: i <= 5 ? 18000 : 0,
+    vorjahr_umsatz_rechnung: i <= 5 ? 9000 : 0,
+    erreichung_pct: i <= 5 ? 80 + i : null,
+  }));
+}
+
+export function istSoll(teil: Partial<IstSoll> = {}): IstSoll {
+  return {
+    ...KOPF,
+    gj: 2026,
+    vorjahr: 2025,
+    vergleich: 'zeitraum',
+    zeitraum: { von: '2026-07-01', bis: '2026-12-23' },
+    vorjahr_zeitraum: { von: '2025-07-01', bis: '2025-12-23' },
+    ebene: 'gesamt',
+    benutzer: null,
+    team: null,
+    summe: {
+      soll: 300000,
+      soll_bis_stichtag: 143548.39,
+      ist: 135000,
+      auftragseingang: 135000,
+      umsatz_rechnung: 67500,
+      vorjahr_ist: 108000,
+      vorjahr_auftragseingang: 108000,
+      vorjahr_umsatz_rechnung: 54000,
+      erreichung_pct: 94.05,
+      veraenderung_pct: 25,
+    },
+    monate: istSollMonate(),
+    zeilen: null,
+    ...teil,
+  };
+}
+
+export const EK_WERTE = {
+  ek_bestellung: 8000,
+  marge_bestellung_eur: 4000,
+  marge_bestellung_pct: 33.33,
+  anzahl_ohne_ek: 1,
+  ek_rechnung: 5000,
+  marge_rechnung_eur: 3000,
+  marge_rechnung_pct: 37.5,
+};
+
+export function umsatzZeile(teil: Partial<UmsatzZeile>, mitEk = true): UmsatzZeile {
+  return {
+    art: 'eintrag',
+    ist: 12000,
+    auftragseingang: 12000,
+    anzahl_bestellungen: 3,
+    umsatz_rechnung: 8000,
+    anzahl_rechnungen: 2,
+    ...(mitEk ? EK_WERTE : {}),
+    ...teil,
+  };
+}
+
+export function umsatzMarge(eintraege: UmsatzZeile[], teil: Partial<UmsatzMarge> = {}, mitEk = true): UmsatzMarge {
+  const summe = eintraege.reduce(
+    (s, z) => ({ ...s, ist: s.ist + z.ist, auftragseingang: s.auftragseingang + z.auftragseingang, umsatz_rechnung: s.umsatz_rechnung + z.umsatz_rechnung, anzahl_bestellungen: s.anzahl_bestellungen + z.anzahl_bestellungen, anzahl_rechnungen: s.anzahl_rechnungen + z.anzahl_rechnungen }),
+    { ist: 0, auftragseingang: 0, umsatz_rechnung: 0, anzahl_bestellungen: 0, anzahl_rechnungen: 0, ...(mitEk ? EK_WERTE : {}) },
+  );
+  return {
+    ...KOPF,
+    ek_sichtbar: mitEk,
+    gruppe: 'verkaeufer',
+    zeitraum: { von: '2026-07-01', bis: '2027-06-30' },
+    summe,
+    eintraege,
+    gesamt: eintraege.length,
+    seite: 1,
+    pro_seite: 50,
+    ...teil,
+  };
+}
+
+/** Betrag wie in der Oberfläche, Leerzeichen normalisiert (toHaveTextContent fasst Leerraum zusammen). */
+export function euroText(n: number): string {
+  return betragAnzeigen(n, 'de').replace(/\s/g, ' ');
+}

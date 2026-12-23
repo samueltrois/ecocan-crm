@@ -22,6 +22,8 @@ function routen(protokoll: TestAnfrage[], extra: (a: TestAnfrage) => [number, un
     if (a.pfad === '/konzerne/3/firmen') return [200, { eintraege: GESELLSCHAFTEN, gesamt: 2, seite: 1, pro_seite: 50 }];
     if (a.pfad === '/konzerne/4') return [200, { ...KONZERN, id: 4, name: 'Neu Gruppe', anzahl_firmen: 0 }];
     if (a.pfad === '/konzerne/4/firmen') return [200, { eintraege: [], gesamt: 0, seite: 1, pro_seite: 50 }];
+    // Konzernumsatz [K-06] [W-02] steht in k06Konzernumsatz.test.tsx; hier antwortet der Server mit 403
+    if (a.pfad === '/auswertungen/umsatz-marge') return [403, { code: 'keine_berechtigung', meldung: 'x', details: { recht: 'auswertung.alle' } }];
     return undefined;
   };
 }
@@ -39,16 +41,20 @@ describe('k06: Konzerne', () => {
     expect(karte.getByText('2 Gesellschaften')).toBeInTheDocument();
   });
 
-  it('k06: Konzern zeigt seine Gesellschaften als eigene Firmen, ohne Umsatzzahl', async () => {
-    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([]) });
+  it('k06: Konzern zeigt seine Gesellschaften als eigene Firmen; antwortet die Auswertung mit 403, fehlt die Kachel Konzernumsatz', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
     appRendern('/konzerne/3');
     expect(await screen.findByRole('heading', { level: 1, name: 'Muster Holding' })).toBeInTheDocument();
     const firmen = await screen.findAllByTestId('konzern-firma');
     expect(firmen).toHaveLength(2);
     expect(within(firmen[0] as HTMLElement).getByRole('link', { name: 'Muster Licht GmbH' })).toHaveAttribute('href', '/firmen/1');
     expect(within(firmen[1] as HTMLElement).getByRole('link', { name: 'Muster Bau GmbH' })).toHaveAttribute('href', '/firmen/2');
-    expect(screen.getByTestId('konzernumsatz-hinweis')).toHaveTextContent(de.konzern.umsatzFolgt);
+    await waitFor(() => expect(protokoll.filter((a) => a.pfad === '/auswertungen/umsatz-marge').length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByTestId('konzernumsatz')).not.toBeInTheDocument();
     expect(screen.queryByText(/€|EUR/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('k06: neuen Konzern anlegen (firma.bearbeiten) und 409 konzern_vorhanden melden', async () => {

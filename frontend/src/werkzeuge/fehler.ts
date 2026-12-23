@@ -5,6 +5,15 @@ import { ApiFehler } from '../api/client';
 /** Schlüssel je Fehlercode laut API-Vertrag. Alle Werte stehen in de.json (Test in fehler.test.ts). */
 export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   keine_berechtigung: 'fehler.api.keine_berechtigung',
+  // Block W [W-01] [W-03] [W-05]
+  team_vorhanden: 'fehler.api.team_vorhanden',
+  team_in_verwendung: 'fehler.api.team_in_verwendung',
+  monat_ausserhalb_gj: 'fehler.api.monat_ausserhalb_gj',
+  kein_verkaeufer: 'fehler.api.kein_verkaeufer',
+  zu_viele_zeilen: 'fehler.api.zu_viele_zeilen',
+  bericht_vorhanden: 'fehler.api.bericht_vorhanden',
+  bericht_versendet: 'fehler.api.bericht_versendet',
+  monat_nicht_abgeschlossen: 'fehler.api.monat_nicht_abgeschlossen',
   // Block R, Teil 3 [T-06]
   bereits_anonymisiert: 'fehler.api.bereits_anonymisiert',
   bestaetigung_falsch: 'fehler.api.bestaetigung_falsch',

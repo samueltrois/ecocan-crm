@@ -123,6 +123,7 @@ describe('r01: Liste und Anlegen', () => {
       nebenstelle: null,
       sprache: 'de',
       aktiv: true,
+      team_id: null,
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Nora Neu (NV)' })).toBeInTheDocument();
   });

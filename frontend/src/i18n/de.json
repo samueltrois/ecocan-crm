@@ -2765,6 +2765,52 @@
       "keineWerte": "Diese Liste hat noch keine Werte.",
       "anzahlWerte": "{{anzahl}} Werte",
       "listeWaehlen": "Bitte links eine Liste wählen."
+    },
+    "felder": {
+      "objekte": {
+        "firma": "Firma",
+        "person": "Person",
+        "beschaeftigung": "Ansprechpartner (Beschäftigung)",
+        "projekt": "Projekt",
+        "angebot": "Angebot",
+        "bestellung": "Bestellung",
+        "lead": "Lead"
+      },
+      "datentypen": {
+        "text": "Text",
+        "zahl": "Zahl",
+        "datum": "Datum",
+        "ja_nein": "Ja/Nein",
+        "auswahl": "Auswahl",
+        "mehrfachauswahl": "Mehrfachauswahl"
+      },
+      "hinweis": "Eigene Felder erscheinen in den Formularen und Detailseiten des gewählten Objekts. Werte deaktivierter Felder bleiben gespeichert.",
+      "objekt": "Objekt",
+      "anlegen": "Feld anlegen",
+      "anlegenFuer": "Feld anlegen: {{objekt}}",
+      "bezeichnung": "Bezeichnung",
+      "code": "Code",
+      "codeHinweis": "Wird aus der Bezeichnung vorgeschlagen; Kleinbuchstaben, Ziffern und _, höchstens 40 Zeichen.",
+      "codeReserviert": "Codes, die mit ek_, marge, materialmarge oder faktor beginnen, sind für Einkaufspreise reserviert.",
+      "datentyp": "Datentyp",
+      "auswahlliste": "Auswahlliste",
+      "listeWaehlen": "Bitte eine Liste wählen.",
+      "neueListe": "+ neue Liste anlegen",
+      "neueListeName": "Name der neuen Liste",
+      "neueListeCode": "Code der neuen Liste",
+      "pflicht": "Pflichtfeld",
+      "pflichtKurz": "Pflicht",
+      "pflichtHinweis": "Gilt beim Anlegen und Bearbeiten im Formular, nicht bei Website-Anfragen, Import oder Sprachnotiz.",
+      "sperreHinweis": "Objekt, Code, Datentyp und Liste lassen sich nach dem Anlegen nicht mehr ändern.",
+      "gesperrtWarum": "Gesperrt, weil gespeicherte Werte am Code hängen: ein anderer Datentyp machte sie ungültig, eine andere Liste ihre Codes sinnlos. Zum Korrigieren ein neues Feld anlegen und dieses deaktivieren.",
+      "bearbeitenVon": "„{{feld}}“ bearbeiten",
+      "loeschenVon": "„{{feld}}“ löschen",
+      "loeschen": "Feld löschen",
+      "loeschenFrage": "„{{feld}}“ löschen? Das geht nur, solange kein Datensatz einen Wert hat.",
+      "listeText": "Liste: {{liste}}",
+      "anzahlWerte": "{{anzahl}} Datensätze mit Wert",
+      "ohneWert": "{{anzahl}} ohne Pflichtangabe",
+      "leer": "Für dieses Objekt gibt es noch keine eigenen Felder."
     }
   }
 }

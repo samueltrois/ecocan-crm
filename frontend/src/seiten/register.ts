@@ -30,6 +30,7 @@ import { Textvorlagen } from './Textvorlagen';
 import { Auswahllisten } from './verwaltung/Auswahllisten';
 import { BenutzerDetail } from './verwaltung/BenutzerDetail';
 import { BenutzerListe } from './verwaltung/BenutzerListe';
+import { EigeneFelder } from './verwaltung/EigeneFelder';
 import { Rollenvorlagen } from './verwaltung/Rollenvorlagen';
 import { Verwaltung } from './verwaltung/Verwaltung';
 import { Wiedervorlagen } from './Wiedervorlagen';
@@ -71,5 +72,6 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   verwaltungBenutzerDetail: BenutzerDetail,
   rollenvorlagen: Rollenvorlagen,
   auswahllisten: Auswahllisten,
+  felder: EigeneFelder,
   referenzliste: ReferenzlisteSeite,
 };

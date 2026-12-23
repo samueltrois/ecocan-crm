@@ -77,3 +77,31 @@ def test_r02_aufgaben_verknuepfte_fremde_firma_person_projekt_nicht_sichtbar(cli
     r = client.get(f"{API}/aufgaben/{a1}").json()
     assert r["firma"]["id"] == fremd["id"] and r["person"]["id"] == person["id"]
 
+
+@pytest.mark.anforderung("R-02")
+def test_r02_touren_stopps_nicht_sichtbarer_firmen_fehlen_auch_in_der_route(client, testnutzer):
+    tvk = benutzer_id("TVK")
+    eigen = firma_anlegen(client, "Eigen Tour Test GmbH", betreuer_id=tvk)
+    fremd = firma_anlegen(client, f"{MERKMAL} Tour Test GmbH")
+    _sql("UPDATE firma SET geo_breite = 48.30, geo_laenge = 14.29 WHERE id = :i", i=eigen["id"])
+    _sql("UPDATE firma SET geo_breite = 48.21, geo_laenge = 16.37 WHERE id = :i", i=fremd["id"])
+    # Tour anlegen, solange TVK die Firma noch sieht (Vorlage verkauf: firma.lesen_alle)
+    als(client, "TVK")
+    r = client.post(f"{API}/touren", json={"datum": "2026-12-30", "firma_ids": [eigen["id"], fremd["id"]]})
+    assert r.status_code == 201, r.text
+    tour = r.json()
+    assert MERKMAL in r.text   # Vorbedingung: Stopp und Route nennen die Firma
+    _pruefer(client)
+    for url in (f"{API}/touren", f"{API}/touren/{tour['id']}"):
+        r = client.get(url)
+        assert r.status_code == 200 and MERKMAL not in r.text, r.text
+        t = r.json()[0] if isinstance(r.json(), list) else r.json()
+        assert [s["id"] for s in t["stopps"]] == [eigen["id"]]
+        assert fremd["id"] not in {(s.get("firma") or {}).get("id") for s in (t["route"] or {}).get("stopps", [])}
+        assert "16.37" not in json.dumps(t["route"])
+    # Neue Tour oder Vorschlag mit der fremden Firma: 404
+    for url, body in ((f"{API}/touren", {"datum": "2026-12-31", "firma_ids": [eigen["id"], fremd["id"]]}),
+                      (f"{API}/touren/vorschlag", {"firma_ids": [eigen["id"], fremd["id"]]})):
+        r = client.post(url, json=body)
+        assert r.status_code == 404 and MERKMAL not in r.text
+

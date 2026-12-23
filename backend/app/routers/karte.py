@@ -242,12 +242,30 @@ def post_tour_vorschlag(eingabe: TourVorschlagEingabe, angemeldet: Angemeldet = 
     return _vorschlag(firmen, reihenfolge(stopps, start, eingabe.rueckkehr), ohne, start, eingabe.rueckkehr)
 
 
-def _tour_aus(sitzung: Session, t: Tour) -> TourAusgabe:
+def _tour_aus(sitzung: Session, t: Tour, angemeldet: Angemeldet) -> TourAusgabe:
+    """[K-18] [R-02] Stopps bei Firmen, die die Person (nicht mehr) sehen darf, fehlen in `stopps` und in der
+    gespeicherten Route (Name und Koordinaten); betrifft eigene Touren nach Rechteentzug und Touren anderer mit
+    auswertung.alle."""
     zeilen = sitzung.execute(
-        select(Firma.id, Firma.name).join(TourStopp, TourStopp.firma_id == Firma.id).where(TourStopp.tour_id == t.id).order_by(TourStopp.reihenfolge)
+        select(Firma.id, Firma.name, firma_sichtbar(angemeldet).label("sichtbar"))
+        .join(TourStopp, TourStopp.firma_id == Firma.id).where(TourStopp.tour_id == t.id).order_by(TourStopp.reihenfolge)
     ).all()
-    return TourAusgabe(id=t.id, benutzer_id=t.benutzer_id, datum=t.datum, start_adresse=t.start_adresse, route=t.route,
-                       stopps=[FirmaKurz(id=i, name=n) for i, n in zeilen], erstellt_am=t.erstellt_am)
+    verborgen = {i for i, _, sichtbar in zeilen if not sichtbar}
+    return TourAusgabe(id=t.id, benutzer_id=t.benutzer_id, datum=t.datum, start_adresse=t.start_adresse,
+                       route=_route_ohne(t.route, verborgen), stopps=[FirmaKurz(id=i, name=n) for i, n, s in zeilen if s],
+                       erstellt_am=t.erstellt_am)
+
+
+def _route_ohne(route: dict | None, verborgen: set[int]) -> dict | None:
+    """[R-02] Gespeicherte Route ohne Einträge nicht sichtbarer Firmen (stopps[].firma, ohne_koordinaten[])."""
+    if not route or not verborgen:
+        return route
+    aus = dict(route)
+    if isinstance(aus.get("stopps"), list):
+        aus["stopps"] = [s for s in aus["stopps"] if not (isinstance(s, dict) and (s.get("firma") or {}).get("id") in verborgen)]
+    if isinstance(aus.get("ohne_koordinaten"), list):
+        aus["ohne_koordinaten"] = [f for f in aus["ohne_koordinaten"] if not (isinstance(f, dict) and f.get("id") in verborgen)]
+    return aus
 
 
 def _tour_sichtbar(angemeldet: Angemeldet):
@@ -272,7 +290,7 @@ def get_touren(
         q = q.where(Tour.datum >= von)
     if bis:
         q = q.where(Tour.datum <= bis)
-    return [_tour_aus(sitzung, t) for t in sitzung.scalars(q.order_by(Tour.datum, Tour.id))]
+    return [_tour_aus(sitzung, t, angemeldet) for t in sitzung.scalars(q.order_by(Tour.datum, Tour.id))]
 
 
 @router.post("/touren", response_model=TourAusgabe, status_code=status.HTTP_201_CREATED, summary="Tour speichern",
@@ -293,7 +311,7 @@ def post_tour(eingabe: TourNeu, angemeldet: Angemeldet = Depends(angemeldeter_be
         sitzung.add(TourStopp(tour_id=t.id, reihenfolge=i, firma_id=fid))
     sitzung.commit()
     sitzung.refresh(t)
-    return _tour_aus(sitzung, t)
+    return _tour_aus(sitzung, t, angemeldet)
 
 
 @router.get("/touren/{tour_id}", response_model=TourAusgabe, summary="Eine Tour", responses={**FEHLER, 404: {"model": Fehler}})
@@ -302,7 +320,7 @@ def get_tour(tour_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutze
     t = sitzung.scalars(select(Tour).where(Tour.id == tour_id, _tour_sichtbar(angemeldet))).first()
     if t is None:
         raise ApiFehler(404, "nicht_gefunden", "Die Tour wurde nicht gefunden.", {"tour_id": tour_id})
-    return _tour_aus(sitzung, t)
+    return _tour_aus(sitzung, t, angemeldet)
 
 
 @router.delete("/touren/{tour_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Eigene Tour löschen", responses={**FEHLER, 404: {"model": Fehler}})

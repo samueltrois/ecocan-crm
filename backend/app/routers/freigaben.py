@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler
 from app.firmen_dienst import firma_anlegen, name_normalisieren, pruefen_fuer_anlage, uid_pruefung_holen
 from app.personen_dienst import person_aenderung_ausfuehren, person_anlage_ausfuehren
@@ -137,6 +138,8 @@ def post_firmenvorschlag(
     """[K-04] Legt eine Freigabe vom Typ firma_anlage an (Recht zum Entscheiden: firma.anlegen).
     Schon beim Einreichen gelten K-02 (harte Sperre) und K-03 (Bestätigung bei ähnlichen Firmen)."""
     daten = eingabe.model_dump(mode="json")
+    # [R-03] Formular-Weg: eigene Felder samt Pflicht prüfen; bei der Freigabe gilt der dann gültige Stand
+    daten["zusatzfelder"] = zf.pruefen(sitzung, "firma", eingabe.zusatzfelder, None, formular=True)
     werte, _, _ = pruefen_fuer_anlage(sitzung, angemeldet, daten, eingabe.aehnliche_bestaetigt)
     daten["uid"] = werte["uid"]
     daten["firmenbuchnummer"] = werte["firmenbuchnummer"]
@@ -295,6 +298,7 @@ def post_entscheiden(
         speichern(sitzung)
         sitzung.refresh(f)
         return freigabe_ausgeben(sitzung, f, angemeldet)
+    hinweise: list[str] = []
     if eingabe.entscheidung == "freigeben":
         if f.typ == "firma_anlage":
             try:
@@ -303,7 +307,8 @@ def post_entscheiden(
                 raise ApiFehler(
                     422, "vorschlag_ungueltig", "Der Vorschlag ist unvollständig oder ungültig.", {"fehler": e.errors(include_url=False, include_context=False)}
                 ) from e
-            firma = firma_anlegen(sitzung, angemeldet, vorschlag.model_dump(), eingabe.aehnliche_bestaetigt)
+            firma = firma_anlegen(sitzung, angemeldet, vorschlag.model_dump(), eingabe.aehnliche_bestaetigt,
+                                  zusatz="verwerfen", hinweise=hinweise)  # [R-03]
             f.ergebnis_tabelle = "firma"
             f.ergebnis_id = firma.id
             if f.bezug_tabelle == "lead" and f.bezug_id:  # [K-20] Lead-Umwandlung abschließen
@@ -363,4 +368,6 @@ def post_entscheiden(
     )
     sitzung.commit()
     sitzung.refresh(f)
-    return freigabe_ausgeben(sitzung, f, angemeldet)
+    antwort = freigabe_ausgeben(sitzung, f, angemeldet)
+    antwort.hinweise = hinweise
+    return antwort

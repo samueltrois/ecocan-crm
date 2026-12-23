@@ -44,6 +44,7 @@ from app.schemas_firmen import (
     WertKurz,
 )
 from app.sichtbarkeit import firma_holen, firma_sichtbar
+from app import zusatzfelder as zf
 
 router = APIRouter(tags=["Firmen"])
 RECHT_ANLEGEN = "firma.anlegen"
@@ -88,6 +89,7 @@ def firmen_ausgeben(sitzung: Session, firmen: list[Firma]) -> list[FirmaAusgabe]
     def kurz(wid):
         return WertKurz(code=werte[wid].code, bezeichnung=werte[wid].bezeichnung) if wid else None
 
+    defs = zf.definitionen(sitzung, "firma")  # [R-03]
     aus = []
     for f in firmen:
         k = konzerne.get(f.konzern_id)
@@ -122,7 +124,7 @@ def firmen_ausgeben(sitzung: Session, firmen: list[Firma]) -> list[FirmaAusgabe]
                 aktiv=f.aktiv,
                 aehnliche_bestaetigt_von=f.aehnliche_bestaetigt_von,
                 aehnliche_bestaetigt_am=f.aehnliche_bestaetigt_am,
-                zusatzfelder=f.zusatzfelder or {},
+                **zf.ausgeben(sitzung, "firma", f.zusatzfelder, defs),
                 erstellt_am=f.erstellt_am,
                 erstellt_von=f.erstellt_von,
                 geaendert_am=f.geaendert_am,
@@ -298,6 +300,10 @@ def patch_firma(
     if "lead_quelle" in daten:
         daten["lead_quelle_id"] = wert_id(sitzung, "lead_quelle", daten.pop("lead_quelle"), "lead_quelle")
     typ_ids = werte_ids(sitzung, "firmentyp", daten.pop("typen"), "typen") if "typen" in daten else None
+    # [R-03] eigene Felder je Schlüssel zusammenführen; Pflicht nur, wenn zusatzfelder mitgesendet wird
+    zusatz = daten.pop("zusatzfelder", None)
+    if zusatz is not None:
+        daten["zusatzfelder"] = zf.pruefen(sitzung, "firma", zusatz, firma.zusatzfelder, formular=True)
 
     # [K-02] Dublettenschutz mit den Werten nach der Änderung
     neu = {k: daten.get(k, getattr(firma, k)) for k in ("uid", "firmenbuchnummer", "ist_gemeinde", "name", "plz")}

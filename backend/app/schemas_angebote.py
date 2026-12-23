@@ -44,7 +44,7 @@ class AngebotNeu(_Streng):
     gueltig_bis: date | None = Field(default=None, description="Standard datum + angebot_gueltig_tage")
     einleitung: str | None = None
     schlusstext: str | None = None
-    zusatzfelder: dict = Field(default_factory=dict)
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] eigene Felder (Formular-Weg, Pflicht wird geprüft)")
 
 
 class AngebotAenderung(_Streng):
@@ -55,7 +55,7 @@ class AngebotAenderung(_Streng):
     einleitung: str | None = None
     schlusstext: str | None = None
     lexware_nummer: str | None = Field(default=None, max_length=50)
-    zusatzfelder: dict | None = None
+    zusatzfelder: dict | None = Field(default=None, description="[R-03] je Schlüssel zusammenführen; null entfernt einen Schlüssel")
     status: Literal["abgelehnt", "storniert", "angenommen"] | None = Field(
         default=None, description="[A-03] [A-08] nur diese von Hand; andere Übergänge über Aktionen"
     )
@@ -196,7 +196,9 @@ class AngebotAusgabe(BaseModel):
     kalkulation: Kalkulation
     freigabe: FreigabeKurz | None
     mails: list[MailKurz]
-    zusatzfelder: dict
+    zusatzfelder: dict = Field(description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
     erstellt_am: datetime
     geaendert_am: datetime
     geaendert: list[int] | None = Field(default=None, description="nur bei faktoren-anwenden: neu gerechnete pos_nr")

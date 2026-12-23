@@ -67,7 +67,7 @@ class BestellungNeu(BaseModel):
     aus_angebot: AusAngebot | None = None
     trotzdem: bool = Field(default=False, description="bei aus_angebot: zweite Bestellung gleicher Lieferant trotzdem anlegen")
     notiz: str | None = None
-    zusatzfelder: dict = Field(default_factory=dict)
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] eigene Felder (Formular-Weg, Pflicht wird geprüft)")
 
 
 class BestellungAenderung(BaseModel):
@@ -86,7 +86,7 @@ class BestellungAenderung(BaseModel):
     ek_netto: Betrag | None = None
     angebot_id: int | None = None
     notiz: str | None = None
-    zusatzfelder: dict | None = None
+    zusatzfelder: dict | None = Field(default=None, description="[R-03] je Schlüssel zusammenführen; null entfernt einen Schlüssel")
     status: Literal["offen", "geliefert"] | None = None
 
 
@@ -232,7 +232,9 @@ class BestellungAusgabe(BaseModel):
     dokumente: int
     hinweise: list[str] | None = None
     notiz: str | None
-    zusatzfelder: dict
+    zusatzfelder: dict = Field(description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
     erstellt_am: datetime
     geaendert_am: datetime
 

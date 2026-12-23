@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app import bestellung_dienst as bd
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler
 from app.fristen_dienst import stichtag_oder_heute
 from app.modelle import Angebot, AngebotPosition, Artikel, Bestellung, Firma, FirmaTyp, Auswahlwert, Lieferung, Projekt
@@ -203,6 +204,7 @@ def post_bestellung(eingabe: BestellungNeu, angemeldet: Angemeldet = Depends(bea
     Kunde, Projekt, Verkäufer, VK und EK aus dem angenommenen Angebot vorgeschlagen (13.11)."""
     gesendet = set(eingabe.model_fields_set)
     _ek_eingabe_pruefen(angemeldet, eingabe.ek_netto is not None)
+    zusatz = zf.pruefen(sitzung, "bestellung", eingabe.zusatzfelder, None, formular=True)  # [R-03]
     werte = eingabe.model_dump(exclude={"aus_angebot", "trotzdem", "kunde_beteiligen"})
     angebot = None
     if eingabe.aus_angebot is not None:
@@ -251,7 +253,7 @@ def post_bestellung(eingabe: BestellungNeu, angemeldet: Angemeldet = Depends(bea
         angebot_id=angebot.id if angebot is not None else None, verkaeufer_id=werte["verkaeufer_id"],
         bestelldatum=werte["bestelldatum"] or bd.heute(sitzung), liefertermin=werte["liefertermin"],
         konditionen=(werte["konditionen"] or "").strip() or None, vk_netto=werte["vk_netto"], ek_netto=werte["ek_netto"],
-        notiz=werte["notiz"], zusatzfelder=werte["zusatzfelder"] or {}, erstellt_von=angemeldet.benutzer.id,
+        notiz=werte["notiz"], zusatzfelder=zusatz, erstellt_von=angemeldet.benutzer.id,
     )
     sitzung.add(b)
     bd.flush(sitzung)
@@ -283,8 +285,9 @@ def patch_bestellung(bestellung_id: int, eingabe: BestellungAenderung, angemelde
         raise ApiFehler(422, "verkaeufer_fehlt", "Bitte den Verkäufer angeben.", {"feld": "verkaeufer_id"})
     if "konditionen" in daten:
         daten["konditionen"] = (daten["konditionen"] or "").strip() or None
-    if "zusatzfelder" in daten and daten["zusatzfelder"] is None:
-        daten["zusatzfelder"] = {}
+    zusatz = daten.pop("zusatzfelder", None)
+    if zusatz is not None:  # [R-03] je Schlüssel zusammenführen (nicht mehr ersetzen); auch nach Storno erlaubt
+        daten["zusatzfelder"] = zf.pruefen(sitzung, "bestellung", zusatz, b.zusatzfelder, formular=True)
     geaendert = {k for k, v in daten.items() if getattr(b, k) != v}
     if b.status == "storniert":
         verboten = sorted(geaendert - NACH_STORNO_ERLAUBT) or (["kunde_beteiligen"] if kunde_beteiligen else [])

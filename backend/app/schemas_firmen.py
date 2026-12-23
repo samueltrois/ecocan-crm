@@ -96,6 +96,7 @@ class FirmaNeu(_FirmaFelder):
     uid_pruefung_id: int | None = Field(
         default=None, description="[K-16] Nachweis der VIES-Prüfung (GET /uid/{uid}/pruefung bzw. /firmen/recherche); muss zur UID passen"
     )
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] eigene Felder (Schlüssel = code aus /felddefinitionen?objekt=firma)")
 
     @model_validator(mode="after")
     def _geo(self):
@@ -111,6 +112,7 @@ class FirmaAenderung(_FirmaFelder):
     status: str | None = None
     naechster_kontakt: date | None = None
     typen: list[str] | None = None
+    zusatzfelder: dict | None = Field(default=None, description="[R-03] je Schlüssel zusammenführen; null entfernt einen Schlüssel")
 
 
 class FirmaAusgabe(BaseModel):
@@ -142,7 +144,9 @@ class FirmaAusgabe(BaseModel):
     aktiv: bool
     aehnliche_bestaetigt_von: int | None
     aehnliche_bestaetigt_am: datetime | None
-    zusatzfelder: dict
+    zusatzfelder: dict = Field(description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
     erstellt_am: datetime
     erstellt_von: int | None
     geaendert_am: datetime
@@ -184,6 +188,7 @@ class FreigabeAusgabe(BaseModel):
     bezug: dict | None = Field(
         default=None, description='[A-03] [A-06] bei Bezug angebot: {"tabelle": "angebot", "id", "nummer", "firma": {"id", "name"}}'
     )
+    hinweise: list[str] = Field(default_factory=list, description="[R-03] nur in der Antwort auf das Entscheiden, z. B. zusatzfeld_verworfen:<code>")
 
 
 class KiPositionKorrektur(BaseModel):

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.ausgabe import benutzer_kurz, personenname
 from app.auswahl import wert_id, wert_kurz
 from app.config import einstellungen as app_einstellungen
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler, trigger_fehler
 from app.mailing_dienst import platzhalter_pruefen
 from app.modelle import (
@@ -599,7 +600,7 @@ def angebot_ausgeben(sitzung: Session, angemeldet: Angemeldet, a: Angebot) -> di
         "freigabe": freigabe,
         "mails": [{"id": m.id, "betreff": m.betreff, "gesendet_am": m.gesendet_am, "empfaenger": m.empfaenger,
                    "erste_oeffnung_am": m.erste_oeffnung_am, "oeffnungen": m.oeffnungen} for m in mails],
-        "zusatzfelder": a.zusatzfelder or {},
+        **zf.ausgeben(sitzung, "angebot", a.zusatzfelder),  # [R-03]
         "erstellt_am": a.erstellt_am,
         "geaendert_am": a.geaendert_am,
         "bestellungen": _bestellungen(sitzung, angemeldet, a.id),
@@ -664,6 +665,7 @@ def angebot_anlegen(sitzung: Session, angemeldet: Angemeldet, e) -> Angebot:
     projekt = projekt_sichtbar_holen(sitzung, angemeldet, e.projekt_id) if e.projekt_id is not None else None
     vw = vertriebsweg_bestimmen(sitzung, e.vertriebsweg, projekt)
     platzhalter_pruefen(e.einleitung, e.schlusstext, verwendung="angebot")   # [A-07] (12.12)
+    zusatz = zf.pruefen(sitzung, "angebot", e.zusatzfelder, None, formular=True)  # [R-03]
     datum = e.datum or heute(sitzung)
     gueltig_bis = e.gueltig_bis or gueltig_bis_standard(sitzung, datum)
     if gueltig_bis is not None and gueltig_bis < datum:
@@ -671,7 +673,7 @@ def angebot_anlegen(sitzung: Session, angemeldet: Angemeldet, e) -> Angebot:
     a = Angebot(
         firma_id=e.firma_id, ansprechpartner_id=e.ansprechpartner_id, projekt_id=e.projekt_id, vertriebsweg_id=vw,
         datum=datum, gueltig_bis=gueltig_bis, einleitung=e.einleitung, schlusstext=e.schlusstext,
-        ersteller_id=angemeldet.benutzer.id, zusatzfelder=e.zusatzfelder or {},
+        ersteller_id=angemeldet.benutzer.id, zusatzfelder=zusatz,
     )
     sitzung.add(a)
     flush(sitzung)
@@ -748,8 +750,8 @@ def angebot_aendern(sitzung: Session, angemeldet: Angemeldet, a: Angebot, daten:
                 raise ApiFehler(409, "lexware_nummer_doppelt", "Diese Lexware-Nummer ist schon bei einem anderen Angebot eingetragen.",
                                 {"feld": "lexware_nummer"})
             a.lexware_nummer = wert
-    if daten.get("zusatzfelder") is not None:
-        a.zusatzfelder = daten["zusatzfelder"]
+    if daten.get("zusatzfelder") is not None:  # [R-03] je Schlüssel zusammenführen (nicht mehr ersetzen)
+        a.zusatzfelder = zf.pruefen(sitzung, "angebot", daten["zusatzfelder"], a.zusatzfelder, formular=True)
 
     if neuer_status is not None and neuer_status != a.status:
         if a.status not in ERLAUBT_VON_HAND[neuer_status]:
@@ -995,7 +997,7 @@ def duplizieren(sitzung: Session, angemeldet: Angemeldet, vorlage: Angebot, e) -
         firma_id=firma_id, ansprechpartner_id=ansprechpartner_id, projekt_id=projekt_id, vertriebsweg_id=vw,
         vorlage_angebot_id=vorlage.id, datum=datum, gueltig_bis=gueltig_bis_standard(sitzung, datum),
         einleitung=vorlage.einleitung, schlusstext=vorlage.schlusstext, ersteller_id=angemeldet.benutzer.id,
-        zusatzfelder=dict(vorlage.zusatzfelder or {}),
+        zusatzfelder=zf.nur_aktive(sitzung, "angebot", vorlage.zusatzfelder),  # [R-03] nur aktive Felder
     )
     sitzung.add(neu)
     flush(sitzung)

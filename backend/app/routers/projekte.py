@@ -21,6 +21,7 @@ from app.ausgabe import personenname
 from app.auswahl import wert_id
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler, trigger_fehler
 from app.firmen_dienst import auswahlwerte_je_id
 from app.modelle import (
@@ -133,6 +134,7 @@ def projekte_ausgeben(sitzung: Session, projekte: list[Projekt]) -> list[Projekt
         f = firmen.get(fid)
         return FirmaKurz(id=f.id, name=f.name) if f else None
 
+    defs = zf.definitionen(sitzung, "projekt")  # [R-03]
     aus = []
     for p in projekte:
         fc = forecast.get(p.id, {})
@@ -205,6 +207,7 @@ def projekte_ausgeben(sitzung: Session, projekte: list[Projekt]) -> list[Projekt
                 erstellt_am=p.erstellt_am,
                 erstellt_von=bkurz(p.erstellt_von),
                 geaendert_am=p.geaendert_am,
+                **zf.ausgeben(sitzung, "projekt", p.zusatzfelder, defs),
             )
         )
     return aus
@@ -297,7 +300,7 @@ def post_projekt(eingabe: ProjektNeu, angemeldet: Angemeldet = Depends(bearbeite
     """[P-03] [P-04] [P-05] [P-07] [P-08] [K-12] [K-21] [Z-01] Die Nummer (P-JJJJ-NNN) vergibt das System;
     `nummer` im Body ergibt 422. Bei offener Phase sind Verantwortlicher und Wiedervorlage Pflicht."""
     daten = eingabe.model_dump(exclude={"firma_id", "firma_rolle"})
-    projekt = projekt_anlegen(sitzung, angemeldet, daten, eingabe.firma_id, eingabe.firma_rolle)
+    projekt = projekt_anlegen(sitzung, angemeldet, daten, eingabe.firma_id, eingabe.firma_rolle, formular=True)
     _speichern(sitzung)
     sitzung.refresh(projekt)
     return projekt_ausgeben(sitzung, projekt)

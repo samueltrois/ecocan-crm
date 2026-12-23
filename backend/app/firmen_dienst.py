@@ -304,10 +304,24 @@ def pruefen_fuer_anlage(sitzung: Session, angemeldet: Angemeldet, daten: dict, a
     return werte, typ_ids, bool(treffer)
 
 
-def firma_anlegen(sitzung: Session, angemeldet: Angemeldet, daten: dict, aehnliche_bestaetigt: bool) -> Firma:
-    """Firma anlegen (ohne commit) nach allen Prüfungen. erstellt_von = angemeldete Person [K-04]."""
+def firma_anlegen(
+    sitzung: Session, angemeldet: Angemeldet, daten: dict, aehnliche_bestaetigt: bool, zusatz: str = "formular",
+    hinweise: list[str] | None = None,
+) -> Firma:
+    """Firma anlegen (ohne commit) nach allen Prüfungen. erstellt_von = angemeldete Person [K-04].
+
+    [R-03] `zusatz`: "formular" (POST /firmen, Pflicht wird geprüft), "ohne_pflicht" (Lead-Umwandlung) oder
+    "verwerfen" (Ausführung einer Freigabe: ungültige Werte entfallen, Hinweis zusatzfeld_verworfen in `hinweise`)."""
+    from app import zusatzfelder as zf
+
+    if zusatz == "verwerfen":
+        zusatzwerte, verworfen = zf.verwerfen(sitzung, "firma", daten.get("zusatzfelder"))
+        if hinweise is not None:
+            hinweise.extend(verworfen)
+    else:
+        zusatzwerte = zf.pruefen(sitzung, "firma", daten.get("zusatzfelder"), None, formular=zusatz == "formular")
     werte, typ_ids, hatte_treffer = pruefen_fuer_anlage(sitzung, angemeldet, daten, aehnliche_bestaetigt)
-    firma = Firma(**werte, erstellt_von=angemeldet.benutzer.id, zusatzfelder={})
+    firma = Firma(**werte, erstellt_von=angemeldet.benutzer.id, zusatzfelder=zusatzwerte)
     if hatte_treffer:  # [K-03] Nachweis der ausdrücklichen Bestätigung
         firma.aehnliche_bestaetigt_von = angemeldet.benutzer.id
         firma.aehnliche_bestaetigt_am = datetime.now(UTC)

@@ -19,6 +19,7 @@ from sqlalchemy import BigInteger, Column, ColumnElement, Date, MetaData, Numeri
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler, trigger_fehler
 from app.modelle import (
     Angebot,
@@ -690,7 +691,7 @@ def bestellung_ausgeben(sitzung: Session, angemeldet: Angemeldet, b: Bestellung,
         "rechnungen": [{"id": r.id, "art": r.art, "nummer": r.nummer, "rechnungsdatum": r.rechnungsdatum, "betrag_netto": r.betrag_netto}
                        for r in rechnungen],
         "dokumente": dokumente or 0,
-        "notiz": b.notiz, "zusatzfelder": b.zusatzfelder or {}, "erstellt_am": b.erstellt_am, "geaendert_am": b.geaendert_am,
+        "notiz": b.notiz, **zf.ausgeben(sitzung, "bestellung", b.zusatzfelder), "erstellt_am": b.erstellt_am, "geaendert_am": b.geaendert_am,
     }
     if hinweise is not None:
         d["hinweise"] = hinweise

@@ -47,6 +47,9 @@ class _ProjektFelder(BaseModel):
     )
     vergabepreis: Betrag | None = Field(default=None, description="[P-07]")
     verlust_bemerkung: str | None = Field(default=None, description="[P-07] wird Verlaufseintrag am Projekt")
+    zusatzfelder: dict | None = Field(
+        default=None, description="[R-03] eigene Felder; Neuanlage vollständig, Änderung je Schlüssel (null entfernt einen Schlüssel)"
+    )
 
     @model_validator(mode="after")
     def _mitbewerber_eindeutig(self):
@@ -191,6 +194,9 @@ class ProjektAusgabe(BaseModel):
     erstellt_am: datetime
     erstellt_von: BenutzerKurz | None
     geaendert_am: datetime
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
 
 
 class FirmaProjekt(BaseModel):

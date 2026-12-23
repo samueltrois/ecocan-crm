@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.ausgabe import personenname
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler
 from app.modelle import Beschaeftigung, Firma, Person
 from app.rechte import Angemeldet, recht_erforderlich
@@ -57,8 +58,9 @@ def _name(p: Person) -> str:
     return personenname((p.titel, p.vorname, p.nachname))
 
 
-def _beschaeftigung_ausgabe(b: Beschaeftigung, firma: Firma) -> BeschaeftigungAusgabe:
+def _beschaeftigung_ausgabe(sitzung: Session, b: Beschaeftigung, firma: Firma, defs: dict | None = None) -> BeschaeftigungAusgabe:
     return BeschaeftigungAusgabe(
+        **zf.ausgeben(sitzung, "beschaeftigung", b.zusatzfelder, defs),
         id=b.id,
         person_id=b.person_id,
         firma=FirmaKurz(id=firma.id, name=firma.name),
@@ -80,6 +82,7 @@ def person_ausgeben(sitzung: Session, angemeldet: Angemeldet, p: Person) -> Pers
         .where(Beschaeftigung.person_id == p.id, firma_sichtbar(angemeldet, Beschaeftigung.firma_id))
         .order_by(Beschaeftigung.bis.is_not(None), Beschaeftigung.bis.desc(), Beschaeftigung.id)
     ).all()
+    defs = zf.definitionen(sitzung, "beschaeftigung")
     return PersonAusgabe(
         id=p.id,
         anrede=p.anrede,
@@ -93,9 +96,10 @@ def person_ausgeben(sitzung: Session, angemeldet: Angemeldet, p: Person) -> Pers
         werbung_einwilligung_am=p.werbung_einwilligung_am,
         werbung_widerspruch_am=p.werbung_widerspruch_am,
         anonymisiert_am=p.anonymisiert_am,
-        beschaeftigungen=[_beschaeftigung_ausgabe(b, f) for b, f in zeilen],
+        beschaeftigungen=[_beschaeftigung_ausgabe(sitzung, b, f, defs) for b, f in zeilen],
         erstellt_am=p.erstellt_am,
         geaendert_am=p.geaendert_am,
+        **zf.ausgeben(sitzung, "person", p.zusatzfelder),
     )
 
 
@@ -109,6 +113,8 @@ def _aktiv_bei(sitzung: Session, person_id: int, firma_id: int) -> Beschaeftigun
 
 def _beschaeftigung_anlegen(sitzung: Session, angemeldet: Angemeldet, person_id: int, daten: dict) -> Beschaeftigung:
     firma_holen(sitzung, angemeldet, daten["firma_id"])  # 404, wenn nicht sichtbar [R-02]
+    # [R-03] Formular-Weg (POST /personen, /beschaeftigungen, /firmenwechsel): Pflicht wird geprüft
+    zusatz = zf.pruefen(sitzung, "beschaeftigung", daten.get("zusatzfelder"), None, formular=True)
     if _aktiv_bei(sitzung, person_id, daten["firma_id"]):
         raise ApiFehler(
             409,
@@ -125,7 +131,7 @@ def _beschaeftigung_anlegen(sitzung: Session, angemeldet: Angemeldet, person_id:
         email=_text(daten.get("email")),
         ist_hauptkontakt=bool(daten.get("ist_hauptkontakt") or False),
         von=daten.get("von"),
-        zusatzfelder={},
+        zusatzfelder=zusatz,
     )
     sitzung.add(b)
     sitzung.flush()
@@ -163,6 +169,7 @@ def get_ansprechpartner(
     )
     if not ehemalige:
         q = q.where(Beschaeftigung.bis.is_(None))
+    defs = zf.definitionen(sitzung, "beschaeftigung")
     return [
         AnsprechpartnerAusgabe(
             beschaeftigung_id=b.id,
@@ -180,6 +187,7 @@ def get_ansprechpartner(
             von=b.von,
             bis=b.bis,
             aktuell=b.bis is None,
+            zusatzfelder=zf.ausgeben(sitzung, "beschaeftigung", b.zusatzfelder, defs)["zusatzfelder"],
         )
         for b, p in sitzung.execute(q).all()
     ]
@@ -222,6 +230,7 @@ def get_personen(
 )
 def post_person(eingabe: PersonNeu, angemeldet: Angemeldet = Depends(bearbeiten), sitzung: Session = Depends(db_sitzung)):
     """[K-05] Neue Person. Mit `beschaeftigung` wird sie gleich Ansprechpartner der Firma."""
+    zusatz = zf.pruefen(sitzung, "person", eingabe.zusatzfelder, None, formular=True)  # [R-03]
     p = Person(
         anrede=_text(eingabe.anrede),
         titel=_text(eingabe.titel),
@@ -230,7 +239,7 @@ def post_person(eingabe: PersonNeu, angemeldet: Angemeldet = Depends(bearbeiten)
         mobil=eingabe.mobil,
         notiz=_text(eingabe.notiz),
         erstellt_von=angemeldet.benutzer.id,
-        zusatzfelder={},
+        zusatzfelder=zusatz,
     )
     if not p.nachname:
         raise ApiFehler(422, "validierung", "Der Nachname darf nicht leer sein.", {"feld": "nachname"})
@@ -264,6 +273,9 @@ def patch_person(
     """[K-05] Teiländerung der personenbezogenen Daten (Mobilnummer wandert mit, K-07)."""
     p = person_holen(sitzung, angemeldet, person_id)
     daten = eingabe.model_dump(exclude_unset=True)
+    zusatz = daten.pop("zusatzfelder", None)
+    if zusatz is not None:  # [R-03] je Schlüssel zusammenführen
+        p.zusatzfelder = zf.pruefen(sitzung, "person", zusatz, p.zusatzfelder, formular=True)
     if "nachname" in daten and not (daten["nachname"] or "").strip():
         raise ApiFehler(422, "validierung", "Der Nachname darf nicht leer sein.", {"feld": "nachname"})
     if "werbung_erlaubt" in daten:  # [K-19] Einwilligung bzw. Widerspruch mit Zeitpunkt
@@ -326,7 +338,7 @@ def post_beschaeftigung(
     b = _beschaeftigung_anlegen(sitzung, angemeldet, person_id, eingabe.model_dump())
     sitzung.commit()
     sitzung.refresh(b)
-    return _beschaeftigung_ausgabe(b, sitzung.get(Firma, b.firma_id))
+    return _beschaeftigung_ausgabe(sitzung, b, sitzung.get(Firma, b.firma_id))
 
 
 @router.patch(
@@ -347,6 +359,9 @@ def patch_beschaeftigung(
         raise ApiFehler(404, "nicht_gefunden", "Die Beschäftigung wurde nicht gefunden.")
     firma = firma_holen(sitzung, angemeldet, b.firma_id)
     daten = eingabe.model_dump(exclude_unset=True)
+    zusatz = daten.pop("zusatzfelder", None)
+    if zusatz is not None:  # [R-03] je Schlüssel zusammenführen
+        daten["zusatzfelder"] = zf.pruefen(sitzung, "beschaeftigung", zusatz, b.zusatzfelder, formular=True)
     if "ist_hauptkontakt" in daten and daten["ist_hauptkontakt"] is None:
         raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "ist_hauptkontakt"})
     von = daten.get("von", b.von)
@@ -359,7 +374,7 @@ def patch_beschaeftigung(
         setattr(b, feld, _text(wert) if feld in ("funktion", "abteilung", "email") else wert)
     sitzung.commit()
     sitzung.refresh(b)
-    return _beschaeftigung_ausgabe(b, firma)
+    return _beschaeftigung_ausgabe(sitzung, b, firma)
 
 
 @router.post(

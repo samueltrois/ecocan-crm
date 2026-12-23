@@ -153,6 +153,7 @@ class LeadNeu(BaseModel):
     tippgeber_firma_id: int | None = None
     tippgeber_person_id: int | None = None
     zugewiesen_an: int | None = None
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] eigene Felder (Formular-Weg, Pflicht wird geprüft)")
 
 
 class LeadAenderung(BaseModel):
@@ -170,6 +171,7 @@ class LeadAenderung(BaseModel):
     status: Literal["neu", "in_bearbeitung", "verworfen"] | None = Field(
         default=None, description="umgewandelt nur über die Umwandlung (folgt)"
     )
+    zusatzfelder: dict | None = Field(default=None, description="[R-03] je Schlüssel zusammenführen; null entfernt einen Schlüssel")
 
 
 class LeadAusgabe(BaseModel):
@@ -191,6 +193,9 @@ class LeadAusgabe(BaseModel):
     erstellt_von: BenutzerKurz | None
     erstellt_am: datetime
     geaendert_am: datetime
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
     dubletten_hinweis: list[dict] = Field(
         default_factory=list,
         description="[K-20] [K-03] mögliche bestehende Firmen (nur solange keine Firma zugeordnet ist): "

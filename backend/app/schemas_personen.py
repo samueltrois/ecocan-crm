@@ -27,6 +27,9 @@ class _BeschaeftigungFelder(BaseModel):
     telefon: str | None = Field(default=None, pattern=E164, description="Durchwahl, E.164")
     email: str | None = None
     ist_hauptkontakt: bool | None = None
+    zusatzfelder: dict | None = Field(
+        default=None, description="[R-03] eigene Felder der Beschäftigung; Neuanlage vollständig, Änderung je Schlüssel (null entfernt)"
+    )
 
 
 class BeschaeftigungNeu(_BeschaeftigungFelder):
@@ -52,6 +55,9 @@ class BeschaeftigungAusgabe(BaseModel):
     von: date | None
     bis: date | None
     aktuell: bool = Field(description="true, solange bis leer ist")
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
 
 
 class FirmenwechselEingabe(_BeschaeftigungFelder):
@@ -75,6 +81,7 @@ class PersonNeu(BaseModel):
     mobil: str | None = Field(default=None, pattern=E164, description="E.164, wandert mit der Person (K-07)")
     notiz: str | None = Field(default=None, description="nur geschäftlich relevante Angaben")
     beschaeftigung: BeschaeftigungNeu | None = Field(default=None, description="optional gleich als Ansprechpartner einer Firma")
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] eigene Felder der Person")
 
 
 class PersonAenderung(BaseModel):
@@ -90,6 +97,7 @@ class PersonAenderung(BaseModel):
         description="[K-19] true = Einwilligung erteilt (setzt werbung_einwilligung_am, hebt einen Widerspruch auf); "
         "false = Widerspruch (setzt werbung_widerspruch_am)",
     )
+    zusatzfelder: dict | None = Field(default=None, description="[R-03] je Schlüssel zusammenführen; null entfernt einen Schlüssel")
 
 
 class PersonAusgabe(BaseModel):
@@ -108,6 +116,9 @@ class PersonAusgabe(BaseModel):
     beschaeftigungen: list[BeschaeftigungAusgabe] = Field(description="aktuelle zuerst; nur bei sichtbaren Firmen (R-02)")
     erstellt_am: datetime
     geaendert_am: datetime
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] nur aktive Felder")
+    zusatzfelder_inaktiv: dict = Field(default_factory=dict, description="[R-03] Werte deaktivierter Felder, nur lesend")
+    zusatzfelder_fehlend: list[str] = Field(default_factory=list, description="[R-03] aktive Pflichtfelder ohne Wert")
 
 
 class AnsprechpartnerAusgabe(BaseModel):
@@ -128,6 +139,7 @@ class AnsprechpartnerAusgabe(BaseModel):
     von: date | None
     bis: date | None
     aktuell: bool
+    zusatzfelder: dict = Field(default_factory=dict, description="[R-03] eigene Felder der Beschäftigung (nur aktive)")
 
 
 # ---------------------------------------------------------------- Verlauf [K-10] [K-07]

@@ -18,6 +18,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.auswahl import wert_id
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler
 from app.modelle import (
     Auswahlliste,
@@ -121,6 +122,7 @@ def vorpruefen(sitzung: Session, daten: dict) -> None:
     bemerkung = daten.pop("verlust_bemerkung", None)
     daten.pop("mitbewerber_vorschlag", None)
     daten.pop("firma_id", None)
+    zf.pruefen(sitzung, "projekt", daten.pop("zusatzfelder", None), None, formular=False)  # [R-03] Lead-Umwandlung
     rolle = daten.pop("firma_rolle", None)
     if rolle is not None:
         wert_id(sitzung, "projektrolle", rolle, "firma_rolle")
@@ -135,12 +137,15 @@ def projekt_anlegen(
     daten: dict,
     firma_id: int | None = None,
     firma_rolle: str = "auftraggeber",
+    formular: bool = False,
 ) -> Projekt:
     """[P-03] [P-05] [K-12] Projekt anlegen (ohne commit). `daten` = Felder von ProjektLeadNeu.
     Mit `firma_id` wird die Firma gleich als Beteiligte eingetragen (R-02: muss sichtbar sein)."""
     daten = dict(daten)
     bemerkung = daten.pop("verlust_bemerkung", None)
     vorschlag = _text(daten.pop("mitbewerber_vorschlag", None))
+    # [R-03] eigene Felder; Pflicht nur im Formular-Weg (POST /projekte), nicht bei der Lead-Umwandlung
+    zusatz = zf.pruefen(sitzung, "projekt", daten.pop("zusatzfelder", None), None, formular=formular)
     rolle_id = wert_id(sitzung, "projektrolle", firma_rolle, "firma_rolle") if firma_id is not None else None
     if firma_id is not None:
         firma_holen(sitzung, angemeldet, firma_id)  # 404, wenn nicht sichtbar
@@ -153,7 +158,7 @@ def projekt_anlegen(
         standard = co2_faktor_standard(sitzung)
         if standard is not None:
             werte["co2_faktor_g_kwh"] = standard
-    projekt = Projekt(**werte, erstellt_von=angemeldet.benutzer.id, zusatzfelder={})
+    projekt = Projekt(**werte, erstellt_von=angemeldet.benutzer.id, zusatzfelder=zusatz)
     sitzung.add(projekt)
     sitzung.flush()
     if firma_id is not None:
@@ -183,6 +188,9 @@ def projekt_aendern(sitzung: Session, angemeldet: Angemeldet, projekt: Projekt, 
         raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "als_referenz_freigegeben"})
     bemerkung = daten.pop("verlust_bemerkung", None)
     vorschlag = _text(daten.pop("mitbewerber_vorschlag", None))
+    zusatz = daten.pop("zusatzfelder", None)
+    if zusatz is not None:  # [R-03] je Schlüssel zusammenführen, Pflicht für den zusammengeführten Stand
+        projekt.zusatzfelder = zf.pruefen(sitzung, "projekt", zusatz, projekt.zusatzfelder, formular=True)
     werte = vorbereiten(sitzung, daten)
     spalten = ("phase_id", "verantwortlich_id", "wiedervorlage_am", "verlustgrund_id", "umsetzung_von", "umsetzung_bis")
     stand = {s: werte.get(s, getattr(projekt, s)) for s in spalten}

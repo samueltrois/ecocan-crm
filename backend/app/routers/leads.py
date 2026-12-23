@@ -16,6 +16,7 @@ from app.ausgabe import benutzer_kurz, personenname
 from app.auswahl import wert_id
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
+from app import zusatzfelder as zf
 from app.fehler import ApiFehler
 from app.modelle import Auswahlwert, Benutzer, Firma, Freigabe, Lead, Person, Verlaufseintrag
 from app.rechte import Angemeldet, recht_erforderlich
@@ -98,6 +99,7 @@ def lead_ausgeben(sitzung: Session, lead: Lead, angemeldet: Angemeldet | None = 
         erstellt_von=benutzer_kurz(sitzung, lead.erstellt_von),
         erstellt_am=lead.erstellt_am,
         geaendert_am=lead.geaendert_am,
+        **zf.ausgeben(sitzung, "lead", lead.zusatzfelder),
         dubletten_hinweis=dubletten_hinweis(sitzung, angemeldet, lead) if angemeldet is not None else [],
     )
 
@@ -159,6 +161,7 @@ def get_leads(
 def post_lead(eingabe: LeadNeu, angemeldet: Angemeldet = Depends(anlegen), sitzung: Session = Depends(db_sitzung)):
     """[K-12] [K-21] Kanal `manuell`. Mindestens Firmenname, Kontakt, E-Mail, Telefon, Nachricht oder Firma."""
     daten = eingabe.model_dump()
+    zusatz = zf.pruefen(sitzung, "lead", daten.pop("zusatzfelder"), None, formular=True)  # [R-03] Formular-Weg
     for feld in ("firmenname", "kontaktname", "email", "telefon", "nachricht"):
         daten[feld] = _text(daten[feld])
     if not any(daten[f] for f in ("firmenname", "kontaktname", "email", "telefon", "nachricht", "firma_id")):
@@ -168,7 +171,7 @@ def post_lead(eingabe: LeadNeu, angemeldet: Angemeldet = Depends(anlegen), sitzu
         kanal="manuell",
         quelle_id=wert_id(sitzung, "lead_quelle", daten.pop("quelle"), "quelle"),
         status="neu",
-        zusatzfelder={},
+        zusatzfelder=zusatz,
         erstellt_von=angemeldet.benutzer.id,
         **daten,
     )
@@ -200,6 +203,9 @@ def patch_lead(
     daten = eingabe.model_dump(exclude_unset=True)
     if "status" in daten and daten["status"] is None:
         raise ApiFehler(422, "validierung", "Dieses Feld darf nicht leer sein.", {"feld": "status"})
+    zusatz = daten.pop("zusatzfelder", None)
+    if zusatz is not None:  # [R-03] je Schlüssel zusammenführen, Pflicht für den zusammengeführten Stand
+        daten["zusatzfelder"] = zf.pruefen(sitzung, "lead", zusatz, lead.zusatzfelder, formular=True)
     for feld in ("firmenname", "kontaktname", "email", "telefon", "nachricht"):
         if feld in daten:
             daten[feld] = _text(daten[feld])
@@ -349,7 +355,7 @@ def post_umwandeln(
             from app.projekt_dienst import vorpruefen
 
             vorpruefen(sitzung, projekt_daten)
-        firma = firma_anlegen(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt)
+        firma = firma_anlegen(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt, zusatz="ohne_pflicht")  # [R-03]
         verlauf_id = lead_abschliessen(sitzung, lead, firma, angemeldet.benutzer.id, eingabe.notiz_uebernehmen)
         projekt_id = lead_projekt_anlegen(sitzung, angemeldet, lead, firma, projekt_daten) if projekt_daten else None
         sitzung.commit()
@@ -359,6 +365,8 @@ def post_umwandeln(
                                  projekt_id=projekt_id)
     if not angemeldet.hat("firma.vorschlagen"):
         raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "firma.vorschlagen"})
+    # [R-03] eigene Felder prüfen (Lead-Umwandlung: ohne Pflicht); bei der Freigabe gilt der dann gültige Stand
+    daten["zusatzfelder"] = zf.pruefen(sitzung, "firma", daten.get("zusatzfelder"), None, formular=False)
     werte, _, _ = pruefen_fuer_anlage(sitzung, angemeldet, daten, eingabe.firma.aehnliche_bestaetigt)
     daten["uid"], daten["firmenbuchnummer"] = werte["uid"], werte["firmenbuchnummer"]
     daten["notiz_uebernehmen"] = eingabe.notiz_uebernehmen

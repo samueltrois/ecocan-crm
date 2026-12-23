@@ -149,10 +149,12 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
       - Vorschlag: Solche Benachrichtigungen ausblenden, auch aus der Zahl an der Glocke.
       - Bis zur Antwort bleibt es, wie es ist.
       - Frage an den architekt: Ist das so richtig?
+      - **Beantwortet (architekt, 23.12.2026, §14.13 E5):** ja, ausblenden (nicht löschen), auch in `gesamt`, an der Glocke und bei `…/gelesen` (404). Das ist keine Frage an Samuel: R-02 verlangt, dass das Abschalten wirkt. Regel je Bezug in §14.13 E5. backend setzt um.
     - [R-02] Eigene Aufgaben und Touren mit einer Firma, die die Person nicht (mehr) sehen darf:
       - Bei Aufgaben stehen Firma, Person und Projekt dann leer. Der Filter nach dieser Firma liefert nichts.
       - Bei Touren fehlt der Stopp bei dieser Firma, auch in der gespeicherten Route.
       - So gebaut (Block R, Teil 2). Damit ist der offene Punkt aus Block P erledigt, der architekt soll es noch bestätigen.
+      - **Beantwortet (architekt, §14.13 E6 und E4):** Aufgaben bestätigt. Touren: Strecken, die einen ausgeblendeten Stopp berühren, werden `null` (`gesamt_km`, `dauer_minuten`, Abschnitt danach, ggf. `rueckweg_km`), neu `stopps_ausgeblendet`. Grund: Aus zwei Entfernungen lässt sich der Ort des ausgeblendeten Stopps eingrenzen. backend setzt um.
     - [R-02] Fragen an den architekt: Die Schlüsselprüfung in §14.7 widerspricht in drei Punkten dem bisherigen Vertrag. Bis zur Antwort bleibt alles, wie es ist.
       - `GET /projekte/{id}/nachkalkulation` enthält ohne EK-Recht die Schlüssel `lieferantenrechnungen`, `materialmarge` und `aufteilung[].materialmarge_anteil`, jeweils mit `null`, dazu `ek_sichtbar: false`.
         - Das verlangen der Vertrag aus Block P und die Abnahmetests P-10 (`tests/abnahme/test_abnahme_p08_p14_ablauf.py`).
@@ -164,6 +166,10 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
         - Vorschlag: eine Ausnahme in §14.7.
       - In Bestellungen und Lieferungen steht der Lieferant als `{id, name, sichtbar: false}`, auch wenn die Person ihn nicht sehen darf. Das ist die gewollte Ausnahme aus 13.6.
         - Vorschlag: Die Ausnahme für `/lieferanten` in §14.7 gilt auch für `lieferant` in diesen Ausgaben.
+      - **Beantwortet (architekt, §14.13 E1–E3, §14.7 angepasst):**
+        - Nachkalkulation: Die drei Schlüssel **fehlen** ohne EK-Recht (kein `null`), `ek_sichtbar: false` bleibt. Tests P-10 (backend und Abnahme des testers) prüfen `not in` statt `is None`, genau beschrieben in §14.13 E1.
+        - `anzahl_ohne_ek`: Die Frage stimmt nur fürs Angebot. Bestellvorschlag, Vergleich und `freigabe.daten` liefern es schon heute nur mit Recht. Angeglichen: Auch `kalkulation.anzahl_ohne_ek` fehlt ohne EK-Recht, denn eine Zahl > 0 ist der verborgene Margengrund `ek_fehlt`. H-A4 ist damit erledigt.
+        - Lieferant: Ausnahme bestätigt und in §14.7 genau gefasst (nur `id`, `name`, `sichtbar` bzw. `ist_lieferant`).
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

@@ -1371,12 +1371,12 @@ Manuelle Erfassung von Kunden- (`ausgang`) und Lieferantenrechnungen (`eingang`)
 ```jsonc
 {"projekt_id": 7, "nummer": "P-2627-001",
  "kundenrechnungen": 20000.0,          // Summe ausgang
- "lieferantenrechnungen": 14000.0|null, // Summe eingang; null ohne preise.ek_sehen
- "materialmarge": 6000.0|null,          // Kunden − Lieferanten; null ohne preise.ek_sehen
- "ek_sichtbar": true,
+ "lieferantenrechnungen": 14000.0,      // Summe eingang; FEHLT ohne preise.ek_sehen (Block R, §14.13 E1; früher null)
+ "materialmarge": 6000.0,               // Kunden − Lieferanten; FEHLT ohne preise.ek_sehen (§14.13 E1)
+ "ek_sichtbar": true,                   // false ohne preise.ek_sehen
  "aufteilung": [                         // Provisionsaufteilung; ohne Provisionszeilen 100 % beim Verantwortlichen
    {"benutzer": {"id", "kuerzel", "name"}|null, "partner_firma": {"id", "name"}|null, "anteil_pct": 60.0,
-    "materialmarge_anteil": 3600.0|null, "zuordnung": "provision"|"verantwortlich"}],
+    "materialmarge_anteil": 3600.0, "zuordnung": "provision"|"verantwortlich"}],   // materialmarge_anteil FEHLT ohne preise.ek_sehen (§14.13 E1)
  "rechnungen": [Rechnung]}               // die Rechnungen des Projekts (ohne eingang, wenn ek nicht sichtbar)
 ```
 
@@ -1934,8 +1934,9 @@ Unerlaubter Statuswechsel: 409 `status_wechsel_unzulaessig` mit `details: {von, 
 // Kalkulation (aus v_angebot_kalkulation; die Felder unter "nur mit ek_sehen" fehlen sonst)
 {"vk_netto": 1548.0,                      // Pflichtteil (ohne optionale Positionen)
  "vk_optional": 240.0,
- "anzahl_pflicht": 3, "anzahl_ohne_ek": 0,
- // nur mit preise.ek_sehen:
+ "anzahl_pflicht": 3,
+ // nur mit preise.ek_sehen (anzahl_ohne_ek seit Block R, §14.13 E2; H-A4 erledigt):
+ "anzahl_ohne_ek": 0,
  "ek_netto": 1014.0, "marge_eur": 534.0, "marge_pct": 34.5|null, "min_marge_pct_optional": 28.0|null,
  "mindestmarge_pct": 20.0|null,
  "unter_mindestmarge": false,
@@ -2897,6 +2898,10 @@ Danach steht kein ursprünglicher Wert mehr im Protokoll (Pflicht-Test).
 - `docs/architektur.md` §5: `POST /personen/{id}/loeschen` heißt `POST /personen/{id}/anonymisieren` (R6). `GET /protokoll?tabelle=&id=` heißt `datensatz_id` bzw. `objekt`/`objekt_id` (R5).
 - Block B, Ergänzungen: „`GET /protokoll` gibt es noch nicht“ ist durch R5 ersetzt.
 - Navigation: `auswertungen` und `berichte` waren für alle Angemeldeten sichtbar. Ab Block R gelten die Rechte aus R4.
+- Block P, Scheibe B, „Nachkalkulation“: `lieferantenrechnungen`, `materialmarge`, `materialmarge_anteil` „`null` ohne `preise.ek_sehen`“ heißt jetzt „fehlt ohne `preise.ek_sehen`“ (§14.13 E1).
+- Block A, „Positionen und Faktoren“, Kalkulation: `anzahl_ohne_ek` steht nur noch mit `preise.ek_sehen` (§14.13 E2). Hinweis H-A4 (`docs/abnahme-block-a.md`) ist damit erledigt.
+- Block K, Prio 2, „Karte und Touren“: `TourAusgabe.route` hat `null`-fähige Summen und `stopps_ausgeblendet` (§14.13 E4).
+- Block K, Prio 2, Benachrichtigungen (`GET /benachrichtigungen`, `/anzahl`, `…/gelesen`, `alle-gelesen`): nur sichtbare Benachrichtigungen (§14.13 E5).
 
 ## Neue Fehlercodes und Hinweise (Block R)
 
@@ -2977,5 +2982,38 @@ R-02 aus der Stichprobe des backend (14.7) [R-02]
 - **Touren** (`GET /touren`, `GET /touren/{id}`, Antwort von `POST /touren`):
   - Stopps bei Firmen, die die Person nicht (mehr) sehen darf, fehlen in `stopps`.
   - Sie fehlen auch in `route.stopps` und `route.ohne_koordinaten`, also ohne Name und ohne Koordinaten.
-  - Summen wie `gesamt_km` bleiben unverändert.
+  - ~~Summen wie `gesamt_km` bleiben unverändert.~~ Überholt durch die Entscheidung des architekt (unten, §14.13 E4).
   - Neue Touren und Vorschläge mit einer nicht sichtbaren Firma ergeben wie bisher 404.
+
+## Entscheidungen des architekt nach der R-02-Stichprobe (§14.13, Stand 23.12.2026) [R-02]
+
+Begründungen in `docs/architektur.md` §14.13. Grundregel: Ohne Recht fehlt ein EK-Feld ganz, kein `null`.
+
+- **E1 Nachkalkulation** [P-10]: `lieferantenrechnungen`, `materialmarge` und `aufteilung[].materialmarge_anteil` **fehlen** ohne `preise.ek_sehen` (bisher `null`). `ek_sichtbar` bleibt (`false`). Mit Recht unverändert. Abschnitt „Nachkalkulation“ oben angepasst.
+- **E2 Angebot-Kalkulation** [A-03]: `kalkulation.anzahl_ohne_ek` **fehlt** ohne `preise.ek_sehen` (bisher für alle, Hinweis H-A4). Vergleich, Bestellvorschlag und `freigabe.daten` liefern es schon heute nur mit Recht, unverändert.
+- **E3 Lieferant** [B-01] [B-02] [P-18]: bestätigt. Unter dem Schlüssel `lieferant` einer sichtbaren Bestellung, Lieferung oder Reklamation stehen höchstens `id`, `name`, `sichtbar` (im Bestellvorschlag `ist_lieferant`), auch wenn die Lieferantenfirma nicht sichtbar ist. Keine weiteren Schlüssel.
+- **E4 Touren** [K-18]: Ist mindestens ein Stopp ausgeblendet (`GET /touren`, `GET /touren/{id}`, Antwort von `POST /touren`):
+  - `route.gesamt_km` und `route.dauer_minuten` sind `null`;
+  - `km_vom_vorherigen` und `minuten_vom_vorherigen` sind `null` beim sichtbaren Stopp direkt nach einem ausgeblendeten;
+  - `route.rueckweg_km` ist `null`, wenn der letzte gespeicherte Stopp ausgeblendet ist;
+  - Abschnitte zwischen zwei sichtbaren Stopps bleiben;
+  - neu `route.stopps_ausgeblendet: true|false`, immer vorhanden, je Person beim Lesen berechnet;
+  - `reihenfolge` bleibt die gespeicherte Nummer (Lücken erlaubt). Keine Neuberechnung beim Lesen.
+  ```jsonc
+  // TourAusgabe.route, ergänzt
+  {"adapter", "gesamt_km": 412.3|null, "dauer_minuten": 412.3|null, "rueckweg_km": 160.2|null,
+   "stopps_ausgeblendet": false, "stopps": [{"reihenfolge", "firma", "breite", "laenge",
+   "km_vom_vorherigen": 12.0|null, "minuten_vom_vorherigen": 12|null}], "ohne_koordinaten", "start", "rueckkehr"}
+  ```
+- **E5 Benachrichtigungen** [K-04] [P-08] [P-12] [P-17] [P-18] [A-08] [K-20]: Benachrichtigungen, deren Bezug die Person nicht (mehr) sehen darf, sind **ausgeblendet** (nicht gelöscht; mit zurückgegebenem Recht wieder da).
+  - Sichtbar, wenn `bezug_tabelle` `null` ist oder der Bezug existiert und nach seiner eigenen Regel sichtbar ist:
+    - `firma`: Firma; `projekt`: Projekt; `ausschreibung`, `foerderung`: ihr Projekt;
+    - `angebot`, `reklamation`, `lead`: deren Regel; `lieferung`: ihre Bestellung;
+    - `freigabe`: Bedingung aus `routers/freigaben._sichtbar` (Recht `erforderliches_recht` oder `beantragt_von`, bei Bezug `angebot` zusätzlich Firma des Angebots sichtbar), als gemeinsame Funktion in derselben SQL-Abfrage. Rückmeldungen an die vorschlagende Person bleiben damit sichtbar;
+    - `aufgabe`: Aufgabe sichtbar **und** weder `firma` noch `projekt` der Aufgabe würden nach E6 `null`.
+  - Unbekannte `bezug_tabelle`: ausgeblendet. Gelöschter Bezug: nur mit `firma.lesen_alle` sichtbar.
+  - `GET /benachrichtigungen`: ausgeblendete fehlen in `eintraege` und `gesamt` (Filter in der Abfrage).
+  - `GET /benachrichtigungen/anzahl`: nur sichtbare ungelesene.
+  - `POST /benachrichtigungen/{id}/gelesen`: ausgeblendet → 404 `nicht_gefunden`.
+  - `POST /benachrichtigungen/alle-gelesen`: markiert und zählt nur sichtbare.
+- **E6 Aufgaben** [P-14]: bestätigt wie oben gebaut. `firma`, `person`, `projekt` je nach eigener Sichtbarkeit sonst `null`. `titel`, `beschreibung`, `ort` bleiben.

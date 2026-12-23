@@ -3138,10 +3138,14 @@ Heute gibt es nur `POST /auswahllisten/{liste}/werte` (`felder.verwalten`) und d
   - Verlaufseintrag, Dokument, Aufgabe, Lead;
   - Anruf mit F's Rufnummer, E-Mail;
   - ein Konzern mit E **und** F;
-  - eine Tour mit F.
+  - eine Tour mit F (genau: eigene Tour des Prüfers mit Stopps E, F, G in dieser Reihenfolge, angelegt, als F noch sichtbar war; G ist eine zweite eigene Firma, der Prüfer ist dort Betreuerin; 14.13 E4);
+  - Aufgaben (14.13 E6): eine Aufgabe von F mit anderer verantwortlicher Person (Merkmal im `titel`), dazu eine eigene Aufgabe des Prüfers mit Firma F und Projekt von E (Merkmal nur im Namen von F, nicht im `titel`);
+  - Benachrichtigungen des Prüfers (14.13 E5): je eine mit Bezug auf Projekt, Ausschreibung, Angebot und Lieferung von F und auf die eigene Aufgabe mit Firma F, jeweils mit dem Merkmal im `text`, eine davon ungelesen.
+- **Lieferant L** (14.13 E3): eine zweite fremde Firma mit Typ `lieferant` und dem eigenen Merkmal `R02LIEF` im Namen, dazu eine Person, ein Verlaufseintrag und ein Dokument von L mit `R02LIEF`. Eine Bestellung **von E** mit Lieferant L, mit Lieferung und einer Reklamation zu dieser Lieferung; ein angenommenes Angebot von E mit dieser Bestellung.
 - **Alle GET-Pfade aus `app.openapi()`:** Pfad-Parameter werden aus einer Zuordnung „Parametername → Id des Fremddatensatzes“ gefüllt. Ein **unbekannter Parametername lässt den Test scheitern**, damit ein neuer Endpunkt nicht ungeprüft bleibt. Listen-Endpunkte werden ohne Filter und mit `firma_id`/`projekt_id` von F aufgerufen.
   - **Erwartet:** 403/404/422, **oder** 200 ohne `R02FREMD` im Antworttext.
-  - Außerdem darf **kein Schlüssel** (rekursiv, auch in `zusatzfelder`, `daten`, `alt`/`neu`) auf `^ek_`, `marge`, `faktor`, `materialmarge`, `lieferantenrechnungen`, `anzahl_ohne_ek`, `gruende` oder `unter_mindestmarge` passen.
+  - Außerdem darf **kein Schlüssel** (rekursiv, auch in `zusatzfelder`, `daten`, `alt`/`neu`) auf `^ek_`, `marge`, `faktor`, `materialmarge`, `lieferantenrechnungen`, `anzahl_ohne_ek`, `gruende` oder `unter_mindestmarge` passen. Das gilt **unabhängig vom Wert**: Ein solcher Schlüssel mit `null` ist ebenfalls ein Fund (Grundregel 14.13: ohne Recht fehlt das Feld). Zulässig sind nur die Ausnahmen unten.
+  - `R02LIEF` darf nur als Wert von `name` in einem Objekt unter dem Schlüssel `lieferant` mit den Schlüsseln aus 14.13 E3 vorkommen, oder in `GET /lieferanten` (`{id, name, ort}`). Jedes andere Vorkommen ist ein Fund.
   - Auch der Text von 403/404-Antworten darf das Merkmal nicht enthalten.
 - **Lesende POST und Downloads** werden ausdrücklich mitgeprüft: `POST /touren/vorschlag`, `POST /angebote/{id}/export` (Angebot von E, die Datei hat keine EK-Spalten), `GET /referenzliste?format=xlsx` (Zellen lesen), Dokument-Download.
 - **Lesende MCP-Werkzeuge:** alle Werkzeuge mit `readOnlyHint` aus der Werkzeugliste des Servers, mit einem MCP-Token des Prüfers, gleiche Prüfung. Ein Werkzeug ohne Testaufruf lässt den Test scheitern.
@@ -3149,21 +3153,24 @@ Heute gibt es nur `POST /auswahllisten/{liste}/werte` (`felder.verwalten`) und d
 - **Ausnahmen mit Begründung, die der Test zulässt:**
   - `GET /firmen/aehnliche` und 409-Dublettenantworten: Name, PLZ, Ort **ohne `id`** (K-02/K-03, Block K).
   - `GET /lieferanten`: nur `{id, name, ort}` von Firmen mit Typ `lieferant` (13.6). F ist darum **kein** Lieferant; ein zweiter fremder Lieferant L prüft genau diese drei Felder.
+  - **Lieferant einer sichtbaren Bestellung** (13.6, 14.13 E3): Objekt unter dem Schlüssel `lieferant` mit höchstens `id`, `name`, `sichtbar`, im Bestellvorschlag `ist_lieferant`. Stellen: `Bestellung`, `BestellungKurz`, `Lieferung.bestellung`, `Angebot.bestellungen[]`, Bestellvorschlag (`gruppen[]`, `bestehende_bestellungen[]`), `Reklamation`, und die lesenden MCP-Werkzeuge dazu. Mehr Schlüssel (Ort, Adresse, Telefon …) sind ein Fund.
+  - **`ek_sichtbar`** (14.13 E1): erlaubt mit einem Wahrheitswert (`true`/`false`), nennt nur das eigene Recht. Jeder andere Wert ist ein Fund.
+  - **Nicht** ausgenommen (14.13 E1, E2): `lieferantenrechnungen`, `materialmarge`, `materialmarge_anteil` (Nachkalkulation) und `anzahl_ohne_ek` (Angebot, Vergleich, Bestellvorschlag, `freigabe.daten`). Sie fehlen ohne `preise.ek_sehen` ganz.
   - `GET /telefon/erkennen` (K-17, Startwert): Ein Anruf einer nicht sichtbaren Firma zeigt nur den Namen ohne `id`, ohne Verlauf. Man muss wissen, wer anruft, um abzuheben. Das ist dieselbe Ausnahme wie bei der Dublettenprüfung. Falls der Code heute mehr liefert: anpassen.
   - **Planwerte des Projekts** (`marge_pct`, `erwartete_marge`, `erwartete_marge_gewichtet`, P-05/P-06) und `co2_faktor_g_kwh*` (P-16): Sie sind Schätzungen bzw. kein Preis, keine Einkaufspreise. Sie sind heute ohne `preise.ek_sehen` sichtbar (`routers/projekte.py`). Startwert, **Frage 41**.
 - **Prüfpunkte, die der tester gezielt ansehen soll** (der architekt hat hier keinen Fehler im Code gesehen, aber auch nicht jeden Pfad gelesen):
-  - Karte und Touren (Fähnchen und Stopps fremder Firmen);
+  - Karte und Touren (Fähnchen und Stopps fremder Firmen); Touren genau nach 14.13 E4: Stopp F fehlt in `stopps` und `route`, `gesamt_km`, `dauer_minuten` und `km_vom_vorherigen` beim Stopp G sind `null`, beim Stopp E unverändert, `stopps_ausgeblendet: true`;
   - Konzern-Detail (Anzahl und Summen der Gesellschaften);
   - Heute anrufen;
   - Anrufliste (`erkannt_firma`);
   - E-Mails;
   - Dokumente;
-  - Aufgaben mit verknüpfter fremder Firma (STATUS, offen aus Block P);
-  - Benachrichtigungen (gespeicherter Text nennt Firmen, die die Person inzwischen nicht mehr sehen darf);
+  - Aufgaben mit verknüpfter fremder Firma (14.13 E6): fremde Aufgabe 404 und nicht in der Liste; eigene Aufgabe mit `firma: null`, `projekt` von E gesetzt; `?firma_id=` von F liefert eine leere Liste;
+  - Benachrichtigungen (14.13 E5): keine der fünf erscheint in `GET /benachrichtigungen`, `gesamt` und `GET /benachrichtigungen/anzahl` zählen sie nicht, `POST …/{id}/gelesen` ergibt 404;
   - Freigaben (`daten`);
   - Mailing-Empfängervorschau (`mailing.versenden` ohne `firma.lesen_alle` sieht fremde Empfänger);
   - Referenzliste (nur `als_referenz_freigegeben`; ein nicht freigegebenes Projekt von F darf nicht erscheinen);
-  - Nachkalkulation;
+  - Nachkalkulation (14.13 E1: `lieferantenrechnungen`, `materialmarge`, `materialmarge_anteil` fehlen, `ek_sichtbar: false`);
   - Exporte.
   Jeder Fund wird ein Befund mit Kennung R-02 und geht an den backend.
 
@@ -3546,3 +3553,111 @@ CREATE TRIGGER aenderungsprotokoll_schutz_trg BEFORE UPDATE OR DELETE ON aenderu
     - Löschfrist leer → Job löscht nichts.
   - `[R-01]`: ohne `dsgvo.ausfuehren` 403.
   - `[R-02]`: Auskunft zu einer Person einer nicht sichtbaren Firma 404.
+
+### 14.13 Entscheidungen nach der R-02-Stichprobe [R-02] [P-10] [A-03] [B-01] [B-02] [B-03] [K-18] [P-14] [T-07] [T-08]
+
+Anlass: Der backend hat bei seiner Stichprobe zu 14.7 Widersprüche zwischen 14.7 und dem Vertrag gefunden (STATUS, Block R). Grundregel für alles Folgende, wie in Block B (§13.10): **Ohne Recht fehlt ein Feld ganz, es steht nicht mit `null` da.** So bleibt die Schlüsselprüfung in 14.7 ohne Bedingungen. Ein späterer Fehler, der wieder Zahlen liefert, fällt dann schon am Schlüssel auf und nicht erst an einem Wert.
+
+**E1. Nachkalkulation ohne `preise.ek_sehen`: Schlüssel fehlen [P-10] [R-02]**
+- Entscheidung: `lieferantenrechnungen`, `materialmarge` und `aufteilung[].materialmarge_anteil` **fehlen** ohne `preise.ek_sehen`. Es gibt kein `null` mehr, keine Ausnahme in 14.7.
+- `ek_sichtbar` bleibt (`true`/`false`). Der Schlüssel nennt das eigene Recht der anfragenden Person, keinen Preis. Er bekommt eine eigene Ausnahme in 14.7 (nur Wahrheitswert).
+- Mit `preise.ek_sehen` ändert sich nichts.
+- Begründung: gleiche Regel wie Bestellung, Lieferung und Vergleich (§13.10). Das frontend zeigt die drei Werte ohnehin nur bei `ek_sichtbar` (`seiten/projekt/Rechnungen.tsx`). Die Oberfläche ändert sich also nicht, nur die Typen.
+- backend:
+  - `GET /projekte/{id}/nachkalkulation` (`routers/rechnungen.py`, Schema in `schemas_projekte_b.py`): Die drei Felder werden ohne Recht weggelassen, z. B. mit `response_model_exclude_unset=True` und optionalen Feldern ohne Vorgabewert im Ergebnis.
+  - `tests/test_p10_nachkalkulation.py`, Test `test_p10_r02_ohne_ek_keine_lieferantenrechnungen_und_keine_marge` (ab Zeile 116):
+    - `n["lieferantenrechnungen"] is None and n["materialmarge"] is None` wird zu `"lieferantenrechnungen" not in n and "materialmarge" not in n`;
+    - `all(z["materialmarge_anteil"] is None …)` wird zu `all("materialmarge_anteil" not in z …)`;
+    - `ek_sichtbar is False`, `kundenrechnungen == 10000.0` und `anteil_pct == 100.0` bleiben.
+  - Die Positivtests mit Recht (Zeilen 29 ff. und 63 ff.) bleiben unverändert.
+- tester, Abnahmetest `tests/abnahme/test_abnahme_p08_p14_ablauf.py`, `test_abnahme_p10_r02_ohne_ek_recht_keine_lieferantenrechnungen` (ab Zeile 206):
+  - Zeile 218 wird zu `"lieferantenrechnungen" not in n and "materialmarge" not in n and n["ek_sichtbar"] is False`;
+  - Zeile 219 wird zu `all("materialmarge_anteil" not in a for a in n["aufteilung"])`;
+  - neu dazu: `"4000.0" not in …text` (die Materialmarge 10000 − 6000; mit `.0`, weil Zeitstempel wie `.584000` sonst zufällig treffen), neben dem bestehenden `"6000" not in …text`;
+  - alles andere bleibt, auch der Positivtest `test_abnahme_p10_nachkalkulation_materialmarge_beim_verkaeufer`.
+  - P-10 wird damit nicht abgeschwächt: Mit Recht werden dieselben Beträge erwartet, ohne Recht wird strenger geprüft.
+- frontend: In `api/typen.ts` werden die drei Felder optional (`?: number | null`), und `test/rechnungen.test.tsx` lässt sie im Beispiel ohne EK weg. Sonst bleibt alles gleich.
+
+**E2. `anzahl_ohne_ek` im Angebot: fehlt ohne `preise.ek_sehen` (H-A4 vereinheitlicht) [A-03] [R-02]**
+- Befund: Die Frage in STATUS stimmt nur für das Angebot.
+  - Vergleich (`aktuell`, `vorjahr_werte`, `veraenderung`), Bestellvorschlag (`gruppen[]`) und `freigabe.daten` liefern `anzahl_ohne_ek` schon heute nur mit Recht (Code `bestellung_dienst.kennzahlen_ausgeben`, `veraenderung`, `routers/bestellungen.py` Bestellvorschlag, `angebot_dienst.EK_DATEN_SCHLUESSEL`; Vertrag §13.10).
+  - Die Bestellung selbst hat den Schlüssel nicht.
+  - Nur `Angebot.kalkulation.anzahl_ohne_ek` steht für alle (`angebot_dienst.kalkulation_ausgeben`).
+- Entscheidung: **angleichen**. `kalkulation.anzahl_ohne_ek` fehlt ohne `preise.ek_sehen`, wie überall sonst. Keine Ausnahme in 14.7. H-A4 ist damit erledigt.
+- Begründung:
+  - `anzahl_ohne_ek > 0` ist genau der Margengrund `ek_fehlt`. Nach 12.10 gibt es ohne Recht **nirgends** Margengründe. Die Zahl verrät also den Grund, den die API an anderer Stelle verbirgt.
+  - Ohne `preise.ek_sehen` ist die Freigabe immer nötig (12.10), die Zahl hilft der Person nicht weiter.
+  - Das frontend zeigt den Wert im Angebot nicht an (nur im Freigabe-Dialog aus `daten`, mit Recht).
+- backend:
+  - `angebot_dienst.kalkulation_ausgeben`: `anzahl_ohne_ek` in den Block `if darf_ek:` verschieben;
+  - `schemas_angebote.py` Zeile 141: `anzahl_ohne_ek: int | None = None`, Ausgabe ohne Recht ohne den Schlüssel (wie die übrigen EK-Felder der Kalkulation);
+  - `tests/test_a03_mindestmarge.py` Zeile 220: Die erwartete Kalkulation ohne Recht ist `{"vk_netto": 1100.0, "vk_optional": 6.0, "anzahl_pflicht": 1}`;
+  - der Positivtest mit Recht (`test_abnahme_a01_a05_angebote.py` Zeile 396, `anzahl_ohne_ek == 1`) bleibt.
+- tester: In `tests/abnahme/test_abnahme_a06_a08_prio23.py` den Kommentar in Zeile 530 streichen und `anzahl_ohne_ek` in `EK_SCHLUESSEL` aufnehmen.
+- frontend: `api/typenAngebot.ts` Zeile 53 wird `anzahl_ohne_ek?: number`, sonst nichts.
+
+**E3. Lieferant in Bestellungen, Lieferungen und Reklamationen: Ausnahme genau gefasst [B-01] [B-02] [P-18] [R-02]**
+- Entscheidung: bestätigt (§13.6). Wer eine Bestellung sehen darf, sieht ihren Lieferanten mit Id und Name, auch wenn er die Lieferantenfirma sonst nicht sehen darf. Nur so lässt sich die Bestellung bearbeiten und nachfragen.
+- Genau zulässig ist **nur** ein Objekt unter dem Schlüssel `lieferant` mit höchstens diesen Schlüsseln: `id`, `name`, `sichtbar`, im Bestellvorschlag zusätzlich `ist_lieferant`. Keine Adresse, kein Ort, kein Telefon, keine Personen, kein Verlauf.
+- Die Stellen:
+  - `Bestellung.lieferant` und `BestellungKurz.lieferant` (`{id, name, sichtbar}`);
+  - `Lieferung.bestellung.lieferant` (`{id, name}`);
+  - `Angebot.bestellungen[].lieferant` und im Bestellvorschlag `bestehende_bestellungen[].lieferant` (`{id, name}`) sowie `gruppen[].lieferant` (`{id, name, ist_lieferant}`);
+  - `Reklamation.lieferant` (`{id, name}`);
+  - dazu `GET /lieferanten` (`{id, name, ort}`, 13.6) wie bisher.
+  - Gilt auch für die lesenden MCP-Werkzeuge, die diese Ausgaben liefern.
+- backend: nichts zu ändern, sofern keine dieser Stellen mehr Schlüssel liefert. Findet der tester mehr, ist das ein Befund R-02.
+
+**E4. Touren mit ausgeblendeten Stopps: Strecken, die einen ausgeblendeten Stopp berühren, sind `null` [K-18] [R-02]**
+- (Hier `null` statt Weglassen: Diese Felder sind schon heute `null`-fähig, z. B. beim ersten Stopp, und passen auf kein verbotenes Muster aus 14.7. Die Grundregel oben gilt für EK-Felder.)
+- Entscheidung: **nicht zulässig** in der bisherigen Form. `gesamt_km` allein nennt keine Firma. Zusammen mit `km_vom_vorherigen` des nächsten Stopps ergeben sich aber zwei Entfernungen von zwei bekannten Punkten (vorheriger und nächster sichtbarer Stopp), und damit lässt sich der Ort des ausgeblendeten Stopps eingrenzen. Mit dem Test-Adapter (Luftlinie × 1,3) geht das sogar genau. Das Abschalten der Sicht muss wirken (R-02), und die Abhilfe kostet wenig.
+- Regel für `GET /touren`, `GET /touren/{id}` und die Antwort von `POST /touren`, wenn mindestens ein Stopp ausgeblendet ist (Stopp bei einer Firma, die die Person nicht sehen darf; Vertrag, Ergänzungen Block R Teil 2, „Touren“):
+  - `route.gesamt_km` und `route.dauer_minuten` sind `null`;
+  - `km_vom_vorherigen` und `minuten_vom_vorherigen` sind `null` bei jedem sichtbaren Stopp, dessen Vorgänger in der gespeicherten Reihenfolge ausgeblendet war;
+  - `route.rueckweg_km` ist `null`, wenn der letzte Stopp der gespeicherten Reihenfolge ausgeblendet ist;
+  - Abschnitte zwischen zwei sichtbaren Stopps bleiben unverändert;
+  - neu: `route.stopps_ausgeblendet: true|false` (immer vorhanden; beim Lesen je Person berechnet, nicht gespeichert), damit die Oberfläche „Die Tour enthält Stopps, die du nicht sehen darfst; die Gesamtstrecke wird nicht angezeigt“ zeigen kann. Der Wahrheitswert nennt keine Firma. Die Person kennt ihre eigene Tour.
+  - `reihenfolge` bleibt die gespeicherte Nummer (Lücken sind erlaubt).
+  - Keine Neuberechnung beim Lesen (die hinge am Routing-Adapter und könnte 503 liefern).
+- Kein Stopp ausgeblendet: alles wie bisher, `stopps_ausgeblendet: false`.
+- `POST /touren/vorschlag` und `POST /touren` mit nicht sichtbarer Firma: wie bisher 404.
+- frontend: `karte.tour.gesamt` nur anzeigen, wenn `gesamt_km` nicht `null` ist, sonst den Hinweis (Text in `de.json`, T-04). Typen `gesamt_km: number | null`, `dauer_minuten: number | null`, `rueckweg_km`, `stopps_ausgeblendet?: boolean`.
+
+**E5. Benachrichtigungen, deren Bezug die Person nicht (mehr) sehen darf: ausblenden [R-02] [K-04] [P-08] [P-12] [P-17] [P-18] [A-08] [K-20]**
+- Entscheidung: **ausblenden**, nicht löschen. Das ist keine Frage an Samuel und kein Startwert: R-02 verlangt, dass das Abschalten wirkt. Ein gespeicherter Text wie „Frist Ausschreibung … bei Firma X“ ist sonst ein Weg an der Abschaltung vorbei. Bekommt die Person das Recht bzw. die Betreuung zurück, erscheint die Benachrichtigung wieder.
+- Regel: Eine Benachrichtigung ist für ihre Empfängerin sichtbar, wenn
+  - `bezug_tabelle` `null` ist (z. B. `wiedervorlage_faellig`, Auswahlwert-Freigabe ohne Projekt; diese Texte nennen keine Firma), **oder**
+  - der Bezug existiert und für die Person sichtbar ist, nach derselben Regel wie sein Detail-Abruf (ein Detail-Abruf ergäbe 200):
+
+    | `bezug_tabelle` | sichtbar, wenn |
+    |---|---|
+    | `firma` | die Firma sichtbar ist |
+    | `projekt` | das Projekt sichtbar ist |
+    | `ausschreibung`, `foerderung` | ihr Projekt sichtbar ist |
+    | `angebot` | das Angebot sichtbar ist (§12.1) |
+    | `lieferung` | ihre Bestellung sichtbar ist (§13.10) |
+    | `reklamation` | die Reklamation sichtbar ist |
+    | `lead` | der Lead sichtbar ist |
+    | `freigabe` | die Freigabe für die Person sichtbar ist, also dieselbe Bedingung wie `routers/freigaben._sichtbar`: Person hat `erforderliches_recht` **oder** ist `beantragt_von`, **und** bei `freigabe.bezug_tabelle = 'angebot'` ist die Firma des Angebots sichtbar. Die Bedingung wird in die SQL-Abfrage übernommen (gemeinsame Funktion, nicht kopiert). |
+    | `aufgabe` | die Aufgabe sichtbar ist **und** weder ihre Firma noch ihr Projekt nach E6 auf `null` gesetzt wird (der Text nennt sonst die Firma) |
+  - Rückmeldung an die vorschlagende Person (Firmenvorschlag angenommen oder abgelehnt, K-04): bleibt sichtbar, auch wenn sie die neue Firma ohne `firma.lesen_alle` nicht sieht (Startwert Frage 10: kein automatischer Betreuer). Grund: Den Firmennamen hat sie selbst eingegeben, die Rückmeldung verrät nichts Neues. Das folgt schon aus der Freigabe-Regel (`beantragt_von`).
+  - Jede Regel wird als Bedingung in derselben SQL-Abfrage geprüft (z. B. `EXISTS` je `bezug_tabelle` mit den vorhandenen Sichtbarkeitsfunktionen wie `firma_sichtbar`), damit `gesamt` und Blättern stimmen.
+  - Unbekannte `bezug_tabelle`: ausgeblendet (sicherer Weg). Ein backend-Test zählt alle Werte auf, die der Code schreibt, und schlägt bei einem neuen Wert ohne Regel fehl.
+  - Bezug gelöscht: nur mit `firma.lesen_alle` sichtbar (wie gelöschte Datensätze in `GET /protokoll`, Vertrag R5), sonst ausgeblendet.
+- Wirkung auf die Endpunkte:
+  - `GET /benachrichtigungen`: ausgeblendete fehlen in `eintraege` **und** in `gesamt` (der Filter läuft in der Abfrage, nicht nach dem Blättern);
+  - `GET /benachrichtigungen/anzahl`: zählt nur sichtbare ungelesene (Zahl an der Glocke);
+  - `POST /benachrichtigungen/{id}/gelesen`: ausgeblendete → 404 `nicht_gefunden` wie fremde;
+  - `POST /benachrichtigungen/alle-gelesen`: markiert nur sichtbare; `markiert` zählt nur diese. Ausgeblendete bleiben ungelesen und erscheinen bei zurückgegebenem Recht wieder als ungelesen.
+- Neue Benachrichtigungen werden wie bisher geschrieben. Gefiltert wird beim Lesen.
+
+**E6. Aufgaben mit nicht sichtbarer Firma, Person oder Projekt: bestätigt [P-14] [R-02]**
+- Entscheidung: bestätigt wie gebaut (Vertrag, Ergänzungen Block R Teil 2). Jede der drei Verknüpfungen wird nach ihrer **eigenen** Sichtbarkeitsregel geprüft und ist sonst `null`: `firma` (Firma sichtbar), `person` (Person sichtbar), `projekt` (Projekt sichtbar). `?firma_id=`/`?projekt_id=` auf nicht Sichtbares liefert eine leere Liste.
+- `titel`, `beschreibung` und `ort` bleiben. Die Aufgabe ist der Person ausdrücklich zugewiesen (selbst angelegt oder als Arbeitsauftrag), sie braucht den Text, um sie zu erledigen. Wer ohne Zuständigkeit nur über die fremde Firma an die Aufgabe käme, sieht sie gar nicht (Sichtbarkeitsregel P-14).
+- Die Benachrichtigungen zu solchen Aufgaben sind nach E5 ausgeblendet.
+
+**Was der backend ändert (Zusammenfassung):** E1 (Nachkalkulation, 1 Test), E2 (Angebot-Kalkulation, 1 Test), E4 (Touren, Tests neu), E5 (Benachrichtigungen, Tests neu). E3 und E6: nichts. Jede Änderung mit Kennung `[R-02]` und der Kennung des Blocks. Keine Migration.
+
+**Tests des backend (neu):**
+- `[R-02] [K-18]`: Tour mit Stopps E, F, G (E und G eigene Firmen, F danach nicht sichtbar) → zwei Stopps, `gesamt_km`/`dauer_minuten` `null`, `km_vom_vorherigen` beim Stopp G `null`, beim Stopp E unverändert, `stopps_ausgeblendet: true`; Tour mit F am Ende → `rueckweg_km` `null`; Tour ohne fremde Stopps → Werte wie bisher, `stopps_ausgeblendet: false`.
+- `[R-02]`: Benachrichtigung mit Bezug auf ein nicht sichtbares Projekt fehlt in Liste, `gesamt` und `anzahl`, `…/gelesen` 404, `alle-gelesen` markiert sie nicht; Recht zurück → wieder da und ungelesen. Je `bezug_tabelle` der Tabelle oben ein Fall; Aufgabe mit fremder Firma; gelöschter Bezug mit und ohne `firma.lesen_alle`.

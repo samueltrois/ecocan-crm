@@ -170,6 +170,9 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
         - Nachkalkulation: Die drei Schlüssel **fehlen** ohne EK-Recht (kein `null`), `ek_sichtbar: false` bleibt. Tests P-10 (backend und Abnahme des testers) prüfen `not in` statt `is None`, genau beschrieben in §14.13 E1.
         - `anzahl_ohne_ek`: Die Frage stimmt nur fürs Angebot. Bestellvorschlag, Vergleich und `freigabe.daten` liefern es schon heute nur mit Recht. Angeglichen: Auch `kalkulation.anzahl_ohne_ek` fehlt ohne EK-Recht, denn eine Zahl > 0 ist der verborgene Margengrund `ek_fehlt`. H-A4 ist damit erledigt.
         - Lieferant: Ausnahme bestätigt und in §14.7 genau gefasst (nur `id`, `name`, `sichtbar` bzw. `ist_lieferant`).
+    - [T-06] Anonymisieren (Block R, Teil 3), zwei Punkte zur Bestätigung. Bis zur Antwort bleibt es, wie es ist:
+      - Der Abmeldelink einer anonymisierten Person wird ungültig. Sie bekommt dafür ein neues Zufalls-Token, weil die Spalte nicht leer sein darf. §14.11 sah „leer“ vor, dafür wäre eine Datenmodelländerung nötig. Frage an den architekt: Genügt das?
+      - Gespeicherte Benachrichtigungstexte (z. B. „Neuer Ansprechpartner-Vorschlag: Ing. … bei …“) und `angebot.angenommen_name` (Beleg, Frage 44) behalten den Namen. §14.11 nennt diese Tabellen nicht. Frage an den architekt: Sollen Benachrichtigungen beim Anonymisieren mitgeschwärzt werden?
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

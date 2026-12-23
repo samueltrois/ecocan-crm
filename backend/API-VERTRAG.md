@@ -3017,3 +3017,54 @@ Begründungen in `docs/architektur.md` §14.13. Grundregel: Ohne Recht fehlt ein
   - `POST /benachrichtigungen/{id}/gelesen`: ausgeblendet → 404 `nicht_gefunden`.
   - `POST /benachrichtigungen/alle-gelesen`: markiert und zählt nur sichtbare.
 - **E6 Aufgaben** [P-14]: bestätigt wie oben gebaut. `firma`, `person`, `projekt` je nach eigener Sichtbarkeit sonst `null`. `titel`, `beschreibung`, `ort` bleiben.
+
+## Ergänzungen aus Block R, backend (Teil 3, Stand 23.12.2026)
+
+DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] [R-01] [R-02] (R6)
+- Rückfragen des frontend:
+  1. **Bestätigung**: Das Backend trimmt Leerzeichen und vergleicht danach exakt (Groß- und Kleinschreibung zählt), wie das Frontend. Sonst 422 `bestaetigung_falsch` (`details.feld = "bestaetigung"`).
+  2. **Auskunft**: Jeder Abruf von `GET /personen/{id}/auskunft` legt **genau einen** `dsgvo_vorgang` (`auskunft`, sofort erledigt) an, mit oder ohne `?download=true`. Der neue Vorgang steht schon in `dsgvo_vorgaenge` der Antwort. `?download=true` setzt nur `Content-Disposition: attachment`.
+  3. **`DsgvoVorgang.person_name`** ist ergänzt: aktueller Name der Person (nach dem Anonymisieren „Gelöschte Person“), `null` bei Sammeleinträgen ohne Person.
+- Prüfreihenfolge bei `POST …/anonymisieren`:
+  1. 403 (`dsgvo.ausfuehren`, bzw. MCP-Token);
+  2. 404 (Person nicht vorhanden oder nicht sichtbar, R-02);
+  3. 409 `bereits_anonymisiert`;
+  4. 422 `validierung` bei `freitext_schwaerzen` mit nicht schwärzbarer Tabelle/Feld (`details.feld = "freitext_schwaerzen[i]"`);
+  5. 422 `bestaetigung_falsch`;
+  6. 422 `validierung`, wenn ein ausgewählter Treffer nicht (mehr) in der Vorschau steht oder doppelt ist (`details.feld = "freitext_schwaerzen[i]"`).
+  Unbekannte Felder im Body ergeben wie überall 422 `validierung`.
+  Ein zweiter Aufruf ergibt also 409, auch mit dem alten Nachnamen.
+- **MCP-Token**: Auch `GET …/auskunft` und `GET …/anonymisieren/vorschau` ergeben 403 `mcp_nur_ueber_entwurf`. Die Auskunft schreibt einen Vorgang und liefert ein ganzes Dossier, das soll nicht über MCP laufen (T-08).
+- **R-02 in der Auskunft**: Die Person muss sichtbar sein (sonst 404). Ohne `firma.lesen_alle` fehlen Beschäftigungen, Verlauf, Aufgaben, Projekte, Angebote, E-Mails, Anrufe, Freigaben, Leads und Veranstaltungen nicht sichtbarer Firmen bzw. Projekte, ebenso deren Protokolleinträge. Neues Feld **`vollstaendig`** (bool): `false`, wenn dadurch etwas fehlt. Die Oberfläche sollte das deutlich anzeigen (die Auskunft ist dann nicht vollständig). Im Protokoll fehlen ohne `preise.ek_sehen` die EK-Felder wie bei `GET /protokoll`.
+- `hinweis_backups`: Ist `backup_aufbewahrung_tage` nicht gesetzt, lautet der Text „… bis sie gelöscht werden; die Aufbewahrungsdauer (backup_aufbewahrung_tage) ist noch nicht festgelegt.“
+- Auskunft, Felder je Bereich: Zeilen mit den fachlichen Spalten (`id`, Daten, `firma_id`/`projekt_id` usw.). `protokoll` hat die Form von `Protokolleintrag` aus R5. Angebote nur mit Kopfdaten (ohne `annahme_token`).
+- **`AnonymisierungVorschau.freitext_treffer`**:
+  - Je Feld **ein** Treffer (der erste; Reihenfolge `email`, `nachname`, `telefon`). Die Auswahl im POST geschieht über `tabelle`, `id`, `feld`.
+  - `ausschnitt`: bis zu 40 Zeichen vor und nach dem Treffer, Treffer in `[…]`, „… “ am abgeschnittenen Rand.
+  - Durchsucht werden: `verlaufseintrag` (`betreff`, `text`, `ki_zusammenfassung`), `lead` (`firmenname`, `kontaktname`, `email`, `telefon`, `nachricht`, `rohdaten`), `erfassung_entwurf` (`eingabe_text`, `zusammenfassung`, `aktionen`), `person` (`notiz` anderer Personen), `beschaeftigung` (`funktion`, `abteilung`), **neu** `aufgabe` (`titel`, `beschreibung`), `projekt_beteiligung` (`notiz`), `veranstaltung_teilnehmer` (`notiz`) und `email_nachricht` (`betreff`, `inhalt_text`).
+  - **Neues Feld `schwaerzbar`** (bool): `false` nur bei `email_nachricht`. Betreff und Inhalt bleiben (Frage 44), sie erscheinen nur als Hinweis und lassen sich nicht auswählen (sonst 422 `validierung`).
+  - Rufnummern werden auch in anderer Schreibweise erkannt („0664 / 987 65 43“, „+43 664 9876543“).
+  - Die Oberfläche zeigt unbekannte `tabelle`-Werte bitte mit dem Rohnamen an.
+- **Was das Anonymisieren ändert** (Abweichungen von der Tabelle in §14.11, ohne Datenmodelländerung):
+  - `person.abmelde_token` ist `NOT NULL UNIQUE`. Statt `NULL` bekommt die Person ein **neues zufälliges Token**. Der alte Abmeldelink ist damit ungültig. `werbung_erlaubt` wird `false` (`NOT NULL`), `werbung_einwilligung_am` `NULL`, `werbung_widerspruch_am` bleibt.
+  - `mailing_empfaenger` hat keine eigenen Adress- oder Namensspalten (die Adresse kommt aus `beschaeftigung`). Die Zeile bleibt mit Status, ihre Protokolleinträge werden mitgeschwärzt, die verknüpfte `email_nachricht` wird wie jede Mail der Person geschwärzt.
+  - Anrufe: geschwärzt (`rufnummer = "[geschwärzt]"`, die Spalte hat keinen Format-CHECK) werden Anrufe mit `erkannt_person_id` **und** Anrufe mit ihrer Mobilnummer oder Durchwahl, wie in der Auskunft.
+  - E-Mails: Mails mit einer ihrer Adressen in `absender` oder `empfaenger`. Dort werden Adresse und Name ersetzt, Betreff und Inhalt bleiben.
+  - Freigaben `person_anlage`/`person_aenderung` mit `daten.person_id` = Person, mit `ergebnis_id` = einer ihrer Beschäftigungen, mit gleichem Namen bei einer ihrer Firmen oder mit ihrer Adresse/Nummer in `daten`. Geschwärzt werden `anrede`, `titel`, `vorname`, `nachname`, `name`, `telefon`, `mobil`, `email`, `notiz` (auch in `aenderungen`/`vorher`) und jede Fundstelle in den übrigen Texten.
+  - Die `notiz` des Vorgangs wird vor dem Speichern ebenfalls geschwärzt (Name, Adresse, Nummer).
+  - Reihenfolge: Datensätze, Freitexte, dann `dsgvo_vorgang` anlegen, **zuletzt** Protokoll schwärzen. So liegt auch der Eintrag des Vorgangs im Umfang. `ergebnis` zählt die Einträge im Umfang („… N Protokolleinträge geschwärzt“).
+  - Im Protokoll werden in allen Einträgen dieser Datensätze (Person, Beschäftigungen, Anrufe, Mails, Mailing-Empfänger, Freigaben, ausgewählte Freitexte, DSGVO-Vorgänge der Person) die personenbezogenen Schlüssel durch „[geschwärzt]“ ersetzt. Bei `zusatzfelder` geschieht das je Schlüssel. Danach werden alle Texte nach Name, Adressen und Nummern durchsucht. Der neue Stand („Gelöschte“, `NULL`, neues Token) bleibt lesbar.
+- **Bekannter Rest** (nicht in §14.11 genannt, Frage an den orchestrator): `benachrichtigung.text` kann den Namen der Person enthalten (z. B. „Neuer Ansprechpartner-Vorschlag: …“). Er wird nicht geschwärzt. Betroffen ist auch `angebot.angenommen_name` (Beleg, Frage 44).
+- **Löschfristen**:
+  - `PATCH /loeschregeln/{objekt}` mit Body `{"frist_monate"?: int > 0 (≤ 1200) | null, "aktiv"?: bool}`. Mindestens ein Feld ist nötig, sonst 422.
+  - `aktiv: true` geht nur mit Frist. Das gilt auch, wenn die Frist im selben Aufruf geleert wird, sonst 422 `validierung` (`details.feld` = `aktiv` bzw. `frist_monate`).
+  - Unbekanntes Objekt → 404.
+- **Worker-Job** `loeschfristen_entwuerfe` (täglich 04:00, bisher Platzhalter):
+  - Er wendet nur Regeln mit `aktiv = true` **und** gesetzter Frist an. Frist leer → nichts.
+  - Jede Regel läuft in einer eigenen Transaktion (Kanal `job`, `app.dsgvo = 'loeschfrist'`), Grenze = jetzt − Frist.
+  - `person_ohne_beziehung`: Personen ohne laufende Beschäftigung, deren Anlage, letzte Beschäftigung, letzter Verlaufseintrag und Angebote/Projekte als Ansprechpartner vor der Grenze liegen, werden **anonymisiert** (ohne Freitext-Auswahl, je Person ein Vorgang, `erledigt_von` = `null`).
+  - `lead_verworfen` (Status `verworfen`, `geaendert_am`), `erfassung_entwurf` (`erstellt_am`; Verweis in `freigabe.entwurf_id` wird `NULL`), `email_nachricht` (`gesendet_am`) und `anruf` (`beginn`) werden gelöscht. Verlaufseinträge bleiben ohne Verweis. Steht dort sonst kein Text, wird der Betreff „E-Mail (nach Löschfrist gelöscht)“ bzw. „Anruf (…)“. `aenderungsprotokoll` (`zeitpunkt`) wird ebenfalls gelöscht.
+  - Ein Sammeleintrag je Objekt (`person_id` = `null`, `ergebnis` „Löschfrist anruf (12 Monate): 3 gelöscht“) entsteht nur, wenn etwas gelöscht wurde.
+  - Derselbe Job schließt abgelaufene Entwürfe (`status entwurf`, `ablauf_am` vorbei → `abgelaufen`) [T-08].
+- `GET /dsgvo-vorgaenge`: neueste zuerst, `pro_seite` Standard 50 (max. 200). Ohne `firma.lesen_alle` fehlen Vorgänge nicht sichtbarer Personen, auch mit `?person_id=` (leere Liste statt 404). Sammeleinträge ohne Person sind sichtbar.
+- **Schutz des Protokolls (0009)**: `TRUNCATE` bleibt möglich (Tests). Downgrade auf 0008 entfernt nur Trigger und Funktion.

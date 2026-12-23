@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A und B gebaut · als Nächstes Block R**
+Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B und R gebaut · als Nächstes Block W**
 
 ## Erledigt
 
@@ -60,6 +60,14 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
   - Tests: Backend gesamt 831, davon 830 grün, 1 rot (K-06, absichtlich bis W-02). Frontend 570 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 25 Prüfpunkte, alle grün (`docs/abnahme-block-b.md`). Befunde B-B1 (500 statt 422 bei unsinnigen Jahreszahlen, mittel) und B-B2 (Bestelldatum 9999 ergab B-9900-001, niedrig) behoben und nachgeprüft.
   - Im Browser geprüft (PC und Handy, echtes Backend, erfundene Daten): Bestellliste mit Filtern, Vorjahresvergleich (von Hand nachgerechnet), Bestellung mit Wert je Projekt, Teillieferung am Handy erfasst, zu hoher Anteil abgelehnt, „letzte Lieferung“ setzt „geliefert“, Garantieende richtig.
   - P-18 ist damit vollständig gebaut (Reklamationen aus Block P, Garantie je Lieferung aus Block B).
+- **Phase 4, Block R (Rechte)**
+  - Gebaut: R-01 bis R-03 im Backend (Vertrag `backend/API-VERTRAG.md`, „# Block R“ mit Ergänzungen und Entscheidungen §14.13) und in der Oberfläche. Architektur `docs/architektur.md` §14. Migrationen 0008 (eigene Felder, Auswahlwerte, Schutz des letzten Admins) und 0009 (Änderungsprotokoll nur zum Schwärzen änderbar).
+  - R-01: Verwaltung mit Kacheln nach Rechten; „Benutzer und Rechte“ mit Rollenvorlage, Abweichung je Recht (wie Vorlage / zusätzlich / entzogen), Deaktivieren, Passwort, Login entfernen, eigenes Passwort ändern. Der letzte Admin kann sich auf keinem der vier Wege aussperren (API und Datenbank, auch bei gleichzeitigen Änderungen).
+  - R-02: Schalter „Alle Kunden lesen“ und „Einkaufspreise sehen“ je Person. Querschnittsprüfung über alle Bereiche (187 Abrufe, lesende POSTs, Downloads, alle MCP-Werkzeuge): gefundene Lücken in Aufgaben, Touren, Benachrichtigungen, Nachkalkulation, Angebots-Kalkulation, Sprachnotiz-Entwürfen und Ansprechpartner-Freigaben behoben.
+  - R-03: Eigene Felder an allen sieben Objekten nur mit `felder.verwalten` (in keiner Vorlage, je Person vergebbar); unbekannte Felder werden in API und Datenbank abgelehnt; Auswahllisten verwalten.
+  - T-06: Änderungsprotokoll lesen (Verwaltung und „Änderungen“ an Firma, Person, Projekt, Angebot, Bestellung, Lead) mit Zeilen- und EK-Filter; Kanal `api`; DSGVO-Auskunft und Anonymisieren mit Schwärzen; Löschfristen (leer = nichts wird gelöscht).
+  - Tests: Backend gesamt 949, davon 948 grün, 1 rot (K-06, absichtlich bis W-02), selbst nachgelaufen. Frontend 676 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 28 Prüfpunkte, 26 grün, 2 Befunde (B-R1, B-R2) danach behoben, deren Abnahmetests grün (`docs/abnahme-block-r.md`).
+  - Im Browser geprüft (echtes Backend, erfundene Daten): letzter Admin kann sich nicht deaktivieren; „Einkaufspreise sehen“ für TVK ausgeschaltet → Bestellung ohne EK und Marge, Protokolleintrag vorhanden, danach wieder eingeschaltet; Recht `felder.verwalten` an TGF vergeben → Kacheln erscheinen, Hinweis verschwindet; reservierter Feldcode `ek_test` abgelehnt; Feld „Dachfläche m²“ angelegt, an einer Firma befüllt und im Protokoll sichtbar; erfundenes Feld per API 422.
 
 ## Entscheidungen von Samuel
 
@@ -72,11 +80,12 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
 - Block R (architekt, 23.12.2026): Die offenen Rechtefragen sind in `docs/architektur.md` §14 entschieden. Dort stehen die Verwaltungsbereiche je Recht (§14.5), Navigation Auswertungen/Berichte nach Rechten, Kanal `api` bestätigt, Schutz des letzten Admins in der Datenbank (§14.2), `GET /protokoll` (§14.6) und R-02-Querschnittsprüfung (§14.7). Vertrag: `backend/API-VERTRAG.md`, „# Block R“. Bau in drei Teilen: Teil 1 R-03/Admin-Schutz (Migration 0008), Teil 2 Protokoll, Teil 3 T-06 (Migration 0009). Befund dabei: Angebot und Bestellung nehmen heute beliebige Zusatzfelder an, das umgeht R-03 (wird in Teil 1 geschlossen).
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
-- Blöcke R, W, Z (Phase 4)
+- Blöcke W, Z (Phase 4)
 - Aus Block B: `GET /protokoll` fehlt noch (Recht `protokoll.lesen` existiert, EK-Filter `protokoll.ohne_ek` liegt bereit) – entschieden in `docs/architektur.md` §14.6, Bau in Block R Teil 2; es gibt keinen Mechanismus für Beispieldaten (für T-03 und Vorführung), Demo-Daten liegen nur in der Dev-DB; `GET /lieferanten` zeigt auch inaktive Lieferanten (Vertrag so, bestätigen); Vorjahresvergleich nur auf der Hauptliste, nicht in den Reitern von Firma und Projekt; Commit c90c2b0 wurde mit einem erwartbar roten xfail-Test (XPASS) committet, im nächsten Commit bereinigt.
 - Aus Block P: Reklamationen lassen sich nicht nach Lieferant filtern (Tab einer Lieferantenfirma unvollständig); Outlook-Status je Aufgabe unterscheidet nicht „kommt beim nächsten Abgleich“ von „Person nicht verbunden“; Downloads der Referenzliste melden 401/403 nicht in der Oberfläche; Pipeline über 200 Projekte braucht einen Summen-Endpunkt je Phase; Sichtbarkeit verknüpfter Firma/Projekt in Aufgaben für Verantwortliche ohne Leserecht (architekt).
 - **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde. Seit Block P zeigt jede Seite ein Testmodus-Band mit allen betroffenen Anbindungen (`GET /system/adapter`); vor dem Echtbetrieb müssen alle Adapter umgestellt sein (Phase 6).
 - Aus Block A: Rate-Limit für `/annahme/` und `/t/` am Reverse-Proxy vor dem Echtbetrieb (H-A7); `POST /verlauf` ignoriert `quelle` still statt 422 (H-A8); Positions-Tabelle bei 1024 px nur mit Querscrollen; Platzhalter „Mengenfaktor“ im Feld „Neue Menge“ des Duplizieren-Dialogs missverständlich; Migration 0006 und das Datenmodell nach der Freigabe von Phase 2 geändert (nur neuer Wert `system`, rücknehmbar).
+- Aus Block R: Ein Frontend-Test (`r03Zusatzfelder`, Pflichtangabe am Firma-Detail) schlug einmal unter hoher Last fehl, danach mehrfach grün – beobachten; Commit 37e32fa entstand dabei vor dem grünen Lauf. Hinweise H-R1, H-R2, H-R5 aus `docs/abnahme-block-r.md`. Beispieldaten (`app.seed_test`) laufen bei `docker compose up` nicht automatisch.
 - Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 
 ## Fragen an Samuel

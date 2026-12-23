@@ -145,6 +145,14 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
     - Eigene Felder für Einkaufspreise gibt es nicht (Codes mit `ek_`, `marge`, `faktor` gesperrt). Braucht ihr solche Felder (Frage 42)?
     - DSGVO-Löschung: Die Person wird anonymisiert, auch im Änderungsprotokoll. Freitexte werden nur nach Auswahl durch einen Menschen geschwärzt. Die Auskunft gibt es als Datei und Druckansicht (Frage 43).
     - Angebote, Bestellungen, Rechnungen und E-Mail-Texte bleiben bei einer Löschung erhalten (Aufbewahrungspflicht), nur die Mail-Adresse wird geschwärzt. Bitte rechtlich prüfen (Frage 44).
+    - [R-02] Benachrichtigungen speichern ihren Text, z. B. „Frist Ausschreibung … bei Firma X“. Darf eine Person die Firma später nicht mehr sehen (Recht entzogen, Betreuung gewechselt), steht der alte Text weiter in ihren Benachrichtigungen. Das betrifft Benachrichtigungen zu Projekt, Ausschreibung, Förderung, Lieferung, Angebot, Aufgabe, Lead und Freigabe.
+      - Vorschlag: Solche Benachrichtigungen ausblenden, auch aus der Zahl an der Glocke.
+      - Bis zur Antwort bleibt es, wie es ist.
+      - Frage an den architekt: Ist das so richtig?
+    - [R-02] Eigene Aufgaben und Touren mit einer Firma, die die Person nicht (mehr) sehen darf:
+      - Bei Aufgaben stehen Firma, Person und Projekt dann leer. Der Filter nach dieser Firma liefert nichts.
+      - Bei Touren fehlt der Stopp bei dieser Firma, auch in der gespeicherten Route.
+      - So gebaut (Block R, Teil 2). Damit ist der offene Punkt aus Block P erledigt, der architekt soll es noch bestätigen.
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

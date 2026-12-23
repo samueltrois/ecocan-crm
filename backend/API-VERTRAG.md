@@ -2968,3 +2968,14 @@ Benutzer [R-01]
 - Die Filterlisten stehen in `app/protokoll.py`: `EK_FELDER_JE_TABELLE`, `EK_TABELLEN_GANZ`, `BENUTZER_TABELLEN`, `OBJEKT_TABELLEN`.
   - Der Abdeckungstest prüft alle Spalten echter Tabellen, deren Name mit `ek_` beginnt, auf `_ek` endet oder `faktor`, `marge` oder `einkauf` enthält.
   - Ausnahmen mit Begründung: `projekt.marge_pct` (Planwert, Frage 41) und `projekt.co2_faktor_g_kwh` (P-16).
+
+R-02 aus der Stichprobe des backend (14.7) [R-02]
+- **Aufgaben** (`GET /aufgaben`, `GET/PATCH /aufgaben/{id}`, `POST /aufgaben`, `POST …/erledigt`):
+  - `firma`, `person` und `projekt` sind `null`, wenn die Person sie nicht sehen darf. Vorbild ist `erkannt_firma` bei Anrufen.
+  - Das betrifft eigene Aufgaben mit fremder Firma und Aufgaben eines sichtbaren Projekts mit fremder Firma.
+  - `?firma_id=` bzw. `?projekt_id=` einer nicht sichtbaren Firma bzw. eines nicht sichtbaren Projekts liefert eine leere Liste.
+- **Touren** (`GET /touren`, `GET /touren/{id}`, Antwort von `POST /touren`):
+  - Stopps bei Firmen, die die Person nicht (mehr) sehen darf, fehlen in `stopps`.
+  - Sie fehlen auch in `route.stopps` und `route.ohne_koordinaten`, also ohne Name und ohne Koordinaten.
+  - Summen wie `gesamt_km` bleiben unverändert.
+  - Neue Touren und Vorschläge mit einer nicht sichtbaren Firma ergeben wie bisher 404.

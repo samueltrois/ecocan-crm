@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -19,11 +19,13 @@ from app.db import db_sitzung, kontext_setzen
 from app.fehler import ApiFehler
 from app.modelle import Benutzer, Zugangstoken
 from app.rechte import Angemeldet, wirksame_rechte
+from app.sicherheit import passwort_hashen, passwort_pruefen
 from app.schemas import (
     AnmeldenAntwort,
     AnmeldenEingabe,
     BenutzerIch,
     Fehler,
+    PasswortAendern,
     RollenvorlageKurz,
     TokenAntwort,
     TokenEingabe,
@@ -146,4 +148,30 @@ def delete_token(
     if eintrag.widerrufen_am is None:
         eintrag.widerrufen_am = jetzt()
         sitzung.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/passwort",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eigenes Passwort ändern",
+    responses={**FEHLER_401, 422: {"model": Fehler, "description": "passwort_falsch (altes Passwort), validierung (neu < 8 Zeichen)"}},
+)
+def post_passwort(
+    eingabe: PasswortAendern,
+    angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
+    sitzung: Session = Depends(db_sitzung),
+):
+    """[R-01] Mit dem alten Passwort. Widerruft alle anderen Token der Person (Sitzungen, API, MCP), die laufende Sitzung
+    bleibt. Über MCP nicht möglich (403 mcp_nur_ueber_entwurf)."""
+    b = sitzung.get(Benutzer, angemeldet.benutzer.id)
+    if not passwort_pruefen(b.passwort_hash, eingabe.altes_passwort):
+        raise ApiFehler(422, "passwort_falsch", "Das bisherige Passwort ist falsch.", {"feld": "altes_passwort"})
+    b.passwort_hash = passwort_hashen(eingabe.neues_passwort)
+    sitzung.execute(
+        update(Zugangstoken)
+        .where(Zugangstoken.benutzer_id == b.id, Zugangstoken.widerrufen_am.is_(None), Zugangstoken.id != angemeldet.token_id)
+        .values(widerrufen_am=func.now())
+    )
+    sitzung.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

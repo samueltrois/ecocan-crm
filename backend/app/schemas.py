@@ -109,6 +109,31 @@ class BenutzerAuswahl(BaseModel):
     aktiv: bool
 
 
+class RechtDetail(BaseModel):
+    """[R-01] Ein Recht aus Sicht einer Person: Vorlage, Abweichung, wirksam (aus v_benutzer_recht)."""
+
+    code: str
+    bezeichnung: str
+    kennungen: str
+    vorlage: bool = Field(description="steht in der Rollenvorlage")
+    abweichung: bool | None = Field(description="true = zusätzlich, false = entzogen, null = keine Abweichung")
+    wirksam: bool
+
+
+class PasswortAendern(BaseModel):
+    """[R-01] POST /auth/passwort: eigenes Passwort ändern."""
+
+    model_config = ConfigDict(extra="forbid")
+    altes_passwort: str = Field(min_length=1)
+    neues_passwort: str = Field(min_length=8)
+
+
+class BenutzerKurzAusgabe(BaseModel):
+    id: int
+    kuerzel: str
+    name: str
+
+
 class BenutzerAusgabe(BaseModel):
     id: int
     kuerzel: str
@@ -125,6 +150,14 @@ class BenutzerAusgabe(BaseModel):
     hat_login: bool = Field(description="false, wenn kein Passwort gesetzt ist")
     abweichungen: list[RechtAbweichung]
     rechte: list[str]
+    ist_letzter_admin: bool = Field(
+        default=False, description="[R-01] true: Deaktivieren, Login entfernen, Vorlage ohne Recht, Entzug ergeben 409 letzter_admin"
+    )
+    rechte_detail: list[RechtDetail] = Field(default_factory=list, description="[R-01] alle Rechte aus GET /rechte, sortiert nach code")
+    hinweise: list[str] = Field(
+        default_factory=list,
+        description="[R-01] nur in Antworten auf PATCH/PUT: abweichung_ueberfluessig:<code>, abweichungen_bereinigt:<codes>",
+    )
 
 
 class BenutzerNeu(BaseModel):

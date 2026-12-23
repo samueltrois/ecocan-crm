@@ -1,5 +1,6 @@
 // [A-01] [A-02] [A-03] [A-04] [A-05] Angebot-Editor (architektur.md §6): Kopf (Nummer, Status, Firma, Projekt,
 // Vertriebsweg, Gültigkeit, „dupliziert aus“), Kopfdaten ändern, Summen/Marge/Freigabe, Positionen, Duplizieren.
+// [R-03] Eigene Felder im Kopf (Anzeige, Bearbeiten; PATCH nur geänderte Schlüssel, auch nach dem Versand).
 // [R-02] Ohne sichtbare Firma liefert die API 404; EK, Faktor und Marge nur mit preise.ek_sehen.
 import { Alert, Anchor, Badge, Button, Group, Loader, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { IconCopy, IconFileExport, IconMail, IconPencil } from '@tabler/icons-react';
@@ -13,6 +14,8 @@ import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { PlatzhalterFehler } from '../../komponenten/PlatzhalterFehler';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useFelddefinitionen, useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
@@ -46,10 +49,13 @@ function KopfFormular({ a, fertig, abbrechen }: { a: Angebot; fertig: (neu: Ange
   const [schlusstext, setSchlusstext] = useState(a.schlusstext ?? '');
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  const zusatz = useZusatzfelderFormular('angebot', a.zusatzfelder);
 
   async function speichern() {
+    const zf = zusatz.fuerAenderung(a.zusatzfelder);
+    if (!zf.ok) return;
     // Nur geänderte Felder senden (gesperrte Felder ergeben sonst 409 angebot_gesperrt)
-    const d: AngebotAenderung = {};
+    const d: AngebotAenderung = zf.diff ? { zusatzfelder: zf.diff } : {};
     const ap = ansprechpartner ? Number(ansprechpartner) : null;
     if (ap !== (a.ansprechpartner?.id ?? null)) d.ansprechpartner_id = ap;
     if (vertriebsweg !== a.vertriebsweg.code) d.vertriebsweg = vertriebsweg;
@@ -66,6 +72,7 @@ function KopfFormular({ a, fertig, abbrechen }: { a: Angebot; fertig: (neu: Ange
     try {
       fertig(await angebotAendern(a.id, d));
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -125,6 +132,7 @@ function KopfFormular({ a, fertig, abbrechen }: { a: Angebot; fertig: (neu: Ange
           {t('angebote.textbaustein.platzhalterHinweis', { beispiel: '{{angebot.nummer}}' })}
         </Text>
       )}
+      <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
       {fehlerCode(fehler) === 'platzhalter_unbekannt' ? (
         <PlatzhalterFehler fehler={fehler} />
       ) : (
@@ -154,6 +162,7 @@ export function AngebotEditor() {
   const gruppen = useAnfrage(darfBearbeiten ? 'produktgruppen' : null, (signal) => produktgruppenLaden(signal));
   const [neu, setNeu] = useState<Angebot | null>(null);
   const [kopfBearbeiten, setKopfBearbeiten] = useState(false);
+  const zusatzFelder = useFelddefinitionen('angebot');
   const [duplizieren, setDuplizieren] = useState(false);
   const [exportOffen, setExportOffen] = useState(false);
   const [versandOffen, setVersandOffen] = useState(false);
@@ -270,6 +279,7 @@ export function AngebotEditor() {
               {a.einleitung}
             </Text>
           )}
+          <ZusatzfelderAnzeige definitionen={zusatzFelder} werte={a.zusatzfelder} inaktiv={a.zusatzfelder_inaktiv} fehlend={a.zusatzfelder_fehlend} />
           {darfBearbeiten && (
             <Button size="xs" variant="subtle" leftSection={<IconPencil size={14} />} w="fit-content" onClick={() => setKopfBearbeiten(true)}>
               {t('angebote.kopf.bearbeiten')}

@@ -6,6 +6,8 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { kiBewerten, projektAendern } from '../../api/projekte';
+import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useFelddefinitionen, useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import type { ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
@@ -319,13 +321,16 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
   const [pflicht, setPflicht] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  // [R-03] eigene Felder: nur geänderte Schlüssel
+  const zusatz = useZusatzfelderFormular('projekt', p.zusatzfelder);
 
   async function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const neu = projektPruefen(werte, phaseIstOffen(auswahl.listen, p.phase.code));
     setPflicht(neu);
-    if (Object.keys(neu).length > 0) return;
-    const daten = geaenderteDaten(start, werte);
+    const zf = zusatz.fuerAenderung(p.zusatzfelder);
+    if (Object.keys(neu).length > 0 || !zf.ok) return;
+    const daten = { ...geaenderteDaten(start, werte), ...(zf.diff ? { zusatzfelder: zf.diff } : {}) };
     if (Object.keys(daten).length === 0) {
       fertig();
       return;
@@ -336,6 +341,7 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
       await projektAendern(p.id, daten);
       fertig();
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -355,6 +361,7 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
             fehler={{ ...serverFeldFehler(fehler, t), ...pflicht }}
             mitPhase={false}
           />
+          <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
           <Fehlerhinweis fehler={fehler} />
           <Group justify="flex-end">
             <Button variant="default" onClick={abbrechen}>
@@ -375,6 +382,7 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
   const { hatEinesDerRechte } = useAuth();
   const [bearbeiten, setBearbeiten] = useState(false);
   const [meldung, setMeldung] = useState(false);
+  const felder = useFelddefinitionen('projekt');
 
   return (
     <Stack gap="md">
@@ -407,7 +415,10 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
           }}
         />
       ) : (
-        <Anzeige p={p} />
+        <>
+          <Anzeige p={p} />
+          <ZusatzfelderAnzeige definitionen={felder} werte={p.zusatzfelder} inaktiv={p.zusatzfelder_inaktiv} fehlend={p.zusatzfelder_fehlend} />
+        </>
       )}
     </Stack>
   );

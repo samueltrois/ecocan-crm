@@ -1,5 +1,6 @@
 // [A-01] Angebot anlegen: Firma (Pflicht), optional Projekt und Ansprechpartner, Vertriebsweg (ohne Projekt Pflicht),
 // Datum und Gültigkeit (Standard vom Server). Die Nummer A-JJJJ-NNN vergibt der Server (§12.2).
+// [R-03] Eigene Felder des Angebots (Pflichtfelder prüft die API schon beim Anlegen).
 import { Button, Group, NativeSelect, SimpleGrid, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,8 @@ import { ansprechpartnerLaden } from '../../api/crm';
 import { firmaProjekteLaden } from '../../api/projekte';
 import { PlatzhalterFehler } from '../../komponenten/PlatzhalterFehler';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerCode } from '../../werkzeuge/fehler';
@@ -34,6 +37,7 @@ export function AngebotAnlegen() {
   const [pruefung, setPruefung] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  const zusatz = useZusatzfelderFormular('angebot');
 
   const personen = useAnfrage(firma ? `angebot-ap|${firma.id}` : null, (signal) => ansprechpartnerLaden(firma?.id ?? 0, signal));
   const projekte = useAnfrage(firma ? `angebot-pj|${firma.id}` : null, (signal) => firmaProjekteLaden(firma?.id ?? 0, signal));
@@ -52,7 +56,8 @@ export function AngebotAnlegen() {
     if (!projekt && !vertriebsweg) neu.vertriebsweg = t('fehler.api.vertriebsweg_fehlt');
     if (datum && gueltigBis && gueltigBis < datum) neu.gueltigBis = t('angebote.anlegenSeite.gueltigVorDatum');
     setPruefung(neu);
-    if (Object.keys(neu).length > 0 || !firma) return;
+    const zusatzfelder = zusatz.fuerNeu();
+    if (Object.keys(neu).length > 0 || !firma || zusatzfelder === null) return;
     setSendet(true);
     setFehler(null);
     try {
@@ -65,9 +70,11 @@ export function AngebotAnlegen() {
         gueltig_bis: gueltigBis || null,
         einleitung: einleitung.trim() || null,
         schlusstext: schlusstext.trim() || null,
+        ...(Object.keys(zusatzfelder).length > 0 ? { zusatzfelder } : {}),
       });
       navigate(`/angebote/${a.id}`, { state: { angelegt: a.nummer } });
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -141,6 +148,7 @@ export function AngebotAnlegen() {
       <TextbausteinWahl feld={t('angebote.felder.einleitung')} einfuegen={(x) => setEinleitung((alt) => bausteinEinfuegen(alt, x))} />
       <Textarea label={t('angebote.felder.schlusstext')} autosize minRows={2} value={schlusstext} onChange={(e) => setSchlusstext(e.currentTarget.value)} />
       <TextbausteinWahl feld={t('angebote.felder.schlusstext')} einfuegen={(x) => setSchlusstext((alt) => bausteinEinfuegen(alt, x))} />
+      <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
       {/* [A-07] 422 platzhalter_unbekannt mit Liste der unbekannten und erlaubten Platzhalter */}
       <PlatzhalterFehler fehler={fehlerCode(fehler) === 'vertriebsweg_fehlt' ? null : fehler} />
       {fehlerCode(fehler) === 'vertriebsweg_fehlt' && (

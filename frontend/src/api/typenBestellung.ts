@@ -119,6 +119,10 @@ export interface Bestellung {
   hinweise?: BestellHinweis[];
   notiz: string | null;
   zusatzfelder: Record<string, unknown>;
+  /** [R-03] Werte deaktivierter Felder (nur lesend) */
+  zusatzfelder_inaktiv?: Record<string, unknown>;
+  /** [R-03] aktive Pflichtfelder ohne Wert */
+  zusatzfelder_fehlend?: string[];
   erstellt_am: string;
   geaendert_am: string;
 }
@@ -146,6 +150,8 @@ export interface BestellungNeu {
   aus_angebot?: AusAngebot | null;
   trotzdem?: boolean;
   notiz?: string | null;
+  /** [R-03] eigene Felder */
+  zusatzfelder?: Record<string, unknown>;
 }
 
 export interface BestellungAenderung {
@@ -161,6 +167,8 @@ export interface BestellungAenderung {
   ek_netto?: number | null;
   notiz?: string | null;
   status?: 'offen' | 'geliefert';
+  /** [R-03] je Schlüssel zusammenführen, null entfernt (auch nach Storno erlaubt) */
+  zusatzfelder?: Record<string, unknown>;
 }
 
 /** POST /bestellungen/{id}/lieferungen – nie `garantie_bis` senden. */

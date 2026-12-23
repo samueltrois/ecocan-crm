@@ -104,6 +104,10 @@ export interface Angebot {
   kalkulation: Kalkulation;
   freigabe: AngebotFreigabe | null;
   zusatzfelder?: Record<string, unknown>;
+  /** [R-03] Werte deaktivierter Felder (nur lesend) */
+  zusatzfelder_inaktiv?: Record<string, unknown>;
+  /** [R-03] aktive Pflichtfelder ohne Wert */
+  zusatzfelder_fehlend?: string[];
   /** [A-07] [A-08] Mails zum Angebot (Angebotshistorie), älteste zuerst, je Mail mit Öffnungen. */
   mails?: AngebotMail[];
   erstellt_am: string;
@@ -250,9 +254,13 @@ export interface AngebotNeu {
   gueltig_bis: string | null;
   einleitung: string | null;
   schlusstext: string | null;
+  /** [R-03] eigene Felder */
+  zusatzfelder?: Record<string, unknown>;
 }
 
 export interface AngebotAenderung {
+  /** [R-03] je Schlüssel zusammenführen, null entfernt */
+  zusatzfelder?: Record<string, unknown>;
   ansprechpartner_id?: number | null;
   projekt_id?: number | null;
   vertriebsweg?: string;

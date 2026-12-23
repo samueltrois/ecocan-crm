@@ -5,6 +5,8 @@
 import { Alert, Anchor, Button, Card, Checkbox, Group, Loader, Modal, Stack, Text } from '@mantine/core';
 import { IconShoppingCart } from '@tabler/icons-react';
 import { useState } from 'react';
+import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { bestellungAnlegen, bestellvorschlagLaden } from '../../api/bestellungen';
@@ -68,6 +70,8 @@ function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
   const [fehler, setFehler] = useState<unknown>(null);
   const [pflicht, setPflicht] = useState(false);
   const [sendet, setSendet] = useState(false);
+  // [R-03] eigene Felder je neuer Bestellung (Pflichtfelder prüft die API beim Anlegen)
+  const zusatz = useZusatzfelderFormular('bestellung');
   const vorhanden = fehlerCode(fehler) === 'bestellung_vorhanden' ? fehlerDetails(fehler) : null;
   const gewaehlt = g.optionen.filter((o) => optionen.includes(o.position_id));
   const vk = g.vk_netto + gewaehlt.reduce((summe, o) => summe + o.vk_gesamt, 0);
@@ -78,6 +82,8 @@ function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
       setPflicht(true);
       return;
     }
+    const zusatzfelder = zusatz.fuerNeu();
+    if (zusatzfelder === null) return;
     setSendet(true);
     setFehler(null);
     try {
@@ -85,9 +91,11 @@ function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
         aus_angebot: { angebot_id: angebotId, gruppe_lieferant_id: g.lieferant?.id ?? null, optionen },
         lieferant_firma_id: lieferant.id,
         ...(trotzdem ? { trotzdem: true } : {}),
+        ...(Object.keys(zusatzfelder).length > 0 ? { zusatzfelder } : {}),
       });
       nachAnlegen(navigate, b);
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -167,6 +175,7 @@ function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
           </Alert>
         ) : (
           <>
+            <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
             <Fehlerhinweis fehler={fehler} />
             <Button
               leftSection={<IconShoppingCart size={16} />}

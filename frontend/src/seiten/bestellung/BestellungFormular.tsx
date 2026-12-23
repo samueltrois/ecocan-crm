@@ -2,6 +2,7 @@
 // (Nachbestellung ohne Projekt), Hinweis „Kunde nicht beteiligt → beteiligen als …“, Verkäufer (vorgeschlagen), Datum,
 // Liefertermin, Konditionen, VK, EK (nur mit preise.ek_sehen), Notiz. Kein Feld für die Nummer (vergibt der Server).
 // Bearbeiten: nur geänderte Felder; Kunde und Lieferant fest nach der ersten Lieferung; nach Storno nur noch die Notiz.
+// [R-03] Eigene Felder der Bestellung (Komponente Zusatzfelder), auch nach Storno änderbar.
 import { Alert, Button, Group, NativeSelect, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,9 @@ import type { ProjektAusgabe } from '../../api/typen';
 import type { Bestellung, BestellungAenderung, BestellungNeu, FirmaRef, ProjektKurz, VerkaeuferRef } from '../../api/typenBestellung';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
 import { FirmaWahl } from '../../sprachnotiz/FirmaWahl';
+import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { lokalesDatum } from '../../werkzeuge/datum';
 import { fehlerCode, feldFehler } from '../../werkzeuge/fehler';
@@ -119,6 +122,7 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
   const [pruef, setPruef] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  const zusatz = useZusatzfelderFormular('bestellung', bestellung?.zusatzfelder);
   const personen = useAnfrage('benutzer-auswahl', (signal) => benutzerAuswahlLaden(false, signal));
   const projektId = werte.projekt?.id ?? null;
   const projekt = useAnfrage(projektId ? `projekt|${projektId}` : null, (signal) => projektLaden(projektId ?? 0, signal));
@@ -181,7 +185,9 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
     }
     if (beteiligungFehlt && darfBeteiligen && !werte.beteiligen_rolle) neu.beteiligen = 'bestellungen.pflicht.rolle';
     setPruef(neu);
-    if (Object.keys(neu).length > 0) return;
+    const zusatzNeu = bestellung ? null : zusatz.fuerNeu();
+    const zusatzAenderung = bestellung ? zusatz.fuerAenderung(bestellung.zusatzfelder) : null;
+    if (Object.keys(neu).length > 0 || (!bestellung && zusatzNeu === null) || (zusatzAenderung && !zusatzAenderung.ok)) return;
     const daten = datenAus(werte);
     const beteiligen = beteiligungFehlt && werte.beteiligen_rolle ? { rolle: werte.beteiligen_rolle } : null;
     setSendet(true);
@@ -195,6 +201,7 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
           if (alt[k as keyof Daten] !== v) aenderung[k] = v;
         }
         if (beteiligen) aenderung.kunde_beteiligen = beteiligen;
+        if (zusatzAenderung?.diff) aenderung.zusatzfelder = zusatzAenderung.diff;
         fertig(Object.keys(aenderung).length > 0 ? await bestellungAendern(bestellung.id, aenderung as BestellungAenderung) : bestellung);
       } else {
         const body: BestellungNeu = {
@@ -211,9 +218,11 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
         // [R-02] ohne preise.ek_sehen kein Feld ek_netto (sonst 403 ek_recht_noetig)
         if (ekSehen) body.ek_netto = daten.ek_netto;
         if (beteiligen) body.kunde_beteiligen = beteiligen;
+        if (zusatzNeu && Object.keys(zusatzNeu).length > 0) body.zusatzfelder = zusatzNeu;
         fertig(await bestellungAnlegen(body));
       }
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -341,6 +350,7 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
           )}
         </SimpleGrid>
         <Textarea label={t('bestellungen.felder.notiz')} autosize minRows={2} value={werte.notiz} onChange={(e) => setzen({ notiz: e.currentTarget.value })} />
+        <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
         <Fehlerhinweis fehler={fehler} />
         <Group justify="flex-end">
           <Button variant="default" onClick={abbrechen}>

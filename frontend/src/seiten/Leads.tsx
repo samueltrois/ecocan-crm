@@ -1,6 +1,7 @@
 // [K-12] [K-21] Leads-Eingang: Liste mit Filter nach Status und Lead-Quelle, Detail mit Verweis auf den
 // Tippgeber (Kundentipp aus der Sprachnotiz), Status ändern mit firma.bearbeiten (PATCH /leads/{id}).
 // [K-20] Website-Anfragen mit Dublettenhinweis (mögliche vorhandene Firmen) und „Umwandeln“.
+// [R-03] Eigene Felder des Leads: Anzeige und Bearbeiten (PATCH /leads/{id}, nur geänderte Schlüssel).
 import { Alert, Anchor, Badge, Button, Card, Drawer, Group, Loader, NativeSelect, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
@@ -13,6 +14,8 @@ import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
+import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../komponenten/Zusatzfelder';
+import { aktiveFelder, useZusatzfelderFormular } from '../werkzeuge/zusatzfelder';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
 import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
@@ -121,6 +124,71 @@ function StatusBadge({ status }: { status: LeadStatus }) {
   );
 }
 
+/** [R-03] Eigene Felder eines Leads anzeigen und (mit firma.bearbeiten) bearbeiten. */
+function LeadZusatzfelder({ l, darfAendern, geaendert }: { l: LeadAusgabe; darfAendern: boolean; geaendert: () => void }) {
+  const { t } = useTranslation();
+  const zusatz = useZusatzfelderFormular('lead', l.zusatzfelder);
+  const [offen, setOffen] = useState(false);
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+
+  async function speichern() {
+    const zf = zusatz.fuerAenderung(l.zusatzfelder);
+    if (!zf.ok) return;
+    if (!zf.diff) {
+      setOffen(false);
+      return;
+    }
+    setSendet(true);
+    setFehler(null);
+    try {
+      await leadAendern(l.id, { zusatzfelder: zf.diff });
+      setOffen(false);
+      zusatz.zuruecksetzen();
+      geaendert();
+    } catch (err) {
+      zusatz.serverFehler(t, err);
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  if (offen) {
+    return (
+      <Stack gap="xs" data-testid="lead-zusatz-bearbeiten">
+        <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
+        <Fehlerhinweis fehler={fehler} />
+        <Group justify="flex-end" gap="xs">
+          <Button
+            variant="default"
+            onClick={() => {
+              setOffen(false);
+              zusatz.zuruecksetzen();
+              setFehler(null);
+            }}
+          >
+            {t('allgemein.abbrechen')}
+          </Button>
+          <Button onClick={() => void speichern()} loading={sendet}>
+            {t('allgemein.speichern')}
+          </Button>
+        </Group>
+      </Stack>
+    );
+  }
+  return (
+    <Stack gap="xs">
+      <ZusatzfelderAnzeige definitionen={zusatz.definitionen} werte={l.zusatzfelder} inaktiv={l.zusatzfelder_inaktiv} fehlend={l.zusatzfelder_fehlend} />
+      {darfAendern && aktiveFelder(zusatz.definitionen).length > 0 && (
+        <Button size="xs" variant="subtle" w="fit-content" px={0} onClick={() => setOffen(true)}>
+          {t('person.zusatzBearbeiten')}
+        </Button>
+      )}
+    </Stack>
+  );
+}
+
 function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
   const { t, i18n } = useTranslation();
   const waehlen = useWaehlen();
@@ -221,6 +289,15 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
         {l.zugewiesen_an && <Zeile label={t('leads.felder.zugewiesen')}>{l.zugewiesen_an.name}</Zeile>}
       </SimpleGrid>
       {l.nachricht && <Zeile label={t('leads.felder.nachricht')}>{l.nachricht}</Zeile>}
+      <LeadZusatzfelder
+        key={l.geaendert_am}
+        l={l}
+        darfAendern={darfAendern}
+        geaendert={() => {
+          lead.neuLaden();
+          geaendert();
+        }}
+      />
       <Dublettenhinweis
         hinweise={l.dubletten_hinweis ?? []}
         waehlen={darfUmwandeln ? (f) => setUmwandeln({ firma: f }) : undefined}

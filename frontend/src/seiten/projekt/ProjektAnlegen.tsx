@@ -1,6 +1,7 @@
 // [P-03] Projekt anlegen (POST /projekte). Die Nummer P-JJJJ-NNN vergibt das System (Z-01).
 // Pflicht: Name, Phase; in offener Phase Verantwortlicher und Wiedervorlage [P-08].
 // Optional gleich eine Firma mit Rolle eintragen [P-01].
+// [R-03] Eigene Felder des Projekts (Komponente Zusatzfelder).
 import { Alert, Button, Group, NativeSelect, Paper, SimpleGrid, Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useState, type FormEvent } from 'react';
@@ -10,6 +11,8 @@ import { projektAnlegen } from '../../api/projekte';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerDetails, fehlerText, feldFehler } from '../../werkzeuge/fehler';
@@ -42,6 +45,7 @@ export function ProjektAnlegen() {
   const [pflicht, setPflicht] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  const zusatz = useZusatzfelderFormular('projekt');
 
   const feldfehler = { ...serverFeldFehler(fehler, t), ...pflicht };
 
@@ -54,7 +58,8 @@ export function ProjektAnlegen() {
     e.preventDefault();
     const neu = projektPruefen(werte, phaseIstOffen(auswahl.listen, werte.phase));
     setPflicht(neu);
-    if (Object.keys(neu).length > 0) return;
+    const zusatzfelder = zusatz.fuerNeu();
+    if (Object.keys(neu).length > 0 || zusatzfelder === null) return;
     setSendet(true);
     setFehler(null);
     try {
@@ -62,11 +67,13 @@ export function ProjektAnlegen() {
         ...projektDaten(werte),
         name: werte.name.trim(),
         phase: werte.phase,
+        ...(Object.keys(zusatzfelder).length > 0 ? { zusatzfelder } : {}),
         // firma_rolle ist laut Vertrag ein Code (Standard auftraggeber), daher nur zusammen mit einer Firma senden
         ...(firma ? { firma_id: firma.id, firma_rolle: rolle } : {}),
       });
       navigate(`/projekte/${projekt.id}`, { state: { angelegt: projekt.nummer } });
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -101,6 +108,7 @@ export function ProjektAnlegen() {
                 </SimpleGrid>
               }
             />
+            <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
             <Fehlerhinweis fehler={fehler} />
             <Group justify="flex-end">
               <Button component={Link} to="/projekte" variant="default">

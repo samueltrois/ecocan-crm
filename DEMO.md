@@ -64,8 +64,9 @@ sieht jede Person nur, was sie sehen darf, und jede Änderung ist nachvollziehba
 
 1. Als **Greta Testfeld (Geschäftsführung)** anmelden. **Freigaben**: Die Anfrage aus Beispiel 1 mit
    Begründung des Verkäufers → **freigeben**. Danach kann der Verkäufer versenden.
-2. **Auswertungen**: **Pipeline-Ampel je Verkäufer** – Volumen und gewichteter Umsatz
-   (Budget × Wahrscheinlichkeit), überfällige Wiedervorlagen machen die Ampel rot.
+2. **Auswertungen → Übersicht**: Ist gegen Soll im Geschäftsjahr, Vergleich zum Vorjahr, darunter die
+   **Pipeline-Ampel je Verkäufer** – Volumen und gewichteter Umsatz (Budget × Wahrscheinlichkeit),
+   überfällige Wiedervorlagen machen die Ampel rot. Reiter **Umsatz & Marge**: je Verkäufer, Kunde oder Konzern.
 3. **Bestellliste**: oben der **Vorjahresvergleich** (gleicher Zeitraum im Geschäftsjahr 1.7.–30.6.):
    Anzahl, Verkauf, Einkauf, Marge.
 4. **Konzerne → Alpenhof Gruppe**: beide Gesellschaften (Linz und Wels) auf einen Blick.
@@ -94,7 +95,7 @@ sieht jede Person nur, was sie sehen darf, und jede Änderung ist nachvollziehba
 ## Stand (ehrlich)
 
 - Gebaut und geprüft: Kunden und Kontakte, Projekte, Angebote und Lexware-Export, Bestellungen,
-  Rechte und Datenschutz (über 900 automatische Tests).
-- In Arbeit: Auswertungen Ist/Soll, Umsatz und Marge, Forecast, Monatsbericht (Block W).
+  Rechte und Datenschutz, Auswertungen Ist/Soll und Umsatz & Marge (fast 1.000 automatische Tests).
+- In Arbeit: Forecast, Lead-Quellen und Verlustgründe, Monatsbericht (Rest von Block W).
 - Noch offen: Übernahme der echten Excel-Daten (Phase 5), echte Anbindung von Outlook, Telefonanlage,
   Website, Lexware und KI (Phase 6), Betrieb auf dem Server.

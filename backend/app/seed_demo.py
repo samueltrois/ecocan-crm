@@ -52,7 +52,7 @@ def main() -> None:
     vk = Sitzung("verkauf.test@ecocan.example", pw)     # TVK Verkauf
     idn = Sitzung("innendienst.test@ecocan.example", pw)  # TID Innendienst
 
-    vorhanden = idn.req("GET", "/firmen?text=Alpenhof%20Logistik")
+    vorhanden = idn.req("GET", "/firmen?suche=Alpenhof%20Logistik")
     if (vorhanden.get("gesamt") if isinstance(vorhanden, dict) else len(vorhanden)):
         print("Vorführdaten sind bereits eingespielt – nichts zu tun.")
         return

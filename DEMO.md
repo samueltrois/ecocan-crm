@@ -28,6 +28,33 @@ dann eintippen. Nach der Vorführung das Skript mit Ctrl+C beenden.
 **Das gelbe Band „Testmodus“** oben ist Absicht: Mails, Telefonanlage, Outlook und KI laufen in der
 Vorführung mit Beispieldaten, nichts geht nach außen. Im Echtbetrieb verschwindet es.
 
+## Online-Vorführung per Link (Render, Rechenzentrum Frankfurt)
+
+Damit die Gesellschafter das CRM mit Link, Benutzername und Passwort selbst öffnen können. Nur mit den
+erfundenen Vorführdaten – echte Kundendaten kommen erst auf einen Server mit Auftragsverarbeitungsvertrag.
+
+1. Auf **render.com** ein Konto anlegen und mit GitHub verbinden; Zugriff auf das Repository
+   `ecocan-crm` erlauben.
+2. Im Render-Dashboard **New → Blueprint** → Repository `ecocan-crm` wählen. Render liest `render.yaml`
+   und legt drei Teile in Frankfurt an: Datenbank, API und Oberfläche.
+3. Render fragt zwei Werte ab:
+   - `TEST_PASSWORT`: ein **neues, starkes Passwort** (mindestens 16 Zeichen) für die Vorführ-Nutzer –
+     **nicht** das Test-Passwort aus `.env.example`, das im Code steht.
+   - `OEFFENTLICHE_URL`: die Adresse der Oberfläche, z. B. `https://ecocan-demo.onrender.com`. Zeigt Render
+     danach eine andere Adresse, den Wert unter *ecocan-demo-api → Environment* anpassen.
+4. **Apply**. Der erste Aufbau dauert etwa 10 Minuten. Schlägt er fehl, den roten Teil des Logs an Claude
+   schicken.
+5. Link der Oberfläche (*ecocan-demo*) weitergeben, mit Anmeldename (Tabelle oben) und dem neuen Passwort.
+
+Hinweise:
+- **Kosten:** Datenbank und API laufen in der kleinsten bezahlten Stufe (Preise laut Render-Preisliste);
+  die Oberfläche ist kostenlos, schläft aber nach 15 Minuten ohne Besuch ein. Vor der Vorführung den Link
+  einmal öffnen und etwa eine Minute warten.
+- Über HTTPS funktioniert das **Mikrofon** für die Sprachnotiz.
+- Nach 10 falschen Passwörtern ist eine Anmeldung 15 Minuten gesperrt.
+- Nach der Vorführung die drei Teile im Render-Dashboard löschen oder pausieren, wenn sie nicht mehr
+  gebraucht werden.
+
 ---
 
 ## Beispiel 1: „Vom Kundenbesuch zum Auftrag – ohne Doppelerfassung“ (Verkäufer, Handy)

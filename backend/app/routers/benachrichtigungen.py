@@ -1,7 +1,11 @@
-"""Benachrichtigungen der angemeldeten Person lesen und als gelesen markieren [K-04] [K-21] [K-20] [P-08].
+"""Benachrichtigungen der angemeldeten Person lesen und als gelesen markieren [K-04] [K-21] [K-20] [P-08] [R-02].
 
 Jede Person sieht nur ihre eigenen Benachrichtigungen (fremde: 404). Erzeugt werden sie von der
 API (z. B. Freigaben, Website-Anfragen) und vom Worker (Erinnerungen).
+
+[R-02] §14.13 E5: Benachrichtigungen, deren Bezug die Person nicht (mehr) sehen darf, sind ausgeblendet (nicht
+gelöscht): in der Liste, in `gesamt`, in der Anzahl, bei …/gelesen (404) und bei alle-gelesen. Die Bedingung steht in
+der SQL-Abfrage (bezug_sichtbar). Unbekannte bezug_tabelle: ausgeblendet. Gelöschter Bezug: nur mit firma.lesen_alle.
 """
 
 from datetime import UTC, datetime
@@ -9,7 +13,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select, text, update
+from sqlalchemy import and_, exists, false, func, or_, select, text, true, update
 from sqlalchemy.orm import Session
 
 from app.auth import angemeldeter_benutzer
@@ -17,6 +21,7 @@ from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.modelle import Benachrichtigung
 from app.rechte import Angemeldet
+from app.sichtbarkeit import firma_sichtbar, projekt_sichtbar, sieht_alle
 from app.schemas import Fehler
 from app.schemas_firmen import Seite
 
@@ -58,6 +63,54 @@ PROJEKT_ZUM_BEZUG = {
 }
 
 
+# [R-02] §14.13 E5: bezug_tabelle-Werte mit Sichtbarkeitsregel (der Test prüft, dass jeder geschriebene Wert hier steht)
+BEZUG_TABELLEN = ("firma", "projekt", "ausschreibung", "foerderung", "angebot", "lieferung", "reklamation", "lead",
+                  "freigabe", "aufgabe")
+
+
+def _bezug_regeln(angemeldet: Angemeldet) -> dict[str, tuple]:
+    """bezug_tabelle -> (Id-Spalte, Bedingung „für die Person sichtbar wie beim Detail-Abruf“)."""
+    from app.bestellung_dienst import bestellung_sichtbar
+    from app.modelle import Angebot, Aufgabe, Ausschreibung, Bestellung, Firma, Foerderung, Freigabe, Lead, Lieferung, Projekt, Reklamation
+    from app.routers.aufgaben import aufgabe_sichtbar
+    from app.routers.freigaben import freigabe_sichtbar
+    from app.routers.leads import lead_sichtbar
+    from app.routers.reklamationen import reklamation_sichtbar
+
+    lieferung_ok = Lieferung.bestellung_id.in_(select(Bestellung.id).where(bestellung_sichtbar(angemeldet)))
+    aufgabe_ok = and_(
+        aufgabe_sichtbar(angemeldet),
+        or_(Aufgabe.firma_id.is_(None), firma_sichtbar(angemeldet, Aufgabe.firma_id)),       # E6: sonst nennt der Text
+        or_(Aufgabe.projekt_id.is_(None), projekt_sichtbar(angemeldet, Aufgabe.projekt_id)),  # die Firma bzw. das Projekt
+    )
+    return {
+        "firma": (Firma.id, firma_sichtbar(angemeldet)),
+        "projekt": (Projekt.id, projekt_sichtbar(angemeldet, Projekt.id)),
+        "ausschreibung": (Ausschreibung.id, projekt_sichtbar(angemeldet, Ausschreibung.projekt_id)),
+        "foerderung": (Foerderung.id, projekt_sichtbar(angemeldet, Foerderung.projekt_id)),
+        "angebot": (Angebot.id, firma_sichtbar(angemeldet, Angebot.firma_id)),
+        "lieferung": (Lieferung.id, lieferung_ok),
+        "reklamation": (Reklamation.id, reklamation_sichtbar(angemeldet)),
+        "lead": (Lead.id, lead_sichtbar(angemeldet)),
+        "freigabe": (Freigabe.id, freigabe_sichtbar(angemeldet)),
+        "aufgabe": (Aufgabe.id, aufgabe_ok),
+    }
+
+
+def bezug_sichtbar(angemeldet: Angemeldet):
+    """[R-02] §14.13 E5: Benachrichtigung sichtbar, wenn ohne Bezug oder Bezug sichtbar; gelöschter Bezug nur mit
+    firma.lesen_alle; unbekannte bezug_tabelle nie."""
+    regeln = _bezug_regeln(angemeldet)
+    assert set(regeln) == set(BEZUG_TABELLEN)  # noqa: S101
+    alle = true() if sieht_alle(angemeldet) else false()
+    teile = [Benachrichtigung.bezug_tabelle.is_(None)]
+    for tabelle, (spalte, bedingung) in regeln.items():
+        vorhanden = exists(select(spalte).where(spalte == Benachrichtigung.bezug_id))
+        sichtbar = exists(select(spalte).where(spalte == Benachrichtigung.bezug_id, bedingung))
+        teile.append(and_(Benachrichtigung.bezug_tabelle == tabelle, or_(sichtbar, and_(alle, ~vorhanden))))
+    return or_(*teile)
+
+
 def _projekte(sitzung: Session, liste: list[Benachrichtigung]) -> dict[tuple[str, int], int | None]:
     aus: dict[tuple[str, int], int | None] = {}
     for tabelle, sql in PROJEKT_ZUM_BEZUG.items():
@@ -92,7 +145,7 @@ def get_benachrichtigungen(
     sitzung: Session = Depends(db_sitzung),
 ):
     """Neueste zuerst. `filter=ungelesen` nur ungelesene."""
-    q = select(Benachrichtigung).where(Benachrichtigung.benutzer_id == angemeldet.benutzer.id)
+    q = select(Benachrichtigung).where(Benachrichtigung.benutzer_id == angemeldet.benutzer.id, bezug_sichtbar(angemeldet))
     if filter_ == "ungelesen":
         q = q.where(Benachrichtigung.gelesen_am.is_(None))
     elif filter_ == "gelesen":
@@ -109,7 +162,8 @@ def get_anzahl(angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung:
     """Für das Glockensymbol in der Kopfzeile."""
     n = sitzung.scalar(
         select(func.count()).select_from(Benachrichtigung).where(
-            Benachrichtigung.benutzer_id == angemeldet.benutzer.id, Benachrichtigung.gelesen_am.is_(None)
+            Benachrichtigung.benutzer_id == angemeldet.benutzer.id, Benachrichtigung.gelesen_am.is_(None),
+            bezug_sichtbar(angemeldet),
         )
     )
     return BenachrichtigungAnzahl(ungelesen=n or 0)
@@ -117,10 +171,14 @@ def get_anzahl(angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung:
 
 @router.post("/benachrichtigungen/alle-gelesen", response_model=AlleGelesen, summary="Alle eigenen als gelesen markieren", responses=FEHLER)
 def post_alle_gelesen(angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
+    sichtbare = select(Benachrichtigung.id).where(
+        Benachrichtigung.benutzer_id == angemeldet.benutzer.id, Benachrichtigung.gelesen_am.is_(None), bezug_sichtbar(angemeldet)
+    )
     ergebnis = sitzung.execute(
         update(Benachrichtigung)
-        .where(Benachrichtigung.benutzer_id == angemeldet.benutzer.id, Benachrichtigung.gelesen_am.is_(None))
+        .where(Benachrichtigung.id.in_(sichtbare))  # [R-02] ausgeblendete bleiben ungelesen
         .values(gelesen_am=datetime.now(UTC))
+        .execution_options(synchronize_session=False)
     )
     sitzung.commit()
     return AlleGelesen(markiert=ergebnis.rowcount or 0)
@@ -141,7 +199,8 @@ def post_gelesen(
     """Nur eigene Benachrichtigungen (fremde: 404). Wiederholtes Markieren ändert den Zeitpunkt nicht."""
     b = sitzung.scalars(
         select(Benachrichtigung).where(
-            Benachrichtigung.id == benachrichtigung_id, Benachrichtigung.benutzer_id == angemeldet.benutzer.id
+            Benachrichtigung.id == benachrichtigung_id, Benachrichtigung.benutzer_id == angemeldet.benutzer.id,
+            bezug_sichtbar(angemeldet),
         )
     ).first()
     if b is None:

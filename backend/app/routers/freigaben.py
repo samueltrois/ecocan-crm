@@ -102,7 +102,7 @@ def entscheider_benachrichtigen(sitzung: Session, f: Freigabe, titel: str, text_
         _benachrichtigen(sitzung, bid, "freigabe_offen", titel, text_, f.id, f"freigabe:{f.id}:offen:{bid}")
 
 
-def _sichtbar(angemeldet: Angemeldet):
+def freigabe_sichtbar(angemeldet: Angemeldet):
     """Freigaben sieht, wer sie entscheiden darf oder sie beantragt hat. [R-02] (12.8) Freigaben mit Bezug
     angebot zusätzlich nur, wenn die Firma des Angebots sichtbar ist."""
     angebot_sichtbar = or_(
@@ -113,6 +113,9 @@ def _sichtbar(angemeldet: Angemeldet):
         or_(Freigabe.erforderliches_recht.in_(sorted(angemeldet.rechte)), Freigabe.beantragt_von == angemeldet.benutzer.id),
         angebot_sichtbar,
     )
+
+
+_sichtbar = freigabe_sichtbar  # [R-02] gemeinsame Bedingung, auch für Benachrichtigungen (§14.13 E5)
 
 
 @router.post(

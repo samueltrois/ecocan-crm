@@ -140,13 +140,14 @@ function personText(t: (k: string) => string, e: Protokolleintrag): string {
   return e.benutzer ? e.benutzer.name + ' (' + e.benutzer.kuerzel + ')' : t('protokoll.ohneBenutzer');
 }
 
-export function ProtokollListe({ eintraege }: { eintraege: readonly Protokolleintrag[] }) {
+/** `alsKarten`: immer Karten, z. B. in einer schmalen Seitenleiste (Lead-Detail). */
+export function ProtokollListe({ eintraege, alsKarten = false }: { eintraege: readonly Protokolleintrag[]; alsKarten?: boolean }) {
   const { t, i18n } = useTranslation();
   const istHandy = useMediaQuery(HANDY_MEDIA_QUERY, false, { getInitialValueInEffect: false });
   const n = useProtokollNachschlagen();
   const s = i18n.language;
 
-  if (istHandy) {
+  if (istHandy || alsKarten) {
     return (
       <Stack gap="sm" data-testid="protokoll-karten">
         {eintraege.map((e) => (

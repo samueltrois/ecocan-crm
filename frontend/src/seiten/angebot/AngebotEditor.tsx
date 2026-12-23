@@ -11,6 +11,7 @@ import { angebotAendern, angebotLaden, produktgruppenLaden } from '../../api/ang
 import { ansprechpartnerLaden } from '../../api/crm';
 import type { Angebot, AngebotAenderung } from '../../api/typenAngebot';
 import { useAuth } from '../../auth/kontext';
+import { AenderungenAbschnitt } from '../../komponenten/Aenderungen';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { PlatzhalterFehler } from '../../komponenten/PlatzhalterFehler';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
@@ -351,6 +352,8 @@ export function AngebotEditor() {
         </Text>
       )}
       <AngebotMails angebot={a} />
+      {/* [T-06] [R-01] [R-02] Änderungen an Angebot und Positionen, nur mit protokoll.lesen; EK-Felder ohne preise.ek_sehen fehlen */}
+      <AenderungenAbschnitt key={a.id} objekt="angebot" objektId={a.id} />
       {versandOffen && (
         <VersandDialog
           angebot={a}

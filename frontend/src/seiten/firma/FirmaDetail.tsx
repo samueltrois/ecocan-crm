@@ -1,12 +1,13 @@
 // Firmendetail: Kopf mit Status, nächstem Kontakt, Telefon; Abschnitte Stammdaten [K-01] [K-06] [K-08]
 // [K-11] [K-12], Ansprechpartner [K-05] [K-07], Projekte mit Rolle [P-02], Angebote [A-01], Bestellungen als Kunde oder Lieferant [B-01], Aufgaben und Termine [P-14], Reklamationen [P-18],
-// Verlauf [K-10] [K-15], E-Mails [K-14], Dokumente [K-13].
+// Verlauf [K-10] [K-15], E-Mails [K-14], Dokumente [K-13], Änderungen [T-06] (nur mit protokoll.lesen).
 import { Alert, Anchor, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { IconMail, IconPhone } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useWaehlen } from '../../telefon/kontext';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { firmaLaden } from '../../api/crm';
+import { Aenderungen, useDarfAenderungenSehen } from '../../komponenten/Aenderungen';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { StatusBadge } from '../../komponenten/StatusBadge';
@@ -25,7 +26,7 @@ import { ProjekteAbschnitt } from './Projekte';
 import { Stammdaten } from './Stammdaten';
 import { VerlaufAbschnitt } from './Verlauf';
 
-const ABSCHNITTE = ['stammdaten', 'ansprechpartner', 'projekte', 'angebote', 'bestellungen', 'aufgaben', 'reklamationen', 'verlauf', 'emails', 'dokumente'] as const;
+const ABSCHNITTE = ['stammdaten', 'ansprechpartner', 'projekte', 'angebote', 'bestellungen', 'aufgaben', 'reklamationen', 'verlauf', 'emails', 'dokumente', 'aenderungen'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function FirmaDetail() {
@@ -36,8 +37,11 @@ export function FirmaDetail() {
   const firma = useAnfrage(`firma|${id}`, (signal) => firmaLaden(id, signal));
   const f = firma.daten && String(firma.daten.id) === id ? firma.daten : null;
 
+  // [T-06] [R-01] Reiter „Änderungen“ nur mit protokoll.lesen
+  const aenderungenSehen = useDarfAenderungenSehen();
+  const abschnitte = ABSCHNITTE.filter((a) => a !== 'aenderungen' || aenderungenSehen);
   const gewaehlt = suchParameter.get('abschnitt');
-  const abschnitt: Abschnitt = ABSCHNITTE.includes(gewaehlt as Abschnitt) ? (gewaehlt as Abschnitt) : 'stammdaten';
+  const abschnitt: Abschnitt = abschnitte.includes(gewaehlt as Abschnitt) ? (gewaehlt as Abschnitt) : 'stammdaten';
 
   if (fehlerCode(firma.fehler) === 'nicht_gefunden') {
     return (
@@ -137,6 +141,7 @@ export function FirmaDetail() {
           <Tabs.Tab value="verlauf">{t('firmaDetail.abschnitte.verlauf')}</Tabs.Tab>
           <Tabs.Tab value="emails">{t('firmaDetail.abschnitte.emails')}</Tabs.Tab>
           <Tabs.Tab value="dokumente">{t('firmaDetail.abschnitte.dokumente')}</Tabs.Tab>
+          {aenderungenSehen && <Tabs.Tab value="aenderungen">{t('protokoll.reiter')}</Tabs.Tab>}
         </Tabs.List>
         <Tabs.Panel value="stammdaten" pt="md">
           <Stammdaten firma={f} gespeichert={firma.neuLaden} />
@@ -168,6 +173,11 @@ export function FirmaDetail() {
         <Tabs.Panel value="dokumente" pt="md">
           <DokumenteAbschnitt firma={f} />
         </Tabs.Panel>
+        {aenderungenSehen && (
+          <Tabs.Panel value="aenderungen" pt="md">
+            <Aenderungen objekt="firma" objektId={f.id} />
+          </Tabs.Panel>
+        )}
       </Tabs>
     </Stack>
   );

@@ -10,6 +10,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { bestellungAendern, bestellungLaden, bestellungStornieren } from '../../api/bestellungen';
 import type { Bestellung } from '../../api/typenBestellung';
 import { useAuth } from '../../auth/kontext';
+import { AenderungenAbschnitt } from '../../komponenten/Aenderungen';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { datumAnzeigen } from '../../werkzeuge/datum';
@@ -332,6 +333,9 @@ export function BestellungDetail() {
         </Title>
         <DokumentAblage bezug={{ bestellung_id: b.id }} recht="bestellung.bearbeiten" />
       </Stack>
+
+      {/* [T-06] [R-01] [R-02] Änderungen an Bestellung und Lieferungen, nur mit protokoll.lesen; ek_netto ohne preise.ek_sehen fehlt */}
+      <AenderungenAbschnitt key={b.id} objekt="bestellung" objektId={b.id} />
 
       <Modal opened={bearbeiten} onClose={() => setBearbeiten(false)} title={t('bestellungen.bearbeitenTitel', { nummer: b.nummer })} size="lg" centered>
         {bearbeiten && (

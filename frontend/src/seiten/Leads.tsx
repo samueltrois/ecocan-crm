@@ -12,6 +12,7 @@ import { Link, useSearchParams } from 'react-router';
 import { leadAendern, leadLaden, leadsLaden } from '../api/crm';
 import type { DublettenHinweis, LeadAusgabe, LeadStatus, UmwandlungAntwort } from '../api/typen';
 import { useAuth } from '../auth/kontext';
+import { AenderungenAbschnitt } from '../komponenten/Aenderungen';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
@@ -346,6 +347,8 @@ function LeadDetail({ id, geaendert }: { id: string; geaendert: () => void }) {
           </Button>
         </Group>
       )}
+      {/* [T-06] [R-01] Änderungen am Lead, nur mit protokoll.lesen; in der Seitenleiste als Karten */}
+      <AenderungenAbschnitt key={l.id} objekt="lead" objektId={l.id} alsKarten />
     </Stack>
   );
 }

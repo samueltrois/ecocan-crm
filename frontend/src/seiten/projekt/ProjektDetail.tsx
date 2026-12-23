@@ -1,11 +1,12 @@
 // Projekt-Detail: Kopf mit Nummer, Phase (Wechsel mit Pflichtdialog [P-03] [P-07] [P-08]), Verantwortlichem und
 // Wiedervorlage; Abschnitte Übersicht (Stammdaten, Forecast [P-05] [P-06], Verlust [P-07]), Beteiligte [P-01] [P-04],
 // Provisionen [P-11], Rechnungen und Nachkalkulation [P-10], Ausschreibungen [P-12], Förderungen [P-17], Reklamationen [P-18], Bestellungen & Lieferungen [B-02], Dokumente [P-13],
-// Aufgaben und Termine [P-14] [P-15], Verlauf. Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
+// Aufgaben und Termine [P-14] [P-15], Verlauf, Änderungen [T-06] (nur mit protokoll.lesen). Nicht sichtbar nach R-02 -> 404 „nicht gefunden“.
 import { Alert, Badge, Button, Group, Loader, Stack, Tabs, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { projektLaden } from '../../api/projekte';
+import { Aenderungen, useDarfAenderungenSehen } from '../../komponenten/Aenderungen';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { datumAnzeigen } from '../../werkzeuge/datum';
@@ -27,7 +28,7 @@ import { Faktoren } from './Faktoren';
 import { ProjektBestellungen } from '../bestellung/ProjektBestellungen';
 import { useAuth } from '../../auth/kontext';
 
-const ABSCHNITTE = ['uebersicht', 'beteiligte', 'angebote', 'faktoren', 'provisionen', 'bestellungen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf'] as const;
+const ABSCHNITTE = ['uebersicht', 'beteiligte', 'angebote', 'faktoren', 'provisionen', 'bestellungen', 'rechnungen', 'ausschreibungen', 'foerderungen', 'reklamationen', 'dokumente', 'aufgaben', 'verlauf', 'aenderungen'] as const;
 type Abschnitt = (typeof ABSCHNITTE)[number];
 
 export function ProjektDetail() {
@@ -42,7 +43,9 @@ export function ProjektDetail() {
   const projekt = useAnfrage(`projekt|${id}`, (signal) => projektLaden(id, signal));
   const p = projekt.daten && String(projekt.daten.id) === id ? projekt.daten : null;
   const gewaehlt = suchParameter.get('abschnitt');
-  const abschnitte = ABSCHNITTE.filter((a) => a !== 'faktoren' || ekSehen);
+  // [T-06] [R-01] Reiter „Änderungen“ nur mit protokoll.lesen
+  const aenderungenSehen = useDarfAenderungenSehen();
+  const abschnitte = ABSCHNITTE.filter((a) => (a !== 'faktoren' || ekSehen) && (a !== 'aenderungen' || aenderungenSehen));
   const abschnitt: Abschnitt = abschnitte.includes(gewaehlt as Abschnitt) ? (gewaehlt as Abschnitt) : 'uebersicht';
 
   if (!p) {
@@ -175,6 +178,11 @@ export function ProjektDetail() {
         <Tabs.Panel value="verlauf" pt="md">
           <ProjektVerlauf p={p} />
         </Tabs.Panel>
+        {aenderungenSehen && (
+          <Tabs.Panel value="aenderungen" pt="md">
+            <Aenderungen objekt="projekt" objektId={p.id} />
+          </Tabs.Panel>
+        )}
       </Tabs>
     </Stack>
   );
@@ -194,4 +202,5 @@ const ABSCHNITT_SCHLUESSEL: Readonly<Record<Abschnitt, string>> = {
   dokumente: 'projekte.abschnitte.dokumente',
   aufgaben: 'projekte.abschnitte.aufgaben',
   verlauf: 'projekte.abschnitte.verlauf',
+  aenderungen: 'protokoll.reiter',
 };

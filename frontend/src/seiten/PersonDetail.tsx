@@ -13,6 +13,7 @@ import { beschaeftigungAendern, personAendern, personLaden } from '../api/crm';
 import type { FeldDefinition } from '../api/verwaltung';
 import type { BeschaeftigungAusgabe, PersonAusgabe } from '../api/typen';
 import { useAuth } from '../auth/kontext';
+import { AenderungenAbschnitt } from '../komponenten/Aenderungen';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Werbeeinwilligung } from '../komponenten/Werbeeinwilligung';
 import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../komponenten/Zusatzfelder';
@@ -359,6 +360,9 @@ export function PersonDetail() {
           </SimpleGrid>
         </>
       )}
+
+      {/* [T-06] [R-01] Änderungen an Person und Beschäftigungen, nur mit protokoll.lesen */}
+      <AenderungenAbschnitt key={p.id} objekt="person" objektId={p.id} />
 
       {bearbeiten && (
         <BearbeitenDialog

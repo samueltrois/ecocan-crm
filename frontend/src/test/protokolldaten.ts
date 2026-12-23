@@ -51,6 +51,6 @@ export const LIEFERUNG_DELETE = eintrag({
   alt: { id: 9, bestellung_id: 5, lieferdatum: '2026-11-30', vk_netto: 400 },
 });
 
-export function seite(eintraege: Protokolleintrag[], gesamt = eintraege.length, nummer = 1, proSeite = 50) {
+export function seite<T = Protokolleintrag>(eintraege: T[], gesamt = eintraege.length, nummer = 1, proSeite = 50) {
   return { eintraege, gesamt, seite: nummer, pro_seite: proSeite };
 }

@@ -1,0 +1,10 @@
+# Erlaubnisliste für deploy/render/Dockerfile (Kontext = Projektwurzel)
+*
+!backend/
+!frontend/
+!deploy/render/start.sh
+backend/.venv
+backend/**/__pycache__
+backend/.pytest_cache
+frontend/node_modules
+frontend/dist

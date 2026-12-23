@@ -10,6 +10,7 @@ import {
   PROTOKOLL_AKTIONEN,
   PROTOKOLL_KANAELE,
   PROTOKOLL_TABELLEN,
+  PROTOKOLL_TABELLEN_RECHT,
   protokollLaden,
   type ProtokollFilter,
 } from '../../api/protokoll';
@@ -120,7 +121,10 @@ export function Protokoll() {
               <Select
                 label={t('protokoll.filter.tabelle')}
                 placeholder={t('protokoll.filter.tabelleAlle')}
-                data={PROTOKOLL_TABELLEN.map((x) => ({ value: x, label: tabelleText(t, x) })).sort((a, b) => a.label.localeCompare(b.label))}
+                data={PROTOKOLL_TABELLEN.filter((x) => {
+                  const recht = PROTOKOLL_TABELLEN_RECHT[x];
+                  return !recht || hatEinesDerRechte([recht]);
+                }).map((x) => ({ value: x, label: tabelleText(t, x) })).sort((a, b) => a.label.localeCompare(b.label))}
                 value={tabelle || null}
                 onChange={(v) => setzen(v ? { tabelle: v } : { tabelle: null, datensatz_id: null })}
                 searchable

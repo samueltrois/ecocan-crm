@@ -152,6 +152,30 @@ describe('r01: Recht protokoll.lesen', () => {
 });
 
 describe('r02: Gesamtliste nur mit firma.lesen_alle, EK-Felder fehlen ohne Fehler', () => {
+  it('[R-01] [R-02] Tabellen-Filter bietet Benutzer-/Rechte-Tabellen nur mit benutzer.verwalten und Faktor-Tabellen nur mit preise.ek_sehen an', async () => {
+    const user = userEvent.setup();
+    const optionen = async () => {
+      await user.click(screen.getByLabelText(de.protokoll.filter.tabelle, { selector: 'input' }));
+      return (await screen.findAllByRole('option', { hidden: true })).map((o) => o.textContent);
+    };
+    apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen([]) });
+    const { unmount } = appRendern('/verwaltung/protokoll');
+    await screen.findAllByTestId('protokoll-eintrag');
+    const ohne = await optionen();
+    expect(ohne).toContain(de.protokoll.tabellen.firma);
+    for (const tabelle of ['benutzer', 'benutzer_recht', 'rollenvorlage_recht', 'aufschlagsfaktor', 'projekt_faktor'] as const) {
+      expect(ohne).not.toContain(de.protokoll.tabellen[tabelle]);
+    }
+    unmount();
+    apiAttrappe({ angemeldet: testBenutzer([...LESER, 'benutzer.verwalten', 'preise.ek_sehen']), routen: routen([]) });
+    appRendern('/verwaltung/protokoll');
+    await screen.findAllByTestId('protokoll-eintrag');
+    const mit = await optionen();
+    for (const tabelle of ['benutzer', 'benutzer_recht', 'rollenvorlage_recht', 'aufschlagsfaktor', 'projekt_faktor'] as const) {
+      expect(mit).toContain(de.protokoll.tabellen[tabelle]);
+    }
+  });
+
   it('[R-02] ohne firma.lesen_alle: Hinweis auf den Reiter „Änderungen“, keine Anfrage an die Gesamtliste', async () => {
     const p: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(['protokoll.lesen']), routen: routen(p) });

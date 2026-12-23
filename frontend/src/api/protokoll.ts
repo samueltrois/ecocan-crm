@@ -13,15 +13,31 @@ export type ProtokollKanal = (typeof PROTOKOLL_KANAELE)[number];
 export const PROTOKOLL_AKTIONEN = ['INSERT', 'UPDATE', 'DELETE'] as const;
 export type ProtokollAktion = (typeof PROTOKOLL_AKTIONEN)[number];
 
-/** Tabellen für den Filter der Gesamtliste (protokollierte Tabellen aus schema.sql; Bezeichnungen in protokoll.tabellen). */
+/**
+ * Tabellen mit Protokoll-Trigger (schema.sql: Schleife über protokoll_schreiben(), dazu Migration 0002
+ * NEUE_PROTOKOLL_TRIGGER) für den Filter der Gesamtliste; Bezeichnungen in protokoll.tabellen.
+ */
 export const PROTOKOLL_TABELLEN = [
-  'firma', 'firma_typ', 'konzern', 'person', 'beschaeftigung', 'projekt', 'projekt_beteiligung', 'projekt_provision',
-  'projekt_faktor', 'ausschreibung', 'foerderung', 'angebot', 'angebot_position', 'bestellung', 'lieferung', 'rechnung',
-  'reklamation', 'lead', 'verlaufseintrag', 'aufgabe', 'dokument', 'veranstaltung', 'veranstaltung_teilnehmer', 'artikel',
-  'produktgruppe', 'aufschlagsfaktor', 'auswahlliste', 'auswahlwert', 'feld_definition', 'einstellung', 'textvorlage',
-  'lexware_exportprofil', 'lexware_export', 'mailing', 'mailing_empfaenger', 'email_nachricht', 'anruf', 'freigabe', 'tour',
-  'tour_stopp', 'soll_wert', 'bericht', 'benutzer', 'benutzer_recht', 'rollenvorlage', 'rollenvorlage_recht', 'team',
+  'auswahlliste', 'auswahlwert', 'recht', 'rollenvorlage', 'rollenvorlage_recht', 'team', 'benutzer', 'benutzer_recht',
+  'einstellung', 'feld_definition', 'konzern', 'firma', 'firma_typ', 'person', 'beschaeftigung', 'produktgruppe',
+  'aufschlagsfaktor', 'artikel', 'veranstaltung', 'veranstaltung_teilnehmer', 'projekt', 'projekt_beteiligung',
+  'projekt_provision', 'projekt_faktor', 'ausschreibung', 'foerderung', 'angebot', 'angebot_position',
+  'lexware_exportprofil', 'bestellung', 'lieferung', 'rechnung', 'reklamation', 'dokument', 'textvorlage', 'mailing',
+  'verlaufseintrag', 'aufgabe', 'lead', 'freigabe', 'soll_wert', 'pruefliste_eintrag', 'loeschregel', 'dsgvo_vorgang',
+  'anruf', 'mailing_empfaenger', 'tour_stopp', 'email_nachricht', 'uid_pruefung', 'tour', 'benutzer_verbindung',
 ] as const;
+
+/**
+ * Tabellen, deren Einträge die API ohne ein Recht immer ausblendet (R5): ohne benutzer.verwalten die Benutzer- und
+ * Rechte-Tabellen, ohne preise.ek_sehen die Faktor-Tabellen. Der Filter bietet sie dann nicht an.
+ */
+export const PROTOKOLL_TABELLEN_RECHT: Readonly<Record<string, string>> = {
+  benutzer: 'benutzer.verwalten',
+  benutzer_recht: 'benutzer.verwalten',
+  rollenvorlage_recht: 'benutzer.verwalten',
+  aufschlagsfaktor: 'preise.ek_sehen',
+  projekt_faktor: 'preise.ek_sehen',
+};
 
 /** Höchstwert laut Vertrag (R5). */
 export const PROTOKOLL_MAX_PRO_SEITE = 200;

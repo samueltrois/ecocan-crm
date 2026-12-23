@@ -2929,7 +2929,6 @@
       "einstellung": "Einstellung",
       "textvorlage": "Textvorlage",
       "lexware_exportprofil": "Lexware-Exportprofil",
-      "lexware_export": "Lexware-Export",
       "mailing": "Mailing",
       "mailing_empfaenger": "Mailing-Empfänger",
       "email_nachricht": "E-Mail",
@@ -2938,7 +2937,6 @@
       "tour": "Tour",
       "tour_stopp": "Tourstopp",
       "soll_wert": "Soll-Wert",
-      "bericht": "Bericht",
       "benutzer": "Benutzer",
       "benutzer_recht": "Recht je Person",
       "rollenvorlage": "Rollenvorlage",
@@ -2951,7 +2949,9 @@
       "pruefliste_eintrag": "Prüfliste",
       "import_lauf": "Importlauf",
       "loeschregel": "Löschfrist",
-      "dsgvo_vorgang": "DSGVO-Vorgang"
+      "dsgvo_vorgang": "DSGVO-Vorgang",
+      "recht": "Recht (Katalog)",
+      "benutzer_verbindung": "Verbindung zu Outlook"
     },
     "spalten": {
       "allgemein": {

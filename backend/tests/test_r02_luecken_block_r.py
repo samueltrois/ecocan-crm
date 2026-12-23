@@ -105,3 +105,47 @@ def test_r02_touren_stopps_nicht_sichtbarer_firmen_fehlen_auch_in_der_route(clie
         r = client.post(url, json=body)
         assert r.status_code == 404 and MERKMAL not in r.text
 
+
+
+@pytest.mark.anforderung("R-02")
+@pytest.mark.anforderung("K-18")
+def test_r02_k18_tour_strecken_am_ausgeblendeten_stopp_sind_null(client, testnutzer):
+    """§14.13 E4: Tour E, F, G (F danach nicht sichtbar) -> gesamt_km/dauer null, Abschnitt zu G null, E unverändert;
+    F am Ende -> rueckweg_km null; ohne fremde Stopps alles wie bisher."""
+    tvk = benutzer_id("TVK")
+    e = firma_anlegen(client, "Stopp E Test GmbH", betreuer_id=tvk)
+    g = firma_anlegen(client, "Stopp G Test GmbH", betreuer_id=tvk)
+    f = firma_anlegen(client, f"{MERKMAL} Stopp F Test GmbH")
+    for fid, br, la in ((e["id"], 48.30, 14.29), (f["id"], 48.21, 16.37), (g["id"], 47.07, 15.44)):
+        _sql("UPDATE firma SET geo_breite = :b, geo_laenge = :l WHERE id = :i", b=br, l=la, i=fid)
+    start = {"breite": 47.80, "laenge": 13.04}
+    als(client, "TVK")
+    touren = {}
+    for name, ids in (("efg", [e["id"], f["id"], g["id"]]), ("egf", [e["id"], g["id"], f["id"]]), ("eg", [e["id"], g["id"]])):
+        r = client.post(f"{API}/touren", json={"datum": "2026-12-30", "firma_ids": ids, "start": start, "rueckkehr": True})
+        assert r.status_code == 201, r.text
+        touren[name] = r.json()
+        assert touren[name]["route"]["stopps_ausgeblendet"] is False and touren[name]["route"]["gesamt_km"] > 0
+    vorher = {k: t["route"] for k, t in touren.items()}
+    _pruefer(client)
+    for url in ("/touren/" + str(touren["efg"]["id"]), "/touren"):
+        r = client.get(API + url)
+        assert r.status_code == 200 and MERKMAL not in r.text
+        t = r.json() if isinstance(r.json(), dict) else next(x for x in r.json() if x["id"] == touren["efg"]["id"])
+        route = t["route"]
+        assert [s["firma"]["id"] for s in route["stopps"]] == [e["id"], g["id"]]
+        assert route["gesamt_km"] is None and route["dauer_minuten"] is None and route["stopps_ausgeblendet"] is True
+        assert route["stopps"][0]["km_vom_vorherigen"] == vorher["efg"]["stopps"][0]["km_vom_vorherigen"] is not None
+        assert route["stopps"][1]["km_vom_vorherigen"] is None and route["stopps"][1]["minuten_vom_vorherigen"] is None
+        assert route["rueckweg_km"] == vorher["efg"]["rueckweg_km"] is not None  # letzter Stopp G ist sichtbar
+        assert [s["reihenfolge"] for s in route["stopps"]] == [1, 3]
+    route = client.get(f"{API}/touren/{touren['egf']['id']}").json()["route"]
+    assert route["rueckweg_km"] is None and route["gesamt_km"] is None and route["stopps_ausgeblendet"] is True
+    assert [s["km_vom_vorherigen"] for s in route["stopps"]] == [s["km_vom_vorherigen"] for s in vorher["egf"]["stopps"][:2]]
+    route = client.get(f"{API}/touren/{touren['eg']['id']}").json()["route"]
+    assert route == {**vorher["eg"], "stopps_ausgeblendet": False}
+    # Recht zurück: alles wieder wie gespeichert
+    als_admin(client)
+    assert client.put(f"{API}/benutzer/{tvk}/rechte", json={"abweichungen": []}).status_code == 200
+    als(client, "TVK")
+    assert client.get(f"{API}/touren/{touren['efg']['id']}").json()["route"] == {**vorher["efg"], "stopps_ausgeblendet": False}

@@ -257,14 +257,38 @@ def _tour_aus(sitzung: Session, t: Tour, angemeldet: Angemeldet) -> TourAusgabe:
 
 
 def _route_ohne(route: dict | None, verborgen: set[int]) -> dict | None:
-    """[R-02] Gespeicherte Route ohne Einträge nicht sichtbarer Firmen (stopps[].firma, ohne_koordinaten[])."""
-    if not route or not verborgen:
+    """[R-02] Gespeicherte Route ohne Einträge nicht sichtbarer Firmen (stopps[].firma, ohne_koordinaten[]).
+    §14.13 E4: Ist ein Stopp ausgeblendet, sind gesamt_km und dauer_minuten null, ebenso km/minuten_vom_vorherigen bei
+    jedem sichtbaren Stopp, dessen Vorgänger (gespeicherte Reihenfolge) ausgeblendet war, und rueckweg_km, wenn der letzte
+    Stopp ausgeblendet ist. Aus zwei Entfernungen ließe sich sonst der Ort des ausgeblendeten Stopps eingrenzen.
+    `stopps_ausgeblendet` wird je Person beim Lesen berechnet, nicht gespeichert."""
+    if not isinstance(route, dict):
         return route
     aus = dict(route)
+    aus["stopps_ausgeblendet"] = bool(verborgen)
+    if not verborgen:
+        return aus
+
+    def _versteckt(s) -> bool:
+        return isinstance(s, dict) and (s.get("firma") or {}).get("id") in verborgen
+
     if isinstance(aus.get("stopps"), list):
-        aus["stopps"] = [s for s in aus["stopps"] if not (isinstance(s, dict) and (s.get("firma") or {}).get("id") in verborgen)]
+        sichtbare, vorher_versteckt = [], False
+        for s in aus["stopps"]:
+            if _versteckt(s):
+                vorher_versteckt = True
+                continue
+            if vorher_versteckt and isinstance(s, dict):
+                s = {**s, "km_vom_vorherigen": None, "minuten_vom_vorherigen": None}
+            sichtbare.append(s)
+            vorher_versteckt = False
+        if aus["stopps"] and _versteckt(aus["stopps"][-1]):
+            aus["rueckweg_km"] = None
+        aus["stopps"] = sichtbare
     if isinstance(aus.get("ohne_koordinaten"), list):
         aus["ohne_koordinaten"] = [f for f in aus["ohne_koordinaten"] if not (isinstance(f, dict) and f.get("id") in verborgen)]
+    aus["gesamt_km"] = None
+    aus["dauer_minuten"] = None
     return aus
 
 

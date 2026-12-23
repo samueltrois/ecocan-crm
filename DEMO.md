@@ -1,0 +1,94 @@
+# EcoCan CRM – Vorführung für die Gesellschafter
+
+Dauer: etwa 15 Minuten. Zwei Beispiele, beide mit **frei erfundenen** Daten (keine echten Kunden).
+
+## Vorbereitung (5 Minuten vorher)
+
+1. Terminal öffnen und starten:
+   ```bash
+   /Users/samueltrois/crm-harmonize/scripts/demo.sh
+   ```
+   Das setzt die Vorführ-Datenbank jedes Mal frisch auf. Man kann also beliebig oft üben.
+2. Im Browser **http://localhost:5173** öffnen. Für das Handy-Beispiel das Browserfenster schmal ziehen
+   oder die Entwicklertools auf „iPhone“ stellen.
+3. Anmeldung: Das Passwort aller Vorführ-Nutzer steht in `.env.example` unter `TEST_PASSWORT`.
+
+| Rolle | Anmeldung | Name in der Vorführung |
+|---|---|---|
+| Geschäftsführung | `gf.test@ecocan.example` | Greta Testfeld |
+| Verkauf | `verkauf.test@ecocan.example` | Viktor Probst |
+| Innendienst | `innendienst.test@ecocan.example` | Ida Musterlein |
+
+**Das gelbe Band „Testmodus“** oben ist Absicht: Mails, Telefonanlage, Outlook und KI laufen in der
+Vorführung mit Beispieldaten, nichts geht nach außen. Im Echtbetrieb verschwindet es.
+
+---
+
+## Beispiel 1: „Vom Kundenbesuch zum Auftrag – ohne Doppelerfassung“ (Verkäufer, Handy)
+
+**Kernaussage:** Der Verkäufer erzählt nach dem Besuch zwei Sätze ins Handy. Das CRM legt Notiz,
+neuen Ansprechpartner, neuen Lead und nächsten Termin richtig zugeordnet an. Heute steht das in drei
+Excel-Listen – oder gar nicht.
+
+1. Als **Viktor Probst (Verkauf)** anmelden. Startseite **„Heute anrufen“**: Die Marktgemeinde Probenau
+   ist rot, weil der vereinbarte Kontakt überfällig ist. *Niemand wird mehr vergessen.*
+2. Unten rechts **„Sprachnotiz“**. (Am echten Handy wird gesprochen; in der Vorführung den Text
+   eintippen, genau so:)
+   > War gerade bei Alpenhof Kühllager. Herr Stefan Huemer ist neuer Einkaufsleiter. Tipp: Nachbarfirma
+   > Fleischwaren Lindner baut neue Halle. Nächster Besuch am 15.1.
+3. **„Auswerten“** → Das CRM zeigt die Zusammenfassung und **speichert erst nach Bestätigung**:
+   - Notiz im Verlauf von Alpenhof Kühllager,
+   - neuer Ansprechpartner (geht zur Freigabe an den Innendienst – keine Dubletten),
+   - neuer Lead „Kundentipp“ mit Verweis auf den Tippgeber,
+   - nächster Kontakt 15. Jänner.
+   **„Bestätigen und speichern“.**
+4. **Angebote → A-2627-002** (Kühlhalle, Alpenhof Kühllager): Marge 14,3 % liegt unter der Mindestmarge
+   von 20 %. Versenden ist gesperrt, bis die Geschäftsführung freigibt → **„Freigabe anfordern“** mit
+   kurzer Begründung. *Kein Angebot geht mehr unbemerkt unter Preis hinaus.*
+5. Was der **Kunde** sieht: Angebot **A-2627-001** (Alpenhof Logistik) wurde per Mail mit Link
+   verschickt. Im Angebot unter „Annahme“ den Link öffnen → saubere Handy-Seite, **nur Verkaufspreise**,
+   der Kunde nimmt mit Namen an. Das CRM meldet die Annahme sofort.
+6. **Bestellliste → B-2627-001** (Tischlerei Gruber): Bestellung zum angenommenen Angebot A-2627-003,
+   zwei Teillieferungen, das **Garantieende rechnet das System selbst** und erinnert 30 Tage vorher.
+
+## Beispiel 2: „Die Geschäftsführung sieht alles auf einen Blick – und der Datenschutz stimmt“ (PC)
+
+**Kernaussage:** Pipeline, Vorjahresvergleich und Konzernsicht ohne Excel-Auswertung. Gleichzeitig
+sieht jede Person nur, was sie sehen darf, und jede Änderung ist nachvollziehbar.
+
+1. Als **Greta Testfeld (Geschäftsführung)** anmelden. **Freigaben**: Die Anfrage aus Beispiel 1 mit
+   Begründung des Verkäufers → **freigeben**. Danach kann der Verkäufer versenden.
+2. **Auswertungen**: **Pipeline-Ampel je Verkäufer** – Volumen und gewichteter Umsatz
+   (Budget × Wahrscheinlichkeit), überfällige Wiedervorlagen machen die Ampel rot.
+3. **Bestellliste**: oben der **Vorjahresvergleich** (gleicher Zeitraum im Geschäftsjahr 1.7.–30.6.):
+   Anzahl, Verkauf, Einkauf, Marge.
+4. **Konzerne → Alpenhof Gruppe**: beide Gesellschaften (Linz und Wels) auf einen Blick.
+   **Firma Alpenhof Kühllager → Verlauf**: die Sprachnotiz von vorhin ist da.
+5. **Datenschutz und Rechte** (Verwaltung → Benutzer und Rechte → Viktor Probst):
+   - Schalter **„Einkaufspreise sehen“** aus → speichern. Der Verkäufer sieht ab sofort keine
+     Einkaufspreise und Margen mehr – überall, auch in Exporten und in der Claude-App.
+   - **Verwaltung → Änderungsprotokoll**: Wer hat wann was geändert – auch diese Rechteänderung.
+   - **Firmen → Alpenhof Logistik → Ansprechpartner → Sabine Leitner → Datenschutz**:
+     **DSGVO-Auskunft** auf Knopfdruck und **Anonymisieren** mit Vorschau.
+   - Schalter danach wieder einschalten.
+
+---
+
+## Was die Gesellschafter mitnehmen sollen
+
+- **Eine Quelle statt drei Excel-Listen.** Jede Firma, jede Person, jedes Projekt gibt es genau einmal;
+  Dubletten werden schon beim Tippen erkannt.
+- **Unterwegs per Sprache erfassen.** Der Verkäufer spricht, das CRM ordnet zu, gespeichert wird erst
+  nach Bestätigung. Gesundheitsangaben u. Ä. werden automatisch nicht gespeichert.
+- **Marge geschützt.** Unter der Mindestmarge geht kein Angebot ohne Freigabe hinaus.
+- **Geschäftsführung mit Überblick.** Ampel, Forecast, Vorjahresvergleich, Konzernsicht.
+- **Datenschutz eingebaut.** Rechte je Person, lückenloses Änderungsprotokoll, Auskunft und Löschung
+  auf Knopfdruck, Betrieb auf einem eigenen Server in der EU (siehe `DATENSCHUTZ.md`, `BETRIEB.md`).
+
+## Stand (ehrlich)
+
+- Gebaut und geprüft: Kunden und Kontakte, Projekte, Angebote und Lexware-Export, Bestellungen,
+  Rechte und Datenschutz (über 900 automatische Tests).
+- In Arbeit: Auswertungen Ist/Soll, Umsatz und Marge, Forecast, Monatsbericht (Block W).
+- Noch offen: Übernahme der echten Excel-Daten (Phase 5), echte Anbindung von Outlook, Telefonanlage,
+  Website, Lexware und KI (Phase 6), Betrieb auf dem Server.

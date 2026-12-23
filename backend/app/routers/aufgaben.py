@@ -58,7 +58,9 @@ def _faellig(a: Aufgabe):
     return a.beginn.astimezone(ZoneInfo(einstellungen().zeitzone)).date() if a.beginn else None
 
 
-def _ausgeben(sitzung: Session, liste: list[Aufgabe]) -> list[AufgabeAusgabe]:
+def _ausgeben(sitzung: Session, liste: list[Aufgabe], angemeldet: Angemeldet) -> list[AufgabeAusgabe]:
+    """[R-02] Verknüpfte Firma, Person und Projekt erscheinen nur, wenn die Person sie sehen darf (sonst null, wie
+    erkannt_firma bei Anrufen). Betrifft eigene Aufgaben mit fremder Firma und Aufgaben eines sichtbaren Projekts."""
     if not liste:
         return []
     heute = stichtag_oder_heute(sitzung, None)
@@ -67,9 +69,13 @@ def _ausgeben(sitzung: Session, liste: list[Aufgabe]) -> list[AufgabeAusgabe]:
         ids = {i for i in ids if i}
         return {x.id: x for x in sitzung.scalars(select(modell).where(modell.id.in_(ids)))} if ids else {}
 
-    projekte = laden(Projekt, (a.projekt_id for a in liste))
-    firmen = laden(Firma, (a.firma_id for a in liste))
-    personen = laden(Person, (a.person_id for a in liste))
+    def laden_sichtbar(modell, ids, bedingung):
+        ids = {i for i in ids if i}
+        return {x.id: x for x in sitzung.scalars(select(modell).where(modell.id.in_(ids), bedingung))} if ids else {}
+
+    projekte = laden_sichtbar(Projekt, (a.projekt_id for a in liste), projekt_sichtbar(angemeldet, Projekt.id))
+    firmen = laden_sichtbar(Firma, (a.firma_id for a in liste), firma_sichtbar(angemeldet))
+    personen = laden_sichtbar(Person, (a.person_id for a in liste), person_sichtbar(angemeldet))
     benutzer = laden(Benutzer, [*(a.verantwortlich_id for a in liste), *(a.erstellt_von for a in liste)])
 
     def bk(bid):
@@ -170,21 +176,21 @@ def get_aufgaben(
         q = q.where(Aufgabe.erledigt_am.is_(None) if offen else Aufgabe.erledigt_am.is_not(None))
     if faellig_bis:
         q = q.where(FAELLIG <= cast(faellig_bis, Date))
-    if projekt_id is not None:
-        q = q.where(Aufgabe.projekt_id == projekt_id)
-    if firma_id is not None:
-        q = q.where(Aufgabe.firma_id == firma_id)
+    if projekt_id is not None:   # [R-02] nicht sichtbares Projekt: leere Liste (bestätigt keine Verknüpfung)
+        q = q.where(Aufgabe.projekt_id == projekt_id, projekt_sichtbar(angemeldet, Aufgabe.projekt_id))
+    if firma_id is not None:     # [R-02] nicht sichtbare Firma: leere Liste
+        q = q.where(Aufgabe.firma_id == firma_id, firma_sichtbar(angemeldet, Aufgabe.firma_id))
     if art:
         q = q.where(Aufgabe.art == art)
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     q = q.order_by(case((Aufgabe.erledigt_am.is_(None), 0), else_=1), FAELLIG.asc().nulls_last(), Aufgabe.beginn.asc().nulls_last(), Aufgabe.id)
     zeilen = sitzung.scalars(q.offset((seite - 1) * pro_seite).limit(pro_seite)).all()
-    return Seite[AufgabeAusgabe](eintraege=_ausgeben(sitzung, list(zeilen)), gesamt=gesamt, seite=seite, pro_seite=pro_seite)
+    return Seite[AufgabeAusgabe](eintraege=_ausgeben(sitzung, list(zeilen), angemeldet), gesamt=gesamt, seite=seite, pro_seite=pro_seite)
 
 
 @router.get("/aufgaben/{aufgabe_id}", response_model=AufgabeAusgabe, summary="Eine Aufgabe", responses={**FEHLER, 404: {"model": Fehler}})
 def get_aufgabe(aufgabe_id: int, angemeldet: Angemeldet = Depends(angemeldeter_benutzer), sitzung: Session = Depends(db_sitzung)):
-    return _ausgeben(sitzung, [_holen(sitzung, angemeldet, aufgabe_id)])[0]
+    return _ausgeben(sitzung, [_holen(sitzung, angemeldet, aufgabe_id)], angemeldet)[0]
 
 
 @router.post("/aufgaben", response_model=AufgabeAusgabe, status_code=status.HTTP_201_CREATED, summary="Aufgabe oder Termin anlegen", responses=FEHLER_SCHREIBEN)
@@ -198,7 +204,7 @@ def post_aufgabe(eingabe: AufgabeNeu, angemeldet: Angemeldet = Depends(angemelde
     sitzung.add(a)
     sitzung.commit()
     sitzung.refresh(a)
-    return _ausgeben(sitzung, [a])[0]
+    return _ausgeben(sitzung, [a], angemeldet)[0]
 
 
 @router.patch("/aufgaben/{aufgabe_id}", response_model=AufgabeAusgabe, summary="Aufgabe ändern, erledigen oder wieder öffnen", responses=FEHLER_SCHREIBEN)
@@ -233,7 +239,7 @@ def patch_aufgabe(
 
         eintrag_loeschen(sitzung, *alter_kalender)
     sitzung.refresh(a)
-    return _ausgeben(sitzung, [a])[0]
+    return _ausgeben(sitzung, [a], angemeldet)[0]
 
 
 @router.delete(
@@ -264,4 +270,4 @@ def post_erledigt(aufgabe_id: int, angemeldet: Angemeldet = Depends(angemeldeter
         a.erledigt_am = datetime.now(UTC)
         sitzung.commit()
         sitzung.refresh(a)
-    return _ausgeben(sitzung, [a])[0]
+    return _ausgeben(sitzung, [a], angemeldet)[0]

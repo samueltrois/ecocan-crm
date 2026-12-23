@@ -79,6 +79,35 @@ def _validierungsdetails(exc: RequestValidationError) -> list[dict]:
     return details
 
 
+# [R-01] [R-03] [T-06] Meldungen der Trigger aus 0008/0009 beginnen mit dem Code (Vertrag Block R, „Datenbankfehler“)
+TRIGGER_CODES = {
+    "zusatzfeld_unbekannt": (422, "zusatzfeld_unbekannt", "Dieses Feld gibt es nicht."),
+    "zusatzfeld_inaktiv": (422, "zusatzfeld_inaktiv", "Dieses Feld ist deaktiviert und kann nur entfernt werden."),
+    "zusatzfeld_typ": (422, "zusatzfeld_typ", "Der Wert passt nicht zum Datentyp des Feldes."),
+    "feld_unveraenderlich": (409, "feld_unveraenderlich", "Objekt, Code, Datentyp und Auswahlliste eines Feldes bleiben nach der Anlage gleich."),
+    "feld_in_verwendung": (409, "feld_in_verwendung", "Das Feld hat Werte und kann nur deaktiviert werden."),
+    "auswahlwert_unveraenderlich": (422, "validierung", "Code und Liste eines Auswahlwerts sind nicht änderbar."),
+    "systemwert_gesperrt": (409, "systemwert_gesperrt", "Systemwerte können nicht deaktiviert werden."),
+    "letzter_admin": (409, "letzter_admin", "Mindestens eine aktive Person mit Login muss Benutzer und Rechte verwalten können."),
+    "protokoll_unveraenderlich": (409, "konflikt", "Das Änderungsprotokoll kann nicht geändert werden."),
+}
+
+
+def trigger_fehler(e: Exception, details: Any = None) -> "ApiFehler | None":
+    """[R-01] [R-03] Datenbankfehler eines Block-R-Triggers (check_violation, Meldung „<code>: …“) als ApiFehler, sonst None."""
+    orig = getattr(e, "orig", e)
+    diag = getattr(orig, "diag", None)
+    meldung = (getattr(diag, "message_primary", None) or str(orig) or "").strip()
+    praefix, _, rest = meldung.partition(":")
+    if praefix not in TRIGGER_CODES:
+        return None
+    status, code, text_ = TRIGGER_CODES[praefix]
+    if details is None and praefix.startswith("zusatzfeld_"):
+        schluessel = rest.strip().split(" ")[0]
+        details = {"feld": f"zusatzfelder.{schluessel}"} if schluessel else None
+    return ApiFehler(status, code, text_, details)
+
+
 def registrieren(app: FastAPI) -> None:
     @app.exception_handler(ApiFehler)
     async def _api_fehler(_: Request, exc: ApiFehler):
@@ -104,6 +133,9 @@ def registrieren(app: FastAPI) -> None:
 
     @app.exception_handler(IntegrityError)
     async def _integritaet(_: Request, exc: IntegrityError):
+        bekannt = trigger_fehler(exc)
+        if bekannt is not None:
+            return fehler_antwort(bekannt.status, bekannt.code, bekannt.meldung, bekannt.details)
         diag = getattr(getattr(exc, "orig", None), "diag", None)
         details = {"constraint": getattr(diag, "constraint_name", None)} if diag else None
         return fehler_antwort(

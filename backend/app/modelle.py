@@ -111,6 +111,24 @@ class Auswahlwert(Basis):
     merkmale: Mapped[dict] = mapped_column(JSONB, server_default=sa_text("'{}'"))
 
 
+class FeldDefinition(Basis):
+    """Eigenes Feld eines der sieben Objekte; Werte in <objekt>.zusatzfelder[code] [R-03] (14.3)."""
+
+    __tablename__ = "feld_definition"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    objekt: Mapped[str] = mapped_column(Text)
+    code: Mapped[str] = mapped_column(Text)
+    bezeichnung: Mapped[str] = mapped_column(Text)
+    uebersetzungen: Mapped[dict] = mapped_column(JSONB, server_default=sa_text("'{}'"))
+    datentyp: Mapped[str] = mapped_column(Text)
+    auswahlliste: Mapped[str | None] = mapped_column(ForeignKey("auswahlliste.code"))
+    pflicht: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("false"))
+    aktiv: Mapped[bool] = mapped_column(Boolean, server_default=sa_text("true"))
+    sortierung: Mapped[int] = mapped_column(Integer, server_default=sa_text("100"))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+
+
 # ------------------------------------------------------------ Firmen, Konzerne, Personen [K-01] bis [K-08]
 
 

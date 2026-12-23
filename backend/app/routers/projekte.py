@@ -21,7 +21,7 @@ from app.ausgabe import personenname
 from app.auswahl import wert_id
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
-from app.fehler import ApiFehler
+from app.fehler import ApiFehler, trigger_fehler
 from app.firmen_dienst import auswahlwerte_je_id
 from app.modelle import (
     Auswahlliste,
@@ -231,6 +231,9 @@ def _speichern(sitzung: Session) -> None:
         sitzung.commit()
     except IntegrityError as e:
         sitzung.rollback()
+        bekannt = trigger_fehler(e)  # [R-03] Block-R-Trigger (zusatzfeld_*)
+        if bekannt is not None:
+            raise bekannt from e
         diag = getattr(getattr(e, "orig", None), "diag", None)
         meldung = getattr(diag, "message_primary", None) or str(e.orig)
         if getattr(getattr(e, "orig", None), "sqlstate", None) == "23514":  # check_violation

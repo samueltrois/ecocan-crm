@@ -19,7 +19,7 @@ from sqlalchemy import BigInteger, Column, ColumnElement, Date, MetaData, Numeri
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from app.fehler import ApiFehler
+from app.fehler import ApiFehler, trigger_fehler
 from app.modelle import (
     Angebot,
     Auswahlwert,
@@ -96,6 +96,9 @@ def fehler(code: str, details: Any = None, meldung: str | None = None) -> ApiFeh
 
 def db_fehler(e: IntegrityError) -> ApiFehler:
     """Trigger-, CHECK- und Fremdschlüsselfehler aus 0007 auf die Codes des Vertrags abbilden (nie 500)."""
+    bekannt = trigger_fehler(e)  # [R-03] Block-R-Trigger (zusatzfeld_*)
+    if bekannt is not None:
+        return bekannt
     orig = getattr(e, "orig", None)
     diag = getattr(orig, "diag", None)
     meldung = getattr(diag, "message_primary", None) or str(orig)

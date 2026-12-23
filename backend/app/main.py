@@ -23,6 +23,7 @@ from app.routers import (
     dokumente,
     emails,
     erfassung,
+    felddefinitionen,
     firmen,
     foerderungen,
     freigaben,
@@ -101,6 +102,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(auth.router)
     api.include_router(benutzer.router)
     api.include_router(auswahl.router)
+    api.include_router(felddefinitionen.router)  # [R-03]
     api.include_router(recherche.router)
     api.include_router(firmen.router)
     api.include_router(freigaben.router)

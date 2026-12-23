@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.ausgabe import benutzer_kurz, personenname
 from app.auswahl import wert_id, wert_kurz
 from app.config import einstellungen as app_einstellungen
-from app.fehler import ApiFehler
+from app.fehler import ApiFehler, trigger_fehler
 from app.mailing_dienst import platzhalter_pruefen
 from app.modelle import (
     Angebot,
@@ -182,6 +182,9 @@ def flush(sitzung: Session) -> None:
 
 
 def db_fehler(e: IntegrityError) -> ApiFehler:
+    bekannt = trigger_fehler(e)  # [R-03] Block-R-Trigger (zusatzfeld_*)
+    if bekannt is not None:
+        return bekannt
     orig = getattr(e, "orig", None)
     diag = getattr(orig, "diag", None)
     meldung = getattr(diag, "message_primary", None) or str(orig)

@@ -3055,7 +3055,7 @@ DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] [R-01] [R-02] (R6)
   - Reihenfolge: Datensätze, Freitexte, dann `dsgvo_vorgang` anlegen, **zuletzt** Protokoll schwärzen. So liegt auch der Eintrag des Vorgangs im Umfang. `ergebnis` zählt die Einträge im Umfang („… N Protokolleinträge geschwärzt“).
   - Im Protokoll werden in allen Einträgen dieser Datensätze (Person, Beschäftigungen, Anrufe, Mails, Mailing-Empfänger, Freigaben, ausgewählte Freitexte, DSGVO-Vorgänge der Person) die personenbezogenen Schlüssel durch „[geschwärzt]“ ersetzt. Bei `zusatzfelder` geschieht das je Schlüssel. Danach werden alle Texte nach Name, Adressen und Nummern durchsucht. Der neue Stand („Gelöschte“, `NULL`, neues Token) bleibt lesbar.
   - Datensätze **anderer** Personen, die nur über die Freitext-Auswahl im Umfang sind (z. B. die Notiz von Person B, die A nennt), werden im Protokoll nur per Textsuche geschwärzt. Deren eigener Verlauf (alte Nummern, alter Name von B) bleibt erhalten.
-- **Bekannter Rest** (nicht in §14.11 genannt, Frage an den orchestrator): `benachrichtigung.text` kann den Namen der Person enthalten (z. B. „Neuer Ansprechpartner-Vorschlag: …“). Er wird nicht geschwärzt. Betroffen ist auch `angebot.angenommen_name` (Beleg, Frage 44).
+- ~~Bekannter Rest~~ erledigt mit Befund B-R2 (siehe unten „Befunde der Abnahme Block R“): Benachrichtigungen und `angebot.angenommen_name` werden mitgeschwärzt.
 - **Löschfristen**:
   - `PATCH /loeschregeln/{objekt}` mit Body `{"frist_monate"?: int > 0 (≤ 1200) | null, "aktiv"?: bool}`. Mindestens ein Feld ist nötig, sonst 422.
   - `aktiv: true` geht nur mit Frist. Das gilt auch, wenn die Frist im selben Aufruf geleert wird, sonst 422 `validierung` (`details.feld` = `aktiv` bzw. `frist_monate`).
@@ -3075,3 +3075,16 @@ DSGVO: Auskunft, Anonymisieren, Löschfristen [T-06] [R-01] [R-02] (R6)
 - E1 und E2 wie beschrieben. Die Nachkalkulation läuft mit `response_model_exclude_unset`. Alle übrigen Schlüssel bleiben, auch mit `null`-Werten.
 - E4: Auch ein ausgeblendeter Stopp **ohne Koordinaten** (er steht nur in `route.ohne_koordinaten`) macht `gesamt_km` und `dauer_minuten` zu `null`. Die Regel lautet „mindestens ein Stopp ausgeblendet“. `stopps_ausgeblendet` fehlt nur, wenn die Tour keine gespeicherte Route hat (`route: null`).
 - E5: Die gemeinsame Bedingung heißt `routers/freigaben.freigabe_sichtbar` (bisher `_sichtbar`), die Regel je Bezug steht in `routers/benachrichtigungen.bezug_sichtbar`. Ein Test liest alle `bezug_tabelle`-Werte aus dem Code (Benachrichtigungen und Freigaben) und prüft, dass jede eine Regel hat.
+
+## Befunde der Abnahme Block R, backend (Stand 23.12.2026) [R-02] [T-06]
+
+- **B-R1 [R-02] [K-21]** `GET /entwuerfe`, `GET /entwuerfe/{id}` (und alle anderen Antworten mit `EntwurfAusgabe`): Neues Feld `ausgeblendet: bool` (Standard `false`). Es wird `true`, wenn der Entwurf eine Firma (`erkannte_firma` oder ein beliebiges `…firma_id` in den Aktionen) oder eine Person (`…person_id`) nennt, die die angemeldete Person nicht (mehr) sehen darf. Dann fehlen alle Inhalte:
+  - `erkannte_firma: null`, `eingabe_text: null`, `aktionen: []`, `entfernt: []`, `hinweise: []`, `ergebnis: null`;
+  - `zusammenfassung` = „Dieser Entwurf enthält Daten, die Sie nicht (mehr) sehen dürfen.“
+  - `id`, `status`, `kanal`, `werkzeug` und die Zeitstempel bleiben. Bestätigen bleibt 404 (wie bisher); Verwerfen ist weiter möglich.
+  - Das frontend zeigt bei `ausgeblendet: true` nur den Hinweis und „Verwerfen“, keine Bearbeitung.
+- **H-R3 [R-02]** `freigabe_sichtbar`: Freigaben `person_anlage` und `person_aenderung` (Bezug `firma`) sieht nur, wer die Firma sieht. Das gilt für Liste, Einzelabruf (sonst 404) und die Benachrichtigungen zu diesen Freigaben.
+- **B-R2 [T-06]** Anonymisieren schwärzt zusätzlich, per Textsuche nach den Originalwerten (Name, E-Mail-Adressen, Rufnummern) und ohne Auswahl in der Vorschau:
+  - `benachrichtigung.titel` und `.text` aller Benutzer;
+  - `angebot.angenommen_name`, wenn er den Namen der Person nennt (Angebote, bei denen sie Ansprechpartnerin ist oder bei deren Firma sie beschäftigt ist bzw. war). Die Protokolleinträge dieser Angebote werden per Textsuche geschwärzt.
+  - Vorschau `aenderungen` bekommt die Zähler `benachrichtigungen` und `angebote_annahme_name`; `ergebnis` des Vorgangs nennt „N Benachrichtigungen, M Angebote (Name bei Annahme)“.

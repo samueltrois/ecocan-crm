@@ -172,7 +172,7 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
         - Lieferant: Ausnahme bestätigt und in §14.7 genau gefasst (nur `id`, `name`, `sichtbar` bzw. `ist_lieferant`).
     - [T-06] Anonymisieren (Block R, Teil 3), zwei Punkte zur Bestätigung. Bis zur Antwort bleibt es, wie es ist:
       - Der Abmeldelink einer anonymisierten Person wird ungültig. Sie bekommt dafür ein neues Zufalls-Token, weil die Spalte nicht leer sein darf. §14.11 sah „leer“ vor, dafür wäre eine Datenmodelländerung nötig. Frage an den architekt: Genügt das?
-      - Gespeicherte Benachrichtigungstexte (z. B. „Neuer Ansprechpartner-Vorschlag: Ing. … bei …“) und `angebot.angenommen_name` (Beleg, Frage 44) behalten den Namen. §14.11 nennt diese Tabellen nicht. Frage an den architekt: Sollen Benachrichtigungen beim Anonymisieren mitgeschwärzt werden?
+      - Gespeicherte Benachrichtigungstexte (z. B. „Neuer Ansprechpartner-Vorschlag: Ing. … bei …“) und `angebot.angenommen_name` (Beleg, Frage 44) behalten den Namen. §14.11 nennt diese Tabellen nicht. **Erledigt** mit Befund B-R2 (Abnahme Block R): beide werden jetzt mitgeschwärzt.
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

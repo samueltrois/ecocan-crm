@@ -29,9 +29,10 @@ import type { KiPositionEingabe } from './typenAngebot';
 type Einzelwert = string | number | boolean | null | undefined;
 type Parameter = Record<string, Einzelwert | readonly Einzelwert[]>;
 
-// Auswahllisten [R-03] [T-04]
+// Auswahllisten [R-03] [T-04]. Auch inaktive Werte laden (Vertrag Block R, R2): gespeicherte Werte und Zusatzfelder
+// zeigen ihre Bezeichnung; zur Auswahl bietet der AuswahlProvider nur aktive Werte an.
 export function auswahllistenLaden(signal?: AbortSignal): Promise<Auswahlliste[]> {
-  return apiAnfrage<Auswahlliste[]>('/auswahllisten?nur_aktive=true', { signal });
+  return apiAnfrage<Auswahlliste[]>('/auswahllisten?nur_aktive=false', { signal });
 }
 
 // Firmen [K-01] [K-02] [K-03] [K-08] [K-11] [K-12]

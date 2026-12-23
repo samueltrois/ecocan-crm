@@ -150,6 +150,28 @@ export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   bestellung_unbekannt: 'fehler.api.bestellung_unbekannt',
   bestellung_passt_nicht: 'fehler.api.bestellung_passt_nicht',
   verkaeufer_fehlt: 'fehler.api.verkaeufer_fehlt',
+  // Block R [R-01] [R-02] [R-03]
+  letzter_admin: 'fehler.api.letzter_admin',
+  selbst_deaktivieren: 'fehler.api.selbst_deaktivieren',
+  kuerzel_vergeben: 'fehler.api.kuerzel_vergeben',
+  email_vergeben: 'fehler.api.email_vergeben',
+  rollenvorlage_unbekannt: 'fehler.api.rollenvorlage_unbekannt',
+  team_unbekannt: 'fehler.api.team_unbekannt',
+  recht_unbekannt: 'fehler.api.recht_unbekannt',
+  recht_doppelt: 'fehler.api.recht_doppelt',
+  passwort_falsch: 'fehler.api.passwort_falsch',
+  feld_vorhanden: 'fehler.api.feld_vorhanden',
+  feld_unveraenderlich: 'fehler.api.feld_unveraenderlich',
+  feld_in_verwendung: 'fehler.api.feld_in_verwendung',
+  feldcode_reserviert: 'fehler.api.feldcode_reserviert',
+  auswahlliste_unbekannt: 'fehler.api.auswahlliste_unbekannt',
+  liste_vorhanden: 'fehler.api.liste_vorhanden',
+  systemwert_gesperrt: 'fehler.api.systemwert_gesperrt',
+  reihenfolge_fest: 'fehler.api.reihenfolge_fest',
+  zusatzfeld_unbekannt: 'fehler.api.zusatzfeld_unbekannt',
+  zusatzfeld_inaktiv: 'fehler.api.zusatzfeld_inaktiv',
+  zusatzfeld_typ: 'fehler.api.zusatzfeld_typ',
+  zusatzfeld_pflicht: 'fehler.api.zusatzfeld_pflicht',
 };
 
 /** [A-02] Gründe von 422 preis_fehlt (details.grund) */
@@ -255,6 +277,11 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
         ? t('fehler.api.bestellung_storniert_mit', { feld: name })
         : t('fehler.api.lieferung_passt_nicht_mit', { feld: name });
     }
+  }
+  if (code === 'feld_in_verwendung') {
+    // [R-03] Löschen eines Feldes mit Werten: Anzahl aus details.anzahl
+    const anzahl = fehlerDetails(fehler).anzahl;
+    if (typeof anzahl === 'number') return t('fehler.api.feld_in_verwendung_mit', { anzahl });
   }
   if (code === 'bestellung_vorhanden') {
     const nummer = fehlerDetails(fehler).nummer;

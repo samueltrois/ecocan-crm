@@ -44,6 +44,12 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
         'produktgruppen',
         'exportprofile',
         'textvorlagen',
+        'verwaltungBenutzer',
+        'verwaltungBenutzerDetail',
+        'rollenvorlagen',
+        'auswahllisten',
+        'felder',
+        'referenzliste',
       ].sort(),
     );
   });

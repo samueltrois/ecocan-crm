@@ -117,7 +117,7 @@ describe('p16: Referenzliste auf Knopfdruck', () => {
       },
     });
     const user = userEvent.setup();
-    appRendern('/auswertungen');
+    appRendern('/referenzliste');
     const bereich = within(await screen.findByTestId('referenzliste'));
     expect(protokoll.some((a) => a.pfad === '/referenzliste')).toBe(false);
     await user.click(bereich.getByRole('button', { name: de.referenzliste.anzeigen }));
@@ -136,7 +136,7 @@ describe('p16: Referenzliste auf Knopfdruck', () => {
 
   it('p16: Download als PDF und Excel über GET /referenzliste?format=pdf|xlsx', async () => {
     apiAttrappe({ angemeldet: testBenutzer(['firma.lesen_alle']) });
-    appRendern('/auswertungen');
+    appRendern('/referenzliste');
     const bereich = within(await screen.findByTestId('referenzliste'));
     expect(bereich.getByRole('link', { name: de.referenzliste.pdf })).toHaveAttribute('href', '/api/v1/referenzliste?format=pdf');
     expect(bereich.getByRole('link', { name: de.referenzliste.excel })).toHaveAttribute('href', '/api/v1/referenzliste?format=xlsx');
@@ -148,7 +148,7 @@ describe('p16: Referenzliste auf Knopfdruck', () => {
       routen: (a) => (a.pfad === '/referenzliste' ? [200, { ...REFERENZEN, eintraege: [], summe: { einsparung_kwh_jahr: 0, einsparung_co2_kg_jahr: 0, projekte: 0, projekte_mit_co2: 0 } }] : undefined),
     });
     const user = userEvent.setup();
-    appRendern('/auswertungen');
+    appRendern('/referenzliste');
     const bereich = within(await screen.findByTestId('referenzliste'));
     await user.click(bereich.getByRole('button', { name: de.referenzliste.anzeigen }));
     expect(await bereich.findByText(de.referenzliste.leer)).toBeInTheDocument();

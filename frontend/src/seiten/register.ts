@@ -25,7 +25,9 @@ import { Produktgruppen } from './Produktgruppen';
 import { ProjektAnlegen } from './projekt/ProjektAnlegen';
 import { ProjektDetail } from './projekt/ProjektDetail';
 import { Projekte } from './projekt/Projekte';
+import { ReferenzlisteSeite } from './ReferenzlisteSeite';
 import { Textvorlagen } from './Textvorlagen';
+import { Verwaltung } from './verwaltung/Verwaltung';
 import { Wiedervorlagen } from './Wiedervorlagen';
 
 // [K-18] Die Karte (Leaflet) wird erst beim Öffnen geladen, damit die App am Handy schnell startet.
@@ -60,4 +62,6 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   produktgruppen: Produktgruppen,
   exportprofile: Exportprofile,
   textvorlagen: Textvorlagen,
+  verwaltung: Verwaltung,
+  referenzliste: ReferenzlisteSeite,
 };

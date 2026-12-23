@@ -284,7 +284,29 @@
       "lieferung_passt_nicht_mit": "Die Lieferung passt nicht zu dieser Reklamation ({{feld}}).",
       "bestellung_unbekannt": "Die gewählte Bestellung ist unbekannt oder für Sie nicht sichtbar.",
       "bestellung_passt_nicht": "Die Bestellung passt nicht zu dieser Rechnung (Kunde bzw. Lieferant).",
-      "verkaeufer_fehlt": "Bitte einen Verkäufer wählen."
+      "verkaeufer_fehlt": "Bitte einen Verkäufer wählen.",
+      "letzter_admin": "Mindestens eine aktive Person mit Login muss Benutzer und Rechte verwalten können. Bitte zuerst einer anderen Person dieses Recht geben.",
+      "selbst_deaktivieren": "Sie können sich nicht selbst deaktivieren.",
+      "kuerzel_vergeben": "Dieses Kürzel ist schon vergeben.",
+      "email_vergeben": "Diese E-Mail-Adresse ist schon vergeben.",
+      "rollenvorlage_unbekannt": "Diese Rollenvorlage gibt es nicht.",
+      "team_unbekannt": "Dieses Team gibt es nicht.",
+      "recht_unbekannt": "Ein Recht ist unbekannt.",
+      "recht_doppelt": "Ein Recht ist doppelt angegeben.",
+      "passwort_falsch": "Das bisherige Passwort stimmt nicht.",
+      "feld_vorhanden": "Ein Feld mit diesem Code gibt es an diesem Objekt schon.",
+      "feld_unveraenderlich": "Objekt, Code, Datentyp und Liste eines Feldes lassen sich nach der Anlage nicht ändern. Bitte ein neues Feld anlegen und das alte deaktivieren.",
+      "feld_in_verwendung": "Das Feld hat schon Werte und kann nicht gelöscht werden. Bitte deaktivieren.",
+      "feldcode_reserviert": "Dieser Code ist reserviert (Einkaufspreise oder vorhandene Spalte). Bitte einen anderen Code wählen.",
+      "auswahlliste_unbekannt": "Diese Auswahlliste gibt es nicht.",
+      "liste_vorhanden": "Eine Liste mit diesem Code gibt es schon.",
+      "systemwert_gesperrt": "Systemwerte und Systemlisten werden vom Programm verwendet und lassen sich nicht deaktivieren oder umbenennen.",
+      "reihenfolge_fest": "Die Reihenfolge dieser Liste ist fest vorgegeben.",
+      "zusatzfeld_unbekannt": "Dieses Feld gibt es nicht (mehr).",
+      "zusatzfeld_inaktiv": "Dieses Feld ist deaktiviert und kann nicht mehr geändert werden.",
+      "zusatzfeld_typ": "Der Wert passt nicht zum Datentyp des Feldes.",
+      "zusatzfeld_pflicht": "Pflichtangabe fehlt.",
+      "feld_in_verwendung_mit": "Das Feld hat schon Werte in {{anzahl}} Datensätzen und kann nicht gelöscht werden. Bitte deaktivieren."
     },
     "preisFehltGrund": {
       "ohne_produktgruppe": "Sie hat keine Produktgruppe, daher gibt es keinen Aufschlagsfaktor. Bitte eine Produktgruppe wählen oder den VK direkt eingeben.",
@@ -479,6 +501,36 @@
       "titel": "Lieferung",
       "kurz": "Lieferung",
       "beschreibung": "Öffnet die Bestellung zur Lieferung (Ziel der Garantie-Erinnerung)."
+    },
+    "verwaltungBenutzer": {
+      "titel": "Benutzer und Rechte",
+      "kurz": "Benutzer",
+      "beschreibung": "Personen anlegen, Rollenvorlage wählen, Rechte je Person geben oder entziehen, Login und Passwort."
+    },
+    "verwaltungBenutzerDetail": {
+      "titel": "Benutzer",
+      "kurz": "Benutzer",
+      "beschreibung": "Stammdaten, Login und Rechte einer Person."
+    },
+    "rollenvorlagen": {
+      "titel": "Rollenvorlagen",
+      "kurz": "Rollenvorlagen",
+      "beschreibung": "Welche Rechte jede Rollenvorlage enthält (nur lesend)."
+    },
+    "auswahllisten": {
+      "titel": "Auswahllisten",
+      "kurz": "Auswahllisten",
+      "beschreibung": "Werte der Auswahllisten anlegen, umbenennen, übersetzen, deaktivieren und sortieren."
+    },
+    "felder": {
+      "titel": "Eigene Felder",
+      "kurz": "Eigene Felder",
+      "beschreibung": "Zusätzliche Felder an Firma, Person, Ansprechpartner, Projekt, Angebot, Bestellung und Lead."
+    },
+    "referenzliste": {
+      "titel": "Referenzliste",
+      "kurz": "Referenzen",
+      "beschreibung": "Freigegebene Referenzprojekte mit Energie- und CO₂-Einsparung, als Tabelle, PDF oder Excel."
     }
   },
   "liste": {
@@ -2560,5 +2612,10 @@
     },
     "imProjekt": "Lieferungen für dieses Projekt",
     "leerProjekt": "Keine Lieferungen für dieses Projekt."
+  },
+  "verwaltung": {
+    "niemandFelder": "Niemand darf neue Felder und Auswahlwerte anlegen. Recht vergeben unter Benutzer und Rechte.",
+    "zuBenutzern": "Zu Benutzer und Rechte",
+    "keineBereiche": "Für Ihre Rechte gibt es hier keinen Bereich."
   }
 }

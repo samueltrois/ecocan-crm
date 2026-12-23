@@ -74,12 +74,15 @@ describe('p09: Pipeline-Ampel', () => {
     expect(screen.queryByRole('link', { name: de.ampel.schwelleAendern })).not.toBeInTheDocument();
   });
 
-  it('p09 r01: ohne auswertung.* kein Abruf, sondern Hinweis', async () => {
+  it('p09 r01: ohne auswertung.* ist „Auswertungen“ gesperrt (Block R, R4): kein Abruf, Hinweis „Keine Berechtigung“, kein Menüpunkt', async () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(['firma.lesen_alle']), routen: routen(protokoll) });
     appRendern('/auswertungen');
-    expect(await screen.findByText(de.ampel.ohneRecht)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: de.fehler.keineBerechtigung.titel })).toBeInTheDocument();
     expect(anfragen(protokoll, 'GET', '/auswertungen/pipeline-ampel')).toHaveLength(0);
+    const leiste = within(screen.getByTestId('seitenleiste'));
+    expect(leiste.queryByRole('link', { name: de.ansichten.auswertungen.titel })).not.toBeInTheDocument();
+    expect(leiste.getByRole('link', { name: de.ansichten.referenzliste.titel })).toBeInTheDocument();
   });
 });
 
@@ -222,11 +225,15 @@ describe('p08 p09: Einstellungen', () => {
     expect(within(screen.getByTestId('seitenleiste')).queryByRole('link', { name: de.ansichten.einstellungen.titel })).not.toBeInTheDocument();
   });
 
-  it('p08 p09 r01: mit einstellungen.verwalten erscheint der Menüpunkt Einstellungen', async () => {
+  it('p08 p09 r01: mit einstellungen.verwalten erscheint „Verwaltung“ mit der Kachel Einstellungen (§14.5)', async () => {
     apiAttrappe({ angemeldet: testBenutzer(['einstellungen.verwalten']), routen: routen([]) });
     appRendern('/');
     const leiste = within(await screen.findByTestId('seitenleiste'));
-    expect(leiste.getByRole('link', { name: de.ansichten.einstellungen.titel })).toHaveAttribute('href', '/verwaltung/einstellungen');
+    expect(leiste.getByRole('link', { name: de.ansichten.verwaltung.titel })).toHaveAttribute('href', '/verwaltung');
+    expect(leiste.queryByRole('link', { name: de.ansichten.einstellungen.titel })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(leiste.getByRole('link', { name: de.ansichten.verwaltung.titel }));
+    expect(await screen.findByTestId('kachel-einstellungen')).toHaveAttribute('href', '/verwaltung/einstellungen');
   });
 });
 

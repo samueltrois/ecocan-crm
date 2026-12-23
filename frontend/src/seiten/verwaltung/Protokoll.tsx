@@ -75,7 +75,8 @@ export function Protokoll() {
 
   const filter: ProtokollFilter = {
     tabelle: tabelle || undefined,
-    datensatz_id: datensatz.trim() || undefined,
+    // Vertrag R5: datensatz_id nur zusammen mit tabelle (sonst 422 validierung)
+    datensatz_id: (tabelle && datensatz.trim()) || undefined,
     benutzer_id: benutzer ? Number(benutzer) : undefined,
     kanal: kanaele,
     aktion: aktion || undefined,
@@ -121,7 +122,7 @@ export function Protokoll() {
                 placeholder={t('protokoll.filter.tabelleAlle')}
                 data={PROTOKOLL_TABELLEN.map((x) => ({ value: x, label: tabelleText(t, x) })).sort((a, b) => a.label.localeCompare(b.label))}
                 value={tabelle || null}
-                onChange={(v) => setzen({ tabelle: v })}
+                onChange={(v) => setzen(v ? { tabelle: v } : { tabelle: null, datensatz_id: null })}
                 searchable
                 clearable
               />
@@ -130,6 +131,7 @@ export function Protokoll() {
                 description={t('protokoll.filter.datensatzHinweis')}
                 value={datensatz}
                 inputMode="numeric"
+                disabled={!tabelle}
                 onChange={(e) => setzen({ datensatz_id: e.currentTarget.value })}
               />
               <Select

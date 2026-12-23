@@ -78,7 +78,7 @@ describe('t06: Änderungsprotokoll, Gesamtliste', () => {
     const p: TestAnfrage[] = [];
     apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen(p, [200, seite([FIRMA_UPDATE], 120)]) });
     const user = userEvent.setup();
-    appRendern('/verwaltung/protokoll');
+    appRendern('/verwaltung/protokoll?tabelle=firma');
     await screen.findAllByTestId('protokoll-eintrag');
     await user.click(screen.getByRole('button', { name: de.liste.weiter }));
     await waitFor(() => expect(letzte(p)?.get('seite')).toBe('2'));
@@ -110,6 +110,15 @@ describe('t06: Änderungsprotokoll, Gesamtliste', () => {
     apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen(p, [200, seite([])]) });
     appRendern('/verwaltung/protokoll');
     expect(await screen.findByText(de.protokoll.listeLeer)).toBeInTheDocument();
+  });
+
+  it('[T-06] Datensatz-Nr. nur zusammen mit einer Tabelle (Vertrag R5), sonst nicht gesendet und das Feld gesperrt', async () => {
+    const p: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen(p) });
+    appRendern('/verwaltung/protokoll?datensatz_id=12');
+    await screen.findAllByTestId('protokoll-eintrag');
+    expect(letzte(p)?.get('datensatz_id')).toBeNull();
+    expect(screen.getByLabelText(de.protokoll.filter.datensatz)).toBeDisabled();
   });
 });
 

@@ -65,6 +65,8 @@ def startstand_einspielen(s, tabelle: str) -> None:
         {"z": json.dumps(STARTSTAND[tabelle])},
     )
     s.execute(text(f"SELECT setval(pg_get_serial_sequence('{tabelle}', 'id'), greatest((SELECT max(id) FROM {tabelle}), 1))"))
+    # [T-06] ab 0009 nur mit Wartungsschalter (aenderungsprotokoll_schutz_trg)
+    s.execute(text("SELECT set_config('app.dsgvo', 'schwaerzen', true)"))
     s.execute(text("DELETE FROM aenderungsprotokoll WHERE tabelle = :t"), {"t": tabelle})
 
 

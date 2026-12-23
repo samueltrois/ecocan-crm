@@ -64,7 +64,7 @@ def _aufraeumen():
 
 
 def test_t02_kopf_ab_0007():
-    assert alembic_head() in ("0007", "0008")  # Kopf ab Block R: 0008 (test_migration_0008)
+    assert alembic_head() in ("0007", "0008", "0009")  # Kopf ab Block R, Teil 3: 0009 (test_migration_0009)
 
 
 @pytest.mark.anforderung("T-06")

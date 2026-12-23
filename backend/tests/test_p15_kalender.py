@@ -265,6 +265,7 @@ def test_p15_nachholen_nach_ausfall_ueber_zwei_tage_und_stand_nur_bei_erfolg(cli
     assert _verbindung(tvk)[0] == stand_vorher
     # Ausfall dauert 3 Tage: Protokoll und Stand zurückdatieren
     with neue_sitzung(kanal="job") as s:
+        s.execute(text("SELECT set_config('app.dsgvo', 'schwaerzen', true)"))  # [T-06] Schutz ab 0009
         s.execute(text("UPDATE aenderungsprotokoll SET zeitpunkt = zeitpunkt - interval '3 days' WHERE tabelle = 'aufgabe'"))
         s.execute(text("UPDATE benutzer_verbindung SET kalender_nachgeholt_bis = kalender_nachgeholt_bis - interval '3 days', "
                        "verbunden_am = verbunden_am - interval '4 days' WHERE benutzer_id = :b"), {"b": tvk})

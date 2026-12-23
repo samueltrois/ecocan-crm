@@ -526,8 +526,8 @@ def test_abnahme_a08_annahme_nur_innerhalb_der_gueltigkeit(client, testnutzer, s
 
 
 EK_SCHLUESSEL = {"ek_einzel", "ek_gesamt", "faktor", "faktor_quelle", "ek_netto", "marge_eur", "marge_pct", "min_marge_pct_optional",
-                 "unter_mindestmarge", "gruende", "mindestmarge_pct", "ek_listenpreis", "stand"}
-# anzahl_ohne_ek (Zahl der Positionen ohne EK) steht laut Vertrag in der Kalkulation für alle; sie nennt keinen Preis (Hinweis H-A4)
+                 "unter_mindestmarge", "gruende", "mindestmarge_pct", "ek_listenpreis", "stand",
+                 "anzahl_ohne_ek"}  # [R-02] [A-03] §14.13 E2: fehlt ohne preise.ek_sehen (H-A4 erledigt)
 EK_WERTE = ("73.1234", "73,1234", "73.12", "73,12", "61.4321", "1.437", "1,437", "1.389", "1,389", "84.5", "84,5")
 
 

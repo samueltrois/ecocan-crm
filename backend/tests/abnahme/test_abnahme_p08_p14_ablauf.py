@@ -215,13 +215,16 @@ def test_abnahme_p10_r02_ohne_ek_recht_keine_lieferantenrechnungen(client, testn
     als(client, "TVK")
     n = client.get(f"{API}/projekte/{p['id']}/nachkalkulation").json()
     assert n["kundenrechnungen"] == 10000.0
-    assert n["lieferantenrechnungen"] is None and n["materialmarge"] is None and n["ek_sichtbar"] is False
-    assert all(a["materialmarge_anteil"] is None for a in n["aufteilung"])
+    # [R-02] §14.13 E1: ohne Recht fehlen die Schlüssel ganz (kein null)
+    assert "lieferantenrechnungen" not in n and "materialmarge" not in n and n["ek_sichtbar"] is False
+    assert n["aufteilung"] and all("materialmarge_anteil" not in a for a in n["aufteilung"])
     assert all(x["art"] == "ausgang" for x in n["rechnungen"])
     assert client.get(f"{API}/rechnungen/{ein['id']}").status_code == 404
     arten = {x["art"] for x in client.get(f"{API}/rechnungen", params={"projekt_id": p["id"]}).json()["eintraege"]}
     assert arten == {"ausgang"}
-    assert "6000" not in client.get(f"{API}/projekte/{p['id']}/nachkalkulation").text
+    roh = client.get(f"{API}/projekte/{p['id']}/nachkalkulation").text
+    assert "6000" not in roh
+    assert "4000.0" not in roh   # Materialmarge 10000 − 6000 (mit .0, Zeitstempel wie .584000 treffen sonst zufällig)
 
 
 # ---------------------------------------------------------------- P-11

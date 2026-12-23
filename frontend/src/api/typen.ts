@@ -251,6 +251,8 @@ export interface FirmenwechselEingabe {
   telefon?: string | null;
   email?: string | null;
   ist_hauptkontakt?: boolean;
+  /** [R-03] eigene Felder der neuen Beschäftigung (die alte behält ihre) */
+  zusatzfelder?: ZusatzfelderEingabe;
 }
 
 export interface KonzernAusgabe {

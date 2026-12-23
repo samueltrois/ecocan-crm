@@ -704,7 +704,8 @@
       "mobil": "Mobil (persönlich)",
       "mobilHinweis": "Geht bei einem Firmenwechsel mit.",
       "email": "E-Mail (Firma)"
-    }
+    },
+    "zusatzBeschaeftigung": "Weitere Angaben zur Tätigkeit bei dieser Firma"
   },
   "verlauf": {
     "art": "Art",
@@ -930,7 +931,9 @@
     "keineAktuelle": "Derzeit bei keiner (für Sie sichtbaren) Firma tätig.",
     "frueher_one": "Früher bei 1 Firma",
     "frueher_other": "Früher bei {{count}} Firmen",
-    "frueher": "Früher bei {{count}} Firmen"
+    "frueher": "Früher bei {{count}} Firmen",
+    "zusatzBeschaeftigung": "Weitere Angaben: {{firma}}",
+    "zusatzBearbeiten": "Weitere Angaben bearbeiten"
   },
   "leads": {
     "hinweis": "Website-Anfragen, Kundentipps aus Sprachnotizen und Messe-Kontakte. Umwandeln in Firma oder Projekt folgt.",

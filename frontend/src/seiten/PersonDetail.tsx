@@ -1,17 +1,22 @@
 // [K-05] [K-07] Personenseite: Stammdaten der Person und alle Beschäftigungen, auch ehemalige.
 // Ein Mensch = eine Person; firmenbezogene Daten stehen in der Beschäftigung. Bearbeiten nur mit
 // firma.bearbeiten (PATCH /personen/{id}).
+// [R-03] Eigene Felder der Person (Anzeige, Bearbeiten im Dialog) und je Beschäftigung (Anzeige, Bearbeiten per
+// PATCH /beschaeftigungen/{id}); nur geänderte Schlüssel werden gesendet.
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { IconDeviceMobile, IconEdit, IconMail, IconPhone } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWaehlen } from '../telefon/kontext';
 import { Link, useParams } from 'react-router';
-import { personAendern, personLaden } from '../api/crm';
+import { beschaeftigungAendern, personAendern, personLaden } from '../api/crm';
+import type { FeldDefinition } from '../api/verwaltung';
 import type { BeschaeftigungAusgabe, PersonAusgabe } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Werbeeinwilligung } from '../komponenten/Werbeeinwilligung';
+import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../komponenten/Zusatzfelder';
+import { aktiveFelder, useFelddefinitionen, useZusatzfelderFormular } from '../werkzeuge/zusatzfelder';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { datumAnzeigen } from '../werkzeuge/datum';
 import { feldFehler, fehlerCode } from '../werkzeuge/fehler';
@@ -19,9 +24,68 @@ import { useAnfrage } from '../werkzeuge/useAnfrage';
 
 const leer = (s: string): string | null => (s.trim() === '' ? null : s.trim());
 
-function BeschaeftigungKarte({ b }: { b: BeschaeftigungAusgabe }) {
+/** [R-03] Eigene Felder einer Beschäftigung bearbeiten (PATCH /beschaeftigungen/{id}, nur geänderte Schlüssel). */
+function BeschaeftigungZusatzDialog({ b, schliessen, gespeichert }: { b: BeschaeftigungAusgabe; schliessen: () => void; gespeichert: () => void }) {
+  const { t } = useTranslation();
+  const zusatz = useZusatzfelderFormular('beschaeftigung', b.zusatzfelder);
+  const [fehler, setFehler] = useState<unknown>(null);
+  const [sendet, setSendet] = useState(false);
+
+  async function absenden(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const zf = zusatz.fuerAenderung(b.zusatzfelder);
+    if (!zf.ok) return;
+    if (!zf.diff) {
+      schliessen();
+      return;
+    }
+    setSendet(true);
+    setFehler(null);
+    try {
+      await beschaeftigungAendern(b.id, { zusatzfelder: zf.diff });
+      gespeichert();
+    } catch (err) {
+      zusatz.serverFehler(t, err);
+      setFehler(err);
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  return (
+    <Modal opened onClose={schliessen} title={t('person.zusatzBeschaeftigung', { firma: b.firma.name })} size="lg">
+      <form onSubmit={(e) => void absenden(e)} noValidate>
+        <Stack gap="sm">
+          <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} mitTitel={false} />
+          <Fehlerhinweis fehler={fehler} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={schliessen}>
+              {t('allgemein.abbrechen')}
+            </Button>
+            <Button type="submit" loading={sendet}>
+              {t('allgemein.speichern')}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}
+
+function BeschaeftigungKarte({
+  b,
+  definitionen,
+  darfBearbeiten,
+  geaendert,
+}: {
+  b: BeschaeftigungAusgabe;
+  definitionen: readonly FeldDefinition[];
+  darfBearbeiten: boolean;
+  geaendert: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const waehlen = useWaehlen();
+  const [zusatz, setZusatz] = useState(false);
   const funktion = [b.funktion, b.abteilung].filter(Boolean).join(', ');
   return (
     <Card withBorder padding="sm" radius="md" data-testid="beschaeftigung" data-aktuell={b.aktuell}>
@@ -65,7 +129,23 @@ function BeschaeftigungKarte({ b }: { b: BeschaeftigungAusgabe }) {
             </Anchor>
           )}
         </Group>
+        <ZusatzfelderAnzeige definitionen={definitionen} werte={b.zusatzfelder} inaktiv={b.zusatzfelder_inaktiv} fehlend={b.zusatzfelder_fehlend} />
+        {darfBearbeiten && aktiveFelder(definitionen).length > 0 && (
+          <Button size="xs" variant="subtle" w="fit-content" px={0} onClick={() => setZusatz(true)}>
+            {t('person.zusatzBearbeiten')}
+          </Button>
+        )}
       </Stack>
+      {zusatz && (
+        <BeschaeftigungZusatzDialog
+          b={b}
+          schliessen={() => setZusatz(false)}
+          gespeichert={() => {
+            setZusatz(false);
+            geaendert();
+          }}
+        />
+      )}
     </Card>
   );
 }
@@ -94,6 +174,7 @@ function BearbeitenDialog({
 }) {
   const { t } = useTranslation();
   const [w, setW] = useState(() => felderAus(person));
+  const zusatz = useZusatzfelderFormular('person', person.zusatzfelder);
   const [fehler, setFehler] = useState<unknown>(null);
   const [pflicht, setPflicht] = useState(false);
   const [sendet, setSendet] = useState(false);
@@ -102,14 +183,17 @@ function BearbeitenDialog({
 
   async function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const zf = zusatz.fuerAenderung(person.zusatzfelder);
     if (!w.nachname.trim()) {
       setPflicht(true);
       return;
     }
+    if (!zf.ok) return;
     setSendet(true);
     setFehler(null);
     try {
       const ergebnis = await personAendern(person.id, {
+        ...(zf.diff ? { zusatzfelder: zf.diff } : {}),
         anrede: leer(w.anrede),
         titel: leer(w.titel),
         vorname: leer(w.vorname),
@@ -119,6 +203,7 @@ function BearbeitenDialog({
       });
       gespeichert(ergebnis);
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -158,6 +243,7 @@ function BearbeitenDialog({
             onChange={(e) => setze('notiz')(e.currentTarget.value)}
             error={ff.notiz}
           />
+          <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
           <Fehlerhinweis fehler={fehler} />
           <Group justify="flex-end">
             <Button variant="default" onClick={schliessen}>
@@ -182,6 +268,8 @@ export function PersonDetail() {
   const person = useAnfrage(`person|${id}`, (signal) => personLaden(id, signal));
   const [bearbeiten, setBearbeiten] = useState(false);
   const [meldung, setMeldung] = useState(false);
+  const personFelder = useFelddefinitionen('person');
+  const beschaeftigungFelder = useFelddefinitionen('beschaeftigung');
   const p = person.daten && String(person.daten.id) === id ? person.daten : null;
 
   if (!p) {
@@ -230,6 +318,7 @@ export function PersonDetail() {
               </Text>
             </Stack>
           )}
+          <ZusatzfelderAnzeige definitionen={personFelder} werte={p.zusatzfelder} inaktiv={p.zusatzfelder_inaktiv} fehlend={p.zusatzfelder_fehlend} />
           {darfBearbeiten && (
             <Button
               variant="default"
@@ -254,7 +343,7 @@ export function PersonDetail() {
       {aktuelle.length === 0 && <Text c="dimmed">{t('person.keineAktuelle')}</Text>}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {aktuelle.map((b) => (
-          <BeschaeftigungKarte key={b.id} b={b} />
+          <BeschaeftigungKarte key={b.id} b={b} definitionen={beschaeftigungFelder} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />
         ))}
       </SimpleGrid>
 
@@ -265,7 +354,7 @@ export function PersonDetail() {
           </Title>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             {ehemalige.map((b) => (
-              <BeschaeftigungKarte key={b.id} b={b} />
+              <BeschaeftigungKarte key={b.id} b={b} definitionen={beschaeftigungFelder} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />
             ))}
           </SimpleGrid>
         </>

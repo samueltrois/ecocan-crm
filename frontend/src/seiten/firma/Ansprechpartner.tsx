@@ -1,5 +1,6 @@
 // [K-05] Beliebig viele Ansprechpartner je Firma, auch ehemalige (ehemalige=true).
 // [K-07] Firmenwechsel: dieselbe Person geht zur neuen Firma, der Verlauf bleibt bei der alten.
+// [R-03] Eigene Felder: beim Anlegen für Person und Beschäftigung, beim Firmenwechsel für die neue Beschäftigung.
 import {
   Alert,
   Anchor,
@@ -27,6 +28,8 @@ import { ansprechpartnerLaden, firmenLaden, firmenwechsel, personAnlegen } from 
 import type { AnsprechpartnerAusgabe, FirmaAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { datumAnzeigen, lokalesDatum } from '../../werkzeuge/datum';
 import { feldFehler } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
@@ -129,14 +132,19 @@ function PersonAnlegenDialog({ firma, offen, schliessen, fertig }: { firma: Firm
   const [fehler, setFehler] = useState<unknown>(null);
   const [pflicht, setPflicht] = useState(false);
   const [sendet, setSendet] = useState(false);
+  const zusatzPerson = useZusatzfelderFormular('person');
+  const zusatzBeschaeftigung = useZusatzfelderFormular('beschaeftigung');
   const ff = feldFehler(fehler);
 
   async function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const zfPerson = zusatzPerson.fuerNeu();
+    const zfBeschaeftigung = zusatzBeschaeftigung.fuerNeu();
     if (!w.nachname.trim()) {
       setPflicht(true);
       return;
     }
+    if (zfPerson === null || zfBeschaeftigung === null) return;
     setSendet(true);
     setFehler(null);
     try {
@@ -147,6 +155,7 @@ function PersonAnlegenDialog({ firma, offen, schliessen, fertig }: { firma: Firm
         nachname: w.nachname.trim(),
         mobil: leer(w.mobil),
         notiz: null,
+        ...(Object.keys(zfPerson).length > 0 ? { zusatzfelder: zfPerson } : {}),
         beschaeftigung: {
           firma_id: firma.id,
           funktion: leer(w.funktion),
@@ -155,12 +164,18 @@ function PersonAnlegenDialog({ firma, offen, schliessen, fertig }: { firma: Firm
           email: leer(w.email),
           ist_hauptkontakt: w.ist_hauptkontakt,
           von: null,
+          ...(Object.keys(zfBeschaeftigung).length > 0 ? { zusatzfelder: zfBeschaeftigung } : {}),
         },
       });
       setW(LEERE_PERSON);
       setPflicht(false);
+      zusatzPerson.zuruecksetzen();
+      zusatzBeschaeftigung.zuruecksetzen();
       fertig();
     } catch (err) {
+      // Fehler am Feld: details.feld nennt nur den Code; Person und Beschäftigung haben eigene Felder
+      zusatzPerson.serverFehler(t, err);
+      zusatzBeschaeftigung.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -202,6 +217,14 @@ function PersonAnlegenDialog({ firma, offen, schliessen, fertig }: { firma: Firm
             checked={w.ist_hauptkontakt}
             onChange={(e) => setW({ ...w, ist_hauptkontakt: e.currentTarget.checked })}
           />
+          <ZusatzfelderEingabe definitionen={zusatzPerson.definitionen} eingabe={zusatzPerson.eingabe} setzen={zusatzPerson.setzen} fehler={zusatzPerson.fehler} />
+          <ZusatzfelderEingabe
+            definitionen={zusatzBeschaeftigung.definitionen}
+            eingabe={zusatzBeschaeftigung.eingabe}
+            setzen={zusatzBeschaeftigung.setzen}
+            fehler={zusatzBeschaeftigung.fehler}
+            titel={t('ansprechpartner.zusatzBeschaeftigung')}
+          />
           <Fehlerhinweis fehler={fehler} />
           <Group justify="flex-end">
             <Button variant="default" onClick={schliessen}>
@@ -236,6 +259,7 @@ function FirmenwechselDialog({
   const [funktion, setFunktion] = useState('');
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  const zusatz = useZusatzfelderFormular('beschaeftigung');
 
   const kandidaten = useAnfrage(sucheEntprellt.length >= 2 ? `wechsel|${sucheEntprellt}` : null, (signal) =>
     firmenLaden({ suche: sucheEntprellt, pro_seite: 10 }, signal),
@@ -245,6 +269,8 @@ function FirmenwechselDialog({
   async function absenden(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!ansprechpartner || !zielId) return;
+    const zusatzfelder = zusatz.fuerNeu();
+    if (zusatzfelder === null) return;
     const ziel = liste.find((x) => String(x.id) === zielId);
     setSendet(true);
     setFehler(null);
@@ -254,12 +280,16 @@ function FirmenwechselDialog({
         beschaeftigung_id: ansprechpartner.beschaeftigung_id,
         datum: datum || null,
         funktion: leer(funktion),
+        // POST: ohne Werte nichts senden (Standard {})
+        ...(Object.keys(zusatzfelder).length > 0 ? { zusatzfelder } : {}),
       });
+      zusatz.zuruecksetzen();
       setSuche('');
       setZielId('');
       setFunktion('');
       fertig(ansprechpartner.person.name, { id: Number(zielId), name: ziel?.name ?? '' });
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -305,6 +335,7 @@ function FirmenwechselDialog({
             <TextInput type="date" label={t('ansprechpartner.wechselDatum')} value={datum} onChange={(e) => setDatum(e.currentTarget.value)} />
             <TextInput label={t('ansprechpartner.neueFunktion')} value={funktion} onChange={(e) => setFunktion(e.currentTarget.value)} />
           </SimpleGrid>
+          <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} titel={t('ansprechpartner.zusatzBeschaeftigung')} />
           <Fehlerhinweis fehler={fehler} />
           <Group justify="flex-end">
             <Button variant="default" onClick={schliessen}>

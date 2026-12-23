@@ -18,6 +18,8 @@ interface EingabeProps {
   fehler?: Readonly<Record<string, string>>;
   /** Überschrift „Weitere Angaben“ zeigen (Standard ja) */
   mitTitel?: boolean;
+  /** eigene Überschrift (z. B. für die Beschäftigung im selben Formular) */
+  titel?: string;
 }
 
 /** Auswahl-Optionen: aktive Werte der Liste; ein gespeicherter, inzwischen inaktiver Wert bleibt sichtbar. */
@@ -80,7 +82,7 @@ function Eingabefeld({ d, wert, setzen, fehler }: { d: FeldDefinition; wert: str
 }
 
 /** Eingabe der aktiven Zusatzfelder eines Objekts. */
-export function ZusatzfelderEingabe({ definitionen, eingabe, setzen, fehler = {}, mitTitel = true }: EingabeProps) {
+export function ZusatzfelderEingabe({ definitionen, eingabe, setzen, fehler = {}, mitTitel = true, titel }: EingabeProps) {
   const { t } = useTranslation();
   const felder = aktiveFelder(definitionen);
   if (felder.length === 0) return null;
@@ -88,7 +90,7 @@ export function ZusatzfelderEingabe({ definitionen, eingabe, setzen, fehler = {}
     <Stack gap="xs" data-testid="zusatzfelder-eingabe">
       {mitTitel && (
         <Title order={3} size="h5">
-          {t('zusatzfelder.titel')}
+          {titel ?? t('zusatzfelder.titel')}
         </Title>
       )}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">

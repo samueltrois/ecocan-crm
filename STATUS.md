@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B und R gebaut · als Nächstes Block W**
+Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B und R gebaut · Block W Teil 1 gebaut, Teile 2–3 offen**
 
 ## Erledigt
 
@@ -68,6 +68,9 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
   - T-06: Änderungsprotokoll lesen (Verwaltung und „Änderungen“ an Firma, Person, Projekt, Angebot, Bestellung, Lead) mit Zeilen- und EK-Filter; Kanal `api`; DSGVO-Auskunft und Anonymisieren mit Schwärzen; Löschfristen (leer = nichts wird gelöscht).
   - Tests: Backend gesamt 949, davon 948 grün, 1 rot (K-06, absichtlich bis W-02), selbst nachgelaufen. Frontend 676 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 28 Prüfpunkte, 26 grün, 2 Befunde (B-R1, B-R2) danach behoben, deren Abnahmetests grün (`docs/abnahme-block-r.md`).
   - Im Browser geprüft (echtes Backend, erfundene Daten): letzter Admin kann sich nicht deaktivieren; „Einkaufspreise sehen“ für TVK ausgeschaltet → Bestellung ohne EK und Marge, Protokolleintrag vorhanden, danach wieder eingeschaltet; Recht `felder.verwalten` an TGF vergeben → Kacheln erscheinen, Hinweis verschwindet; reservierter Feldcode `ek_test` abgelehnt; Feld „Dachfläche m²“ angelegt, an einer Firma befüllt und im Protokoll sichtbar; erfundenes Feld per API 422.
+- **Block W Teil 1 (23.12.2026):** W-01 Ist-Soll, W-02 Umsatz & Marge, K-06 Konzernumsatz, Soll-Werte, Teams, Einstellung Ist-Basis (Startwert Auftragseingang). Backend f85a469, d95c867; Frontend 1c3911d. Eigene Prüfung: Backend 986 Tests grün (der K-06-Abnahmetest ist jetzt grün), Frontend 709 grün (in einem von vier Läufen ein einmaliger Ausfall unter Last, wie bei Block R). Im Browser mit den Vorführdaten geprüft: Übersicht Ist/Soll, Vorjahr, Pipeline-Ampel, Umsatz & Marge je Verkäufer. Unabhängige Prüfung durch den tester steht noch aus (mit Teil 2–3).
+  - Datenschutz-Nachtrag 00013c1: Sperre nach 5 falschen Passwörtern in 15 Minuten je Login und Adresse (429, Zähler je API-Prozess im Speicher); Mail-Öffnungsverfolgung ab Werk aus (Migration 0010).
+  - Abweichung: Skizze §15.11 `v_rechnung_zuordnung` hatte eine mehrdeutige Spalte; das Backend hat sie qualifiziert. architekt zieht die Skizze nach.
 - **Vorführung für die Gesellschafter (23.12.2026, auf Wunsch von Samuel vor Block W vorgezogen)**
   - `DEMO.md` mit zwei Beispielen („Vom Kundenbesuch zum Auftrag“ am Handy, „Geschäftsführung und Datenschutz“ am PC), `scripts/demo.sh` setzt die Vorführ-Datenbank `ecocan_demo` frisch auf, `backend/app/seed_demo.py` spielt erfundene Daten über die echte API ein.
   - Im Browser durchgespielt: Sprachnotiz am Handy (Firma erkannt, Notiz, Ansprechpartner zur Freigabe, Lead „Kundentipp“, nächster Kontakt), Angebot unter Mindestmarge, Annahmeseite des Kunden am Handy, Pipeline-Ampel.
@@ -91,7 +94,7 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
 - **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde. Seit Block P zeigt jede Seite ein Testmodus-Band mit allen betroffenen Anbindungen (`GET /system/adapter`); vor dem Echtbetrieb müssen alle Adapter umgestellt sein (Phase 6).
 - Aus Block A: Rate-Limit für `/annahme/` und `/t/` am Reverse-Proxy vor dem Echtbetrieb (H-A7); `POST /verlauf` ignoriert `quelle` still statt 422 (H-A8); Positions-Tabelle bei 1024 px nur mit Querscrollen; Platzhalter „Mengenfaktor“ im Feld „Neue Menge“ des Duplizieren-Dialogs missverständlich; Migration 0006 und das Datenmodell nach der Freigabe von Phase 2 geändert (nur neuer Wert `system`, rücknehmbar).
 - Aus Block R: Ein Frontend-Test (`r03Zusatzfelder`, Pflichtangabe am Firma-Detail) schlug einmal unter hoher Last fehl, danach mehrfach grün – beobachten; Commit 37e32fa entstand dabei vor dem grünen Lauf. Hinweise H-R1, H-R2, H-R5 aus `docs/abnahme-block-r.md`. Beispieldaten (`app.seed_test`) laufen bei `docker compose up` nicht automatisch.
-- **Vor dem Echtbetrieb (Datenschutz, siehe `DATENSCHUTZ.md` Abschnitt 5):** Schutz gegen Passwort-Raten (beauftragt, Nachtrag Block W), Mail-Öffnungsverfolgung ab Werk aus (beauftragt, Migration 0010), Backup außer Haus verschlüsselt, Kartenkacheln von EU- oder eigenem Server, Zwei-Faktor-Anmeldung oder VPN prüfen, Checkliste Abschnitt 4 durch EcoCan.
+- **Vor dem Echtbetrieb (Datenschutz, siehe `DATENSCHUTZ.md` Abschnitt 5):** Schutz gegen Passwort-Raten und Mail-Öffnungsverfolgung ab Werk aus (beide erledigt, 00013c1), Backup außer Haus verschlüsselt, Kartenkacheln von EU- oder eigenem Server, Zwei-Faktor-Anmeldung oder VPN prüfen, Checkliste Abschnitt 4 durch EcoCan.
 - Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 
 ## Fragen an Samuel

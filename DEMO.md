@@ -19,6 +19,12 @@ Dauer: etwa 15 Minuten. Zwei Beispiele, beide mit **frei erfundenen** Daten (kei
 | Verkauf | `verkauf.test@ecocan.example` | Viktor Probst |
 | Innendienst | `innendienst.test@ecocan.example` | Ida Musterlein |
 
+**Auf einem anderen Laptop zeigen** (gleiches WLAN, dein Mac muss laufen): Statt Schritt 1
+`scripts/demo.sh netz` starten. Das Skript zeigt eine Adresse wie `http://172.20.10.4:5173`; diese im
+Browser des anderen Laptops oder Handys öffnen. macOS fragt beim ersten Mal, ob eingehende Verbindungen
+erlaubt sind → erlauben. Über diese Adresse (ohne HTTPS) sperrt der Browser das Mikrofon; die Sprachnotiz
+dann eintippen. Nach der Vorführung das Skript mit Ctrl+C beenden.
+
 **Das gelbe Band „Testmodus“** oben ist Absicht: Mails, Telefonanlage, Outlook und KI laufen in der
 Vorführung mit Beispieldaten, nichts geht nach außen. Im Echtbetrieb verschwindet es.
 

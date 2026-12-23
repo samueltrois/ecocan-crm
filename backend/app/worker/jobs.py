@@ -165,6 +165,24 @@ def ki_abschlusschance_bewerten() -> dict:
     return ergebnis
 
 
+# --------------------------------------------------------------------------- Löschfristen [T-06], Entwürfe [T-08]
+
+
+def loeschfristen_entwuerfe() -> dict:
+    """[T-06] Löschfristen anwenden (nur aktive Regeln mit Frist; Frist leer -> nichts) und [T-08] abgelaufene
+    Entwürfe schließen (status entwurf, ablauf_am vorbei -> abgelaufen, wie beim Bestätigen)."""
+    from app.dsgvo_dienst import loeschfristen_anwenden
+
+    with neue_sitzung(kanal="job") as s:
+        geschlossen = s.execute(
+            text("UPDATE erfassung_entwurf SET status = 'abgelaufen' WHERE status = 'entwurf' AND ablauf_am <= now()")
+        ).rowcount
+        s.commit()
+    ergebnis = {"loeschfristen": loeschfristen_anwenden(neue_sitzung), "entwuerfe_abgelaufen": geschlossen or 0}
+    log.info("Löschfristen und Entwürfe: %s", ergebnis)
+    return ergebnis
+
+
 # --------------------------------------------------------------------------- Platzhalter
 
 
@@ -206,8 +224,8 @@ JOBS: list[JobDefinition] = [
                   "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung der Abschlusschance nachts (nur geänderte Pipeline-Projekte)", False),
     JobDefinition("monatsbericht", _platzhalter("W-05", "Monatsbericht mit KI-Hinweisen"),
                   "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht am 1. des Monats", True),
-    JobDefinition("loeschfristen_entwuerfe", _platzhalter("T-06, T-08", "Löschfristen anwenden, abgelaufene Entwürfe schließen"),
-                  "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen und Entwürfe", True),
+    JobDefinition("loeschfristen_entwuerfe", loeschfristen_entwuerfe,
+                  "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen (nur mit Frist) und abgelaufene Entwürfe", False),
     JobDefinition("geocoding", geocoding_ausfuehren,
                   "interval", {"hours": 1}, "K-18", "Geocoding stündlich", False),
 ]

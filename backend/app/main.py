@@ -18,6 +18,7 @@ from app.routers import (
     auswahl,
     auth,
     benachrichtigungen,
+    dsgvo,
     benutzer,
     bestellungen,
     dokumente,
@@ -105,6 +106,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(auswahl.router)
     api.include_router(felddefinitionen.router)  # [R-03]
     api.include_router(protokoll.router)  # [T-06] [R-01] [R-02] GET /protokoll
+    api.include_router(dsgvo.router)  # [T-06] Auskunft, Anonymisieren, Löschfristen
     api.include_router(recherche.router)
     api.include_router(firmen.router)
     api.include_router(freigaben.router)

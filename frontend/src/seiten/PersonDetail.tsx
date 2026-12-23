@@ -3,6 +3,7 @@
 // firma.bearbeiten (PATCH /personen/{id}).
 // [R-03] Eigene Felder der Person (Anzeige, Bearbeiten im Dialog) und je Beschäftigung (Anzeige, Bearbeiten per
 // PATCH /beschaeftigungen/{id}); nur geänderte Schlüssel werden gesendet.
+// [T-06] Abschnitt „Datenschutz“ (Auskunft, Anonymisieren) nur mit dsgvo.ausfuehren.
 import { Alert, Anchor, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { IconDeviceMobile, IconEdit, IconMail, IconPhone } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
@@ -14,6 +15,7 @@ import type { FeldDefinition } from '../api/verwaltung';
 import type { BeschaeftigungAusgabe, PersonAusgabe } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { AenderungenAbschnitt } from '../komponenten/Aenderungen';
+import { DsgvoAbschnitt } from '../komponenten/Dsgvo';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Werbeeinwilligung } from '../komponenten/Werbeeinwilligung';
 import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../komponenten/Zusatzfelder';
@@ -360,6 +362,9 @@ export function PersonDetail() {
           </SimpleGrid>
         </>
       )}
+
+      {/* [T-06] Auskunft und Anonymisieren, nur mit dsgvo.ausfuehren */}
+      <DsgvoAbschnitt key={`dsgvo-${p.id}`} person={p} geaendert={person.neuLaden} />
 
       {/* [T-06] [R-01] Änderungen an Person und Beschäftigungen, nur mit protokoll.lesen */}
       <AenderungenAbschnitt key={p.id} objekt="person" objektId={p.id} />

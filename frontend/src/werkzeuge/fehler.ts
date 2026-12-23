@@ -5,6 +5,9 @@ import { ApiFehler } from '../api/client';
 /** Schlüssel je Fehlercode laut API-Vertrag. Alle Werte stehen in de.json (Test in fehler.test.ts). */
 export const FEHLER_SCHLUESSEL: Readonly<Record<string, string>> = {
   keine_berechtigung: 'fehler.api.keine_berechtigung',
+  // Block R, Teil 3 [T-06]
+  bereits_anonymisiert: 'fehler.api.bereits_anonymisiert',
+  bestaetigung_falsch: 'fehler.api.bestaetigung_falsch',
   nicht_gefunden: 'fehler.api.nicht_gefunden',
   validierung: 'fehler.api.validierung',
   konflikt: 'fehler.api.konflikt',

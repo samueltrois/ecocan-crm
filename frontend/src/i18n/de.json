@@ -307,7 +307,9 @@
       "zusatzfeld_inaktiv": "Dieses Feld ist deaktiviert und kann nicht mehr geändert werden.",
       "zusatzfeld_typ": "Der Wert passt nicht zum Datentyp des Feldes.",
       "zusatzfeld_pflicht": "Pflichtangabe fehlt.",
-      "feld_in_verwendung_mit": "Das Feld hat schon Werte in {{anzahl}} Datensätzen und kann nicht gelöscht werden. Bitte deaktivieren."
+      "feld_in_verwendung_mit": "Das Feld hat schon Werte in {{anzahl}} Datensätzen und kann nicht gelöscht werden. Bitte deaktivieren.",
+      "bereits_anonymisiert": "Diese Person ist bereits anonymisiert. Es gibt nichts mehr zu löschen.",
+      "bestaetigung_falsch": "Die Bestätigung stimmt nicht: Bitte den bisherigen Nachnamen genau so eingeben, wie er angezeigt wird."
     },
     "preisFehltGrund": {
       "ohne_produktgruppe": "Sie hat keine Produktgruppe, daher gibt es keinen Aufschlagsfaktor. Bitte eine Produktgruppe wählen oder den VK direkt eingeben.",
@@ -537,6 +539,11 @@
       "titel": "Änderungsprotokoll",
       "kurz": "Protokoll",
       "beschreibung": "Wer hat wann was geändert: alle Änderungen mit vorherigem und neuem Wert."
+    },
+    "datenschutz": {
+      "titel": "Datenschutz",
+      "kurz": "Datenschutz",
+      "beschreibung": "Löschfristen festlegen und alle DSGVO-Vorgänge (Auskunft, Löschung) nachsehen."
     }
   },
   "liste": {
@@ -3140,6 +3147,135 @@
       },
       "projekt_provision": {
         "benutzer_id": "Verkäufer/in"
+      }
+    }
+  },
+  "dsgvo": {
+    "titel": "Datenschutz (DSGVO)",
+    "leer": "–",
+    "anonymisiertAm": "Anonymisiert am {{zeitpunkt}}",
+    "verwaltungHinweis": "Auskunft und Anonymisieren einer Person starten Sie auf der Seite der Person.",
+    "arten": {
+      "auskunft": "Auskunft",
+      "loeschung": "Löschung",
+      "berichtigung": "Berichtigung",
+      "widerspruch": "Widerspruch"
+    },
+    "auskunft": {
+      "knopf": "Auskunft",
+      "hinweis": "Die Auskunft wird als DSGVO-Vorgang festgehalten.",
+      "titel": "Auskunft: {{name}}",
+      "herunterladen": "Herunterladen (JSON)",
+      "drucken": "Drucken / als PDF speichern",
+      "erstellt": "Erstellt am {{zeitpunkt}}",
+      "stammdaten": "Stammdaten",
+      "bereichAnzahl": "{{bereich}} ({{anzahl}})",
+      "keineEintraege": "Keine Einträge.",
+      "bereiche": {
+        "beschaeftigungen": "Beschäftigungen",
+        "verlauf": "Verlauf",
+        "aufgaben": "Aufgaben",
+        "projekte_als_ansprechpartner": "Projekte als Ansprechpartner",
+        "angebote_als_ansprechpartner": "Angebote als Ansprechpartner",
+        "emails": "E-Mails",
+        "anrufe": "Anrufe",
+        "mailings": "Mailings",
+        "freigaben": "Freigaben",
+        "leads_als_tippgeber": "Leads als Tippgeber",
+        "veranstaltungen": "Veranstaltungen",
+        "dsgvo_vorgaenge": "DSGVO-Vorgänge",
+        "protokoll": "Änderungsprotokoll"
+      }
+    },
+    "anonymisieren": {
+      "knopf": "Anonymisieren",
+      "titel": "Person anonymisieren: {{name}}",
+      "warnungTitel": "Nicht rückgängig zu machen",
+      "warnung": "Name, Kontaktdaten und persönliche Angaben dieser Person werden endgültig entfernt, auch aus dem Änderungsprotokoll. Das lässt sich nicht rückgängig machen. Sicherungskopien enthalten die Daten noch, bis sie planmäßig gelöscht werden.",
+      "betroffen": "Diese Daten werden geändert:",
+      "anzahl": "{{bereich}}: {{anzahl}}",
+      "wasPassiert": "Die Person heißt danach „Gelöschte Person“. Verweise aus Verlauf, Projekten und Angeboten bleiben bestehen.",
+      "bereiche": {
+        "person": "Person",
+        "beschaeftigungen": "Beschäftigungen",
+        "anrufe": "Anrufe",
+        "emails": "E-Mails (Adressen)",
+        "mailing_empfaenger": "Mailing-Empfänger",
+        "freigaben": "Freigaben",
+        "protokolleintraege": "Einträge im Änderungsprotokoll"
+      },
+      "bleibt": "Bleibt unverändert (Aufbewahrungspflicht):",
+      "bleibtBereiche": {
+        "angebote": "Angebote",
+        "bestellungen": "Bestellungen",
+        "rechnungen": "Rechnungen",
+        "email_inhalte": "Betreff und Inhalt von E-Mails"
+      },
+      "bleibtHinweis": "Fundstellen darin erscheinen, soweit möglich, unten bei den Freitexten.",
+      "freitexte": "Fundstellen in Freitexten ({{anzahl}})",
+      "freitexteHinweis": "Ausgewählte Fundstellen werden geschwärzt (Name, E-Mail und Rufnummern der Person werden zu „[geschwärzt]“). Nicht ausgewählte bleiben unverändert.",
+      "keineFreitexte": "Keine Fundstellen in Freitexten.",
+      "alleWaehlen": "Alle auswählen",
+      "keineWaehlen": "Keine auswählen",
+      "trefferOrt": "{{tabelle}} Nr. {{id}}, Feld {{feld}}",
+      "trefferArt": {
+        "nachname": "Name",
+        "email": "E-Mail",
+        "telefon": "Rufnummer"
+      },
+      "notiz": "Notiz (optional)",
+      "notizHinweis": "Zum Beispiel: Anfrage per Mail vom …",
+      "bestaetigung": "Zur Bestätigung den Nachnamen „{{nachname}}“ eingeben",
+      "bestaetigungHinweis": "Erst dann lässt sich die Person anonymisieren.",
+      "ausfuehren": "Endgültig anonymisieren",
+      "erledigt": "Die Person ist anonymisiert.",
+      "bereits": "Diese Person ist bereits anonymisiert. Es gibt nichts mehr zu löschen."
+    },
+    "loeschregeln": {
+      "titel": "Löschfristen",
+      "objekte": {
+        "person_ohne_beziehung": "Personen ohne aktuelle Beziehung",
+        "lead_verworfen": "Verworfene Leads",
+        "erfassung_entwurf": "Entwürfe aus Sprachnotizen (Transkripte)",
+        "email_nachricht": "E-Mails",
+        "anruf": "Anrufe",
+        "aenderungsprotokoll": "Änderungsprotokoll"
+      },
+      "aktionen": {
+        "loeschen": "löschen",
+        "anonymisieren": "anonymisieren"
+      },
+      "nichtFestgelegt": "Noch nicht festgelegt",
+      "offenHinweis": "Für {{count}} Bereiche ist noch keine Löschfrist festgelegt. Dort wird nichts automatisch gelöscht.",
+      "offenHinweis_one": "Für 1 Bereich ist noch keine Löschfrist festgelegt. Dort wird nichts automatisch gelöscht.",
+      "offenHinweis_other": "Für {{count}} Bereiche ist noch keine Löschfrist festgelegt. Dort wird nichts automatisch gelöscht.",
+      "aktivText": "aktiv: {{monate}} Monate",
+      "inaktivText": "{{monate}} Monate, nicht aktiv",
+      "bezug": "Frist läuft ab: {{bezug}}",
+      "aktionText": "danach {{aktion}}",
+      "frist": "Frist in Monaten",
+      "fristHinweis": "Leer lassen = noch nicht festgelegt.",
+      "fristUngueltig": "Bitte eine ganze Zahl größer als 0 eingeben oder das Feld leeren.",
+      "aktiv": "Automatisch anwenden",
+      "aktivNurMitFrist": "Erst mit einer Frist möglich.",
+      "gespeichert": "Gespeichert."
+    },
+    "vorgaenge": {
+      "titel": "DSGVO-Vorgänge",
+      "art": "Art",
+      "alleArten": "Alle Arten",
+      "leer": "Keine Vorgänge.",
+      "ohnePerson": "– (Sammeleintrag)",
+      "person": "Person Nr. {{id}}",
+      "vonText": "erledigt von {{name}} ({{kuerzel}})",
+      "offen": "offen",
+      "spalten": {
+        "art": "Art",
+        "person": "Person",
+        "angefordert": "Angefordert",
+        "erledigt": "Erledigt",
+        "von": "Erledigt von",
+        "ergebnis": "Ergebnis"
       }
     }
   }

@@ -398,3 +398,41 @@ def test_r02_protokoll_ek_filterliste_deckt_alle_ek_spalten_der_datenbank_ab(cli
         assert t in protokolliert, t
         assert all((t, f) in spalten for f in felder), t
     assert set(EK_TABELLEN_GANZ) <= protokolliert
+
+
+@pytest.mark.anforderung("R-01")
+def test_r01_protokoll_benutzer_verbindung_und_recht_nur_mit_benutzer_verwalten(client, testnutzer):
+    tid = benutzer_id("TID")
+    _sql("INSERT INTO benutzer_verbindung (benutzer_id, dienst, konto) VALUES (:b, 'microsoft365', 'tid@ecocan.example')", b=tid)
+    _eintrag("recht", "x.lesen", "UPDATE", {"code": "x.lesen", "bezeichnung": "A"}, {"code": "x.lesen", "bezeichnung": "B"})
+    _abweichungen(client, "TID", {"protokoll.lesen": True})
+    als(client, "TGF")
+    gf = {e["tabelle"] for e in _alle(client)["eintraege"]}
+    assert {"benutzer_verbindung", "recht"} <= gf
+    assert {"benutzer_verbindung", "recht", "benutzer"} <= set(client.get(f"{P}/tabellen").json())
+    als(client, "TID")
+    tid_sicht = _alle(client)
+    assert not ({e["tabelle"] for e in tid_sicht["eintraege"]} & {"benutzer_verbindung", "recht"})
+    assert "tid@ecocan.example" not in json.dumps(tid_sicht)
+    assert _alle(client, tabelle="benutzer_verbindung")["gesamt"] == 0
+    assert not (set(client.get(f"{P}/tabellen").json()) & set(BENUTZER_TABELLEN))
+
+
+@pytest.mark.anforderung("T-06")
+def test_t06_protokoll_tabellen_aus_den_triggern_nach_rechten(client, testnutzer):
+    als(client, "TGF")
+    r = client.get(f"{P}/tabellen")
+    assert r.status_code == 200, r.text
+    alle = r.json()
+    assert alle == sorted(alle) and {"firma", "angebot_position", "aufschlagsfaktor", "benutzer_recht", "rechnung"} <= set(alle)
+    assert "aenderungsprotokoll" not in alle and "zugangstoken" not in alle
+    _abweichungen(client, "TGF", {"preise.ek_sehen": False})
+    als(client, "TGF")
+    ohne_ek = client.get(f"{P}/tabellen").json()
+    assert not (set(ohne_ek) & set(EK_TABELLEN_GANZ)) and "rechnung" in ohne_ek and "angebot_position" in ohne_ek
+    als(client, "TVK")
+    assert client.get(f"{P}/tabellen").status_code == 403
+    _abweichungen(client, "TID", {"protokoll.lesen": True, "firma.lesen_alle": False})
+    als(client, "TID")
+    r = client.get(f"{P}/tabellen")
+    assert r.status_code == 403 and r.json()["details"]["recht"] == "firma.lesen_alle"

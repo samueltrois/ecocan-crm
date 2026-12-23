@@ -4,7 +4,8 @@
 * Gesamtliste (ohne objekt): zusätzlich firma.lesen_alle, sonst 403.
 * Reiter „Änderungen“ (objekt + objekt_id): Datensatz muss wie bei seinem GET sichtbar sein, sonst 404. Ein gelöschter
   Datensatz lässt sich nicht mehr auf Sichtbarkeit prüfen: sein Verlauf erscheint nur mit firma.lesen_alle.
-* Einträge zu benutzer, benutzer_recht, rollenvorlage_recht nur mit benutzer.verwalten.
+* Einträge zu benutzer, benutzer_recht, rollenvorlage_recht, benutzer_verbindung, recht nur mit benutzer.verwalten.
+* GET /protokoll/tabellen: protokollierte Tabellen für den Filter (aus den Triggern).
 * Ohne preise.ek_sehen: EK-Felder je Tabelle entfernt, aufschlagsfaktor/projekt_faktor/Lieferantenrechnungen ganz weg.
 Kein MCP-Werkzeug (14.6).
 """
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.db import db_sitzung
 from app.fehler import ApiFehler
 from app.modelle import Benutzer
-from app.protokoll import KANAELE, OBJEKT_TABELLEN, geaenderte_felder, protokoll_abfrage
+from app.protokoll import KANAELE, OBJEKT_TABELLEN, geaenderte_felder, protokoll_abfrage, protokollierte_tabellen
 from app.rechte import RECHT_BENUTZER_VERWALTEN, RECHT_FIRMA_LESEN_ALLE, RECHT_PREISE_EK_SEHEN, Angemeldet, recht_erforderlich
 from app.schemas import Fehler
 from app.schemas_firmen import BenutzerKurz, Seite
@@ -100,6 +101,18 @@ def _objekt_pruefen(sitzung: Session, angemeldet: Angemeldet, objekt: str, objek
 def _datum_pruefen(feld: str, wert: date | None) -> None:
     if wert is not None and not (2000 <= wert.year <= 2099):
         raise ApiFehler(422, "validierung", "Das Datum muss zwischen 2000 und 2099 liegen.", {"feld": feld})
+
+
+@router.get("/protokoll/tabellen", response_model=list[str], summary="Protokollierte Tabellen (für den Filter)",
+            responses={401: FEHLER[401], 403: FEHLER[403]})
+def get_protokoll_tabellen(angemeldet: Angemeldet = Depends(lesen), sitzung: Session = Depends(db_sitzung)):
+    """[T-06] [R-01] [R-02] Alphabetisch, aus information_schema.triggers. Ohne benutzer.verwalten fehlen die
+    Benutzer-Tabellen, ohne preise.ek_sehen aufschlagsfaktor und projekt_faktor. Gleiches Recht wie die Gesamtliste."""
+    if not angemeldet.hat(RECHT_FIRMA_LESEN_ALLE):
+        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": RECHT_FIRMA_LESEN_ALLE})
+    return protokollierte_tabellen(
+        sitzung, darf_ek=angemeldet.hat(RECHT_PREISE_EK_SEHEN), darf_benutzer=angemeldet.hat(RECHT_BENUTZER_VERWALTEN)
+    )
 
 
 @router.get("/protokoll", response_model=Seite[Protokolleintrag], summary="Änderungsprotokoll lesen", responses=FEHLER)

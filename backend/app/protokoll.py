@@ -46,8 +46,11 @@ EK_FELDER_JE_TABELLE: dict[str, tuple[str, ...]] = {
 EK_TABELLEN_GANZ: tuple[str, ...] = ("aufschlagsfaktor", "projekt_faktor")
 
 # [R-01] Einträge dieser Tabellen nur mit benutzer.verwalten (14.6). zugangstoken hat keinen Trigger, steht hier zur
-# Sicherheit, falls einer dazukommt.
-BENUTZER_TABELLEN: tuple[str, ...] = ("benutzer", "benutzer_recht", "rollenvorlage_recht", "zugangstoken")
+# Sicherheit, falls einer dazukommt. benutzer_verbindung (Outlook-Verbindung je Person, personenbezogen) und recht
+# (Rechte-Katalog) auf Wunsch des Orchestrators ebenfalls (Block R, Teil 2).
+BENUTZER_TABELLEN: tuple[str, ...] = (
+    "benutzer", "benutzer_recht", "rollenvorlage_recht", "zugangstoken", "benutzer_verbindung", "recht",
+)
 
 # [T-06] Objekt -> [(Tabelle, Spalte des Bezugs)] für den Reiter „Änderungen“ (14.6). Spaltennamen nur aus dieser Liste.
 OBJEKT_TABELLEN: dict[str, tuple[tuple[str, str], ...]] = {
@@ -175,3 +178,16 @@ def protokoll_abfrage(
         werte,
     )
     return [ohne_ek(dict(z._mapping), darf_ek) for z in zeilen], int(gesamt)
+
+
+def protokollierte_tabellen(sitzung: Session, *, darf_ek: bool, darf_benutzer: bool) -> list[str]:
+    """[T-06] Tabellen mit Protokoll-Trigger (aus information_schema.triggers), ohne die, deren Einträge die Person
+    nicht sehen darf (Benutzer-Tabellen, ganz ausgeblendete EK-Tabellen). rechnung bleibt (Kundenrechnungen)."""
+    tabellen = sitzung.execute(text(
+        "SELECT DISTINCT event_object_table FROM information_schema.triggers "
+        "WHERE trigger_schema = 'public' AND action_statement LIKE '%protokoll_schreiben%' ORDER BY 1"
+    )).scalars().all()
+    weg = set() if darf_benutzer else set(BENUTZER_TABELLEN)
+    if not darf_ek:
+        weg |= set(EK_TABELLEN_GANZ)
+    return [t for t in tabellen if t not in weg]

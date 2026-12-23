@@ -2949,8 +2949,22 @@ Benutzer [R-01]
 - `geaenderte_felder` wird **nach** dem Feldfilter berechnet und ist alphabetisch sortiert. Ohne `preise.ek_sehen` steht dort also nie ein EK-Feld.
   - Betraf eine Änderung nur EK-Felder, bleibt der Eintrag in der Liste. `geaenderte_felder` ist dann leer (`[]`).
   - Die Oberfläche zeigt dafür z. B. „keine sichtbaren Änderungen“.
+  - Begründung, warum der Eintrag nicht entfällt:
+    - Dass sich der Datensatz geändert hat, zeigt schon `geaendert_am` in der Lese-API. Der Eintrag verrät also nichts Neues.
+    - Entfiele er, müsste die SQL-Abfrage je Tabelle `alt` und `neu` ohne EK-Felder vergleichen, damit `gesamt` stimmt. Das ist mehr Aufwand und mehr Fehlerquellen, ohne Gewinn für R-02.
+    - Der Eintrag nennt weder EK-Werte noch EK-Feldnamen.
 - `benutzer` ist `{id, kuerzel, name}`, auch bei inaktiven Personen. Ohne Benutzer (`integration`, `abmeldung`, `kunde`, `job` ohne Person) ist er `null`.
-- Ohne `benutzer.verwalten` fehlen auch Einträge der Tabelle `zugangstoken`, falls es sie einmal gibt.
+- Ohne `benutzer.verwalten` fehlen die Einträge dieser Tabellen ganz, `gesamt` ist entsprechend kleiner:
+  - `benutzer`, `benutzer_recht`, `rollenvorlage_recht`;
+  - `benutzer_verbindung`: Outlook-Verbindung je Person, personenbezogen;
+  - `recht`: Rechte-Katalog;
+  - `zugangstoken`, falls es dort einmal Einträge gibt.
+- **Neu: `GET /protokoll/tabellen`**
+  - Rechte wie bei der Gesamtliste: `protokoll.lesen` und `firma.lesen_alle`, sonst 403.
+  - Antwort: `["angebot", "angebot_position", …]`, alphabetisch.
+  - Die Liste wird aus den Protokoll-Triggern ermittelt. Das Frontend muss sie also nicht fest führen.
+  - Ohne `benutzer.verwalten` fehlen die Benutzer-Tabellen, ohne `preise.ek_sehen` fehlen `aufschlagsfaktor` und `projekt_faktor`.
+  - `rechnung` bleibt in der Liste, damit Kundenrechnungen gefunden werden.
 - Die Filterlisten stehen in `app/protokoll.py`: `EK_FELDER_JE_TABELLE`, `EK_TABELLEN_GANZ`, `BENUTZER_TABELLEN`, `OBJEKT_TABELLEN`.
   - Der Abdeckungstest prüft alle Spalten echter Tabellen, deren Name mit `ek_` beginnt, auf `_ek` endet oder `faktor`, `marge` oder `einkauf` enthält.
   - Ausnahmen mit Begründung: `projekt.marge_pct` (Planwert, Frage 41) und `projekt.co2_faktor_g_kwh` (P-16).

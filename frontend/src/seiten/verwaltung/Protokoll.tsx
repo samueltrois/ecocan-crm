@@ -1,6 +1,7 @@
 // [T-06] [R-01] [R-02] Änderungsprotokoll in der Verwaltung (/verwaltung/protokoll, architektur.md §14.6, Vertrag R5).
 // Recht protokoll.lesen (Ansicht); die Gesamtliste braucht zusätzlich firma.lesen_alle (sonst 403 von der API, daher
 // ohne das Recht gar keine Anfrage, nur ein Hinweis auf den Reiter „Änderungen“). Filter stehen in der Adresse.
+// Die Tabellen des Filters liefert GET /protokoll/tabellen (nach Rechten, aus den Triggern).
 import { Alert, Button, Loader, MultiSelect, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +10,8 @@ import { benutzerAuswahlLaden } from '../../api/prio2';
 import {
   PROTOKOLL_AKTIONEN,
   PROTOKOLL_KANAELE,
-  PROTOKOLL_TABELLEN,
-  PROTOKOLL_TABELLEN_RECHT,
   protokollLaden,
+  protokollTabellenLaden,
   type ProtokollFilter,
 } from '../../api/protokoll';
 import { useAuth } from '../../auth/kontext';
@@ -88,6 +88,13 @@ export function Protokoll() {
   };
   const liste = useAnfrage(alleKunden && gueltig ? 'protokoll|' + JSON.stringify(filter) : null, (signal) => protokollLaden(filter, signal));
   const personen = useAnfrage('benutzer/auswahl|alle', (signal) => benutzerAuswahlLaden(true, signal));
+  // Tabellen kommen aus GET /protokoll/tabellen, schon nach Rechten gefiltert (R5); ein Fehler dort stört die Liste nicht.
+  const tabellen = useAnfrage(alleKunden ? 'protokoll/tabellen' : null, (signal) => protokollTabellenLaden(signal));
+  const tabellenCodes = Array.isArray(tabellen.daten) ? tabellen.daten : [];
+  // Eine Tabelle aus der Adresse bleibt wählbar, auch wenn die Liste (noch) fehlt
+  const tabellenAuswahl = [...new Set(tabelle && !tabellenCodes.includes(tabelle) ? [...tabellenCodes, tabelle] : tabellenCodes)]
+    .map((x) => ({ value: x, label: tabelleText(t, x) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   function setzen(werte: Record<string, string | string[] | null>) {
     setSuche(
@@ -121,10 +128,7 @@ export function Protokoll() {
               <Select
                 label={t('protokoll.filter.tabelle')}
                 placeholder={t('protokoll.filter.tabelleAlle')}
-                data={PROTOKOLL_TABELLEN.filter((x) => {
-                  const recht = PROTOKOLL_TABELLEN_RECHT[x];
-                  return !recht || hatEinesDerRechte([recht]);
-                }).map((x) => ({ value: x, label: tabelleText(t, x) })).sort((a, b) => a.label.localeCompare(b.label))}
+                data={tabellenAuswahl}
                 value={tabelle || null}
                 onChange={(v) => setzen(v ? { tabelle: v } : { tabelle: null, datensatz_id: null })}
                 searchable

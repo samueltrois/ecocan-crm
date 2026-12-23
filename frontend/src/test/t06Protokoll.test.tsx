@@ -8,8 +8,19 @@ import { BESTELLUNG_NUR_EK, FIRMA_INSERT, FIRMA_UPDATE, LIEFERUNG_DELETE, seite 
 
 const LESER = ['protokoll.lesen', 'firma.lesen_alle'];
 
-function routen(protokoll: TestAnfrage[], antwort: [number, unknown] = [200, seite([FIRMA_UPDATE, FIRMA_INSERT])]) {
+/** Antwort von GET /protokoll/tabellen für eine Person ohne benutzer.verwalten und ohne preise.ek_sehen (R5). */
+const TABELLEN_STANDARD = ['angebot', 'angebot_position', 'bestellung', 'firma', 'person', 'rechnung'];
+
+function routen(
+  protokoll: TestAnfrage[],
+  antwort: [number, unknown] = [200, seite([FIRMA_UPDATE, FIRMA_INSERT])],
+  tabellen: [number, unknown] = [200, TABELLEN_STANDARD],
+) {
   return (a: TestAnfrage): [number, unknown] | undefined => {
+    if (a.pfad === '/protokoll/tabellen') {
+      protokoll.push(a);
+      return tabellen;
+    }
     if (a.pfad === '/protokoll') {
       protokoll.push(a);
       return antwort;
@@ -152,28 +163,53 @@ describe('r01: Recht protokoll.lesen', () => {
 });
 
 describe('r02: Gesamtliste nur mit firma.lesen_alle, EK-Felder fehlen ohne Fehler', () => {
-  it('[R-01] [R-02] Tabellen-Filter bietet Benutzer-/Rechte-Tabellen nur mit benutzer.verwalten und Faktor-Tabellen nur mit preise.ek_sehen an', async () => {
+  it('[R-01] [R-02] Tabellen-Filter zeigt genau die Tabellen aus GET /protokoll/tabellen (Rechte prüft die API), mit Bezeichnungen aus der Sprachdatei', async () => {
     const user = userEvent.setup();
     const optionen = async () => {
-      await user.click(screen.getByLabelText(de.protokoll.filter.tabelle, { selector: 'input' }));
-      return (await screen.findAllByRole('option', { hidden: true })).map((o) => o.textContent);
+      const eingabe = screen.getByLabelText(de.protokoll.filter.tabelle, { selector: 'input' });
+      await user.click(eingabe);
+      // nur die Optionen dieses Auswahlfelds (die anderen Felder haben eigene Listen)
+      const liste = await waitFor(() => {
+        const id = eingabe.getAttribute('aria-controls');
+        const el = id ? document.getElementById(id) : null;
+        if (!el) throw new Error('Liste fehlt');
+        return el;
+      });
+      return within(liste).getAllByRole('option', { hidden: true }).map((o) => o.textContent);
     };
-    apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen([]) });
+    const p: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen(p) });
     const { unmount } = appRendern('/verwaltung/protokoll');
     await screen.findAllByTestId('protokoll-eintrag');
     const ohne = await optionen();
-    expect(ohne).toContain(de.protokoll.tabellen.firma);
-    for (const tabelle of ['benutzer', 'benutzer_recht', 'rollenvorlage_recht', 'aufschlagsfaktor', 'projekt_faktor'] as const) {
+    expect([...ohne].sort()).toEqual(TABELLEN_STANDARD.map((x) => de.protokoll.tabellen[x as keyof typeof de.protokoll.tabellen]).sort());
+    for (const tabelle of ['benutzer', 'benutzer_recht', 'rollenvorlage_recht', 'benutzer_verbindung', 'recht', 'aufschlagsfaktor', 'projekt_faktor'] as const) {
       expect(ohne).not.toContain(de.protokoll.tabellen[tabelle]);
     }
+    expect(p.filter((a) => a.pfad === '/protokoll/tabellen')).toHaveLength(1);
     unmount();
-    apiAttrappe({ angemeldet: testBenutzer([...LESER, 'benutzer.verwalten', 'preise.ek_sehen']), routen: routen([]) });
+    // Mit benutzer.verwalten und preise.ek_sehen liefert die API mehr Tabellen; die Oberfläche filtert nicht selbst nach,
+    // eine unbekannte Tabelle erscheint mit ihrem Code.
+    const mehr = [...TABELLEN_STANDARD, 'benutzer', 'benutzer_recht', 'benutzer_verbindung', 'recht', 'rollenvorlage_recht', 'aufschlagsfaktor', 'projekt_faktor', 'zugangstoken'];
+    apiAttrappe({ angemeldet: testBenutzer(LESER), routen: routen([], undefined, [200, mehr]) });
     appRendern('/verwaltung/protokoll');
     await screen.findAllByTestId('protokoll-eintrag');
     const mit = await optionen();
-    for (const tabelle of ['benutzer', 'benutzer_recht', 'rollenvorlage_recht', 'aufschlagsfaktor', 'projekt_faktor'] as const) {
+    for (const tabelle of ['benutzer', 'benutzer_recht', 'benutzer_verbindung', 'recht', 'rollenvorlage_recht', 'aufschlagsfaktor', 'projekt_faktor'] as const) {
       expect(mit).toContain(de.protokoll.tabellen[tabelle]);
     }
+    expect(mit).toContain('zugangstoken');
+  });
+
+  it('[R-02] Fehler bei GET /protokoll/tabellen: die Liste lädt trotzdem, eine Tabelle aus der Adresse bleibt gewählt', async () => {
+    const p: TestAnfrage[] = [];
+    apiAttrappe({
+      angemeldet: testBenutzer(LESER),
+      routen: routen(p, undefined, [403, { code: 'keine_berechtigung', meldung: 'x', details: { recht: 'firma.lesen_alle' } }]),
+    });
+    appRendern('/verwaltung/protokoll?tabelle=firma');
+    expect(await screen.findAllByTestId('protokoll-eintrag')).toHaveLength(2);
+    expect(screen.getByLabelText(de.protokoll.filter.tabelle, { selector: 'input' })).toHaveValue(de.protokoll.tabellen.firma);
   });
 
   it('[R-02] ohne firma.lesen_alle: Hinweis auf den Reiter „Änderungen“, keine Anfrage an die Gesamtliste', async () => {
@@ -182,6 +218,8 @@ describe('r02: Gesamtliste nur mit firma.lesen_alle, EK-Felder fehlen ohne Fehle
     appRendern('/verwaltung/protokoll');
     expect(await screen.findByTestId('protokoll-ohne-alle-kunden')).toHaveTextContent(de.protokoll.ohneAlleKunden);
     expect(anfragen(p)).toHaveLength(0);
+    // auch keine Anfrage an GET /protokoll/tabellen (gleiche Rechte wie die Gesamtliste)
+    expect(p.filter((a) => a.pfad === '/protokoll/tabellen')).toHaveLength(0);
   });
 
   it('[R-02] 403 mit details.recht = firma.lesen_alle zeigt denselben Hinweis', async () => {

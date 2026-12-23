@@ -133,12 +133,13 @@ class PositionAusgabe(BaseModel):
 
 
 class Kalkulation(BaseModel):
-    """Aus v_angebot_kalkulation [A-03]; die Felder ab ek_netto fehlen ohne preise.ek_sehen."""
+    """Aus v_angebot_kalkulation [A-03]; anzahl_ohne_ek und die Felder ab ek_netto fehlen ohne preise.ek_sehen
+    [R-02] (§14.13 E2)."""
 
     vk_netto: Zahl
     vk_optional: Zahl
     anzahl_pflicht: int
-    anzahl_ohne_ek: int
+    anzahl_ohne_ek: int | None = None
     ek_netto: Zahl | None = None
     marge_eur: Zahl | None = None
     marge_pct: Zahl | None = None

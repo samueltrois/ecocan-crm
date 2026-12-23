@@ -217,7 +217,8 @@ def test_a03_r02_ohne_ek_recht_keine_marge_und_keine_gruende_irgendwo(client, te
                   client.get(f"{API}/angebote/{a['id']}").json()]
     for antwort in antworten:
         assert ek_schluessel_in(antwort) == [], antwort
-    assert antworten[0]["kalkulation"] == {"vk_netto": 1100.0, "vk_optional": 6.0, "anzahl_pflicht": 1, "anzahl_ohne_ek": 0}
+    # [R-02] §14.13 E2: anzahl_ohne_ek fehlt ohne Recht
+    assert antworten[0]["kalkulation"] == {"vk_netto": 1100.0, "vk_optional": 6.0, "anzahl_pflicht": 1}
 
 
 @pytest.mark.anforderung("R-02")

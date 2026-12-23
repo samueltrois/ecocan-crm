@@ -9,7 +9,8 @@ DATUM = "2026-12-22"   # fest, damit die Nummer nicht vom Testtag abhängt
 
 # R-02: diese Schlüssel dürfen ohne preise.ek_sehen nirgends in einer Antwort stehen
 EK_SCHLUESSEL = {"ek_einzel", "ek_gesamt", "ek_netto", "faktor", "faktor_quelle", "marge_eur", "marge_pct",
-                 "min_marge_pct_optional", "mindestmarge_pct", "unter_mindestmarge", "gruende", "ek_listenpreis", "stand"}
+                 "min_marge_pct_optional", "mindestmarge_pct", "unter_mindestmarge", "gruende", "ek_listenpreis", "stand",
+                 "anzahl_ohne_ek"}  # [R-02] §14.13 E2
 
 
 def ek_schluessel_in(daten, pfad="") -> list[str]:

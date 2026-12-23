@@ -431,11 +431,12 @@ def kalkulation_ausgeben(k: dict[str, Any], darf_ek: bool) -> dict[str, Any]:
         "vk_netto": zahl(k["vk_netto"]),
         "vk_optional": zahl(k["vk_optional"]),
         "anzahl_pflicht": int(k["anzahl_pflicht"]),
-        "anzahl_ohne_ek": int(k["anzahl_ohne_ek"]),
     }
     if darf_ek:
         gruende = list(k["gruende"] or [])
         aus.update({
+            # [R-02] §14.13 E2: anzahl_ohne_ek > 0 ist der Margengrund ek_fehlt, darum nur mit preise.ek_sehen
+            "anzahl_ohne_ek": int(k["anzahl_ohne_ek"]),
             "ek_netto": zahl(k["ek_netto"]),
             "marge_eur": zahl(k["marge_eur"]),
             "marge_pct": zahl(k["marge_pct"]),

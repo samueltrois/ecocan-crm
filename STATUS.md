@@ -68,6 +68,10 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
   - T-06: Änderungsprotokoll lesen (Verwaltung und „Änderungen“ an Firma, Person, Projekt, Angebot, Bestellung, Lead) mit Zeilen- und EK-Filter; Kanal `api`; DSGVO-Auskunft und Anonymisieren mit Schwärzen; Löschfristen (leer = nichts wird gelöscht).
   - Tests: Backend gesamt 949, davon 948 grün, 1 rot (K-06, absichtlich bis W-02), selbst nachgelaufen. Frontend 676 grün, Lint und Build sauber. Unabhängige Abnahme durch den tester: 28 Prüfpunkte, 26 grün, 2 Befunde (B-R1, B-R2) danach behoben, deren Abnahmetests grün (`docs/abnahme-block-r.md`).
   - Im Browser geprüft (echtes Backend, erfundene Daten): letzter Admin kann sich nicht deaktivieren; „Einkaufspreise sehen“ für TVK ausgeschaltet → Bestellung ohne EK und Marge, Protokolleintrag vorhanden, danach wieder eingeschaltet; Recht `felder.verwalten` an TGF vergeben → Kacheln erscheinen, Hinweis verschwindet; reservierter Feldcode `ek_test` abgelehnt; Feld „Dachfläche m²“ angelegt, an einer Firma befüllt und im Protokoll sichtbar; erfundenes Feld per API 422.
+- **Vorführung für die Gesellschafter (23.12.2026, auf Wunsch von Samuel vor Block W vorgezogen)**
+  - `DEMO.md` mit zwei Beispielen („Vom Kundenbesuch zum Auftrag“ am Handy, „Geschäftsführung und Datenschutz“ am PC), `scripts/demo.sh` setzt die Vorführ-Datenbank `ecocan_demo` frisch auf, `backend/app/seed_demo.py` spielt erfundene Daten über die echte API ein.
+  - Im Browser durchgespielt: Sprachnotiz am Handy (Firma erkannt, Notiz, Ansprechpartner zur Freigabe, Lead „Kundentipp“, nächster Kontakt), Angebot unter Mindestmarge, Annahmeseite des Kunden am Handy, Pipeline-Ampel.
+  - `DATENSCHUTZ.md` (was die Software leistet, Datenflüsse nach außen mit Voreinstellung, Checkliste für EcoCan) und `BETRIEB.md` (EU-Server, HTTPS, Backup, Datenübernahme). Caddy mit HSTS und Permissions-Policy.
 
 ## Entscheidungen von Samuel
 
@@ -87,6 +91,7 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
 - **Risiko vor einer echten Installation:** Bleiben Test-Adapter eingestellt, gelten Mailings als „versendet“, obwohl nichts verschickt wurde. Seit Block P zeigt jede Seite ein Testmodus-Band mit allen betroffenen Anbindungen (`GET /system/adapter`); vor dem Echtbetrieb müssen alle Adapter umgestellt sein (Phase 6).
 - Aus Block A: Rate-Limit für `/annahme/` und `/t/` am Reverse-Proxy vor dem Echtbetrieb (H-A7); `POST /verlauf` ignoriert `quelle` still statt 422 (H-A8); Positions-Tabelle bei 1024 px nur mit Querscrollen; Platzhalter „Mengenfaktor“ im Feld „Neue Menge“ des Duplizieren-Dialogs missverständlich; Migration 0006 und das Datenmodell nach der Freigabe von Phase 2 geändert (nur neuer Wert `system`, rücknehmbar).
 - Aus Block R: Ein Frontend-Test (`r03Zusatzfelder`, Pflichtangabe am Firma-Detail) schlug einmal unter hoher Last fehl, danach mehrfach grün – beobachten; Commit 37e32fa entstand dabei vor dem grünen Lauf. Hinweise H-R1, H-R2, H-R5 aus `docs/abnahme-block-r.md`. Beispieldaten (`app.seed_test`) laufen bei `docker compose up` nicht automatisch.
+- **Vor dem Echtbetrieb (Datenschutz, siehe `DATENSCHUTZ.md` Abschnitt 5):** Schutz gegen Passwort-Raten (beauftragt, Nachtrag Block W), Mail-Öffnungsverfolgung ab Werk aus (beauftragt, Migration 0010), Backup außer Haus verschlüsselt, Kartenkacheln von EU- oder eigenem Server, Zwei-Faktor-Anmeldung oder VPN prüfen, Checkliste Abschnitt 4 durch EcoCan.
 - Test-Datenbank: Parallele Agenten brauchen getrennte Test-Datenbanken (der tester nutzt `ecocan_tester`).
 
 ## Fragen an Samuel

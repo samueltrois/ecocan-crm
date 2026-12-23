@@ -5,7 +5,7 @@ Nur synthetische Testdaten.
 
 import pytest
 
-from tests.hilfen import API, als, firma_anlegen, projekt_anlegen_api, recht_entziehen
+from tests.hilfen import API, als, feld_anlegen, firma_anlegen, projekt_anlegen_api, recht_entziehen
 from tests.hilfen_angebote import (
     angebot_anlegen,
     als_versendet,
@@ -71,6 +71,7 @@ def test_a04_r02_nur_sichtbare_firmen_und_ohne_ek_recht_nur_vk(client, testnutze
 
 
 def _vorlage(client, d) -> tuple[dict, list[dict]]:
+    feld_anlegen("angebot", "rahmenvertrag")  # [R-03] ab 0008 braucht jeder Schlüssel eine Felddefinition
     a = angebot_anlegen(client, d["firma"]["id"], einleitung="Sehr geehrte Damen und Herren", zusatzfelder={"rahmenvertrag": "RV-1"})
     ps = positionen(client, a["id"], [
         pos("Panel", 3, ek_einzel=84.5, produktgruppe="leuchten"),

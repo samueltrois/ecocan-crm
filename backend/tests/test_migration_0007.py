@@ -63,8 +63,8 @@ def _aufraeumen():
     _sql("TRUNCATE reklamation, lieferung, bestellung, firma, nummernkreis RESTART IDENTITY CASCADE")
 
 
-def test_t02_kopf_ist_0007():
-    assert alembic_head() == "0007"
+def test_t02_kopf_ab_0007():
+    assert alembic_head() in ("0007", "0008")  # Kopf ab Block R: 0008 (test_migration_0008)
 
 
 @pytest.mark.anforderung("T-06")

@@ -101,3 +101,18 @@ def projekt_anlegen_api(client, name: str, kuerzel: str = "TVK", **weitere) -> d
     r = client.post(f"{API}/projekte", json=projekt_daten(name, **weitere))
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def feld_anlegen(objekt: str, code: str, datentyp: str = "text", auswahlliste: str | None = None, pflicht: bool = False,
+                 aktiv: bool = True, bezeichnung: str | None = None) -> int:
+    """[R-03] Felddefinition direkt in der DB anlegen (ohne API), z. B. für Tests anderer Blöcke mit Zusatzfeldern."""
+    with neue_sitzung(kanal="job") as s:
+        fid = s.execute(
+            text(
+                "INSERT INTO feld_definition (objekt, code, bezeichnung, datentyp, auswahlliste, pflicht, aktiv) "
+                "VALUES (:o, :c, :b, :d, :l, :p, :a) RETURNING id"
+            ),
+            {"o": objekt, "c": code, "b": bezeichnung or code.capitalize(), "d": datentyp, "l": auswahlliste, "p": pflicht, "a": aktiv},
+        ).scalar_one()
+        s.commit()
+        return fid

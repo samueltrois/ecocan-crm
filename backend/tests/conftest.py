@@ -48,8 +48,9 @@ def datenbank():
     # [A-01] [A-07] Startstand aus 0005 merken: Beispiel-Exportprofil (wird je Test wiederhergestellt) und
     # Startvorlagen (textvorlage wird je Test geleert; Fixture startvorlagen legt sie wieder an)
     with neue_sitzung(kanal="job") as s:
-        for tabelle in ("lexware_exportprofil", "textvorlage"):
-            STARTSTAND[tabelle] = s.execute(text(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id), '[]') FROM {tabelle} t")).scalar_one()
+        for tabelle in ("lexware_exportprofil", "textvorlage", "auswahlliste", "auswahlwert"):
+            ordnung = "code" if tabelle == "auswahlliste" else "id"
+            STARTSTAND[tabelle] = s.execute(text(f"SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY {ordnung}), '[]') FROM {tabelle} t")).scalar_one()
     yield
     engine_schliessen()
 
@@ -65,6 +66,41 @@ def startstand_einspielen(s, tabelle: str) -> None:
     )
     s.execute(text(f"SELECT setval(pg_get_serial_sequence('{tabelle}', 'id'), greatest((SELECT max(id) FROM {tabelle}), 1))"))
     s.execute(text("DELETE FROM aenderungsprotokoll WHERE tabelle = :t"), {"t": tabelle})
+
+
+def auswahl_startstand(s) -> None:
+    """[R-03] Neue Auswahlwerte/-listen entfernen, geänderte Startwerte zurücksetzen (Trigger aus 0008 erlaubt das)."""
+    werte = json.dumps(STARTSTAND["auswahlwert"])
+    listen = json.dumps(STARTSTAND["auswahlliste"])
+    s.execute(
+        text(
+            "DELETE FROM auswahlwert WHERE id NOT IN (SELECT id FROM jsonb_populate_recordset(NULL::auswahlwert, CAST(:z AS jsonb)))"
+        ),
+        {"z": werte},
+    )
+    s.execute(
+        text(
+            "UPDATE auswahlwert w SET bezeichnung = a.bezeichnung, uebersetzungen = a.uebersetzungen, sortierung = a.sortierung, "
+            "aktiv = a.aktiv, merkmale = a.merkmale FROM jsonb_populate_recordset(NULL::auswahlwert, CAST(:z AS jsonb)) a "
+            "WHERE w.id = a.id AND (w.bezeichnung, w.uebersetzungen, w.sortierung, w.aktiv, w.merkmale) IS DISTINCT FROM "
+            "(a.bezeichnung, a.uebersetzungen, a.sortierung, a.aktiv, a.merkmale)"
+        ),
+        {"z": werte},
+    )
+    s.execute(
+        text(
+            "DELETE FROM auswahlliste WHERE code NOT IN (SELECT code FROM jsonb_populate_recordset(NULL::auswahlliste, CAST(:z AS jsonb)))"
+        ),
+        {"z": listen},
+    )
+    s.execute(
+        text(
+            "UPDATE auswahlliste l SET bezeichnung = a.bezeichnung FROM jsonb_populate_recordset(NULL::auswahlliste, CAST(:z AS jsonb)) a "
+            "WHERE l.code = a.code AND l.bezeichnung IS DISTINCT FROM a.bezeichnung"
+        ),
+        {"z": listen},
+    )
+    s.execute(text("SELECT setval(pg_get_serial_sequence('auswahlwert', 'id'), greatest((SELECT max(id) FROM auswahlwert), 1))"))
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +128,7 @@ def sauber(datenbank):
                 "erfassung_entwurf, lead, mailing_empfaenger, mailing, email_nachricht, anruf, uid_pruefung, "
                 "tour_stopp, tour, benutzer_verbindung, textvorlage, "
                 "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "
-                "projekt_provision, projekt_beteiligung, projekt, nummernkreis, produktgruppe RESTART IDENTITY CASCADE"
+                "projekt_provision, projekt_beteiligung, projekt, nummernkreis, produktgruppe, feld_definition RESTART IDENTITY CASCADE"
             )
         )
         # [A-01] Exportprofile auf den Startstand aus 0005 (lexware_export ist durch das TRUNCATE schon leer)
@@ -102,6 +138,9 @@ def sauber(datenbank):
             startstand_einspielen(s, "lexware_exportprofil")
         # [P-07] [R-03] im Test angelegte Mitbewerber entfernen (Liste startet leer, 11.3)
         s.execute(text("DELETE FROM auswahlwert WHERE liste = 'mitbewerber'"))
+        # [R-03] Auswahllisten und -werte auf den Startstand (Block R ändert Bezeichnung, Sortierung, aktiv, legt Listen an)
+        auswahl_startstand(s)
+        s.execute(text("TRUNCATE aenderungsprotokoll"))
         s.commit()
     yield
 

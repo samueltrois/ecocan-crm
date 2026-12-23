@@ -162,6 +162,10 @@ export function apiAttrappe(optionen: {
     if (pfad === '/auswahllisten' && methode === 'GET') {
       return json(200, AUSWAHLLISTEN);
     }
+    // [R-03] Ohne eigene Felder (Standard): GET /felddefinitionen liefert eine leere Liste
+    if (pfad === '/felddefinitionen' && methode === 'GET') {
+      return json(200, []);
+    }
     if (pfad === '/benutzer/auswahl' && methode === 'GET') {
       return json(200, BENUTZER_AUSWAHL);
     }

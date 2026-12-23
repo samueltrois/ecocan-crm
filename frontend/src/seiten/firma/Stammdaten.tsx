@@ -1,4 +1,5 @@
 // [K-01] [K-06] [K-08] [K-11] [K-12] Stammdaten anzeigen und bearbeiten (PATCH, nur geänderte Felder).
+// [R-03] Eigene Felder anzeigen (inaktive grau, fehlende Pflichtangaben) und bearbeiten (nur geänderte Schlüssel).
 // [K-02] PATCH prüft doppelte UID/FN/Gemeinde erneut -> Sperre mit Treffern.
 import { Alert, Anchor, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import { IconCheck, IconPencil } from '@tabler/icons-react';
@@ -18,6 +19,8 @@ import {
   type FirmaWerte,
 } from '../../komponenten/FirmaFormular';
 import { Trefferliste, trefferAusDetails } from '../../komponenten/Trefferliste';
+import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
+import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { datumAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode, fehlerDetails, feldFehler } from '../../werkzeuge/fehler';
 
@@ -44,6 +47,7 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
   const [erfolg, setErfolg] = useState(false);
+  const zusatz = useZusatzfelderFormular('firma', firma.zusatzfelder);
 
   async function speichern(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,7 +55,9 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
     const p = pflichtfelderPruefen(werte);
     setPflicht(p);
     if (Object.keys(p).length > 0) return;
-    const diff = aenderungen(werteAusFirma(firma), werte);
+    const zf = zusatz.fuerAenderung(firma.zusatzfelder);
+    if (!zf.ok) return;
+    const diff = { ...aenderungen(werteAusFirma(firma), werte), ...(zf.diff ? { zusatzfelder: zf.diff } : {}) };
     if (Object.keys(diff).length === 0) {
       setWerte(null);
       return;
@@ -61,9 +67,11 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
     try {
       await firmaAendern(firma.id, diff);
       setWerte(null);
+      zusatz.zuruecksetzen();
       setErfolg(true);
       gespeichert();
     } catch (err) {
+      zusatz.serverFehler(t, err);
       setFehler(err);
     } finally {
       setSendet(false);
@@ -79,6 +87,7 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
       <form onSubmit={(e) => void speichern(e)} noValidate>
         <Stack gap="md" maw={900}>
           <FirmaFormular werte={werte} setzen={(a) => setWerte({ ...werte, ...a })} feldfehler={feldfehler} />
+          <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
           <Fehlerhinweis fehler={fehler}>
             {sperre.length > 0 && <Trefferliste treffer={sperre} testId="dubletten-treffer" />}
           </Fehlerhinweis>
@@ -88,6 +97,7 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
               onClick={() => {
                 setWerte(null);
                 setFehler(null);
+                zusatz.zuruecksetzen();
               }}
             >
               {t('allgemein.abbrechen')}
@@ -150,6 +160,7 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
         </Feld>
         <Feld label={t('firmaDetail.betreuer')}>{firma.betreuer ? `${firma.betreuer.name} (${firma.betreuer.kuerzel})` : ''}</Feld>
       </SimpleGrid>
+      <ZusatzfelderAnzeige definitionen={zusatz.definitionen} werte={firma.zusatzfelder} inaktiv={firma.zusatzfelder_inaktiv} fehlend={firma.zusatzfelder_fehlend} />
     </Stack>
   );
 }

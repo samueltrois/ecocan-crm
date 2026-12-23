@@ -4,6 +4,7 @@
 // [K-02] 409 dublette_* = harte Sperre mit Treffern.
 // [K-04] Ohne firma.anlegen: „Firma vorschlagen“ -> POST /firmenvorschlaege, Freigabe durch den Innendienst.
 // [K-08] Status und nächster Kontakt sind Pflicht. [K-01] Typen mehrfach.
+// [R-03] Eigene Felder der Firma (Komponente Zusatzfelder); beim Vorschlag reisen sie in freigabe.daten mit.
 // [K-16] Recherche aus dem Internet: Daten übernimmt ein Mensch ins Formular; die UID-Prüfung geht als
 //        uid_pruefung_id mit, solange die UID im Formular noch dieselbe ist.
 import { Alert, Button, Checkbox, Group, Loader, Paper, Stack, Text } from '@mantine/core';
@@ -27,6 +28,8 @@ import {
 } from '../komponenten/FirmaFormular';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { Trefferliste, trefferAusDetails } from '../komponenten/Trefferliste';
+import { ZusatzfelderEingabe } from '../komponenten/Zusatzfelder';
+import { useZusatzfelderFormular } from '../werkzeuge/zusatzfelder';
 import { fehlerCode, fehlerDetails, feldFehler } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 
@@ -54,6 +57,7 @@ export function FirmaAnlegen() {
   const darfAnlegen = hatEinesDerRechte(['firma.anlegen']);
 
   const [werte, setWerte] = useState<FirmaWerte>(LEERE_FIRMA);
+  const zusatz = useZusatzfelderFormular('firma');
   const [pflichtFehler, setPflichtFehler] = useState<Record<string, string>>({});
   /** Name, für den die Bestätigung gesetzt wurde (K-03); ändert sich der Name, gilt sie nicht mehr. */
   const [bestaetigtFuer, setBestaetigtFuer] = useState<string | null>(null);
@@ -142,12 +146,13 @@ export function FirmaAnlegen() {
     e.preventDefault();
     const pflicht = pflichtfelderPruefen(werte);
     setPflichtFehler(pflicht);
-    if (Object.keys(pflicht).length > 0 || speichernGesperrt) {
+    const zusatzfelder = zusatz.fuerNeu();
+    if (Object.keys(pflicht).length > 0 || zusatzfelder === null || speichernGesperrt) {
       return;
     }
     setSendet(true);
     setFehler(null);
-    const daten = zuFirmaNeu(werte, bestaetigt);
+    const daten = { ...zuFirmaNeu(werte, bestaetigt), zusatzfelder };
     if (gueltigePruefung) {
       daten.uid_pruefung_id = gueltigePruefung.id;
     }
@@ -163,8 +168,10 @@ export function FirmaAnlegen() {
         setServerTreffer(null);
         setUidPruefung(null);
         setUebernommen(null);
+        zusatz.zuruecksetzen();
       }
     } catch (err) {
+      zusatz.serverFehler(t, err);
       if (fehlerCode(err) === 'aehnliche_firmen') {
         // K-03: Server kennt ähnliche Firmen -> anzeigen und Bestätigung verlangen.
         setServerTreffer({ name: daten.name, treffer: trefferAusDetails(fehlerDetails(err)) });
@@ -200,6 +207,7 @@ export function FirmaAnlegen() {
       <form onSubmit={(e) => void absenden(e)} noValidate>
         <Stack gap="md">
           <FirmaFormular werte={werte} setzen={setzen} feldfehler={feldfehler} />
+          <ZusatzfelderEingabe definitionen={zusatz.definitionen} eingabe={zusatz.eingabe} setzen={zusatz.setzen} fehler={zusatz.fehler} />
 
           {werte.uid.trim() !== '' && (
             <Paper withBorder p="sm" radius="md" data-testid="uid-bereich">

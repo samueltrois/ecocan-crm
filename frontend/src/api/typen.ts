@@ -39,7 +39,20 @@ export interface Auswahlliste {
   werte: Auswahlwert[];
 }
 
-export interface FirmaAusgabe {
+/** [R-03] Eigene Felder in Detail-Antworten (Block R, R2). Listen liefern nur `zusatzfelder`. */
+export interface MitZusatzfeldern {
+  /** nur aktive Felder */
+  zusatzfelder?: Record<string, unknown>;
+  /** gespeichert, Feld deaktiviert, nur lesend */
+  zusatzfelder_inaktiv?: Record<string, unknown>;
+  /** aktive Pflichtfelder ohne Wert */
+  zusatzfelder_fehlend?: string[];
+}
+
+/** [R-03] PATCH: je Schlüssel zusammenführen, null entfernt. POST: vollständiges Objekt. */
+export type ZusatzfelderEingabe = Record<string, unknown>;
+
+export interface FirmaAusgabe extends MitZusatzfeldern {
   id: number;
   name: string;
   name_normalisiert?: string;
@@ -98,6 +111,8 @@ export interface FirmaNeu {
   aehnliche_bestaetigt: boolean;
   /** [K-16] Nachweis der UID-Prüfung aus der Recherche; muss zur UID passen */
   uid_pruefung_id?: number | null;
+  /** [R-03] eigene Felder */
+  zusatzfelder?: ZusatzfelderEingabe;
 }
 
 export type FirmaAenderung = Partial<Omit<FirmaNeu, 'aehnliche_bestaetigt'>>;
@@ -154,7 +169,7 @@ export interface HeuteAnrufenEintrag {
   betreuer_id: number | null;
 }
 
-export interface BeschaeftigungAusgabe {
+export interface BeschaeftigungAusgabe extends MitZusatzfeldern {
   id: number;
   person_id: number;
   firma: { id: number; name: string };
@@ -168,7 +183,7 @@ export interface BeschaeftigungAusgabe {
   aktuell: boolean;
 }
 
-export interface PersonAusgabe {
+export interface PersonAusgabe extends MitZusatzfeldern {
   id: number;
   anrede: string | null;
   titel: string | null;
@@ -202,7 +217,11 @@ export interface PersonNeu {
     email: string | null;
     ist_hauptkontakt: boolean;
     von: string | null;
+    /** [R-03] eigene Felder der Beschäftigung */
+    zusatzfelder?: ZusatzfelderEingabe;
   };
+  /** [R-03] eigene Felder der Person */
+  zusatzfelder?: ZusatzfelderEingabe;
 }
 
 export interface AnsprechpartnerAusgabe {
@@ -403,7 +422,7 @@ export interface EntwurfKorrektur {
 
 export type LeadStatus = 'neu' | 'in_bearbeitung' | 'umgewandelt' | 'verworfen';
 
-export interface LeadAusgabe {
+export interface LeadAusgabe extends MitZusatzfeldern {
   id: number;
   eingang_am: string;
   kanal: string;
@@ -429,6 +448,8 @@ export interface LeadAusgabe {
 
 export interface LeadAenderung {
   status?: 'neu' | 'in_bearbeitung' | 'verworfen';
+  /** [R-03] */
+  zusatzfelder?: ZusatzfelderEingabe;
 }
 
 export interface PersonAenderung {
@@ -440,6 +461,8 @@ export interface PersonAenderung {
   notiz?: string | null;
   /** [K-19] true setzt Einwilligung (hebt Widerspruch auf), false setzt Widerspruch */
   werbung_erlaubt?: boolean;
+  /** [R-03] */
+  zusatzfelder?: ZusatzfelderEingabe;
 }
 
 // ---------------------------------------------------------------------------
@@ -795,7 +818,7 @@ export interface ProvisionEingabe {
   anteil_pct: number;
 }
 
-export interface ProjektAusgabe {
+export interface ProjektAusgabe extends MitZusatzfeldern {
   id: number;
   nummer: string;
   fremdreferenz: string | null;
@@ -848,6 +871,8 @@ export interface ProjektAusgabe {
 
 /** PATCH /projekte/{id}: nur gesendete Felder ändern sich; nie `nummer` (Z-01). */
 export interface ProjektAenderung {
+  /** [R-03] */
+  zusatzfelder?: ZusatzfelderEingabe;
   name?: string;
   phase?: string;
   verantwortlich_id?: number | null;

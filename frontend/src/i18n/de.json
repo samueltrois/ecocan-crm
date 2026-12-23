@@ -2812,5 +2812,13 @@
       "ohneWert": "{{anzahl}} ohne Pflichtangabe",
       "leer": "Für dieses Objekt gibt es noch keine eigenen Felder."
     }
+  },
+  "zusatzfelder": {
+    "titel": "Weitere Angaben",
+    "ungueltigZahl": "Bitte eine Zahl eingeben (z. B. 12,5).",
+    "ungueltigDatum": "Bitte ein Datum zwischen 1900 und 2099 eingeben.",
+    "inaktivWert": "{{wert}} (inaktiv)",
+    "inaktivTitel": "Werte deaktivierter Felder (nur lesend)",
+    "pflichtFehlt": "Pflichtangabe fehlt: {{felder}}"
   }
 }

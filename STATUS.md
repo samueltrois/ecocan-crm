@@ -153,6 +153,17 @@ Stand: 22.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A un
       - Bei Aufgaben stehen Firma, Person und Projekt dann leer. Der Filter nach dieser Firma liefert nichts.
       - Bei Touren fehlt der Stopp bei dieser Firma, auch in der gespeicherten Route.
       - So gebaut (Block R, Teil 2). Damit ist der offene Punkt aus Block P erledigt, der architekt soll es noch bestätigen.
+    - [R-02] Fragen an den architekt: Die Schlüsselprüfung in §14.7 widerspricht in drei Punkten dem bisherigen Vertrag. Bis zur Antwort bleibt alles, wie es ist.
+      - `GET /projekte/{id}/nachkalkulation` enthält ohne EK-Recht die Schlüssel `lieferantenrechnungen`, `materialmarge` und `aufteilung[].materialmarge_anteil`, jeweils mit `null`, dazu `ek_sichtbar: false`.
+        - Das verlangen der Vertrag aus Block P und die Abnahmetests P-10 (`tests/abnahme/test_abnahme_p08_p14_ablauf.py`).
+        - Werte gibt es keine, aber die Schlüsselnamen fallen unter die verbotenen Muster aus §14.7.
+        - Vorschlag: eine Ausnahme in §14.7.
+        - Die andere Möglichkeit wäre, die Schlüssel wegzulassen. Dann muss der tester die Abnahme P-10 anpassen.
+      - `kalkulation.anzahl_ohne_ek` im Angebot und `anzahl_ohne_ek` in der Bestellung bzw. im Vergleich sind laut Vertrag (Hinweis H-A4) für alle sichtbar. Tests und frontend nutzen den Schlüssel.
+        - Er nennt nur eine Anzahl, keinen Preis.
+        - Vorschlag: eine Ausnahme in §14.7.
+      - In Bestellungen und Lieferungen steht der Lieferant als `{id, name, sichtbar: false}`, auch wenn die Person ihn nicht sehen darf. Das ist die gewollte Ausnahme aus 13.6.
+        - Vorschlag: Die Ausnahme für `/lieferanten` in §14.7 gilt auch für `lieferant` in diesen Ausgaben.
 
 ## Bekannte Restpunkte (für die Abnahme vormerken)
 - T-04: Einige Texte erzeugt der Server auf Deutsch, z. B. die Zusammenfassung einer Sprachnotiz und die Hinweise dazu. Für Italienisch braucht der Server Codes oder einen Sprach-Parameter. Erledigen vor der Abnahme von T-04.

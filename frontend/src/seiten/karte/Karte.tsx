@@ -286,9 +286,16 @@ export function Karte() {
             {vorschlag && (
               <Stack gap="xs" data-testid="tour-vorschlag">
                 <Group gap="xs">
-                  <Text size="sm" fw={600}>
-                    {t('karte.tour.gesamt', { km: zahl(vorschlag.v.gesamt_km, i18n.language), minuten: Math.round(vorschlag.v.dauer_minuten) })}
-                  </Text>
+                  {vorschlag.v.gesamt_km !== null ? (
+                    <Text size="sm" fw={600}>
+                      {t('karte.tour.gesamt', { km: zahl(vorschlag.v.gesamt_km, i18n.language), minuten: Math.round(vorschlag.v.dauer_minuten ?? 0) })}
+                    </Text>
+                  ) : (
+                    // [R-02] E4: Stopps nicht sichtbarer Firmen fehlen, die Summe würde sie verraten
+                    <Text size="sm" c="dimmed" data-testid="tour-ohne-summe">
+                      {t('karte.tour.ohneSumme')}
+                    </Text>
+                  )}
                   <TestmodusHinweis adapter={vorschlag.v.adapter} />
                 </Group>
                 <List type="ordered" size="sm" spacing={4}>
@@ -311,6 +318,11 @@ export function Karte() {
                 {vorschlag.v.rueckweg_km !== null && (
                   <Text size="xs" c="dimmed">
                     {t('karte.tour.rueckweg', { km: zahl(vorschlag.v.rueckweg_km, i18n.language) })}
+                  </Text>
+                )}
+                {vorschlag.v.stopps_ausgeblendet && vorschlag.v.gesamt_km !== null && (
+                  <Text size="xs" c="dimmed" data-testid="tour-ausgeblendet">
+                    {t('karte.tour.ausgeblendet')}
                   </Text>
                 )}
                 {vorschlag.v.ohne_koordinaten.length > 0 && (

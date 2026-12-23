@@ -20,7 +20,7 @@ function nachricht(id: number, extra: Partial<Benachrichtigung> = {}): Benachric
   };
 }
 
-function routen(protokoll: TestAnfrage[], start = 2) {
+function routen(protokoll: TestAnfrage[], start = 2, gelesen404 = false) {
   let ungelesen = start;
   const liste = [nachricht(1), nachricht(2, { art: 'freigabe_entschieden', bezug_tabelle: 'freigabe', bezug_id: 9, titel: 'Vorschlag freigegeben' })];
   return (a: TestAnfrage): [number, unknown] | undefined => {
@@ -29,6 +29,7 @@ function routen(protokoll: TestAnfrage[], start = 2) {
     if (a.pfad === '/benachrichtigungen') return [200, { eintraege: liste, gesamt: liste.length, seite: 1, pro_seite: 20 }];
     const gelesen = /^\/benachrichtigungen\/(\d+)\/gelesen$/.exec(a.pfad);
     if (gelesen && a.methode === 'POST') {
+      if (gelesen404) return [404, { code: 'nicht_gefunden', meldung: 'x', details: null }];
       ungelesen = Math.max(0, ungelesen - 1);
       return [200, { ...nachricht(Number(gelesen[1])), gelesen_am: '2026-12-21T10:00:00Z' }];
     }
@@ -64,6 +65,23 @@ describe('k04 k20: Benachrichtigungen (Glocke)', () => {
     await waitFor(() => expect(protokoll.some((a) => a.pfad === '/benachrichtigungen/1/gelesen' && a.methode === 'POST')).toBe(true));
     expect(await screen.findByRole('heading', { level: 1, name: de.ansichten.leads.titel })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Benachrichtigungen, 1 ungelesen' })).toBeInTheDocument();
+  });
+
+  it('[R-02] 404 auf …/gelesen (Bezug nicht mehr sichtbar, ausgeblendet): kein Fehler, kein Sprung, Liste lädt neu', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll, 2, true) });
+    const user = userEvent.setup();
+    appRendern('/firmen/neu');
+    await user.click(await screen.findByRole('button', { name: 'Benachrichtigungen, 2 ungelesen' }));
+    const vorher = protokoll.filter((a) => a.pfad === '/benachrichtigungen').length;
+    await user.click(await screen.findByRole('button', { name: 'Neue Website-Anfrage 1 öffnen' }));
+    await waitFor(() => expect(protokoll.filter((a) => a.pfad === '/benachrichtigungen').length).toBeGreaterThan(vorher));
+    expect(screen.queryByRole('heading', { level: 1, name: de.ansichten.leads.titel })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('benachrichtigungen-liste')).queryByRole('alert')).not.toBeInTheDocument();
+    // „als gelesen“ umschalten mit 404: ebenfalls still
+    await user.click(within(screen.getAllByTestId('benachrichtigung')[0] as HTMLElement).getByRole('button', { name: de.benachrichtigungen.alsGelesen }));
+    await waitFor(() => expect(protokoll.filter((a) => a.pfad === '/benachrichtigungen').length).toBeGreaterThan(vorher + 1));
+    expect(within(screen.getByTestId('benachrichtigungen-liste')).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('k04: „Alle als gelesen markieren“ setzt die Anzahl auf 0', async () => {

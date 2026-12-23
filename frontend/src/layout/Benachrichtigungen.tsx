@@ -20,6 +20,7 @@ import { useAuth } from '../auth/kontext';
 import { PhaseSetzenDialog } from '../seiten/projekt/PhasenWechsel';
 import { PHASE_AUFTRAG } from '../seiten/projekt/werkzeug';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
+import { fehlerCode } from '../werkzeuge/fehler';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 import { HANDY_MEDIA_QUERY } from './navigation';
 
@@ -116,8 +117,14 @@ function Liste({ schliessen, gezaehlt, aufAuftrag }: { schliessen: () => void; g
   async function oeffnen(b: Benachrichtigung) {
     try {
       if (!b.gelesen_am) await benachrichtigungGelesen(b.id);
-    } catch {
-      // Markieren ist Zusatz; das Ziel trotzdem öffnen
+    } catch (err) {
+      // [R-02] E5: 404 = Bezug inzwischen nicht mehr sichtbar, die Benachrichtigung ist ausgeblendet; still neu laden
+      if (fehlerCode(err) === 'nicht_gefunden') {
+        liste.neuLaden();
+        gezaehlt();
+        return;
+      }
+      // sonst: Markieren ist Zusatz; das Ziel trotzdem öffnen
     }
     gezaehlt();
     const ziel = benachrichtigungZiel(b, darfFreigeben);
@@ -129,6 +136,9 @@ function Liste({ schliessen, gezaehlt, aufAuftrag }: { schliessen: () => void; g
   async function umschalten(b: Benachrichtigung) {
     try {
       await benachrichtigungGelesen(b.id, b.gelesen_am !== null);
+    } catch (err) {
+      // [R-02] E5: ausgeblendete Benachrichtigung (404) still übergehen, die Liste lädt ohne sie neu
+      if (fehlerCode(err) !== 'nicht_gefunden') throw err;
     } finally {
       liste.neuLaden();
       gezaehlt();

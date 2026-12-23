@@ -25,12 +25,13 @@ const NK_EK: Nachkalkulation = {
   rechnungen: [testRechnung(1, 'ausgang', 22000), testRechnung(2, 'ausgang', -2000), testRechnung(3, 'eingang', 14000)],
 };
 
+// [R-02] E1 (§14.13): ohne preise.ek_sehen fehlen lieferantenrechnungen, materialmarge und materialmarge_anteil ganz
 const NK_OHNE_EK: Nachkalkulation = {
-  ...NK_EK,
-  lieferantenrechnungen: null,
-  materialmarge: null,
+  projekt_id: NK_EK.projekt_id,
+  nummer: NK_EK.nummer,
+  kundenrechnungen: NK_EK.kundenrechnungen,
   ek_sichtbar: false,
-  aufteilung: [{ benutzer: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' }, partner_firma: null, anteil_pct: 100, materialmarge_anteil: null, zuordnung: 'verantwortlich' }],
+  aufteilung: [{ benutzer: { id: 1, kuerzel: 'TV', name: 'Test Verkauf' }, partner_firma: null, anteil_pct: 100, zuordnung: 'verantwortlich' }],
   rechnungen: [testRechnung(1, 'ausgang', 22000)],
 };
 

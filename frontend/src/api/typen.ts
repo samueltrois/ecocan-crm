@@ -654,9 +654,12 @@ export interface TourStopp {
 
 export interface TourVorschlag {
   adapter: string;
-  gesamt_km: number;
-  dauer_minuten: number;
+  /** [R-02] E4: null, wenn mindestens ein Stopp für die Person ausgeblendet ist */
+  gesamt_km: number | null;
+  dauer_minuten: number | null;
   rueckweg_km: number | null;
+  /** [R-02] E4: in TourAusgabe.route immer vorhanden; true = Stopps nicht sichtbarer Firmen fehlen */
+  stopps_ausgeblendet?: boolean;
   stopps: TourStopp[];
   ohne_koordinaten: { id: number; name: string }[];
   start?: GeoPunkt | null;
@@ -1022,7 +1025,8 @@ export interface NachkalkulationAnteil {
   benutzer: BenutzerKurz | null;
   partner_firma: { id: number; name: string } | null;
   anteil_pct: number;
-  materialmarge_anteil: number | null;
+  /** [R-02] E1: fehlt ohne preise.ek_sehen */
+  materialmarge_anteil?: number | null;
   zuordnung: 'provision' | 'verantwortlich';
 }
 
@@ -1031,8 +1035,9 @@ export interface Nachkalkulation {
   projekt_id: number;
   nummer: string;
   kundenrechnungen: number;
-  lieferantenrechnungen: number | null;
-  materialmarge: number | null;
+  /** [R-02] E1: fehlen ohne preise.ek_sehen (nicht null) */
+  lieferantenrechnungen?: number | null;
+  materialmarge?: number | null;
   ek_sichtbar: boolean;
   aufteilung: NachkalkulationAnteil[];
   rechnungen: Rechnung[];

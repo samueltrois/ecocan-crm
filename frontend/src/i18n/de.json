@@ -1295,7 +1295,9 @@
       "ohneKoordinaten": "Ohne Koordinaten (am Ende angehängt): {{namen}}",
       "datum": "Datum der Tour",
       "startAdresse": "Start (z. B. Büro)",
-      "speichern": "Tour speichern"
+      "speichern": "Tour speichern",
+      "ohneSumme": "Einige Stopps sind für Sie nicht sichtbar, die Gesamtstrecke wird daher nicht angezeigt.",
+      "ausgeblendet": "Einige Stopps sind für Sie nicht sichtbar und fehlen in der Liste."
     },
     "tourGespeichert": "Die Tour für den {{datum}} ist gespeichert.",
     "touren": {

@@ -50,7 +50,8 @@ export interface Kalkulation {
   vk_netto: number;
   vk_optional: number;
   anzahl_pflicht: number;
-  anzahl_ohne_ek: number;
+  /** [R-02] E2: fehlt ohne preise.ek_sehen */
+  anzahl_ohne_ek?: number;
   // nur mit preise.ek_sehen
   ek_netto?: number | null;
   marge_eur?: number | null;

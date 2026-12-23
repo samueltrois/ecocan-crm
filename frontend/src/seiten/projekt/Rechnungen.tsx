@@ -247,7 +247,7 @@ function Nachkalkulationsblock({ n }: { n: Nachkalkulation }) {
                 <Text size="xs" c="dimmed">
                   {t('rechnungen.materialmarge')}
                 </Text>
-                <Text fw={700} c={n.materialmarge !== null && n.materialmarge < 0 ? 'red.7' : undefined} data-testid="materialmarge">
+                <Text fw={700} c={typeof n.materialmarge === 'number' && n.materialmarge < 0 ? 'red.7' : undefined} data-testid="materialmarge">
                   {betragAnzeigen(n.materialmarge, i18n.language)}
                 </Text>
               </Stack>

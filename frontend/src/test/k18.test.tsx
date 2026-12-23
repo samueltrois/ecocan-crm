@@ -73,8 +73,8 @@ const TOUR: TourAusgabe = {
   erstellt_am: '2026-12-21T09:00:00Z',
 };
 
-function routen(protokoll: TestAnfrage[], o: { geo?: () => [number, unknown] } = {}) {
-  let touren: TourAusgabe[] = [TOUR];
+function routen(protokoll: TestAnfrage[], o: { geo?: () => [number, unknown]; touren?: TourAusgabe[] } = {}) {
+  let touren: TourAusgabe[] = o.touren ?? [TOUR];
   return (a: TestAnfrage): [number, unknown] | undefined => {
     protokoll.push(a);
     if (a.pfad === '/karte/einstellungen') return [200, { kachel_url: 'https://kacheln.example/{z}/{x}/{y}.png', geo_adapter: 'test', routing_adapter: 'test' }];
@@ -175,6 +175,33 @@ describe('k18: Karte und Touren', () => {
     await user.click(tour.getByRole('button', { name: 'Tour vom 10.01.2027 löschen' }));
     await waitFor(() => expect(protokoll.some((a) => a.pfad === '/touren/21' && a.methode === 'DELETE')).toBe(true));
     expect(await screen.findByText(de.karte.touren.leer)).toBeInTheDocument();
+  });
+
+  it('[R-02] [K-18] Tour mit ausgeblendeten Stopps: statt der Gesamtstrecke ein Hinweis, kein Abschnitt nach dem ausgeblendeten Stopp', async () => {
+    // E4 (§14.13): gesamt_km und dauer_minuten null, km/minuten_vom_vorherigen null nach dem ausgeblendeten Stopp
+    const ausgeblendet: TourAusgabe = {
+      ...TOUR,
+      route: {
+        ...TOUR.route,
+        gesamt_km: null,
+        dauer_minuten: null,
+        rueckweg_km: null,
+        stopps_ausgeblendet: true,
+        stopps: [
+          { reihenfolge: 1, firma: { id: 3, name: 'Alpha Licht GmbH' }, breite: 48.2, laenge: 16.37, km_vom_vorherigen: null, minuten_vom_vorherigen: null },
+          { reihenfolge: 3, firma: { id: 8, name: 'Beta Bau AG' }, breite: 47.07, laenge: 15.44, km_vom_vorherigen: null, minuten_vom_vorherigen: null },
+        ],
+      },
+    };
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen([], { touren: [ausgeblendet] }) });
+    const user = userEvent.setup();
+    appRendern('/karte');
+    const tour = within(await screen.findByTestId('tour'));
+    await user.click(tour.getByRole('button', { name: de.karte.touren.laden }));
+    const vorschlag = within(await screen.findByTestId('tour-vorschlag'));
+    expect(vorschlag.getByTestId('tour-ohne-summe')).toHaveTextContent(de.karte.tour.ohneSumme);
+    expect(vorschlag.queryByText(/^Gesamt /)).not.toBeInTheDocument();
+    expect(vorschlag.getAllByTestId('tour-stopp').map((s) => s.textContent)).toEqual(['Alpha Licht GmbH', 'Beta Bau AG']);
   });
 
   it('k18: 503 geo_nicht_konfiguriert beim Ergänzen wird verständlich gemeldet', async () => {

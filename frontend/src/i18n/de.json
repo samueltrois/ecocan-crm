@@ -39,7 +39,8 @@
   "benutzer": {
     "menue": "Benutzermenü",
     "abmelden": "Abmelden",
-    "rolle": "Rolle: {{rolle}}"
+    "rolle": "Rolle: {{rolle}}",
+    "passwortAendern": "Passwort ändern"
   },
   "navigation": {
     "haupt": "Hauptnavigation",
@@ -2728,7 +2729,15 @@
     },
     "passwort": {
       "neu": "Neues Passwort",
-      "zuKurz": "Mindestens 8 Zeichen."
+      "zuKurz": "Mindestens 8 Zeichen.",
+      "titel": "Eigenes Passwort ändern",
+      "hinweis": "Nach dem Ändern bleiben Sie hier angemeldet. Andere Sitzungen und Ihre API-/MCP-Token werden widerrufen.",
+      "alt": "Bisheriges Passwort",
+      "wiederholung": "Neues Passwort wiederholen",
+      "altFehlt": "Bitte das bisherige Passwort eingeben.",
+      "ungleich": "Die beiden Eingaben stimmen nicht überein.",
+      "speichern": "Passwort ändern",
+      "geaendert": "Ihr Passwort ist geändert."
     }
   }
 }

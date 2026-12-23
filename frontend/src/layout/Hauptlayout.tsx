@@ -2,10 +2,12 @@
 // am PC Seitenleiste. [R-01] Menüpunkte abhängig von den Rechten.
 import { AppShell, Drawer, Group, Menu, NavLink, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
-import { IconDots, IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { IconDots, IconKey, IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/kontext';
+import { PasswortAendernDialog } from '../komponenten/PasswortAendern';
 import { TestmodusBand } from '../komponenten/Testmodus';
 import { TelefonProvider } from '../telefon/TelefonProvider';
 import { AuswahlProvider } from '../werkzeuge/AuswahlProvider';
@@ -18,10 +20,12 @@ const FUSS_HOEHE = 64;
 function Benutzermenue() {
   const { t } = useTranslation();
   const { benutzer, abmelden } = useAuth();
+  const [passwort, setPasswort] = useState(false);
   if (!benutzer) {
     return null;
   }
   return (
+    <>
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
         <UnstyledButton aria-label={t('benutzer.menue')} p={4}>
@@ -37,11 +41,17 @@ function Benutzermenue() {
         <Menu.Label>{benutzer.name}</Menu.Label>
         <Menu.Label>{t('benutzer.rolle', { rolle: benutzer.rollenvorlage.bezeichnung })}</Menu.Label>
         <Menu.Divider />
+        {/* [R-01] eigenes Passwort ändern */}
+        <Menu.Item leftSection={<IconKey size={16} />} onClick={() => setPasswort(true)}>
+          {t('benutzer.passwortAendern')}
+        </Menu.Item>
         <Menu.Item leftSection={<IconLogout size={16} />} onClick={() => void abmelden()}>
           {t('benutzer.abmelden')}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
+    <PasswortAendernDialog offen={passwort} schliessen={() => setPasswort(false)} />
+    </>
   );
 }
 

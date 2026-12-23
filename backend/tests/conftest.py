@@ -120,7 +120,7 @@ def sauber(datenbank):
                 "('nachfass_tage', '[7, 14]'::jsonb), ('angebot_gueltig_tage', '30'::jsonb), "
                 "('angebot_oeffnung_verfolgen', 'true'::jsonb), "
                 "('backup_aufbewahrung_tage', NULL), ('foerderung_erinnerung_tage', '[7, 2]'::jsonb), "
-                "('garantie_erinnerung_tage', '30'::jsonb)) AS v(schluessel, wert) "
+                "('garantie_erinnerung_tage', '30'::jsonb), ('auswertung_ist_basis', '\"auftragseingang\"'::jsonb)) AS v(schluessel, wert) "
                 "WHERE e.schluessel = v.schluessel AND (e.wert IS DISTINCT FROM v.wert OR e.geaendert_von IS NOT NULL)"
             )
         )
@@ -130,7 +130,8 @@ def sauber(datenbank):
                 "erfassung_entwurf, lead, mailing_empfaenger, mailing, email_nachricht, anruf, uid_pruefung, "
                 "tour_stopp, tour, benutzer_verbindung, textvorlage, "
                 "dokument, verlaufseintrag, beschaeftigung, person, firma_typ, firma, konzern, "
-                "projekt_provision, projekt_beteiligung, projekt, nummernkreis, produktgruppe, feld_definition RESTART IDENTITY CASCADE"
+                "projekt_provision, projekt_beteiligung, projekt, nummernkreis, produktgruppe, feld_definition, "
+                "soll_wert, bericht, team RESTART IDENTITY CASCADE"
             )
         )
         # [A-01] Exportprofile auf den Startstand aus 0005 (lexware_export ist durch das TRUNCATE schon leer)

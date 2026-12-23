@@ -51,7 +51,7 @@ def _anzahl_trigger() -> int:
 
 
 def test_t02_kopf_ist_0009():
-    assert alembic_head() == "0009"
+    assert alembic_head() in ("0009", "0010")  # Kopf ab Block W: 0010 (test_migration_0010)
 
 
 @pytest.mark.parametrize(

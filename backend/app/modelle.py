@@ -835,3 +835,32 @@ class LexwareExport(Basis):
     zeilen: Mapped[int] = mapped_column(Integer)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
     erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+
+
+class SollWert(Basis):
+    """Soll je Geschäftsjahr und Kalendermonat: gesamt, Team oder Verkäufer [W-01] (Tabelle aus 0001, CHECK GJ ab 0010)."""
+
+    __tablename__ = "soll_wert"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    geschaeftsjahr: Mapped[int] = mapped_column(SmallInteger)
+    monat: Mapped[int] = mapped_column(SmallInteger)       # Kalendermonat (GJ 2026 + 1 = Januar 2027)
+    benutzer_id: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("team.id"))
+    betrag: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class Bericht(Basis):
+    """Monatsbericht [W-05] (ohne Protokoll-Trigger, erzeugter Inhalt, 10.1); ki_hinweise [{text, ek}] ab 0010."""
+
+    __tablename__ = "bericht"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    art: Mapped[str] = mapped_column(Text, default="monatsbericht")
+    zeitraum_von: Mapped[date] = mapped_column(Date)
+    zeitraum_bis: Mapped[date] = mapped_column(Date)
+    inhalt: Mapped[dict] = mapped_column(JSONB)
+    ki_hinweise: Mapped[list] = mapped_column(JSONB, default=list)
+    ki_status: Mapped[str] = mapped_column(Text, default="ok")
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=sa_text("now()"))
+    erstellt_von: Mapped[int | None] = mapped_column(ForeignKey("benutzer.id"))
+    versendet_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    empfaenger: Mapped[list] = mapped_column(JSONB, default=list)

@@ -41,7 +41,7 @@ def _anzahl_trigger() -> int:
 
 
 def test_t02_kopf_ist_0008():
-    assert alembic_head() in ("0008", "0009")  # Kopf ab Block R, Teil 3: 0009 (test_migration_0009)
+    assert alembic_head() in ("0008", "0009", "0010")  # Kopf ab Block W: 0010 (test_migration_0010)
 
 
 @pytest.mark.anforderung("T-06")

@@ -41,7 +41,7 @@ def _benutzer(s, kuerzel="MIG") -> int:
 
 @pytest.mark.anforderung("T-02")
 def test_t02_0003_ist_in_der_kette():
-    assert alembic_head() in ("0003", "0004", "0005", "0006", "0007", "0008", "0009")  # Kopf ab Block R, Teil 3: 0009 (test_migration_0009)
+    assert alembic_head() in ("0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010")  # Kopf ab Block W: 0010 (test_migration_0010)
 
 
 @pytest.mark.anforderung("Z-01")

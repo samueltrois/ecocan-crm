@@ -105,7 +105,7 @@ export function ohneEk(a: Angebot): Angebot {
       vk_netto: a.kalkulation.vk_netto,
       vk_optional: a.kalkulation.vk_optional,
       anzahl_pflicht: a.kalkulation.anzahl_pflicht,
-      anzahl_ohne_ek: a.kalkulation.anzahl_ohne_ek,
+      // [R-02] E2 (§14.13): anzahl_ohne_ek fehlt ohne preise.ek_sehen
     },
   };
 }

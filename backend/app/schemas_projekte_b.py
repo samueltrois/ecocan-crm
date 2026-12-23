@@ -129,7 +129,7 @@ class AufteilungZeile(BaseModel):
     benutzer: BenutzerKurz | None
     partner_firma: FirmaKurz | None
     anteil_pct: Zahl
-    materialmarge_anteil: Zahl | None
+    materialmarge_anteil: Zahl | None = Field(default=None, description="[R-02] fehlt ohne preise.ek_sehen (§14.13 E1)")
     zuordnung: Literal["provision", "verantwortlich"]
 
 
@@ -137,8 +137,8 @@ class Nachkalkulation(BaseModel):
     projekt_id: int
     nummer: str
     kundenrechnungen: Zahl
-    lieferantenrechnungen: Zahl | None
-    materialmarge: Zahl | None
+    lieferantenrechnungen: Zahl | None = Field(default=None, description="[R-02] fehlt ohne preise.ek_sehen (§14.13 E1)")
+    materialmarge: Zahl | None = Field(default=None, description="[R-02] fehlt ohne preise.ek_sehen (§14.13 E1)")
     ek_sichtbar: bool
     aufteilung: list[AufteilungZeile]
     rechnungen: list[RechnungAusgabe]

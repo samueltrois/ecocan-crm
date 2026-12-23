@@ -265,6 +265,7 @@ def delete_rechnung(rechnung_id: int, angemeldet: Angemeldet = Depends(bearbeite
 @router.get(
     "/projekte/{projekt_id}/nachkalkulation",
     response_model=Nachkalkulation,
+    response_model_exclude_unset=True,  # [R-02] §14.13 E1: EK-Schlüssel fehlen ohne Recht ganz
     summary="Nachkalkulation eines Projekts",
     responses={**FEHLER, 404: {"model": Fehler}},
 )
@@ -292,12 +293,13 @@ def get_nachkalkulation(projekt_id: int, angemeldet: Angemeldet = Depends(angeme
     rechnungen = sitzung.scalars(
         select(Rechnung).where(Rechnung.projekt_id == p.id, *([] if ek else [Rechnung.art == "ausgang"])).order_by(Rechnung.rechnungsdatum, Rechnung.id)
     ).all()
+    # [R-02] §14.13 E1: ohne preise.ek_sehen fehlen lieferantenrechnungen, materialmarge und materialmarge_anteil ganz
+    ek_werte = {"lieferantenrechnungen": n["lieferantenrechnungen"], "materialmarge": n["materialmarge"]} if ek else {}
     return Nachkalkulation(
         projekt_id=p.id,
         nummer=p.nummer,
         kundenrechnungen=n["kundenrechnungen"],
-        lieferantenrechnungen=n["lieferantenrechnungen"] if ek else None,
-        materialmarge=n["materialmarge"] if ek else None,
+        **ek_werte,
         ek_sichtbar=ek,
         aufteilung=[
             AufteilungZeile(
@@ -306,7 +308,7 @@ def get_nachkalkulation(projekt_id: int, angemeldet: Angemeldet = Depends(angeme
                 else None,
                 partner_firma=FirmaKurz(id=z["partner_firma_id"], name=firmen[z["partner_firma_id"]].name) if z["partner_firma_id"] else None,
                 anteil_pct=z["anteil_pct"],
-                materialmarge_anteil=z["materialmarge_anteil"] if ek else None,
+                **({"materialmarge_anteil": z["materialmarge_anteil"]} if ek else {}),
                 zuordnung=z["zuordnung"],
             )
             for z in zeilen

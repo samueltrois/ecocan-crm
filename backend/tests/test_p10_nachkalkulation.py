@@ -128,9 +128,13 @@ def test_p10_r02_ohne_ek_keine_lieferantenrechnungen_und_keine_marge(client, dat
     assert client.get(f"{API}/rechnungen", params={"art": "eingang"}).json()["gesamt"] == 0
     n = client.get(f"{API}/projekte/{daten['projekt']}/nachkalkulation").json()
     assert n["ek_sichtbar"] is False and n["kundenrechnungen"] == 10000.0
-    assert n["lieferantenrechnungen"] is None and n["materialmarge"] is None
-    assert all(z["materialmarge_anteil"] is None for z in n["aufteilung"]) and n["aufteilung"][0]["anteil_pct"] == 100.0
+    assert "lieferantenrechnungen" not in n and "materialmarge" not in n  # [R-02] §14.13 E1: Schlüssel fehlen ganz
+    assert all("materialmarge_anteil" not in z for z in n["aufteilung"]) and n["aufteilung"][0]["anteil_pct"] == 100.0
     assert [x["art"] for x in n["rechnungen"]] == ["ausgang"]
+    # alle übrigen Schlüssel bleiben (exclude_unset betrifft nur die drei EK-Felder)
+    assert set(n["rechnungen"][0]) == set(client.get(f"{API}/rechnungen/{n['rechnungen'][0]['id']}").json())
+    assert set(n) == {"projekt_id", "nummer", "kundenrechnungen", "ek_sichtbar", "aufteilung", "rechnungen"}
+    assert set(n["aufteilung"][0]) == {"benutzer", "partner_firma", "anteil_pct", "zuordnung"}
     assert "7000" not in str(n)
 
 

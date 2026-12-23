@@ -104,14 +104,21 @@ def entscheider_benachrichtigen(sitzung: Session, f: Freigabe, titel: str, text_
 
 def freigabe_sichtbar(angemeldet: Angemeldet):
     """Freigaben sieht, wer sie entscheiden darf oder sie beantragt hat. [R-02] (12.8) Freigaben mit Bezug
-    angebot zusätzlich nur, wenn die Firma des Angebots sichtbar ist."""
+    angebot zusätzlich nur, wenn die Firma des Angebots sichtbar ist; person_anlage/person_aenderung nur, wenn ihre Firma
+    (bezug firma) sichtbar ist (H-R3)."""
     angebot_sichtbar = or_(
         Freigabe.bezug_tabelle.is_distinct_from("angebot"),
         Freigabe.bezug_id.in_(select(Angebot.id).where(firma_sichtbar(angemeldet, Angebot.firma_id))),
     )
+    # [R-02] Hinweis H-R3 (Abnahme Block R): Ansprechpartner-Vorschläge nur, wenn ihre Firma sichtbar ist
+    person_firma_sichtbar = or_(
+        Freigabe.typ.not_in(("person_anlage", "person_aenderung")),
+        and_(Freigabe.bezug_tabelle == "firma", Freigabe.bezug_id.in_(select(Firma.id).where(firma_sichtbar(angemeldet)))),
+    )
     return and_(
         or_(Freigabe.erforderliches_recht.in_(sorted(angemeldet.rechte)), Freigabe.beantragt_von == angemeldet.benutzer.id),
         angebot_sichtbar,
+        person_firma_sichtbar,
     )
 
 

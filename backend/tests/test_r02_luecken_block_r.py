@@ -149,3 +149,50 @@ def test_r02_k18_tour_strecken_am_ausgeblendeten_stopp_sind_null(client, testnut
     assert client.put(f"{API}/benutzer/{tvk}/rechte", json={"abweichungen": []}).status_code == 200
     als(client, "TVK")
     assert client.get(f"{API}/touren/{touren['efg']['id']}").json()["route"] == {**vorher["efg"], "stopps_ausgeblendet": False}
+
+
+@pytest.mark.anforderung("R-02")
+@pytest.mark.anforderung("K-21")
+def test_r02_k21_eigener_entwurf_mit_nicht_sichtbarer_firma_ausgeblendet(client, testnutzer):
+    """Befund B-R1: Nach dem Rechteentzug nennt der eigene Entwurf die Firma nicht mehr (erkannte_firma null, keine
+    Aktionen, neutrale Zusammenfassung, ausgeblendet true); mit eigener Firma unverändert."""
+    tvk = benutzer_id("TVK")
+    eigen = firma_anlegen(client, "Eigen Entwurf Test GmbH", betreuer_id=tvk)
+    fremd = firma_anlegen(client, f"{MERKMAL} Entwurf Test GmbH")
+    als(client, "TVK")
+    e_fremd = client.post(f"{API}/entwuerfe", json={"aktionen": [{"typ": "notiz", "firma_id": fremd["id"], "text": "Rückruf"}]}).json()
+    e_eigen = client.post(f"{API}/entwuerfe", json={"aktionen": [{"typ": "notiz", "firma_id": eigen["id"], "text": "Besuch"}]}).json()
+    assert MERKMAL in str(e_fremd) and e_fremd["ausgeblendet"] is False
+    _pruefer(client)
+    for r in (client.get(f"{API}/entwuerfe/{e_fremd['id']}"), client.get(f"{API}/entwuerfe")):
+        assert r.status_code == 200 and MERKMAL not in r.text, r.text
+    e = client.get(f"{API}/entwuerfe/{e_fremd['id']}").json()
+    assert e["ausgeblendet"] is True and e["erkannte_firma"] is None and e["aktionen"] == [] and e["eingabe_text"] is None
+    assert e["zusammenfassung"] == "Dieser Entwurf enthält Daten, die Sie nicht (mehr) sehen dürfen."
+    e = client.get(f"{API}/entwuerfe/{e_eigen['id']}").json()
+    assert e["ausgeblendet"] is False and e["erkannte_firma"]["id"] == eigen["id"] and len(e["aktionen"]) == 1
+    assert client.post(f"{API}/entwuerfe/{e_fremd['id']}/bestaetigen").status_code == 404
+
+
+@pytest.mark.anforderung("R-02")
+@pytest.mark.anforderung("K-21")
+def test_r02_ansprechpartner_vorschlag_einer_nicht_sichtbaren_firma_unsichtbar(client, testnutzer):
+    """Hinweis H-R3: mit person.freigeben, aber ohne firma.lesen_alle ist eine person_anlage bei fremder Firma nicht sichtbar."""
+    from tests.hilfen import recht_entziehen
+
+    tgf = benutzer_id("TGF")
+    eigen = firma_anlegen(client, "Eigen Vorschlag Test GmbH", betreuer_id=tgf)
+    fremd = firma_anlegen(client, f"{MERKMAL} Vorschlag Test GmbH")
+    tid = benutzer_id("TID")
+    ids = {}
+    for name, f in (("eigen", eigen), ("fremd", fremd)):
+        ids[name] = _sql("INSERT INTO freigabe (typ, erforderliches_recht, daten, bezug_tabelle, bezug_id, beantragt_von) VALUES "
+                         "('person_anlage', 'person.freigeben', CAST(:d AS jsonb), 'firma', :f, :b) RETURNING id",
+                         d=json.dumps({"firma_id": f["id"], "firma_name": f["name"], "nachname": "Vorschlag"}), f=f["id"], b=tid)
+    recht_entziehen(client, "TGF", "firma.lesen_alle")
+    als(client, "TGF")
+    r = client.get(f"{API}/freigaben", params={"status": "offen"})
+    assert r.status_code == 200 and MERKMAL not in r.text
+    assert {x["id"] for x in r.json()["eintraege"]} == {ids["eigen"]}
+    assert client.get(f"{API}/freigaben/{ids['fremd']}").status_code == 404
+    assert client.get(f"{API}/freigaben/{ids['eigen']}").status_code == 200

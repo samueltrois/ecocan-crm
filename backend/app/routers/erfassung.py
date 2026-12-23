@@ -95,7 +95,7 @@ def post_sprachnotiz(
     e = erfassung.entwurf_aus_text(sitzung, angemeldet, " ".join(teile), werkzeug or "sprachnotiz", firma_id)
     sitzung.commit()
     sitzung.refresh(e)
-    return erfassung.entwurf_ausgeben(sitzung, e)
+    return erfassung.entwurf_ausgeben(sitzung, e, angemeldet)
 
 
 @router.post(
@@ -116,7 +116,7 @@ def post_entwurf(eingabe: EntwurfNeu, angemeldet: Angemeldet = Depends(angemelde
     e = erfassung.entwurf_aus_aktionen(sitzung, angemeldet, roh, eingabe.werkzeug, eingabe.firma_id)
     sitzung.commit()
     sitzung.refresh(e)
-    return erfassung.entwurf_ausgeben(sitzung, e)
+    return erfassung.entwurf_ausgeben(sitzung, e, angemeldet)
 
 
 @router.get("/entwuerfe", response_model=Seite[EntwurfAusgabe], summary="Eigene Entwürfe", responses=FEHLER)
@@ -144,7 +144,7 @@ def get_entwuerfe(
     gesamt = sitzung.scalar(select(func.count()).select_from(q.subquery()))
     eintraege = sitzung.scalars(q.order_by(ErfassungEntwurf.id.desc()).offset((seite - 1) * pro_seite).limit(pro_seite)).all()
     return Seite[EntwurfAusgabe](
-        eintraege=[erfassung.entwurf_ausgeben(sitzung, e) for e in eintraege], gesamt=gesamt, seite=seite, pro_seite=pro_seite
+        eintraege=[erfassung.entwurf_ausgeben(sitzung, e, angemeldet) for e in eintraege], gesamt=gesamt, seite=seite, pro_seite=pro_seite
     )
 
 
@@ -153,7 +153,7 @@ def get_entwurf(entwurf_id: int, angemeldet: Angemeldet = Depends(angemeldeter_b
     """[K-21] Mit Zusammenfassung zum Vorlesen. Abgelaufene Entwürfe haben Status `abgelaufen`."""
     e = erfassung.entwurf_holen(sitzung, angemeldet, entwurf_id)
     erfassung.ablauf_pruefen(sitzung, e)
-    return erfassung.entwurf_ausgeben(sitzung, e)
+    return erfassung.entwurf_ausgeben(sitzung, e, angemeldet)
 
 
 @router.patch(
@@ -178,7 +178,7 @@ def patch_entwurf(
     erfassung.entwurf_korrigieren(sitzung, angemeldet, e, daten)
     sitzung.commit()
     sitzung.refresh(e)
-    return erfassung.entwurf_ausgeben(sitzung, e)
+    return erfassung.entwurf_ausgeben(sitzung, e, angemeldet)
 
 
 @router.post(
@@ -200,7 +200,7 @@ def post_bestaetigen(entwurf_id: int, angemeldet: Angemeldet = Depends(angemelde
     erfassung.bestaetigen(sitzung, angemeldet, e)
     sitzung.commit()
     sitzung.refresh(e)
-    return erfassung.entwurf_ausgeben(sitzung, e)
+    return erfassung.entwurf_ausgeben(sitzung, e, angemeldet)
 
 
 @router.post("/entwuerfe/{entwurf_id}/verwerfen", response_model=EntwurfAusgabe, summary="Entwurf verwerfen", responses=FEHLER_ENTWURF)
@@ -210,4 +210,4 @@ def post_verwerfen(entwurf_id: int, angemeldet: Angemeldet = Depends(angemeldete
     erfassung.verwerfen(sitzung, e)
     sitzung.commit()
     sitzung.refresh(e)
-    return erfassung.entwurf_ausgeben(sitzung, e)
+    return erfassung.entwurf_ausgeben(sitzung, e, angemeldet)

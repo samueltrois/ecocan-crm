@@ -134,6 +134,7 @@ class EntwurfAusgabe(BaseModel):
     bestaetigt_am: datetime | None
     ausgefuehrt_am: datetime | None
     ergebnis: list[dict] | None = Field(description="nach Ausführung: angelegte Datensätze {typ, tabelle, id}")
+    ausgeblendet: bool = Field(default=False, description="[R-02] true: der Entwurf nennt Nicht-Sichtbares, Inhalte fehlen")
 
 
 # ---------------------------------------------------------------- Leads [K-12] [K-21]

@@ -48,15 +48,7 @@ OEFFENTLICH = {"/gesundheit", "/abmelden/{token}", "/t/{token}.gif", "/annahme/{
 
 # Bekannte Befunde: (Ort, Art) -> Befund-Kennung (docs/abnahme-block-r.md). Ein bekannter Fund, der nicht mehr auftritt,
 # lässt den Test ebenfalls scheitern (dann Eintrag entfernen).
-BEKANNT: dict[tuple[str, str], str] = {
-    # B-R1 (niedrig): eigener Entwurf (K-21/T-08) nennt die inzwischen nicht sichtbare Firma (erkannte_firma, Zusammenfassung)
-    ("/entwuerfe/{id}", "merkmal:.aktionen[0].beschreibung"): "B-R1",
-    ("/entwuerfe/{id}", "merkmal:.erkannte_firma.name"): "B-R1",
-    ("/entwuerfe/{id}", "merkmal:.zusammenfassung"): "B-R1",
-    ("/entwuerfe?pro_seite=100", "merkmal:.eintraege[0].aktionen[0].beschreibung"): "B-R1",
-    ("/entwuerfe?pro_seite=100", "merkmal:.eintraege[0].erkannte_firma.name"): "B-R1",
-    ("/entwuerfe?pro_seite=100", "merkmal:.eintraege[0].zusammenfassung"): "B-R1",
-}
+BEKANNT: dict[tuple[str, str], str] = {}
 
 
 def _sql(befehl: str, **p):
@@ -607,7 +599,6 @@ def test_abnahme_r02_t08_querschnitt_alle_lesenden_mcp_werkzeuge(client, testnut
     _bewerten(funde)
 
 
-@pytest.mark.xfail(strict=True, reason="Befund B-R1 (docs/abnahme-block-r.md): eigener Entwurf nennt nicht sichtbare Firma")
 def test_abnahme_r02_befund_br1_eigener_entwurf_ohne_nicht_sichtbare_firma(client, testnutzer):
     """Wie E6 (Aufgaben): Die Verknüpfung auf eine nicht (mehr) sichtbare Firma wird null, ihr Name erscheint nicht."""
     f = neue_firma(client, f"{FREMD} Entwurf GmbH")

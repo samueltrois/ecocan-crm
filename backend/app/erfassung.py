@@ -31,7 +31,7 @@ from app.modelle import Beschaeftigung, ErfassungEntwurf, Firma, Freigabe, Lead,
 from app.rechte import Angemeldet
 from app.schemas_erfassung import Aktion, EntwurfAusgabe, EntferntHinweis
 from app.schemas_personen import FirmaKurz
-from app.sichtbarkeit import firma_holen, firma_sichtbar, person_holen
+from app.sichtbarkeit import firma_holen, firma_sichtbar, person_holen, person_sichtbar, sieht_alle
 
 ENTWURF_MINUTEN = 30
 RECHT_BEARBEITEN = "firma.bearbeiten"
@@ -509,7 +509,49 @@ def entwurf_korrigieren(
     return e
 
 
-def entwurf_ausgeben(sitzung: Session, e: ErfassungEntwurf) -> EntwurfAusgabe:
+ENTWURF_AUSGEBLENDET = "Dieser Entwurf enthält Daten, die Sie nicht (mehr) sehen dürfen."
+
+
+def _verweise(wert: object, endung: str) -> set[int]:
+    """Alle Ids unter Schlüsseln, die auf `endung` enden (firma_id, tippgeber_firma_id, person_id …), rekursiv."""
+    ids: set[int] = set()
+    if isinstance(wert, dict):
+        for k, v in wert.items():
+            if k.endswith(endung) and isinstance(v, int) and not isinstance(v, bool):
+                ids.add(v)
+            else:
+                ids |= _verweise(v, endung)
+    elif isinstance(wert, list):
+        for v in wert:
+            ids |= _verweise(v, endung)
+    return ids
+
+
+def entwurf_verborgen(sitzung: Session, angemeldet: Angemeldet, e: ErfassungEntwurf) -> bool:
+    """[R-02] Befund B-R1: Nennt der Entwurf eine Firma oder Person, die die Person nicht (mehr) sehen darf?"""
+    if sieht_alle(angemeldet):
+        return False
+    firmen = _verweise(e.aktionen, "firma_id") | ({e.erkannt_firma_id} if e.erkannt_firma_id else set())
+    personen = _verweise(e.aktionen, "person_id")
+    if firmen and len(set(sitzung.scalars(select(Firma.id).where(Firma.id.in_(firmen), firma_sichtbar(angemeldet))))) < len(
+            set(sitzung.scalars(select(Firma.id).where(Firma.id.in_(firmen))))):
+        return True
+    if personen and len(set(sitzung.scalars(select(Person.id).where(Person.id.in_(personen), person_sichtbar(angemeldet))))) < len(
+            set(sitzung.scalars(select(Person.id).where(Person.id.in_(personen))))):
+        return True
+    return False
+
+
+def entwurf_ausgeben(sitzung: Session, e: ErfassungEntwurf, angemeldet: Angemeldet) -> EntwurfAusgabe:
+    """[K-21] [R-02] Nennt der Entwurf Nicht-Sichtbares (Befund B-R1), fehlen alle Inhalte: erkannte_firma null,
+    neutrale Zusammenfassung, keine Aktionen, kein Transkript, kein Ergebnis; `ausgeblendet: true`."""
+    if entwurf_verborgen(sitzung, angemeldet, e):
+        return EntwurfAusgabe(
+            id=e.id, status=e.status, kanal=e.kanal, werkzeug=e.werkzeug, eingabe_text=None, erkannte_firma=None,
+            zusammenfassung=ENTWURF_AUSGEBLENDET, aktionen=[], entfernt=[], hinweise=[], erstellt_am=e.erstellt_am,
+            ablauf_am=e.ablauf_am, bestaetigt_am=e.bestaetigt_am, ausgefuehrt_am=e.ausgefuehrt_am, ergebnis=None,
+            ausgeblendet=True,
+        )
     firma = sitzung.get(Firma, e.erkannt_firma_id) if e.erkannt_firma_id else None
     return EntwurfAusgabe(
         id=e.id,

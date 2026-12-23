@@ -1,12 +1,22 @@
 # EcoCan CRM – Auslieferung der Oberfläche und Reverse Proxy zur API [T-02] [T-03]
 # Lokal auf :80. Für die EU-Cloud später ":80" durch den Hostnamen ersetzen,
 # dann holt Caddy das HTTPS-Zertifikat automatisch.
-:80 {
+# Globale Optionen: Kopf X-Forwarded-For von vorgeschalteten Proxys im privaten Netz übernehmen
+# (Docker-Netz, Render-Lastverteiler), damit die Sperre bei Passwort-Raten die echte Client-Adresse sieht [T-02].
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+# Port: lokal 80; Render setzt PORT (Standard 10000) und übernimmt selbst HTTPS.
+:{$PORT:80} {
 	encode zstd gzip
 
 	# REST-API (FastAPI im Dienst `api`)
 	handle /api/* {
-		reverse_proxy api:8000
+		# API_UPSTREAM: in Docker Compose der Dienst api:8000, bei Render die interne Adresse der API
+		reverse_proxy {$API_UPSTREAM:api:8000}
 	}
 
 	# Gebaute Oberfläche (SPA): unbekannte Pfade fallen auf index.html zurück

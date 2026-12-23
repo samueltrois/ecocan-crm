@@ -1,0 +1,54 @@
+# EcoCan CRM – Vorführ-Installation bei Render (Rechenzentrum Frankfurt) [T-02] [T-03]
+# Nur mit ERFUNDENEN Vorführdaten. Echte Kundendaten erst auf einem Server mit Auftragsverarbeitungsvertrag.
+# Einrichtung: Render-Dashboard → New → Blueprint → dieses Repository wählen. Anleitung: DEMO.md „Online-Vorführung“.
+
+databases:
+  - name: ecocan-demo-db
+    databaseName: ecocan
+    user: ecocan
+    region: frankfurt
+    postgresMajorVersion: "16"
+    ipAllowList: []            # Datenbank nur intern erreichbar
+
+services:
+  # REST-API (FastAPI). Startet Migrationen und spielt die Vorführdaten ein (DEMO_DATEN=1).
+  - type: web
+    name: ecocan-demo-api
+    runtime: docker
+    region: frankfurt
+    # kein „plan“: kleinste bezahlte Stufe. Die kostenlose Stufe schläft ein und ist intern nicht erreichbar.
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/gesundheit
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ecocan-demo-db
+          property: connectionString
+      - key: DEMO_DATEN
+        value: "1"
+      - key: TEST_PASSWORT          # eigenes, starkes Passwort für die Vorführ-Nutzer (wird beim Einrichten abgefragt)
+        sync: false
+      - key: OEFFENTLICHE_URL       # Adresse der Oberfläche, z. B. https://ecocan-demo.onrender.com
+        sync: false
+      - key: SITZUNG_COOKIE_SECURE
+        value: "true"
+      - key: ANMELDUNG_MAX_VERSUCHE
+        value: "10"
+      - key: TZ
+        value: Europe/Vienna
+
+  # Oberfläche (Caddy): liefert die Seiten aus und leitet /api intern an die API weiter (gleiche Adresse für die Anmeldung).
+  - type: web
+    name: ecocan-demo
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    envVars:
+      - key: API_UPSTREAM
+        fromService:
+          name: ecocan-demo-api
+          type: web
+          property: hostport

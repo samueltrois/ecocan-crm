@@ -34,7 +34,7 @@ def gj_start(d: date) -> date:
 
 class Sitzung:
     def __init__(self, login: str, passwort: str):
-        self.c = TestClient(app)
+        self.c = TestClient(app, base_url="https://testserver")  # https: sonst kein Secure-Cookie
         self.req("POST", "/auth/anmelden", {"login": login, "passwort": passwort})
 
     def req(self, methode: str, pfad: str, body=None, ok=(200, 201)):
@@ -190,7 +190,7 @@ def main() -> None:
     v3 = vk.req("POST", f"/angebote/{a3['id']}/versenden", {"betreff": "Angebot Werkstattlicht"})
     link = (v3.get("annahme") or {}).get("link") or vk.req("GET", f"/angebote/{a3['id']}")["annahme"]["link"]
     token = link.rsplit("/", 1)[-1]
-    oeff = TestClient(app)
+    oeff = TestClient(app, base_url="https://testserver")  # https: sonst kein Secure-Cookie
     r = oeff.post(f"{API}/annahme/{token}", json={"name": "Anna Gruber", "bestaetigt": True})
     if r.status_code >= 400:
         print("Hinweis: Annahme von Angebot 3 nicht möglich:", r.status_code, r.text[:300])

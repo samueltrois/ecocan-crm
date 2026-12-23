@@ -11,6 +11,8 @@ Testperson werden per SQL angelegt (wie es Telefonanlage, Outlook und Mailversan
 Nur erfundene Testdaten.
 """
 
+import re
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -136,8 +138,8 @@ def test_abnahme_t06_r02_protokoll_ohne_ek_recht_und_ohne_alle_kunden(client, te
     als(client, "TID")
     voll = _protokoll(client)
     text_ = str(voll)
-    for wert in ("1234.56", "98.76", "1.77", "2468", "ER-PROT-1"):
-        assert wert not in text_, wert
+    for wert in ("1234.56", "98.76", "1.77", "2468", "ER-PROT-1"):   # mit Zifferngrenzen (Zeitstempel treffen sonst zufällig)
+        assert re.search(rf"(?<![\d.,]){re.escape(wert)}(?!\d)", text_) is None, wert
     tabellen = {e["tabelle"] for e in voll["eintraege"]}
     assert not tabellen & {"aufschlagsfaktor", "projekt_faktor", "benutzer", "benutzer_recht", "rollenvorlage_recht"}, tabellen
     assert voll["gesamt"] == len(voll["eintraege"])
@@ -291,7 +293,9 @@ def test_abnahme_t06_dsgvo_anonymisieren_kein_originalwert_mehr_auffindbar(clien
     p = client.get(f"{API}/personen/{d['person']}").json()
     assert (p["vorname"], p["nachname"], p["mobil"], p["notiz"]) == ("Gelöschte", "Person", None, None)
     assert p["zusatzfelder"] == {} and p["beschaeftigungen"][0]["funktion"] == "Einkauf"
-    assert "[geschwärzt]" in _sql("SELECT text FROM verlaufseintrag WHERE id = :i", i=d["v_wahl"])
+    gewaehlt = _sql("SELECT text FROM verlaufseintrag WHERE id = :i", i=d["v_wahl"])
+    assert "[geschwärzt]" in gewaehlt and "9876543" not in re.sub(r"\D", "", gewaehlt), gewaehlt   # „0664 / 987 65 43“
+    assert NACHNAME not in (_sql("SELECT kontaktname FROM lead WHERE id = :i", i=d["lead"]) or "")
     assert _sql("SELECT rufnummer FROM anruf WHERE id = :i", i=d["anruf"]) == "[geschwärzt]"
     assert _sql("SELECT erkannt_person_id FROM anruf WHERE id = :i", i=d["anruf"]) == d["person"]   # Zuordnung bleibt
     assert _sql("SELECT betreff FROM email_nachricht WHERE id = :i", i=d["mail"]) == "Anfrage Halle"  # Beleg bleibt (Frage 44)
@@ -365,3 +369,39 @@ def test_abnahme_t06_loeschfrist_leer_loescht_nichts(client, testnutzer, loeschr
     assert _sql("SELECT count(*) FROM email_nachricht") == vorher["email_nachricht"]   # andere Regeln weiter leer
     assert _sql("SELECT count(*) FROM dsgvo_vorgang WHERE person_id IS NULL") == 1
     assert client.patch(f"{API}/loeschregeln/gibt_es_nicht", json={"frist_monate": 1}).status_code == 404
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="Befund B-R2 (docs/abnahme-block-r.md): benachrichtigung.text behält den Namen nach dem Anonymisieren")
+def test_abnahme_t06_befund_br2_benachrichtigung_mit_namen_wird_geschwaerzt(client, testnutzer):
+    """Echter Weg: Ansprechpartner-Vorschlag (Entwurf, K-21) -> Freigabe person_anlage -> Benachrichtigung an alle mit
+    person.freigeben (Text nennt den Namen) -> Freigabe -> Person. Nach dem Anonymisieren darf der Name nirgends mehr stehen."""
+    f = neue_firma(client, "Abnahme Dsgvo Vorschlag GmbH")
+    als(client, "TVK")
+    r = client.post(f"{API}/entwuerfe", json={"aktionen": [{"typ": "person_vorschlag", "firma_id": f["id"], "vorname": VORNAME,
+                                                             "nachname": NACHNAME, "email": EMAIL, "mobil": MOBIL}]})
+    if r.status_code != 201:
+        raise RuntimeError(r.text)
+    r = client.post(f"{API}/entwuerfe/{r.json()['id']}/bestaetigen")
+    if r.status_code != 200:
+        raise RuntimeError(r.text)
+    fid = _sql("SELECT id FROM freigabe WHERE typ = 'person_anlage' ORDER BY id DESC LIMIT 1")
+    vorher = _fundstellen(NACHNAME)
+    if "benachrichtigung" not in vorher:   # Vorbedingung: der Weg erzeugt wirklich eine Benachrichtigung mit dem Namen
+        raise RuntimeError(f"keine Benachrichtigung mit dem Namen: {vorher}")
+    als(client, "TID")
+    r = client.post(f"{API}/freigaben/{fid}/entscheiden", json={"entscheidung": "freigeben"})
+    if r.status_code != 200:
+        raise RuntimeError(r.text)
+    pid = _sql("SELECT id FROM person WHERE nachname = :n", n=NACHNAME)
+    als(client, "TGF")
+    # alle schwärzbaren Freitext-Treffer auswählen (auch den Entwurf), damit nur die Benachrichtigung offen bleiben kann
+    treffer = client.get(f"{API}/personen/{pid}/anonymisieren/vorschau").json()["freitext_treffer"]
+    auswahl = [{"tabelle": t["tabelle"], "id": t["id"], "feld": t["feld"]} for t in treffer if t.get("schwaerzbar", True)]
+    r = client.post(f"{API}/personen/{pid}/anonymisieren", json={"bestaetigung": NACHNAME, "freitext_schwaerzen": auswahl})
+    if r.status_code != 200:
+        raise RuntimeError(r.text)
+    rest = _fundstellen(NACHNAME)
+    if set(rest) - {"benachrichtigung"}:   # andere Reste wären ein anderer Fehler, nicht B-R2
+        raise RuntimeError(f"unerwartete Reste: {rest}")
+    assert rest == {}, rest

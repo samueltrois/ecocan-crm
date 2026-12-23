@@ -247,6 +247,11 @@ def _pruefer(client, *zusatz: str) -> None:
 # ---------------------------------------------------------------- Prüfregeln
 
 
+def _wert_in(wert: str, text_: str) -> bool:
+    """Betrag mit Zifferngrenzen suchen (Zeitstempel wie :51.660123 oder 141.66 km treffen sonst zufällig)."""
+    return re.search(rf"(?<![\d.,]){re.escape(wert)}(?!\d)", text_) is not None
+
+
 def _funde_json(daten, ort: str, lieferanten_liste: bool = False) -> list[tuple[str, str]]:
     """Verbotene Schlüssel und unerlaubte Vorkommen der Merkmale in einer JSON-Antwort."""
     funde: list[tuple[str, str]] = []
@@ -307,7 +312,8 @@ def _funde_antwort(r, ort: str) -> list[tuple[str, str]]:
         return [(ort, f"merkmal_in_{r.status_code}")] if FREMD.encode() in roh or LIEF.encode() in roh else []
     if r.status_code not in (200, 201):
         return [(ort, f"status_{r.status_code}")]
-    funde = [(ort, f"ek_wert:{w}") for w in EK_WERTE if w.encode() in roh]
+    text_ = roh.decode("utf-8", errors="replace")
+    funde = [(ort, f"ek_wert:{w}") for w in EK_WERTE if _wert_in(w, text_)]
     if "json" in r.headers.get("content-type", ""):
         funde += _funde_json(r.json(), ort, lieferanten_liste=ort.split("?")[0] == "/lieferanten")
     else:
@@ -321,7 +327,7 @@ def _funde_antwort(r, ort: str) -> list[tuple[str, str]]:
             if FREMD in zellen or LIEF in zellen:
                 funde.append((ort, "merkmal_in_xlsx"))
             for w in EK_WERTE:
-                if w in zellen:
+                if _wert_in(w, zellen):
                     funde.append((ort, f"ek_wert_xlsx:{w}"))
     return funde
 
@@ -505,6 +511,10 @@ def test_abnahme_r02_querschnitt_erweiterte_rechte_protokoll_auskunft_mailing(cl
         r = client.get(API + url)
         assert r.status_code == 200, (url, r.text)
         funde += _funde_antwort(r, url)
+        if url.startswith("/protokoll"):
+            assert r.json()["gesamt"] >= 1, url   # Positivkontrolle: nicht leer
+    vorschau = client.get(f"{API}/mailings/{d['mailing']}/empfaenger-vorschau").json()
+    assert d["personen"]["e"]["id"] in {e["person"]["id"] for e in vorschau["empfaenger"]}, vorschau
     # Reiter und Auskunft fremder Datensätze: 404
     for url in (f"/protokoll?objekt=firma&objekt_id={d['f']['id']}", f"/personen/{d['personen']['f']['id']}/auskunft"):
         r = client.get(API + url)
@@ -587,7 +597,7 @@ def test_abnahme_r02_t08_querschnitt_alle_lesenden_mcp_werkzeuge(client, testnut
             if fehler:
                 funde.append((ort, "merkmal_in_fehler"))
         for w in EK_WERTE:
-            if w in roh:
+            if _wert_in(w, roh):
                 funde.append((ort, f"ek_wert:{w}"))
         if not fehler:
             erfolgreich.add(name)

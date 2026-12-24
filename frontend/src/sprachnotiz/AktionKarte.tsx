@@ -1,11 +1,12 @@
 // [K-21] Eine Aktion des Entwurfs: einzeln abwählen oder korrigieren (PATCH /entwuerfe/{id}).
 // Neue/geänderte Ansprechpartner gehen nur zur Freigabe (K-04), ein Tipp wird ein Lead (Kundentipp).
-import { Badge, Button, Card, Checkbox, Group, NativeSelect, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Badge, Button, Card, Checkbox, Group, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AktionAusgabe } from '../api/typen';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
+import { ListenSelect } from '../komponenten/ListenSelect';
 import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { datumAnzeigen } from '../werkzeuge/datum';
 import { feldFehler } from '../werkzeuge/fehler';
@@ -60,7 +61,7 @@ export function AktionKarte({ aktion, aktiv, gesperrt, umschalten, korrigieren }
   const roh = zumSenden(aktion);
   const titel =
     aktion.typ === 'lead'
-      ? t('sprachnotiz.typ.leadMitQuelle', { quelle: auswahl.bezeichnung('lead_quelle', aktion.quelle) })
+      ? t('sprachnotiz.typ.leadMitQuelle', { quelle: auswahl.erstLaden ? t('allgemein.laden') : auswahl.bezeichnung('lead_quelle', aktion.quelle) })
       : t(TYP_SCHLUESSEL[aktion.typ]);
   const text = aktion.beschreibung || kurzbeschreibung(roh, i18n.language);
 
@@ -157,8 +158,9 @@ export function AktionKarte({ aktion, aktiv, gesperrt, umschalten, korrigieren }
                   }
                   if (f.art === 'liste' && f.liste) {
                     return (
-                      <NativeSelect
+                      <ListenSelect
                         key={f.feld}
+                        laedt={auswahl.erstLaden}
                         {...gemeinsam}
                         data={auswahl.optionen(f.liste)}
                         onChange={(e) => setzen(e.currentTarget.value)}

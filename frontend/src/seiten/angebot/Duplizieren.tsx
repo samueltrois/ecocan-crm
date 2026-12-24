@@ -10,6 +10,7 @@ import { ansprechpartnerLaden } from '../../api/crm';
 import type { Angebot, DuplizierenEingabe } from '../../api/typenAngebot';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { zahlAnzeigen, zahlLesen } from '../projekt/werkzeug';
@@ -131,7 +132,9 @@ export function DuplizierenDialog({ angebot, ekSehen, offen, schliessen }: { ang
           />
         )}
         <Group grow align="flex-start" wrap="wrap">
-          <NativeSelect
+          <ListenSelect
+            laedt={auswahl.erstLaden}
+            ladeText={t('angebote.duplizieren.wieVorlage', { wert: angebot.vertriebsweg.bezeichnung })}
             label={t('angebote.felder.vertriebsweg')}
             data={[{ value: '', label: t('angebote.duplizieren.wieVorlage', { wert: angebot.vertriebsweg.bezeichnung }) }, ...auswahl.optionen('vertriebsweg')]}
             value={vertriebsweg}

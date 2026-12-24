@@ -71,7 +71,7 @@ describe('k19: Mailings', () => {
     await waitFor(() => expect(formular.getByLabelText(de.mailings.felder.vorlage)).toHaveTextContent('Neuheiten'));
     await user.selectOptions(formular.getByLabelText(de.mailings.felder.vorlage), '7');
     expect(formular.getByLabelText(de.mailings.felder.betreff, { exact: false })).toHaveValue('Neu bei EcoCan');
-    await user.click(formular.getByRole('checkbox', { name: 'Kunde' }));
+    await user.click(await formular.findByRole('checkbox', { name: 'Kunde' }));
     await user.click(formular.getByRole('checkbox', { name: 'A' }));
     await user.type(formular.getByLabelText(de.mailings.zielgruppe.plz), '1, 80');
     await user.click(await formular.findByRole('checkbox', { name: 'Anna Beispiel (AB)' }));

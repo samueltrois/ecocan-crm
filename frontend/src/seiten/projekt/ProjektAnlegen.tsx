@@ -2,7 +2,7 @@
 // Pflicht: Name, Phase; in offener Phase Verantwortlicher und Wiedervorlage [P-08].
 // Optional gleich eine Firma mit Rolle eintragen [P-01].
 // [R-03] Eigene Felder des Projekts (Komponente Zusatzfelder).
-import { Alert, Button, Group, NativeSelect, Paper, SimpleGrid, Stack } from '@mantine/core';
+import { Alert, Button, Group, Paper, SimpleGrid, Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
 import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerDetails, fehlerText, feldFehler } from '../../werkzeuge/fehler';
 import { LEERES_PROJEKT, ProjektFormular, projektDaten, projektPruefen, type ProjektWerte } from './ProjektFormular';
@@ -98,7 +99,8 @@ export function ProjektAnlegen() {
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                   <FirmaWahl wert={firma} aendern={setFirma} label={t('projekte.felder.firma')} />
                   {firma && (
-                    <NativeSelect
+                    <ListenSelect
+                      laedt={auswahl.erstLaden}
                       label={t('projekte.felder.firmaRolle')}
                       data={auswahl.optionen('projektrolle')}
                       value={rolle}

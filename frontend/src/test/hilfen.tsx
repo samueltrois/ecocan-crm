@@ -190,3 +190,20 @@ export async function auswahlBereit(feld: HTMLElement): Promise<HTMLElement> {
   await waitFor(() => expect(feld).toBeEnabled());
   return feld;
 }
+
+/** Hält Anfragen an `pfad` zurück, bis die gelieferte Funktion gerufen wird; mit `kaputt` scheitern sie danach. */
+export function zurueckgehalten(pfad: string, rechte: string[], routen: TestRoute, kaputt = false): () => void {
+  const attrappe = apiAttrappe({
+    angemeldet: testBenutzer(rechte),
+    routen: (a) => (kaputt && a.pfad === pfad ? [500, { code: 'intern', meldung: 'x', details: null }] : routen(a)),
+  });
+  let freigeben: () => void = () => undefined;
+  const tor = new Promise<void>((r) => {
+    freigeben = r;
+  });
+  vi.stubGlobal('fetch', async (eingabe: RequestInfo | URL, init?: RequestInit) => {
+    if (new URL(String(eingabe), 'http://test').pathname.endsWith(pfad)) await tor;
+    return attrappe(eingabe, init);
+  });
+  return () => freigeben();
+}

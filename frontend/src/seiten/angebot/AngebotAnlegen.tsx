@@ -13,6 +13,7 @@ import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
 import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerCode } from '../../werkzeuge/fehler';
 import { bausteinEinfuegen, TextbausteinWahl } from './TextbausteinWahl';
@@ -123,7 +124,9 @@ export function AngebotAnlegen() {
           disabled={!firma}
           onChange={(e) => setAnsprechpartner(e.currentTarget.value)}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
+          ladeText={projekt ? t('angebote.anlegenSeite.wieProjekt') : undefined}
           label={t('angebote.felder.vertriebsweg')}
           description={projekt ? t('angebote.anlegenSeite.vertriebswegProjekt') : t('angebote.anlegenSeite.vertriebswegPflicht')}
           data={[

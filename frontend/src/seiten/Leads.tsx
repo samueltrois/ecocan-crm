@@ -19,6 +19,7 @@ import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { ZusatzfelderAnzeige, ZusatzfelderEingabe } from '../komponenten/Zusatzfelder';
 import { aktiveFelder, useZusatzfelderFormular } from '../werkzeuge/zusatzfelder';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
+import { ListenSelect } from '../komponenten/ListenSelect';
 import { useAuswahl } from '../werkzeuge/auswahlKontext';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
@@ -399,7 +400,8 @@ export function Leads() {
           value={status}
           onChange={(e) => setzen({ status: e.currentTarget.value === 'neu' ? null : e.currentTarget.value, seite: null })}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('leads.filter.quelle')}
           data={[{ value: '', label: t('allgemein.alle') }, ...auswahl.optionen('lead_quelle')]}
           value={quelle}

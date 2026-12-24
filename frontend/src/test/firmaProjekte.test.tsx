@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 
 function routen(protokoll: TestAnfrage[], projekte: unknown[]) {
@@ -52,6 +52,8 @@ describe('p02: Firma zeigt ihre Projekte mit Rolle', () => {
     await user.click(await screen.findByRole('link', { name: de.projekte.anlegen }));
     expect(await screen.findByRole('heading', { level: 1, name: de.ansichten.projektAnlegen.titel })).toBeInTheDocument();
     expect(screen.getByText('Elektro Beispiel GmbH')).toBeInTheDocument();
-    expect(screen.getByLabelText(de.projekte.felder.firmaRolle)).toHaveValue('auftraggeber');
+    const rolle = await auswahlBereit(screen.getByLabelText(de.projekte.felder.firmaRolle));
+    expect(rolle).toHaveValue('auftraggeber');
+    expect(rolle).toHaveDisplayValue('Auftraggeber');
   });
 });

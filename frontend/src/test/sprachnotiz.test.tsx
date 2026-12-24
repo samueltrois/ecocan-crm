@@ -185,7 +185,7 @@ describe('k21: Sprachnotiz – Eingabe und Entwurf', () => {
     expect(aktionen.map((a) => a.getAttribute('data-typ'))).toEqual(['notiz', 'naechster_kontakt', 'person_vorschlag', 'lead']);
     // neuer Ansprechpartner geht zur Freigabe (K-04), Tipp wird Lead „Kundentipp“ (K-12)
     expect(within(aktionen[2] as HTMLElement).getByText(de.sprachnotiz.zurFreigabe)).toBeInTheDocument();
-    expect(within(aktionen[3] as HTMLElement).getByText('Neuer Lead (Kundentipp)')).toBeInTheDocument();
+    expect(await within(aktionen[3] as HTMLElement).findByText('Neuer Lead (Kundentipp)')).toBeInTheDocument();
     // nur Kategorie der entfernten Angabe
     expect(dialog.getByTestId('sprachnotiz-entfernt')).toHaveTextContent(de.sprachnotiz.kategorie.gesundheit);
     // nichts gespeichert außer dem Entwurf
@@ -214,14 +214,14 @@ describe('k21: Sprachnotiz – Eingabe und Entwurf', () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
     const { user, dialog } = await textAuswerten();
 
-    await user.click(dialog.getByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
+    await user.click(await dialog.findByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
     await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(1));
     const erste = protokoll.find((a) => a.methode === 'PATCH')?.body as { aktionen: Record<string, unknown>[] };
     expect(erste.aktionen.map((a) => a.typ)).toEqual(['notiz', 'naechster_kontakt', 'person_vorschlag']);
     expect(erste.aktionen.every((a) => !('beschreibung' in a))).toBe(true);
     await waitFor(() => expect(dialog.getAllByTestId('sprachnotiz-aktion').at(-1)).toHaveAttribute('data-aktiv', 'false'));
 
-    await user.click(dialog.getByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
+    await user.click(await dialog.findByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
     await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(2));
     const zweite = protokoll.filter((a) => a.methode === 'PATCH')[1]?.body as { aktionen: Record<string, unknown>[] };
     expect(zweite.aktionen.map((a) => a.typ)).toEqual(['notiz', 'naechster_kontakt', 'person_vorschlag', 'lead']);
@@ -445,7 +445,7 @@ describe('k21: Sprachnotiz – keine Doppeleinträge', () => {
       }),
     });
     const { user, dialog } = await textAuswerten();
-    await user.click(dialog.getByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
+    await user.click(await dialog.findByRole('checkbox', { name: 'Neuer Lead (Kundentipp) übernehmen' }));
     await waitFor(() => expect(dialog.getAllByTestId('sprachnotiz-aktion').at(-1)).toHaveAttribute('data-aktiv', 'false'));
     await user.click(dialog.getByRole('button', { name: de.sprachnotiz.andereFirma }));
     await user.type(dialog.getByLabelText(de.sprachnotiz.firmaSuchen), 'Gew');

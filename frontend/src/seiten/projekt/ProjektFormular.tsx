@@ -1,12 +1,13 @@
 // Felder eines Projekts für Anlegen und Bearbeiten [P-03] [P-04] [P-05] [K-12] [K-21] [P-08].
 // Die Projektnummer gibt es hier nicht: Sie vergibt das System (Z-01).
-import { NativeSelect, SimpleGrid, Stack, Textarea, TextInput, Title } from '@mantine/core';
+import { SimpleGrid, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ansprechpartnerLaden } from '../../api/crm';
 import { benutzerAuswahlLaden } from '../../api/prio2';
 import type { ProjektAenderung, ProjektAusgabe } from '../../api/typen';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { MonatFeld } from './MonatFeld';
@@ -165,7 +166,8 @@ export function ProjektFormular({
       />
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         {mitPhase && (
-          <NativeSelect
+          <ListenSelect
+            laedt={auswahl.erstLaden}
             label={t('projekte.felder.phase')}
             required
             data={auswahl.optionen('projektphase')}
@@ -173,7 +175,8 @@ export function ProjektFormular({
             onChange={(e) => setzen({ phase: e.currentTarget.value })}
           />
         )}
-        <NativeSelect
+        <ListenSelect
+          laedt={personen.laden && personen.daten === null && werte.verantwortlich_id !== ''}
           label={t('projekte.felder.verantwortlich')}
           required={offen}
           data={verantwortliche}
@@ -194,7 +197,8 @@ export function ProjektFormular({
           value={werte.wiedervorlage_notiz}
           onChange={(e) => setzen({ wiedervorlage_notiz: e.currentTarget.value })}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('projekte.felder.vertriebsweg')}
           description={t('projekte.felder.vertriebswegHinweis')}
           data={[keine, ...auswahl.optionen('vertriebsweg')]}
@@ -202,7 +206,8 @@ export function ProjektFormular({
           onChange={(e) => setzen({ vertriebsweg: e.currentTarget.value })}
           error={err('vertriebsweg')}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('projekte.felder.leadQuelle')}
           data={[keine, ...auswahl.optionen('lead_quelle')]}
           value={werte.lead_quelle}
@@ -223,7 +228,8 @@ export function ProjektFormular({
           label={t('projekte.felder.tippgeberFirma')}
         />
         {tippFirma && (
-          <NativeSelect
+          <ListenSelect
+            laedt={tippPersonen.laden && tippPersonen.daten === null}
             label={t('projekte.felder.tippgeberPerson')}
             data={[
               keine,

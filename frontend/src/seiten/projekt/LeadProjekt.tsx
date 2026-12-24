@@ -1,10 +1,11 @@
 // [K-12] [K-21] [P-03] Optionales Projekt bei der Lead-Umwandlung (POST /leads/{id}/umwandeln, Feld `projekt`).
 // Lead-Quelle und Tippgeber übernimmt der Server aus dem Lead; die Firma wird Auftraggeber.
 // Daher werden diese Felder hier nicht angeboten und nicht gesendet.
-import { Alert, NativeSelect, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Alert, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { benutzerAuswahlLaden } from '../../api/prio2';
 import type { ProjektNeu } from '../../api/typen';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { projektDaten, projektPruefen, type ProjektWerte } from './ProjektFormular';
@@ -53,14 +54,16 @@ export function LeadProjekt({
       </Alert>
       <TextInput label={t('projekte.felder.name')} required value={werte.name} onChange={(e) => setzen({ name: e.currentTarget.value })} error={err('name')} />
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('projekte.felder.phase')}
           required
           data={auswahl.optionen('projektphase')}
           value={werte.phase}
           onChange={(e) => setzen({ phase: e.currentTarget.value })}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={personen.laden && personen.daten === null && werte.verantwortlich_id !== ''}
           label={t('projekte.felder.verantwortlich')}
           required={offen}
           data={[
@@ -79,7 +82,8 @@ export function LeadProjekt({
           onChange={(e) => setzen({ wiedervorlage_am: e.currentTarget.value })}
           error={err('wiedervorlage_am')}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('projekte.felder.vertriebsweg')}
           data={[{ value: '', label: t('allgemein.keineAngabe') }, ...auswahl.optionen('vertriebsweg')]}
           value={werte.vertriebsweg}

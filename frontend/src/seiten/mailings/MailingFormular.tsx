@@ -1,11 +1,12 @@
 // [K-19] Mailing anlegen bzw. ändern: Textvorlage, Betreff und Text mit Platzhaltern, Versandzeitpunkt,
 // Zielgruppe (Firmentyp, Status, A/B/C, PLZ, Land, Betreuer, Funktion, nur Hauptkontakt, nur aktive Firmen).
-import { Alert, Button, Checkbox, Code, Group, NativeSelect, Paper, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Button, Checkbox, Code, Group, Paper, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { benutzerAuswahlLaden, mailingAendern, mailingAnlegen, platzhalterLaden, textvorlagenLaden } from '../../api/prio2';
 import type { MailingAusgabe, MailingNeu, Zielgruppe } from '../../api/typen';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
@@ -131,6 +132,11 @@ export function MailingFormular({
   const chips = (label: string, feld: 'firmentypen' | 'status' | 'klassifizierung', listeCode: string) => (
     <Checkbox.Group label={label} value={w[feld]} onChange={(v) => setzen({ [feld]: v })}>
       <Group gap="sm" mt={4}>
+        {auswahl.erstLaden && (
+          <Text size="sm" c="dimmed" aria-busy data-testid={`zielgruppe-laden-${feld}`}>
+            {t('allgemein.laden')}
+          </Text>
+        )}
         {auswahl.optionen(listeCode).map((o) => (
           <Checkbox key={o.value} value={o.value} label={o.label} />
         ))}
@@ -143,7 +149,8 @@ export function MailingFormular({
       <Stack gap="sm">
         <TextInput label={t('mailings.felder.name')} required value={w.name} onChange={(e) => setzen({ name: e.currentTarget.value })} />
         {!mailing && (
-          <NativeSelect
+          <ListenSelect
+            laedt={vorlagen.laden && vorlagen.daten === null}
             label={t('mailings.felder.vorlage')}
             data={[
               { value: '', label: t('allgemein.keineAngabe') },
@@ -194,6 +201,11 @@ export function MailingFormular({
             </SimpleGrid>
             <Checkbox.Group label={t('mailings.zielgruppe.betreuer')} value={w.betreuer} onChange={(v) => setzen({ betreuer: v })}>
               <Group gap="sm" mt={4}>
+                {personen.laden && personen.daten === null && (
+                  <Text size="sm" c="dimmed" aria-busy data-testid="zielgruppe-laden-betreuer">
+                    {t('allgemein.laden')}
+                  </Text>
+                )}
                 {(personen.daten ?? []).map((p) => (
                   <Checkbox key={p.id} value={String(p.id)} label={`${p.name} (${p.kuerzel})`} />
                 ))}

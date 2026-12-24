@@ -3,7 +3,7 @@
 // Liefertermin, Konditionen, VK, EK (nur mit preise.ek_sehen), Notiz. Kein Feld für die Nummer (vergibt der Server).
 // Bearbeiten: nur geänderte Felder; Kunde und Lieferant fest nach der ersten Lieferung; nach Storno nur noch die Notiz.
 // [R-03] Eigene Felder der Bestellung (Komponente Zusatzfelder), auch nach Storno änderbar.
-import { Alert, Button, Group, NativeSelect, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Button, Group, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bestellungAendern, bestellungAnlegen } from '../../api/bestellungen';
@@ -16,6 +16,7 @@ import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { ZusatzfelderEingabe } from '../../komponenten/Zusatzfelder';
 import { FirmaWahl } from '../../sprachnotiz/FirmaWahl';
 import { useZusatzfelderFormular } from '../../werkzeuge/zusatzfelder';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { lokalesDatum } from '../../werkzeuge/datum';
 import { fehlerCode, feldFehler } from '../../werkzeuge/fehler';
@@ -274,7 +275,8 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
             <Stack gap="xs">
               <Text size="sm">{t('bestellungen.formular.nichtBeteiligt', { kunde: werte.kunde?.name ?? '' })}</Text>
               {darfBeteiligen ? (
-                <NativeSelect
+                <ListenSelect
+                  laedt={auswahl.erstLaden}
                   label={t('bestellungen.formular.beteiligenAls')}
                   value={werte.beteiligen_rolle}
                   onChange={(e) => setzen({ beteiligen_rolle: e.currentTarget.value })}
@@ -287,7 +289,8 @@ export function BestellungFormular({ bestellung = null, vorlage, fertig, abbrech
             </Stack>
           </Alert>
         )}
-        <NativeSelect
+        <ListenSelect
+          laedt={personen.laden && personen.daten === null && werte.verkaeufer_id !== '' && !personOptionen.has(werte.verkaeufer_id)}
           label={t('bestellungen.felder.verkaeufer')}
           description={t('bestellungen.formular.verkaeuferHinweis')}
           value={werte.verkaeufer_id}

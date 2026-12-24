@@ -2,30 +2,13 @@
 // Oberfläche „Wird geladen …“ und nie „Alle“, „Bitte wählen“ oder eine Id anstelle des echten Werts. Gemockte API.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { apiAttrappe, appRendern, auswahlBereit, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage, type TestRoute } from './hilfen';
+import { describe, expect, it } from 'vitest';
+import { appRendern, auswahlBereit, bildschirmSetzen, de, RECHTE_VERKAUF, type TestAnfrage, type TestRoute, zurueckgehalten } from './hilfen';
 import { seite, testProjekt } from './projektdaten';
 import { FIRMA_UPDATE, seite as protokollSeite } from './protokolldaten';
 import { testFirma } from './testdaten';
 
 const LADEN = de.allgemein.laden;
-
-/** Hält Anfragen an `pfad` zurück, bis die gelieferte Funktion gerufen wird; mit `kaputt` scheitern sie danach. */
-function zurueckgehalten(pfad: string, rechte: string[], routen: TestRoute, kaputt = false): () => void {
-  const attrappe = apiAttrappe({
-    angemeldet: testBenutzer(rechte),
-    routen: (a) => (kaputt && a.pfad === pfad ? [500, { code: 'intern', meldung: 'x', details: null }] : routen(a)),
-  });
-  let freigeben: () => void = () => undefined;
-  const tor = new Promise<void>((r) => {
-    freigeben = r;
-  });
-  vi.stubGlobal('fetch', async (eingabe: RequestInfo | URL, init?: RequestInit) => {
-    if (new URL(String(eingabe), 'http://test').pathname.endsWith(pfad)) await tor;
-    return attrappe(eingabe, init);
-  });
-  return () => freigeben();
-}
 
 const FIRMA = testFirma(5, 'Muster Licht GmbH', {
   status: { code: 'interesse', bezeichnung: 'Interesse' },

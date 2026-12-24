@@ -32,6 +32,7 @@ import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
 import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { datumAnzeigen } from '../../werkzeuge/datum';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
@@ -94,6 +95,8 @@ function Kanban({ projekte, geaendert }: { projekte: ProjektAusgabe[]; geaendert
   const { t, i18n } = useTranslation();
   const auswahl = useAuswahl();
   const phasen = auswahl.optionen('projektphase');
+  // Ohne die Phasen gäbe es keine Spalten: Ladezustand statt eines leeren Bretts.
+  if (auswahl.erstLaden) return <Loader aria-label={t('allgemein.laden')} data-testid="kanban-laden" />;
   return (
     <ScrollArea type="auto" offsetScrollbars>
       <Group align="flex-start" wrap="nowrap" gap="sm" data-testid="kanban">
@@ -250,13 +253,15 @@ export function Projekte() {
         }}
       />
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('projekte.filter.phase')}
           data={[...alle, ...auswahl.optionen('projektphase')]}
           value={suchParameter.get('phase') ?? ''}
           onChange={(e) => filterSetzen('phase', e.currentTarget.value)}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={personen.laden && personen.daten === null && verantwortlich !== '' && verantwortlich !== 'ich'}
           label={t('projekte.filter.verantwortlich')}
           data={[
             ...alle,

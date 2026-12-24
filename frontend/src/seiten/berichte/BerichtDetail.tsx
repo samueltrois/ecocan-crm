@@ -59,11 +59,10 @@ function Teil({ titel, zeilen, children }: { titel: string; zeilen: readonly unk
 
 function KiHinweise({ b }: { b: Bericht }) {
   const { t } = useTranslation();
-  const testmodus = useTestmodus();
   return (
     <Abschnitt titel={t('berichte.ki.titel')} testId="bericht-ki">
-      {/* Der Bericht nennt den Adapter nicht (Vertrag W8); gekennzeichnet wird der heutige Stand des KI-Dienstes. */}
-      {b.ki_status !== 'aus' && testmodus('ki') && <TestmodusText testId="ki-testmodus">{t('berichte.ki.testmodus')}</TestmodusText>}
+      {/* Es zählt der Adapter beim Erstellen (§15.13), nicht der heutige Stand des KI-Dienstes. */}
+      {b.ki_adapter === 'test' && <TestmodusText testId="ki-testmodus">{t('berichte.ki.testmodus')}</TestmodusText>}
       {b.ki_status === 'fehler' && (
         <Alert color="orange" variant="light" p="xs" role="note">
           {t('berichte.ki.fehlerText')}

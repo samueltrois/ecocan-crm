@@ -1,5 +1,5 @@
 // Gemeinsame Bausteine der Monatsberichte [W-05] [R-02] [T-03]
-import { Alert, Badge, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Group, Stack, Text } from '@mantine/core';
 import { IconFlask } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +30,7 @@ export function OhneVolleSicht({ recht }: { recht: string }) {
   );
 }
 
-/** Läuft der Dienst (ki, mailversand) gerade im Testmodus? Unbekannt = nein. */
+/** Läuft der Dienst (z. B. mailversand) gerade im Testmodus? Unbekannt = nein. */
 export function useTestmodus(): (dienst: string) => boolean {
   const status = useAdapterStatus();
   return (dienst) => (status.daten?.adapter ?? []).some((a) => a.dienst === dienst && a.testmodus);
@@ -50,13 +50,21 @@ const KI_STATUS: Readonly<Record<BerichtKurz['ki_status'], { schluessel: string;
   aus: { schluessel: 'berichte.ki.aus', farbe: 'gray' },
 };
 
-export function KiStatus({ status }: { status: BerichtKurz['ki_status'] }) {
+/** KI-Status des Berichts, dazu „Testmodus“, wenn er mit dem Test-Adapter erstellt wurde (§15.13). */
+export function KiStatus({ b }: { b: BerichtKurz }) {
   const { t } = useTranslation();
-  const s = KI_STATUS[status];
+  const s = KI_STATUS[b.ki_status];
   return (
-    <Badge color={s.farbe} variant="light" style={{ textTransform: 'none' }}>
-      {t(s.schluessel)}
-    </Badge>
+    <Group gap={4} wrap="wrap" component="span">
+      <Badge color={s.farbe} variant="light" style={{ textTransform: 'none' }}>
+        {t(s.schluessel)}
+      </Badge>
+      {b.ki_adapter === 'test' && (
+        <Badge color="yellow" variant="light" style={{ textTransform: 'none' }} data-testid="ki-testmodus-kurz">
+          {t('testmodus.kurz')}
+        </Badge>
+      )}
+    </Group>
   );
 }
 

@@ -362,6 +362,8 @@ export interface BerichtKurz {
   anzahl_ausgelassen: number;
   anzahl_fehler: number;
   ki_status: 'ok' | 'fehler' | 'aus';
+  /** KI-Adapter beim Erstellen (§15.13): `test`, `ollama`, `anthropic`; null = unbekannt oder abgeschaltet. Kann fehlen, bis das Backend ihn liefert. */
+  ki_adapter: string | null;
 }
 
 export interface BerichtEmpfaenger {

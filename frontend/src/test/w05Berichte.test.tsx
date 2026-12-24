@@ -183,18 +183,41 @@ describe('w05: Bericht', () => {
     }
   });
 
-  it('[W-05] [T-03] KI-Hinweise mit Kennzeichnung des Testmodus', async () => {
-    detail(bericht());
+  it('[W-05] [T-03] im Testmodus erstellt: Kennzeichnung bleibt, auch wenn der KI-Dienst heute echt läuft', async () => {
+    const protokoll: TestAnfrage[] = [];
+    detail(bericht({ ki_adapter: 'test' }), protokoll, false);
     expect(await screen.findAllByTestId('ki-hinweis')).toHaveLength(2);
-    expect(await screen.findByTestId('ki-testmodus')).toHaveTextContent('Testmodus');
+    expect(screen.getByTestId('ki-testmodus')).toHaveTextContent('wurde im Testmodus erstellt');
+    await waitFor(() => expect(protokoll.some((a) => a.pfad === '/system/adapter')).toBe(true));
+    expect(screen.getByTestId('ki-testmodus')).toBeInTheDocument();
   });
 
-  it('[W-05] [T-03] echter KI-Dienst: Hinweise ohne Testmodus-Kennzeichnung', async () => {
-    const protokoll: TestAnfrage[] = [];
-    detail(bericht(), protokoll, false);
+  it.each([
+    ['ollama', 'ollama'],
+    ['null', null],
+    ['fehlend', undefined as unknown as null],
+  ])('[W-05] [T-03] ki_adapter %s: keine Kennzeichnung und kein Fehler, auch wenn der KI-Dienst heute im Testmodus läuft', async (_name, ki_adapter) => {
+    detail(bericht({ ki_adapter }), [], true);
     expect(await screen.findAllByTestId('ki-hinweis')).toHaveLength(2);
-    await waitFor(() => expect(protokoll.some((a) => a.pfad === '/system/adapter')).toBe(true));
+    // Der heutige Adapter-Status ist da, sobald das Band oben den Testmodus meldet.
+    expect(await screen.findByTestId('testmodus-band')).toBeInTheDocument();
     expect(screen.queryByTestId('ki-testmodus')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[W-05] [T-03] Liste: Spalte KI nennt „Testmodus“ nur bei ki_adapter test, auch neben „nicht verfügbar“', async () => {
+    const eintraege = [
+      berichtKurz({ ki_adapter: 'test' }),
+      berichtKurz({ id: 3, monat: '2026-10', ki_adapter: 'test', ki_status: 'fehler' }),
+      berichtKurz({ id: 2, monat: '2026-09', ki_adapter: 'ollama' }),
+      berichtKurz({ id: 1, monat: '2026-08', ki_adapter: null, ki_status: 'aus' }),
+      berichtKurz({ id: 5, monat: '2026-07', ki_adapter: undefined as unknown as null }),
+    ];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen([], (a) => (a.pfad === '/berichte' ? [200, { eintraege, gesamt: 5, seite: 1, pro_seite: 24 }] : undefined)) });
+    appRendern('/berichte');
+    const zeilen = await screen.findAllByTestId('bericht-zeile');
+    expect(zeilen.map((z) => within(z).queryByTestId('ki-testmodus-kurz')?.textContent ?? null)).toEqual([de.testmodus.kurz, de.testmodus.kurz, null, null, null]);
+    expect(zeilen[1]).toHaveTextContent(de.berichte.ki.fehler);
   });
 
   it.each([

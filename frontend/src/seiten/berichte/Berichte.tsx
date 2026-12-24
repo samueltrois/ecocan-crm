@@ -107,7 +107,7 @@ function BerichteListe() {
     { schluessel: 'von', titel: t('berichte.spalten.von'), wert: (b) => b.erstellt_von?.name ?? t('berichte.automatisch') },
     { schluessel: 'versendet', titel: t('berichte.spalten.versendet'), wert: (b) => zeitpunktAnzeigen(b.versendet_am, i18n.language) || t('berichte.nichtVersendet') },
     { schluessel: 'empfaenger', titel: t('berichte.spalten.empfaenger'), wert: (b) => <VersandZaehler b={b} /> },
-    { schluessel: 'ki', titel: t('berichte.spalten.ki'), wert: (b) => <KiStatus status={b.ki_status} /> },
+    { schluessel: 'ki', titel: t('berichte.spalten.ki'), wert: (b) => <KiStatus b={b} /> },
   ];
   return (
     <>

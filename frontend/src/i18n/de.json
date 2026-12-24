@@ -3600,7 +3600,7 @@
       "keine": "Keine Auffälligkeiten gefunden.",
       "fehlerText": "KI-Hinweise nicht verfügbar: Der KI-Dienst war beim Erstellen nicht erreichbar oder nicht eingerichtet. Die Zahlen sind vollständig.",
       "ausText": "Der KI-Dienst war beim Erstellen abgeschaltet.",
-      "testmodus": "Der KI-Dienst läuft derzeit im Testmodus: Hinweise entstehen nach festen Regeln als Beispieltext, nicht durch eine KI.",
+      "testmodus": "Dieser Teil des Berichts wurde im Testmodus erstellt: Hinweise entstehen dabei nach festen Regeln als Beispieltext, nicht durch eine KI.",
       "pruefen": "Automatisch erzeugt. Bitte vor Entscheidungen anhand der Zahlen prüfen."
     },
     "abschnitt": {

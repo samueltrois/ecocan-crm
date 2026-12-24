@@ -195,6 +195,7 @@ export function berichtKurz(teil: Partial<BerichtKurz> = {}): BerichtKurz {
     anzahl_ausgelassen: 2,
     anzahl_fehler: 1,
     ki_status: 'ok',
+    ki_adapter: 'test',
     ...teil,
   };
 }

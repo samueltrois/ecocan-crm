@@ -19,6 +19,7 @@ from app.routers import (
     auswertungen,
     auth,
     benachrichtigungen,
+    berichte,
     dsgvo,
     benutzer,
     bestellungen,
@@ -142,6 +143,7 @@ def app_erzeugen() -> FastAPI:
     api.include_router(oeffentlich.router)  # [A-08] ohne Login: /t/{token}.gif, /annahme/{token}
     api.include_router(bestellungen.router)  # [B-01] [B-02] [B-03] [A-01]
     api.include_router(lieferungen.router)  # [B-02] [P-18]
+    api.include_router(berichte.router)  # [W-05]
     api.include_router(auswertungen.router)  # [W-01] [W-02] [K-06]
     api.include_router(teams_soll.router)  # [W-01] [W-03] Teams, Soll-Werte
     app.include_router(api)

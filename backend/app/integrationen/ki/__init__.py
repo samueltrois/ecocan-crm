@@ -152,6 +152,11 @@ class KiAdapter(Protocol):
         Der Adapter bekommt nur die geglätteten Positionstexte und Code/Name der aktiven Gruppen."""
         ...
 
+    def bericht_hinweise(self, kennzahlen: dict, kontext: KiKontext) -> list[str]:
+        """[W-05] (15.8) Auffälligkeiten zum Monatsbericht. `kennzahlen["teil"]` ist „allgemein“ (ohne EK-Werte) oder „margen“
+        (nur EK-/Margenwerte). Enthält nie Firmen-, Konzern- oder Personennamen, Verkäufer nur als Kürzel."""
+        ...
+
 
 class _NichtKonfiguriert:
     name = "?"
@@ -176,6 +181,9 @@ class _NichtKonfiguriert:
 
     def produktgruppe_vorschlagen(self, texte: list[str], gruppen: list[GruppeAuswahl], kontext: KiKontext) -> list[str | None]:
         dokumente_an_adapter_erlaubt(self.name)   # [A-06] Positionstexte aus dem Dokument: gleiche Sperre (12.16)
+        self._fehlt()
+
+    def bericht_hinweise(self, kennzahlen: dict, kontext: KiKontext) -> list[str]:
         self._fehlt()
 
     def _fehlt(self):

@@ -11,6 +11,7 @@ Die Notiz ist der (bereits datenschutzbereinigte) Text.
 """
 
 import re
+from collections import deque
 
 from app.integrationen.ki import (
     Abschlusschance,
@@ -256,6 +257,13 @@ class TestAdapter:
         return "\n".join(f"• {p}" for p in punkte)
 
 
+    def bericht_hinweise(self, kennzahlen: dict, kontext: KiKontext) -> list[str]:
+        """[W-05] Feste Regeln (15.8). Zeichnet die Eingabe auf, damit Tests den Datenschutz prüfen können."""
+        BERICHT_EINGABEN.append(kennzahlen)
+        return margen_hinweise(kennzahlen) if kennzahlen["teil"] == "margen" else bericht_hinweise_regeln(kennzahlen)
+
+
+BERICHT_EINGABEN: deque[dict] = deque(maxlen=20)
 MAX_KERN = 200
 
 
@@ -296,3 +304,39 @@ def abschlusschance_regeln(k: ProjektKennzahlen) -> Abschlusschance:
         gruende.append("offene Ausschreibung, Wettbewerb (-5)")
     pct = max(1, min(99, pct))
     return Abschlusschance(pct, "; ".join(gruende) + f". Ergebnis {pct} % (Testmodus, regelbasiert).")
+
+
+# ---------------------------------------------------------------- Monatsbericht [W-05]
+
+
+def _prozent(wert: float) -> str:
+    return f"{wert:.2f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
+
+
+def bericht_hinweise_regeln(k: dict) -> list[str]:
+    """[W-05] Regeln 1 bis 5 aus 15.8 (ohne EK-Werte)."""
+    aus = []
+    gj, monat = k["ist_soll_gj"], k["ist_soll_monat"]
+    if gj["erreichung_pct"] is not None and gj["erreichung_pct"] < 90:
+        aus.append(f"Das Ist im Geschäftsjahr liegt bei {_prozent(gj['erreichung_pct'])} des Solls bis zum Stichtag.")
+    if monat["vorjahr_ist"]:
+        diff = (monat["ist"] - monat["vorjahr_ist"]) / abs(monat["vorjahr_ist"]) * 100
+        if abs(diff) >= 20:
+            aus.append(f"Der Monat liegt {_prozent(abs(diff))} {'über' if diff > 0 else 'unter'} dem Vorjahresmonat.")
+    aus += [f"Die Ampel von {z['kuerzel']} steht auf Rot ({z['anzahl_ueberfaellig']} überfällige Wiedervorlagen)." for z in k["ampel"] if z["rot"]]
+    groesster = max((z["anzahl"] for z in k["verlust"]), default=0)
+    aus += [f"Verlustgrund „{z['grund']}“: {z['anzahl']} im Monat ({_prozent(z['anteil_pct'])} der Verluste)." for z in k["verlust"]
+            if z["anzahl"] >= 3 or z["anzahl"] == groesster]
+    aus += [f"Lead-Quelle „{z['quelle']}“: {z['leads']} Leads, noch keine Umwandlung." for z in k["lead_quellen"]
+            if z["leads"] and not z["leads_umgewandelt"]]
+    return aus
+
+
+def margen_hinweise(k: dict) -> list[str]:
+    """[W-05] [R-02] Regeln 6 und 7 aus 15.8 (nur für Leser mit preise.ek_sehen)."""
+    aus, m, grenze = [], k["gesamt_monat"], k["mindestmarge_pct"]
+    if grenze is not None and m["marge_bestellung_pct"] is not None and m["marge_bestellung_pct"] < grenze:
+        aus.append(f"Die Bestellmarge des Monats ({_prozent(m['marge_bestellung_pct'])}) liegt unter der Mindestmarge von {_prozent(grenze)}.")
+    if m["anzahl_ohne_ek"]:
+        aus.append(f"Bestellungen ohne Einkaufspreis im Monat: {m['anzahl_ohne_ek']}. Die Marge ist unvollständig.")
+    return aus

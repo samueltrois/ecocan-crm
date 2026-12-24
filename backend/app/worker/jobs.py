@@ -183,16 +183,20 @@ def loeschfristen_entwuerfe() -> dict:
     return ergebnis
 
 
-# --------------------------------------------------------------------------- Platzhalter
+# --------------------------------------------------------------------------- Monatsbericht [W-05]
 
 
-def _platzhalter(kennungen: str, beschreibung: str) -> Callable[[], None]:
-    def _job() -> None:
-        # TODO [Platzhalter] Umsetzung in Phase 4/6, Kennungen siehe JOBS
-        log.info("Platzhalter-Job ausgeführt (noch ohne Funktion) [%s]: %s", kennungen, beschreibung)
+def monatsbericht_erstellen(stichtag: date | None = None) -> dict:
+    """[W-05] Bericht des Vormonats genau einmal erstellen und an alle Berichtsberechtigten senden, die ihn noch nicht haben."""
+    from app.bericht_dienst import monatslauf
 
-    _job.__doc__ = f"TODO [{kennungen}] {beschreibung}"
-    return _job
+    with neue_sitzung(kanal="job") as s:
+        ergebnis = monatslauf(s, stichtag)
+    log.info("Monatsbericht: %s", ergebnis)
+    return ergebnis
+
+
+# --------------------------------------------------------------------------- Jobliste
 
 
 @dataclass(frozen=True)
@@ -222,8 +226,8 @@ JOBS: list[JobDefinition] = [
                   "interval", {"minutes": 5}, "K-19", "Mailing-Versand (geplante Mailings)", False),
     JobDefinition("ki_abschlusschance", ki_abschlusschance_bewerten,
                   "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung der Abschlusschance nachts (nur geänderte Pipeline-Projekte)", False),
-    JobDefinition("monatsbericht", _platzhalter("W-05", "Monatsbericht mit KI-Hinweisen"),
-                  "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht am 1. des Monats", True),
+    JobDefinition("monatsbericht", monatsbericht_erstellen,
+                  "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht mit KI-Hinweisen am 1. des Monats", False),
     JobDefinition("loeschfristen_entwuerfe", loeschfristen_entwuerfe,
                   "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen (nur mit Frist) und abgelaufene Entwürfe", False),
     JobDefinition("geocoding", geocoding_ausfuehren,

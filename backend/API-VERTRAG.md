@@ -3459,7 +3459,7 @@ Gebaut: W1 (Teams), W2 (Soll-Werte), W3 (Ist-Soll), W4 (Umsatz/Marge, K-06), W10
 
 ## Ergänzungen aus Block W, backend (Teil 2, Stand 24.12.2026)
 
-Gebaut: W5 (Forecast, Pipeline, Ampel), W6 (Lead-Quellen), W7 (Verlust), Exporte aus W0, W9 (MCP). Teil 3 (W8) folgt.
+Gebaut: W5 (Forecast, Pipeline, Ampel), W6 (Lead-Quellen), W7 (Verlust), Exporte aus W0, W9 (MCP).
 
 - **`stichtag`** (optional, wie in Teil 1) auch an `forecast`, `pipeline`, `lead-quellen`, `verlustgruende`. Er bestimmt den laufenden Monat, das laufende Geschäftsjahr und ab wann eine Wiedervorlage überfällig ist. `pipeline-ampel` rechnet immer mit heute. Projekte haben keine Historie: Phase und Planwerte sind immer der heutige Stand.
 - **Forecast, `gruppe=monat`:** Jedes Projekt steht in genau einer Zeile. Vorrang: Monatszeile (`von`..`bis`), dann `ueberfaellig` (vor dem laufenden Monat), dann `spaeter` (nach `bis`). Liegt `von` **nach** dem laufenden Monat, gehören Projekte mit Vergabemonat dazwischen nicht zur Auswertung: Sie fehlen in den Zeilen **und** in `summe` (Σ Zeilen = `summe` gilt immer). Die drei Sonderzeilen kommen immer, auch mit 0.
@@ -3476,6 +3476,20 @@ Gebaut: W5 (Forecast, Pipeline, Ampel), W6 (Lead-Quellen), W7 (Verlust), Exporte
   - Dateiname: `<gj>` bei einem ganzen Geschäftsjahr, sonst `<von>_<bis>`; Forecast ohne Zeitraum: Stichtag.
   - 422 `zu_viele_zeilen` mit `details: {"zeilen": n, "maximal": 10000}`.
 - **MCP:** `ist_soll_lesen(gj?, benutzer_id?)` und `forecast_lesen(gruppe?)` geben die Antwort der API unverändert zurück.
+
+## Ergänzungen aus Block W, backend (Teil 3, Stand 24.12.2026)
+
+Gebaut: W8 (Monatsbericht, vier Endpunkte, Worker-Job, KI-Hinweise, Mail). Block W ist im Backend damit vollständig.
+
+- **Zeitraum im Inhalt:** Alle Teile enden am Monatsende, auch wenn der Bericht später erstellt wird. `gesamt_gj`, `top_kunden` und `top_konzerne` laufen vom 1.7. bis zum Monatsende. **Projekte haben keine Historie:** Forecast, Pipeline, Ampel und die Zuordnung Projekt → Quelle zeigen den Stand beim Erstellen. Überfällig heißt „Wiedervorlage vor dem Monatsende“.
+- **Inhalt:** `forecast.naechste_monate` sind die drei Monate nach dem Berichtsmonat (ohne Sonderzeilen), `forecast.je_verkaeufer` dieselben drei Monate. `top_kunden`/`top_konzerne` ohne Sonderzeilen. `verlust` = `{zeitraum, summe, je_grund, je_mitbewerber}`.
+- **`inhalt` ist für den Leser gefiltert:** Ohne `preise.ek_sehen` fehlen die Schlüssel aus `EK_SCHLUESSEL` ganz. Die Planmargen (`erwartete_marge*`) in `forecast` und `pipeline` bleiben (Frage 41).
+- **`POST /berichte/monatsbericht`:** Der Body darf fehlen. `monat` 2000–2099, sonst 422 `validierung`. `details` bei `bericht_vorhanden`: `{"monat", "bericht_id"}`, bei `bericht_versendet`: `{"bericht_id"}`. `neu_berechnen: true` ohne vorhandenen Bericht legt ihn an (201). Beim Neuberechnen werden `erstellt_am`, `erstellt_von` und die Empfängerliste neu gesetzt.
+- **`empfaenger`** kommt nach Kürzel sortiert. Bei `status: "fehler"` steht der Fehlertext des Mail-Adapters in `grund` (höchstens 300 Zeichen). Fehlt ein Recht und die E-Mail, steht das Recht in `grund`. Ausgelassene und fehlgeschlagene Empfänger werden bei jedem Versand neu geprüft.
+- **Mail-Adapter nicht eingerichtet:** Der Bericht entsteht trotzdem, alle Empfänger stehen auf `fehler` (kein 503).
+- **KI:** `KI_ADAPTER=aus` schaltet die Hinweise ab (`ki_status: "aus"`). Ein nicht eingerichteter oder fehlerhafter KI-Dienst ergibt `"fehler"`. Die Eingabe besteht nur aus einer festen Feldliste: Beträge, Verkäufer-Kürzel, Phasen-Codes, Bezeichnungen der Lead-Quellen und Verlustgründe. Kunden, Konzerne, Mitbewerber, Teams und Personennamen gehen nicht hinaus.
+- **Regel „Verlustgrund“ im Testmodus:** Hinweis für jeden Grund mit mindestens drei Verlusten und für den bzw. die Gründe mit den meisten Verlusten.
+- **Job:** erstellt nur den Vormonat. War der Worker am 1. des Monats um 06:30 länger als eine Stunde aus, wird der Bericht von Hand erstellt (`POST /berichte/monatsbericht`).
 
 ### Sicherheit und Datenschutz (Ergänzung Block W, backend) [T-02] [T-06] [A-08]
 

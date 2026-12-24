@@ -11,7 +11,9 @@ R02LIEF). Geprüft wird mechanisch:
 - alle lesenden MCP-Werkzeuge (readOnlyHint) mit einem MCP-Token der Prüferin (ein Werkzeug ohne Aufruf lässt den Test
   scheitern);
 - zweiter Durchlauf mit zusätzlich protokoll.lesen, dsgvo.ausfuehren und mailing.versenden (sonst blieben Protokoll,
-  Auskunft und Empfängervorschau bei 403 ungeprüft).
+  Auskunft und Empfängervorschau bei 403 ungeprüft), ab Block W dazu auswertung.alle und bericht.empfangen;
+- Auswertungen (Block W, §15.2): alle Gruppen, Ebenen, Umfänge und Formate (json, csv, xlsx) und alle Id-Filter. Summen
+  verraten auch ohne Namen etwas, deshalb werden zusätzlich die Beträge von F und die Mischsummen E+F gesucht.
 Erwartet: 403/404/422 oder 200 ohne Merkmal von F, R02LIEF nur in den Ausnahmen aus §14.7/§14.13 E3, kein verbotener
 EK-/Margen-Schlüssel (auch nicht mit null). Ausnahmen sind an ihren Ort gebunden. Nur erfundene Testdaten.
 
@@ -19,7 +21,9 @@ Datenaufbau per API, solange die Prüferin noch alles sieht; Anrufe, E-Mails, Be
 Förderung und Freigaben per SQL (wie es Telefonanlage, Outlook, Worker und Freigabe-Ablauf täten).
 """
 
+import csv
 import io
+import itertools
 import json
 import re
 
@@ -36,13 +40,24 @@ from tests.hilfen import als_admin
 FREMD = "R02FREMD"
 LIEF = "R02LIEF"
 # Einkaufspreise und Margen der Testdaten (dürfen ohne preise.ek_sehen nirgends stehen)
-EK_WERTE = ("7777.77", "7777,77", "6543.21", "6543,21", "333.33", "333,33", "4321.09", "4321,09", "2222.22", "2222,22", "1.66", "1,66")
+EK_WERTE = ("7777.77", "7777,77", "6543.21", "6543,21", "333.33", "333,33", "4321.09", "4321,09", "2222.22", "2222,22", "1.66", "1,66",
+            # Margen daraus: E 8888 - 6543,21 und 10000 - 2222,22; F 9999 - 7777,77 und 12000 - 4321,09
+            "2344.79", "2344,79", "7777.78", "7777,78", "2221.23", "2221,23", "7678.91", "7678,91")
+# Beträge von F (Bestellung, Rechnung, Budget offen/verloren, gewichtet) und Summen E+F: dürfen nirgends stehen [W-01..W-04]
+FREMD_WERTE = ("9999", "12000", "71111", "61111", "21333.3", "21333,3", "14933.31", "14933,31",
+               "18887", "22000", "123333", "102222", "47444.3", "47444,3")
 
 # Verbotene Schlüssel (§14.7): ^ek_ verankert, die übrigen als Teilwort
 VERBOTEN_ANKER = re.compile(r"^ek_")
 VERBOTEN_TEIL = re.compile(r"marge|faktor|materialmarge|lieferantenrechnungen|anzahl_ohne_ek|gruende|unter_mindestmarge")
 # Ausnahmen, an den Ort gebunden
 PLANWERTE_PROJEKT = {"marge_pct", "erwartete_marge", "erwartete_marge_gewichtet"}   # Frage 41, nur in Projekt-Objekten
+PLANWERTE_FORECAST = {"erwartete_marge", "erwartete_marge_gewichtet"}               # §15.2, nur Forecast und Pipeline
+PLANWERTE_ORTE = {   # Ort -> erlaubte Stellen (Zeilen und Summen), sonst nirgends in den Auswertungen
+    "/auswertungen/forecast": re.compile(r"^\.(summe|zeilen\[\d+\])$"),
+    "mcp:forecast_lesen": re.compile(r"^\.(summe|zeilen\[\d+\])$"),
+    "/auswertungen/pipeline": re.compile(r"^\.(summe_pipeline|summe_offen|phasen\[\d+\])$"),
+}
 LIEFERANT_SCHLUESSEL = {"id", "name", "sichtbar", "ist_lieferant"}                   # §14.13 E3
 OEFFENTLICH = {"/gesundheit", "/abmelden/{token}", "/t/{token}.gif", "/annahme/{token}"}
 
@@ -98,8 +113,20 @@ def _aufbau(client) -> dict:
     assert r.status_code == 201, r.text
     pf = r.json()
     beteiligen(client, pf["id"], [(f["id"], "auftraggeber")], kuerzel="TGF")
+    # Block W: Planwerte (Forecast, Pipeline) und je ein verlorenes Projekt von F und E (beide GF verantwortlich)
+    monat = tag(0)[:7] + "-01"
+    r = client.patch(f"{API}/projekte/{pf['id']}", json={"budgetpreis": 71111, "wahrscheinlichkeit_pct": 30, "vergabemonat": monat})
+    assert r.status_code == 200, r.text
+    for fid, name, budget in ((f["id"], f"{FREMD} Verloren", 61111), (e["id"], "Eigen verloren", 41111)):
+        r = client.post(f"{API}/projekte", json={"name": name, "phase": "anfrage", "wiedervorlage_am": tag(7), "verantwortlich_id": tgf,
+                                                 "budgetpreis": budget})
+        assert r.status_code == 201, r.text
+        beteiligen(client, r.json()["id"], [(fid, "auftraggeber")], kuerzel="TGF")
+        r = client.patch(f"{API}/projekte/{r.json()['id']}", json={"phase": "verloren", "verlustgrund": "preis"})
+        assert r.status_code == 200, r.text
     als(client, "TVK")
-    r = client.post(f"{API}/projekte", json={"name": "Eigenhalle E", "phase": "anfrage", "wiedervorlage_am": tag(7), "verantwortlich_id": tvk})
+    r = client.post(f"{API}/projekte", json={"name": "Eigenhalle E", "phase": "anfrage", "wiedervorlage_am": tag(7), "verantwortlich_id": tvk,
+                                             "budgetpreis": 52222, "wahrscheinlichkeit_pct": 50, "marge_pct": 10, "vergabemonat": monat})
     assert r.status_code == 201, r.text
     pe = r.json()
     beteiligen(client, pe["id"], [(e["id"], "auftraggeber")])
@@ -124,12 +151,12 @@ def _aufbau(client) -> dict:
     _sql("UPDATE angebot SET status = 'versendet', annahme_token = gen_random_uuid() WHERE id = :a", a=ae["id"])
     _sql("UPDATE angebot SET status = 'angenommen', angenommen_am = now(), angenommen_name = 'Eva Eigen' WHERE id = :a", a=ae["id"])
     # Bestellungen: F (Lieferant L), E (Lieferant L) mit EK, Lieferungen, Reklamationen
-    bf = bestellung(client, f["id"], l["id"], vk=9999.0, ek_netto=7777.77, kuerzel="TGF", bestelldatum="2026-12-01",
+    bf = bestellung(client, f["id"], l["id"], vk=9999.0, ek_netto=7777.77, kuerzel="TGF", bestelldatum=tag(-3),
                     projekt_id=pf["id"], konditionen=f"{FREMD} Skonto", verkaeufer_id=tgf)
-    lf = lieferung(client, bf["id"], "2026-12-10", lieferschein_nr=f"{FREMD}-LS")
-    be = bestellung(client, e["id"], l["id"], vk=8888.0, ek_netto=6543.21, kuerzel="TVK", bestelldatum="2026-12-01",
+    lf = lieferung(client, bf["id"], tag(-2), lieferschein_nr=f"{FREMD}-LS")
+    be = bestellung(client, e["id"], l["id"], vk=8888.0, ek_netto=6543.21, kuerzel="TVK", bestelldatum=tag(-3),
                     projekt_id=pe["id"], angebot_id=ae["id"], verkaeufer_id=tvk)
-    le = lieferung(client, be["id"], "2026-12-11", lieferschein_nr="EIGEN-LS")
+    le = lieferung(client, be["id"], tag(-2), lieferschein_nr="EIGEN-LS")
     als(client, "TGF")
     rf = client.post(f"{API}/reklamationen", json={"art": "reklamation", "firma_id": f["id"], "beschreibung": f"{FREMD} flackert",
                                                    "lieferung_id": lf["id"]})
@@ -218,7 +245,18 @@ def _aufbau(client) -> dict:
                           b=tvk, t="Hinweis", x=f"{FREMD} Hinweis", bt=bt, bi=bi, s="querschnitt:" + bt)
     glocke_eigen = _sql("INSERT INTO benachrichtigung (benutzer_id, art, titel, text, bezug_tabelle, bezug_id, schluessel) "
                         "VALUES (:b, 'test', 'Eigen', 'Eigen Hinweis', 'projekt', :p, 'querschnitt:eigen') RETURNING id", b=tvk, p=pe["id"])
+    # Block W: Team, Soll und ein Monatsbericht (nur Berichtsberechtigte dürfen ihn lesen)
+    als_admin(client)
+    r = client.post(f"{API}/teams", json={"name": "Team Querschnitt"})
+    assert r.status_code == 201, r.text
+    team = r.json()["id"]
+    assert client.patch(f"{API}/benutzer/{tvk}", json={"team_id": team}).status_code == 200
+    als(client, "TGF")
+    r = client.post(f"{API}/berichte/monatsbericht", json={"versenden": False})
+    assert r.status_code == 201, r.text
+    bericht = r.json()["id"]
     return {
+        "team": team, "bericht": bericht,
         "e": e, "f": f, "g": g, "l": l, "konzern": konzern, "personen": personen, "pf": pf, "pe": pe, "af": af, "ae": ae,
         "bf": bf, "be": be, "lf": lf, "le": le, "rf": rf.json(), "re": re_.json(), "rechnungen": rechnungen, "verlauf": verlauf,
         "dokumente": dokumente, "lead": lead, "entwurf": entwurf, "tour": tour, "mailing": mailing, "anruf": anruf, "email": email,
@@ -248,6 +286,8 @@ def _funde_json(daten, ort: str, lieferanten_liste: bool = False) -> list[tuple[
     """Verbotene Schlüssel und unerlaubte Vorkommen der Merkmale in einer JSON-Antwort."""
     funde: list[tuple[str, str]] = []
     # §14.7: Dublettenprüfung zeigt Name, PLZ, Ort ohne id (K-02/K-03); Anruferkennung nur den Namen ohne id (K-17)
+    planwerte_ort = PLANWERTE_ORTE.get(ort.split("?")[0])
+    auswertung = ort.startswith("/auswertungen/")
     ausnahme_fremd = {"/firmen/aehnliche": {"name", "plz", "ort"}, "/telefon/erkennen": {"name"}}.get(ort.split("?")[0], set())
 
     def text_pruefen(v: str, pfad: str, k: str, obj: dict | None, obj_schluessel: str | None):
@@ -257,7 +297,10 @@ def _funde_json(daten, ort: str, lieferanten_liste: bool = False) -> list[tuple[
                 funde.append((ort, f"merkmal:{pfad}"))
         if LIEF in v:
             erlaubt = k == "name" and obj is not None and (
-                (obj_schluessel == "lieferant" and set(obj) <= LIEFERANT_SCHLUESSEL)
+                (obj_schluessel == "lieferant" and set(obj) <= LIEFERANT_SCHLUESSEL and not auswertung)
+                # §15.2: nur umsatz-marge?gruppe=lieferant, genau diese drei Schlüssel
+                or (obj_schluessel == "lieferant" and set(obj) == {"id", "name", "sichtbar"} and obj["sichtbar"] is False
+                    and ort.startswith("/auswertungen/umsatz-marge?") and "gruppe=lieferant" in ort)
                 or (lieferanten_liste and set(obj) == {"id", "name", "ort"}))
             if not erlaubt:
                 funde.append((ort, f"lieferant_merkmal:{pfad}"))
@@ -268,9 +311,11 @@ def _funde_json(daten, ort: str, lieferanten_liste: bool = False) -> list[tuple[
             ist_projekt = "phase" in x and ("wiedervorlage_am" in x or "verantwortlich" in x)
             for k, v in x.items():
                 p = f"{pfad}.{k}"
-                if k == "ek_sichtbar":
+                if k in ("ek_sichtbar", "nur_sichtbare_firmen"):   # nennt nur das eigene Recht (§14.13 E1, §15.2)
                     if not isinstance(v, bool):
-                        funde.append((ort, f"ek_sichtbar_kein_bool:{p}"))
+                        funde.append((ort, f"{k}_kein_bool:{p}"))
+                elif k in PLANWERTE_FORECAST and planwerte_ort is not None and planwerte_ort.search(pfad):
+                    pass
                 elif k in PLANWERTE_PROJEKT and ist_projekt:
                     pass
                 elif k.startswith("co2_faktor_g_kwh"):
@@ -306,6 +351,9 @@ def _funde_antwort(r, ort: str) -> list[tuple[str, str]]:
         return [(ort, f"status_{r.status_code}")]
     text_ = roh.decode("utf-8", errors="replace")
     funde = [(ort, f"ek_wert:{w}") for w in EK_WERTE if _wert_in(w, text_)]
+    funde += [(ort, f"fremd_wert:{w}") for w in FREMD_WERTE if _wert_in(w, text_)]
+    if ort.startswith("/auswertungen/") and "json" not in r.headers.get("content-type", ""):
+        return funde + _funde_auswertung_datei(r, ort)
     if "json" in r.headers.get("content-type", ""):
         funde += _funde_json(r.json(), ort, lieferanten_liste=ort.split("?")[0] == "/lieferanten")
     else:
@@ -321,6 +369,43 @@ def _funde_antwort(r, ort: str) -> list[tuple[str, str]]:
             for w in EK_WERTE:
                 if _wert_in(w, zellen):
                     funde.append((ort, f"ek_wert_xlsx:{w}"))
+    return funde
+
+
+def _tabellen(r) -> list[list[list[str]]]:
+    """Datei (csv oder xlsx) als Tabellen aus Textzellen; erste Zeile je Tabelle = Überschriften."""
+    if r.content[:2] == b"PK":
+        from openpyxl import load_workbook
+
+        wb = load_workbook(io.BytesIO(r.content))
+        return [[["" if c is None else str(c) for c in z] for z in ws.iter_rows(values_only=True)] for ws in wb]
+    return [list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))]
+
+
+def _funde_auswertung_datei(r, ort: str) -> list[tuple[str, str]]:
+    """Export einer Auswertung: Zellen und Überschriften. Planmarge nur im Forecast, Name von L nur in der Lieferantenspalte
+    von umsatz-marge?gruppe=lieferant (§15.2)."""
+    funde = []
+    forecast = ort.startswith("/auswertungen/forecast")
+    for tabelle in _tabellen(r):
+        if not tabelle:
+            funde.append((ort, "datei_ohne_ueberschrift"))
+            continue
+        kopf = tabelle[0]
+        for h in kopf:
+            h_klein = h.lower()
+            if re.search(r"\bek\b|^ek_|_ek\b|einkauf|faktor|gruende|mindestmarge", h_klein) or (
+                    "marge" in h_klein and not (forecast and re.search(r"erwartet", h_klein))):
+                funde.append((ort, f"ek_ueberschrift:{h}"))
+        for zeile in tabelle:
+            for h, zelle in zip(kopf, zeile, strict=False):
+                if FREMD in zelle:
+                    funde.append((ort, f"merkmal_in_datei:{h}"))
+                if LIEF in zelle and not (ort.startswith("/auswertungen/umsatz-marge?") and "gruppe=lieferant" in ort
+                                          and h.lower().startswith("lieferant")):
+                    funde.append((ort, f"lieferant_merkmal_in_datei:{h}"))
+                funde += [(ort, f"ek_wert_datei:{w}") for w in EK_WERTE if _wert_in(w, zelle)]
+                funde += [(ort, f"fremd_wert_datei:{w}") for w in FREMD_WERTE if _wert_in(w, zelle)]
     return funde
 
 
@@ -352,6 +437,12 @@ def _werte_je_parameter(d: dict) -> dict[str, list]:
         "angebot_id": [d["af"]["id"], d["ae"]["id"]],
         "bestellung_id": [d["bf"]["id"], d["be"]["id"]],
         "lieferung_id": [d["lf"]["id"], d["le"]["id"]],
+        "bericht_id": [d["bericht"]],
+        # Filter der Auswertungen (Block W)
+        "team_id": [d["team"]],
+        "kunde_id": [d["f"]["id"], d["e"]["id"]],
+        "lieferant_id": [d["l"]["id"]],
+        "benutzer": [benutzer("TEA"), benutzer("TVK")],
         # Pflicht-Query-Parameter
         "recht": ["felder.verwalten"],
         "name": [f"{FREMD} Fremdbau F", "Eigenwerk"],
@@ -369,7 +460,40 @@ def _pflicht_200(d: dict) -> list[str]:
             f"/konzerne/{d['konzern']}", f"/konzerne/{d['konzern']}/firmen", "/heute-anrufen", "/anrufe", "/emails", "/dokumente",
             "/karte/firmen", "/referenzliste", f"/projekte/{d['pe']['id']}/nachkalkulation", f"/projekte/{d['pe']['id']}",
             "/bestellungen", "/lieferungen", "/reklamationen", "/angebote", "/firmen", "/personen", "/projekte", "/rechnungen",
+            "/teams", "/auswertungen/ist-soll", "/auswertungen/umsatz-marge", "/auswertungen/forecast", "/auswertungen/pipeline",
+            "/auswertungen/pipeline-ampel", "/auswertungen/umsatz-marge?gruppe=lieferant&format=csv",
+            "/auswertungen/umsatz-marge?gruppe=lieferant&format=xlsx",
             "/freigaben", f"/freigaben/{d['fr_marge']}", "/entwuerfe", "/wiedervorlagen", "/bestellungen/vergleich", "/leads"]
+
+
+def _auswertung_varianten(rel: str, params: list[dict], werte: dict) -> tuple[list[str], list[str]]:
+    """Alle Parameter der Auswertungen sind optional. Deshalb hier: jede Kombination der Auswahl-Parameter (gruppe, ebene,
+    umfang, vergleich, format – Werte aus dem Schema) mal je ein Id-Filter bzw. eine EK-Sortierung. Unbekannter Name = Fund."""
+    from urllib.parse import urlencode
+
+    zeit = {"gj", "von", "bis", "stichtag", "seite", "pro_seite"}   # Standard (laufend) deckt die Testdaten ab
+    auswahl, filter_, unbekannt = {}, [{}], []
+    for p in params:
+        name, sch = p["name"], p["schema"]
+        enum = sch.get("enum") or next((x["enum"] for x in sch.get("anyOf", []) if "enum" in x), None)
+        if enum:
+            auswahl[name] = enum
+        elif name == "sortierung":
+            filter_ += [{name: x} for x in ("-marge_bestellung_eur", "marge_rechnung_eur", "name", "-umsatz_rechnung")]
+        elif name in werte:
+            filter_ += [{name: w} for w in werte[name]]
+        elif name not in zeit:
+            unbekannt.append(f"{rel}: {name}")
+    aufrufe = [rel]
+    for komb in itertools.product(*auswahl.values()):
+        q = dict(zip(auswahl, komb, strict=True))
+        for f in filter_:
+            # Ebene und Id-Filter müssen zusammenpassen (sonst 422, fachlich richtig)
+            if "ebene" in q and (("benutzer_id" in f and q["ebene"] != "verkaeufer") or ("team_id" in f and q["ebene"] != "team")):
+                continue
+            if q or f:
+                aufrufe.append(rel + "?" + urlencode({**q, **f}))
+    return aufrufe, unbekannt
 
 
 def _alle_get_aufrufe(client, d: dict) -> tuple[list[str], list[str]]:
@@ -387,6 +511,11 @@ def _alle_get_aufrufe(client, d: dict) -> tuple[list[str], list[str]]:
         if rel in OEFFENTLICH:
             continue
         params = op.get("parameters", [])
+        if rel.startswith("/auswertungen/"):
+            a, u = _auswertung_varianten(rel, params, werte)
+            aufrufe += a
+            ungeprueft += u
+            continue
         pfad_p = [p["name"] for p in params if p["in"] == "path"]
         pflicht_q = [p["name"] for p in params if p["in"] == "query" and p.get("required")]
         alle_q = {p["name"] for p in params if p["in"] == "query"}
@@ -439,6 +568,47 @@ def _get_durchlauf(client, d: dict) -> tuple[list, dict[str, int]]:
     return funde, status
 
 
+def _auswertungen_positiv(client, d: dict, alle: bool) -> None:
+    """Gegenprobe mit Zahlen: Die Auswertungen enthalten genau die eigenen Datensätze (E), nichts von F [W-01..W-04] [K-06]."""
+    def hole(pfad, **p):
+        r = client.get(f"{API}/auswertungen/{pfad}", params=p)
+        assert r.status_code == 200, (pfad, p, r.text)
+        a = r.json()
+        if pfad != "pipeline-ampel":
+            assert (a["nur_sichtbare_firmen"], a["ek_sichtbar"], a["nur_eigene"]) == (True, False, not alle), a
+        return a
+
+    s = hole("ist-soll")["summe"]
+    assert (s["auftragseingang"], s["umsatz_rechnung"]) == (8888.0, 10000.0)
+    for g in ("verkaeufer", "kunde", "konzern", "lieferant", "monat") + (("team",) if alle else ()):
+        a = hole("umsatz-marge", gruppe=g)
+        assert (a["summe"]["auftragseingang"], a["summe"]["umsatz_rechnung"]) == (8888.0, 10000.0), (g, a["summe"])
+        assert a["summe"]["anzahl_bestellungen"] == 1 and a["summe"]["anzahl_rechnungen"] == 1, (g, a["summe"])
+        namen = [z[g]["name"] for z in a["eintraege"] if z["art"] == "eintrag" and g in ("kunde", "konzern", "lieferant")]
+        assert namen == {"kunde": [d["e"]["name"]], "konzern": ["Querschnitt Holding"], "lieferant": [d["l"]["name"]]}.get(g, []), (g, namen)
+    for datei in ("csv", "xlsx"):
+        r = client.get(f"{API}/auswertungen/umsatz-marge", params={"gruppe": "lieferant", "format": datei})
+        assert r.status_code == 200 and any(LIEF in z for zeile in _tabellen(r)[0] for z in zeile)   # Datei ist nicht leer
+    for g in ("monat", "verkaeufer", "gesamt") + (("team",) if alle else ()):
+        f = hole("forecast", gruppe=g)["summe"]
+        assert (f["anzahl"], f["budget"], f["gewichteter_umsatz"], f["erwartete_marge"], f["erwartete_marge_gewichtet"]) == (
+            1, 52222.0, 26111.0, 5222.2, 2611.1), (g, f)
+    p = hole("pipeline")
+    assert p["summe_offen"]["anzahl"] == p["summe_pipeline"]["anzahl"] == 1 and p["summe_offen"]["budget"] == 52222.0
+    ampel = {z["benutzer"]["kuerzel"]: z for z in hole("pipeline-ampel")["verkaeufer"]}
+    assert (ampel["TVK"]["anzahl_offen"], ampel["TVK"]["volumen"]) == (1, 52222.0)
+    if alle:
+        q = hole("lead-quellen")["summe"]   # sichtbar: Firmen E und G, Projekte „Eigenhalle E“ und „Eigen verloren“, kein Lead
+        assert (q["leads"], q["firmen_neu"], q["projekte_neu"], q["projekte_verloren"]) == (0, 2, 2, 1), q
+        v = hole("verlustgruende")["summe"]
+        assert (v["anzahl"], v["budget"]) == (1, 41111.0), v
+    else:
+        for pfad, p in (("lead-quellen", {}), ("verlustgruende", {}), ("umsatz-marge", {"gruppe": "team"}),
+                        ("forecast", {"gruppe": "team"}), ("ist-soll", {"ebene": "gesamt"})):
+            r = client.get(f"{API}/auswertungen/{pfad}", params=p)
+            assert r.status_code == 403 and r.json()["details"]["recht"] == "auswertung.alle", (pfad, r.text)
+
+
 def _bewerten(funde: list[tuple[str, str]], bekannt: dict | None = None) -> None:
     """Alle Funde müssen bekannte Befunde sein; ein bekannter Fund, der nicht mehr auftritt, ist ebenfalls zu melden."""
     bekannt = {} if bekannt is None else bekannt
@@ -488,14 +658,17 @@ def test_abnahme_r02_querschnitt_alle_get_pfade_aus_openapi(client, testnutzer, 
     assert n["ek_sichtbar"] is False and "lieferantenrechnungen" not in n and "materialmarge" not in n
     assert all("materialmarge_anteil" not in a for a in n["aufteilung"])
     assert client.get(f"{API}/firmen/{d['f']['id']}").status_code == 404
+    _auswertungen_positiv(client, d, alle=False)
+    assert client.get(f"{API}/berichte").status_code == 403
     _bewerten(funde, BEKANNT)
 
 
 def test_abnahme_r02_querschnitt_erweiterte_rechte_protokoll_auskunft_mailing(client, testnutzer, umgebung, tmp_path):
-    """Zweiter Durchlauf: dieselbe Prüferin mit zusätzlich protokoll.lesen, dsgvo.ausfuehren, mailing.versenden."""
+    """Zweiter Durchlauf: dieselbe Prüferin mit zusätzlich protokoll.lesen, dsgvo.ausfuehren, mailing.versenden,
+    auswertung.alle und bericht.empfangen (§15.2, §15.8)."""
     umgebung(DATEIEN_VERZEICHNIS=str(tmp_path))
     d = _aufbau(client)
-    _pruefer(client, "protokoll.lesen", "dsgvo.ausfuehren", "mailing.versenden")
+    _pruefer(client, "protokoll.lesen", "dsgvo.ausfuehren", "mailing.versenden", "auswertung.alle", "bericht.empfangen")
     funde, status = _get_durchlauf(client, d)
     for url in (f"/protokoll?objekt=firma&objekt_id={d['e']['id']}", f"/protokoll?objekt=bestellung&objekt_id={d['be']['id']}",
                 f"/protokoll?objekt=angebot&objekt_id={d['ae']['id']}", f"/personen/{d['personen']['e']['id']}/auskunft",
@@ -507,6 +680,13 @@ def test_abnahme_r02_querschnitt_erweiterte_rechte_protokoll_auskunft_mailing(cl
             assert r.json()["gesamt"] >= 1, url   # Positivkontrolle: nicht leer
     vorschau = client.get(f"{API}/mailings/{d['mailing']}/empfaenger-vorschau").json()
     assert d["personen"]["e"]["id"] in {e["person"]["id"] for e in vorschau["empfaenger"]}, vorschau
+    _auswertungen_positiv(client, d, alle=True)
+    # Monatsbericht: volle Sicht ist Voraussetzung; ohne firma.lesen_alle 403 mit dem fehlenden Recht (§15.8) [W-05]
+    for methode, url in (("GET", "/berichte"), ("GET", f"/berichte/{d['bericht']}"), ("POST", "/berichte/monatsbericht"),
+                         ("POST", f"/berichte/{d['bericht']}/versenden")):
+        r = client.request(methode, API + url)
+        assert r.status_code == 403 and r.json()["details"]["recht"] == "firma.lesen_alle", (url, r.text)
+        funde += _funde_antwort(r, url)
     # Reiter und Auskunft fremder Datensätze: 404
     for url in (f"/protokoll?objekt=firma&objekt_id={d['f']['id']}", f"/personen/{d['personen']['f']['id']}/auskunft"):
         r = client.get(API + url)
@@ -544,6 +724,51 @@ def test_abnahme_r02_querschnitt_lesende_post_und_downloads(client, testnutzer, 
     _bewerten(funde)
 
 
+EK_SPALTEN_UMSATZ = {"ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek",
+                     "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct"}   # §15.2
+
+
+def test_abnahme_r02_w02_exporte_ohne_ek_recht_verlieren_genau_die_ek_spalten(client, testnutzer, umgebung, tmp_path):
+    """Dieselbe Person mit und ohne preise.ek_sehen: Der Export verliert genau die sieben EK-Spalten (csv und xlsx), sonst nichts.
+    Der Vergleich findet auch deutsche Überschriften, die kein Muster trifft [R-02] [W-01] bis [W-04]."""
+    umgebung(DATEIEN_VERZEICHNIS=str(tmp_path))
+    _aufbau(client)
+    aufrufe = [("ist-soll", {}), ("ist-soll", {"ebene": "verkaeufer"}), ("lead-quellen", {}), ("verlustgruende", {})]
+    aufrufe += [("umsatz-marge", {"gruppe": g}) for g in ("verkaeufer", "team", "kunde", "konzern", "lieferant", "monat")]
+    aufrufe += [("forecast", {"gruppe": g}) for g in ("monat", "verkaeufer", "team", "gesamt")]
+
+    def laden() -> dict:
+        als(client, "TGF")
+        aus = {}
+        for pfad, p in aufrufe:
+            for f in ("csv", "xlsx"):
+                r = client.get(f"{API}/auswertungen/{pfad}", params={**p, "format": f})
+                assert r.status_code == 200, (pfad, p, f, r.text)
+                aus[(pfad, *p.values(), f)] = (_tabellen(r), _funde_antwort(r, f"/auswertungen/{pfad}?gruppe={p.get('gruppe', '')}"))
+        return aus
+
+    mit = laden()
+    als_admin(client)
+    r = client.put(f"{API}/benutzer/{benutzer('TGF')}/rechte", json={"abweichungen": [{"recht_code": "preise.ek_sehen", "erlaubt": False}]})
+    assert r.status_code == 200, r.text
+    ohne = laden()
+    for schl, (tab_mit, _) in mit.items():
+        tab_ohne, funde = ohne[schl]
+        weg = [set(a[0]) - set(b[0]) for a, b in zip(tab_mit, tab_ohne, strict=True)]
+        neu = [set(b[0]) - set(a[0]) for a, b in zip(tab_mit, tab_ohne, strict=True)]
+        assert neu == [set()] * len(neu), (schl, neu)
+        if schl[0] != "umsatz-marge":
+            assert weg == [set()] * len(weg), (schl, weg)
+        elif schl[-1] == "csv":
+            assert weg == [EK_SPALTEN_UMSATZ], (schl, weg)
+        else:
+            assert len(weg) == 1 and len(weg[0]) == 7, (schl, weg)
+        if schl[0] == "umsatz-marge":   # Gegenprobe: mit dem Recht schlägt die Prüfregel an
+            assert any(a.startswith("ek_ueberschrift") for _, a in mit[schl][1]), schl
+        assert [x for x in funde if "ek_" in x[1]] == [], (schl, funde)
+    assert any("6543,21" in zeile for zeile in mit[("umsatz-marge", "kunde", "csv")][0][0])   # EK von E steht mit Recht in der Datei
+
+
 MCP_AUFRUFE = {
     "firma_suchen": lambda d: [{"text": FREMD}, {"text": "R02"}, {"text": "Eigenwerk"}],
     "verlauf_lesen": lambda d: [{"firma_id": d["f"]["id"]}, {"firma_id": d["l"]["id"]}, {"firma_id": d["e"]["id"]}],
@@ -556,6 +781,8 @@ MCP_AUFRUFE = {
     "bestellungen_suchen": lambda d: [{}],
     "bestellung_lesen": lambda d: [{"bestellung_id": d["bf"]["id"]}, {"bestellung_id": d["be"]["id"]}],
     "bestellungen_vergleich": lambda d: [{}, {"firma_id": d["f"]["id"]}],
+    "ist_soll_lesen": lambda d: [{}, {"benutzer_id": benutzer("TVK")}, {"benutzer_id": benutzer("TGF")}],
+    "forecast_lesen": lambda d: [{}, {"gruppe": "monat"}, {"gruppe": "verkaeufer"}, {"gruppe": "gesamt"}, {"gruppe": "team"}],
 }
 
 
@@ -591,11 +818,13 @@ def test_abnahme_r02_t08_querschnitt_alle_lesenden_mcp_werkzeuge(client, testnut
         for w in EK_WERTE:
             if _wert_in(w, roh):
                 funde.append((ort, f"ek_wert:{w}"))
+        funde += [(ort, f"fremd_wert:{w}") for w in FREMD_WERTE if _wert_in(w, roh)]
         if not fehler:
             erfolgreich.add(name)
             funde += _funde_json(daten, ort)
     # Die eigenen Datensätze müssen lesbar sein (sonst prüft der Test nichts)
-    assert {"angebot_lesen", "bestellung_lesen", "projekt_details", "verlauf_lesen", "firma_suchen"} <= erfolgreich, erfolgreich
+    assert {"angebot_lesen", "bestellung_lesen", "projekt_details", "verlauf_lesen", "firma_suchen",
+            "ist_soll_lesen", "forecast_lesen"} <= erfolgreich, erfolgreich
     _bewerten(funde)
 
 

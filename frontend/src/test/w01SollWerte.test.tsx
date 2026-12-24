@@ -40,7 +40,7 @@ function routen(protokoll: TestAnfrage[], put: (a: TestAnfrage) => [number, unkn
 }
 
 describe('w01: Soll-Werte', () => {
-  it('[W-01] Monate eines Geschäftsjahres: Juli bis Juni als JJJJ-MM (GJ 2026: 2027-01 ist Januar 2027)', () => {
+  it('[W-01] Monate eines Geschäftsjahres: Juli bis Juni als JJJJ-MM (GJ 2026: 2027-01 ist Jänner 2027)', () => {
     const m = monateDesGj(2026);
     expect(m).toHaveLength(12);
     expect(m[0]).toBe('2026-07');

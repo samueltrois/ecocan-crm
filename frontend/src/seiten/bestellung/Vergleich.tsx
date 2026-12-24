@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { bestellVergleichLaden, type BestellParameter } from '../../api/bestellungen';
 import type { Vergleich as VergleichDaten } from '../../api/typenBestellung';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
-import { datumAnzeigen } from '../../werkzeuge/datum';
+import { datumAnzeigen, datumSprache } from '../../werkzeuge/datum';
 import { DATUM_MAX, DATUM_MIN, datumImBereich, geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen, zahlAnzeigen } from '../projekt/werkzeug';
@@ -60,7 +60,7 @@ function Kachel({ titel, aktuell, vorjahr, aenderung, aenderungPct, testId, zusa
 function monatName(monat: string, sprache: string): string {
   const [j, m] = monat.split('-').map(Number);
   if (!j || !m) return monat;
-  return new Date(j, m - 1, 1).toLocaleDateString(sprache, { month: 'short', year: '2-digit' });
+  return new Date(j, m - 1, 1).toLocaleDateString(datumSprache(sprache), { month: 'short', year: '2-digit' });
 }
 
 function Monatsreihe({ v }: { v: VergleichDaten }) {

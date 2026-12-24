@@ -12,7 +12,7 @@ import type { AuswertungKopf } from '../../api/auswertungen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { HANDY_MEDIA_QUERY } from '../../layout/navigation';
-import { datumAnzeigen } from '../../werkzeuge/datum';
+import { datumAnzeigen, datumSprache } from '../../werkzeuge/datum';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
 import { geschaeftsjahrAuswahl, geschaeftsjahrBegrenzt, geschaeftsjahrKurz, geschaeftsjahrVon } from '../../werkzeuge/geschaeftsjahr';
 import { betragAnzeigen, zahlAnzeigen } from '../projekt/werkzeug';
@@ -43,11 +43,11 @@ export function useFormat(): { euro: (n: number | null | undefined) => string; p
   };
 }
 
-/** „2026-07“ -> „Juli 2026“ (kurz: „Jul. 26“). */
+/** „2027-01“ -> „Jänner 2027“ (kurz: „Jän. 27“). */
 export function monatText(monat: string, sprache: string, kurz = false): string {
   const [j, m] = monat.split('-').map(Number);
   if (!j || !m) return monat;
-  return new Date(j, m - 1, 1).toLocaleDateString(sprache, kurz ? { month: 'short', year: '2-digit' } : { month: 'long', year: 'numeric' });
+  return new Date(j, m - 1, 1).toLocaleDateString(datumSprache(sprache), kurz ? { month: 'short', year: '2-digit' } : { month: 'long', year: 'numeric' });
 }
 
 /** Schlüssel der Ist-Basis (Einstellung auswertung_ist_basis). */

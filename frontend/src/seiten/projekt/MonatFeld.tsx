@@ -2,6 +2,7 @@
 // weil Firefox und Safari am PC dieses Feld nur als Textfeld zeigen. Wert intern „JJJJ-MM“, unvollständig „JJJJ-“ / „-MM“.
 import { Group, Input, NativeSelect } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { datumSprache } from '../../werkzeuge/datum';
 
 const JAHRE_ZURUECK = 2;
 const JAHRE_VOR = 6;
@@ -19,7 +20,7 @@ export function MonatFeld({
 }) {
   const { t, i18n } = useTranslation();
   const [jahr = '', monat = ''] = wert.split('-');
-  const monatsName = new Intl.DateTimeFormat(i18n.language, { month: 'long' });
+  const monatsName = new Intl.DateTimeFormat(datumSprache(i18n.language), { month: 'long' });
   const monate = Array.from({ length: 12 }, (_, i) => ({
     value: String(i + 1).padStart(2, '0'),
     label: monatsName.format(new Date(2000, i, 1)),

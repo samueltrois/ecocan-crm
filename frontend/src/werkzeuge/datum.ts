@@ -1,6 +1,14 @@
 // Datumshilfen. Kalendertage immer aus lokalem Jahr/Monat/Tag bilden, nie über toISOString (UTC),
 // sonst stimmt „heute“ um Mitternacht in Österreich nicht (K-09).
 
+/**
+ * [T-04] Sprache für Datumsformate: Deutsch immer österreichisch („Jänner“). Nur für Datum und Uhrzeit: Zahlen und
+ * Beträge bleiben bei `de`, weil de-AT sie anders schreibt („€ 1.234,50“, „1 234,5“ statt „1.234,50 €“, „1.234,5“).
+ */
+export function datumSprache(sprache: string): string {
+  return sprache === 'de' ? 'de-AT' : sprache;
+}
+
 function zweistellig(n: number): string {
   return String(n).padStart(2, '0');
 }
@@ -20,7 +28,7 @@ export function datumAnzeigen(wert: string | null | undefined, sprache: string):
   if (!j || !m || !t) {
     return wert;
   }
-  return new Intl.DateTimeFormat(sprache, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(j, m - 1, t));
+  return new Intl.DateTimeFormat(datumSprache(sprache), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(j, m - 1, t));
 }
 
 /** Zeitpunkt (ISO mit Uhrzeit) in der Schreibweise der Sprache. */
@@ -32,7 +40,7 @@ export function zeitpunktAnzeigen(wert: string | null | undefined, sprache: stri
   if (Number.isNaN(d.getTime())) {
     return wert;
   }
-  return new Intl.DateTimeFormat(sprache, { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+  return new Intl.DateTimeFormat(datumSprache(sprache), { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 
 /**
@@ -76,5 +84,5 @@ export function uhrzeitAnzeigen(wert: string | null | undefined, sprache: string
   if (Number.isNaN(d.getTime())) {
     return '';
   }
-  return new Intl.DateTimeFormat(sprache, { hour: '2-digit', minute: '2-digit' }).format(d);
+  return new Intl.DateTimeFormat(datumSprache(sprache), { hour: '2-digit', minute: '2-digit' }).format(d);
 }

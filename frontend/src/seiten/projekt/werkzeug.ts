@@ -1,5 +1,6 @@
 // Hilfen für die Projektansichten [P-03] [P-05] [P-06] [P-11].
 import type { Auswahlliste } from '../../api/typen';
+import { datumSprache } from '../../werkzeuge/datum';
 
 /** Fallback, falls `merkmale` fehlt: offene Phasen laut Vertrag (Anfrage bis Lieferung). */
 const OFFENE_PHASEN = ['anfrage', 'lichtplanung', 'angebot', 'verhandlung', 'auftrag', 'lieferung'];
@@ -83,7 +84,7 @@ export function monatAnzeigen(wert: string | null | undefined, sprache: string):
   if (!j || !m) {
     return wert;
   }
-  const formatierer = new Intl.DateTimeFormat(sprache, { month: 'long', year: 'numeric' });
+  const formatierer = new Intl.DateTimeFormat(datumSprache(sprache), { month: 'long', year: 'numeric' });
   return formatierer.format(new Date(j, m - 1, 1));
 }
 

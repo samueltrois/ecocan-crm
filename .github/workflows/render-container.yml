@@ -1,0 +1,41 @@
+# Baut den Container der Online-Vorführung und startet ihn unter engen Bedingungen wie bei einem Hosting-Dienst [T-03]
+name: Render-Container
+on:
+  push:
+    paths: ["deploy/render/**", "render.yaml", "backend/**", "frontend/**", ".github/workflows/render-container.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        rechte: ["normal", "eingeschraenkt"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Container bauen
+        run: docker build -f deploy/render/Dockerfile -t ecocan-demo .
+      - name: Starten und Anmeldung prüfen
+        run: |
+          PW="$(openssl rand -hex 16)"; echo "::add-mask::$PW"
+          docker network create n
+          docker run -d --name db --network n -e POSTGRES_PASSWORD=ci -e POSTGRES_USER=ecocan -e POSTGRES_DB=ecocan postgres:16
+          for i in $(seq 1 30); do docker exec db pg_isready -h localhost -U ecocan && break; sleep 2; done
+          OPT=""; if [ "${{ matrix.rechte }}" = "eingeschraenkt" ]; then OPT="--cap-drop ALL --security-opt no-new-privileges"; fi
+          docker run -d --name app --network n $OPT --memory 512m --cpus 0.5 -p 10000:10000 \
+            -e PORT=10000 -e DATABASE_URL=postgresql://ecocan:ci@db:5432/ecocan -e DEMO_DATEN=1 -e TEST_PASSWORT="$PW" \
+            -e OEFFENTLICHE_URL=https://ecocan-demo.onrender.com -e SITZUNG_COOKIE_SECURE=true -e TZ=Europe/Vienna ecocan-demo
+          OK=0
+          for i in $(seq 1 60); do
+            if curl -fs -o /dev/null http://localhost:10000/api/v1/gesundheit; then OK=1; echo "bereit nach $((i*5)) s"; break; fi
+            sleep 5
+          done
+          docker logs app 2>&1 | tail -40
+          docker stats --no-stream app
+          test "$OK" = 1
+          curl -fs http://localhost:10000/anmelden | grep -q "EcoCan"
+          curl -fs -o /dev/null -H 'Content-Type: application/json' -d "{\"login\":\"gf.test@ecocan.example\",\"passwort\":\"$PW\"}" http://localhost:10000/api/v1/auth/anmelden
+          echo "Anmeldung erfolgreich"

@@ -37,14 +37,14 @@ Vorführdaten – echte Kundendaten kommen erst auf einen Server mit Auftragsver
    `https://github.com/samueltrois/ecocan-crm` eintragen → **Continue**.
 2. Render liest `render.yaml` und legt in Frankfurt eine kostenlose Datenbank und einen kostenlosen Dienst
    `ecocan-demo` an (Oberfläche und API zusammen). Keine Zahlungsdaten nötig.
-3. Render fragt zwei Werte ab:
-   - `TEST_PASSWORT`: ein **neues, starkes Passwort** (mindestens 16 Zeichen) für die Vorführ-Nutzer –
-     **nicht** das Test-Passwort aus `.env.example`, das öffentlich im Code steht.
-   - `OEFFENTLICHE_URL`: `https://ecocan-demo.onrender.com`. Zeigt Render danach eine andere Adresse, den
-     Wert unter *ecocan-demo → Environment* anpassen.
-4. **Apply**. Der erste Aufbau dauert etwa 10 Minuten.
-5. Link weitergeben, direkt zum Anmeldefenster: `https://ecocan-demo.onrender.com/anmelden`, dazu
-   Anmeldename (Tabelle oben) und das neue Passwort.
+3. **Blueprint Name** `ecocan-demo` eintragen und **Deploy Blueprint** klicken. Der erste Aufbau dauert
+   etwa 10 Minuten.
+4. Das Passwort erzeugt Render selbst. Ablesen unter *ecocan-demo → Environment → TEST_PASSWORT*. Es gilt
+   für alle Vorführ-Nutzer und wird beim ersten Start gesetzt; den Wert dort später zu ändern, ändert das
+   Passwort bestehender Nutzer nicht (dafür: Verwaltung → Benutzer und Rechte).
+5. Den Link, den Render oben bei *ecocan-demo* zeigt, mit `/anmelden` am Ende weitergeben, dazu
+   Anmeldename (Tabelle oben) und Passwort.
+6. Nach Änderungen am Code baut Render nicht von selbst neu: *ecocan-demo → Manual Deploy*.
 
 Einschränkungen der kostenlosen Stufe:
 - Der Dienst **schläft nach 15 Minuten** ohne Besuch ein; der erste Aufruf danach dauert etwa eine Minute.

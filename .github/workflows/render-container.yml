@@ -27,7 +27,7 @@ jobs:
           OPT=""; if [ "${{ matrix.rechte }}" = "eingeschraenkt" ]; then OPT="--cap-drop ALL --security-opt no-new-privileges"; fi
           docker run -d --name app --network n $OPT --memory 512m --cpus 0.5 -p 10000:10000 \
             -e PORT=10000 -e DATABASE_URL=postgresql://ecocan:ci@db:5432/ecocan -e DEMO_DATEN=1 -e TEST_PASSWORT="$PW" \
-            -e OEFFENTLICHE_URL=https://ecocan-demo.onrender.com -e SITZUNG_COOKIE_SECURE=true -e TZ=Europe/Vienna ecocan-demo
+            -e RENDER_EXTERNAL_URL=https://ecocan-demo.onrender.com -e SITZUNG_COOKIE_SECURE=true -e TZ=Europe/Vienna ecocan-demo
           OK=0
           for i in $(seq 1 60); do
             if curl -fs -o /dev/null http://localhost:10000/api/v1/gesundheit; then OK=1; echo "bereit nach $((i*5)) s"; break; fi
@@ -39,3 +39,4 @@ jobs:
           curl -fs http://localhost:10000/anmelden | grep -q "EcoCan"
           curl -fs -o /dev/null -H 'Content-Type: application/json' -d "{\"login\":\"gf.test@ecocan.example\",\"passwort\":\"$PW\"}" http://localhost:10000/api/v1/auth/anmelden
           echo "Anmeldung erfolgreich"
+          docker exec app sh -c 'tr "\\0" "\\n" < /proc/1/environ | grep -qx "OEFFENTLICHE_URL=https://ecocan-demo.onrender.com"'

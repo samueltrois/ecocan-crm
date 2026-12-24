@@ -29,10 +29,9 @@ services:
           property: connectionString
       - key: DEMO_DATEN
         value: "1"
-      - key: TEST_PASSWORT          # eigenes, starkes Passwort für die Vorführ-Nutzer (wird beim Einrichten abgefragt)
-        sync: false
-      - key: OEFFENTLICHE_URL       # Adresse dieses Dienstes, z. B. https://ecocan-demo.onrender.com
-        sync: false
+      - key: TEST_PASSWORT          # Render erzeugt ein starkes Passwort; ablesbar unter ecocan-demo → Environment
+        generateValue: true
+      # OEFFENTLICHE_URL setzt deploy/render/start.sh aus der Adresse, die Render vergibt (RENDER_EXTERNAL_URL)
       - key: SITZUNG_COOKIE_SECURE
         value: "true"
       - key: ANMELDUNG_MAX_VERSUCHE

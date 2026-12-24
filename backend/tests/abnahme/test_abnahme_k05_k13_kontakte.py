@@ -56,9 +56,21 @@ def test_abnahme_k06_konzern_doppelt_gesperrt(client, testnutzer):
 
 def test_abnahme_k06_konzernumsatz_auswertbar(client, testnutzer):
     """'Der Konzernumsatz ist auswertbar' – erwartet eine Auswertung Umsatz je Konzern (W-02)."""
+    from tests.abnahme._bestellung_basis import bestellung, lieferant
+
+    a, b, c = (neue_firma(client, n) for n in ("Umsatz Tochter Wien", "Umsatz Tochter Graz", "Umsatz Konzernfrei"))
+    lief = lieferant(client, "Umsatz Lieferant")
+    als(client, "TID")
+    kid = client.post(f"{API}/konzerne", json={"name": "Umsatz Holding"}).json()["id"]
+    for f in (a, b):
+        assert client.patch(f"{API}/firmen/{f['id']}", json={"konzern_id": kid}).status_code == 200
+    for f, vk in ((a, 1200.5), (a, 300), (b, 2000), (c, 9000)):
+        bestellung(client, f["id"], lief["id"], vk=vk, bestelldatum="2026-10-05")
     als(client, "TGF")
-    r = client.get(f"{API}/auswertungen/umsatz-marge", params={"gruppe": "konzern"})
+    r = client.get(f"{API}/auswertungen/umsatz-marge", params={"gruppe": "konzern", "gj": 2026})
     assert r.status_code == 200, f"Konzernumsatz nicht auswertbar: {r.status_code} {r.text[:200]}"
+    zeilen = {z["konzern"]["id"] if z["art"] == "eintrag" else z["art"]: z["auftragseingang"] for z in r.json()["eintraege"]}
+    assert zeilen == {kid: 3500.5, "ohne_konzern": 9000.0}   # 1200,50 + 300 + 2000
 
 
 # ---------------------------------------------------------------- K-07

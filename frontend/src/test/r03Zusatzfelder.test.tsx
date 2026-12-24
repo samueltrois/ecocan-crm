@@ -93,7 +93,7 @@ describe('r03: Zusatzfelder an der Firma', () => {
     appRendern('/firmen/neu');
     const bereich = within(await screen.findByTestId('zusatzfelder-eingabe'));
     expect(bereich.queryByLabelText('Alte Kennung')).not.toBeInTheDocument();
-    expect(bereich.getByRole('option', { name: 'B' })).toBeInTheDocument();
+    expect(await bereich.findByRole('option', { name: 'B' })).toBeInTheDocument();
     expect(bereich.queryByRole('option', { name: /D alt/ })).not.toBeInTheDocument();
     await pflichtfelder(user);
     await user.click(screen.getByRole('button', { name: de.firmaAnlegen.speichern }));
@@ -158,8 +158,9 @@ describe('r03: Zusatzfelder an der Firma', () => {
     });
     const user = userEvent.setup();
     appRendern('/firmen/5');
+    // Die Anzeige erscheint wegen des inaktiven Wertes schon vor den Felddefinitionen und Auswahllisten: auf beide warten.
     const anzeige = within(await screen.findByTestId('zusatzfelder-anzeige'));
-    expect(anzeige.getByTestId('zusatzwert-region')).toHaveTextContent('D alt (inaktiv)');
+    await waitFor(() => expect(anzeige.getByTestId('zusatzwert-region')).toHaveTextContent('D alt (inaktiv)'));
     expect(anzeige.getByTestId('zusatzwert-hallen')).toHaveTextContent('1.234,5');
     expect(anzeige.getByTestId('zusatzwert-erstkontakt')).toHaveTextContent('01.03.2026');
     expect(anzeige.getByTestId('zusatzwert-foerderfaehig')).toHaveTextContent(de.allgemein.ja);
@@ -168,7 +169,7 @@ describe('r03: Zusatzfelder an der Firma', () => {
     await user.click(screen.getByRole('button', { name: de.firmaDetail.stammdatenBearbeiten }));
     const eingabe = within(await screen.findByTestId('zusatzfelder-eingabe'));
     expect(eingabe.queryByLabelText('Alte Kennung')).not.toBeInTheDocument();
-    expect(eingabe.getByRole('option', { name: 'D alt (inaktiv)' })).toBeInTheDocument();
+    expect(await eingabe.findByRole('option', { name: 'D alt (inaktiv)' })).toBeInTheDocument();
     await user.clear(eingabe.getByLabelText('Anzahl Hallen'));
     await user.click(screen.getByRole('button', { name: de.allgemein.speichern }));
     await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(1));
@@ -186,7 +187,8 @@ describe('r03: Zusatzfelder an der Firma', () => {
     });
     const user = userEvent.setup();
     appRendern('/firmen/5');
-    expect(await screen.findByTestId('zusatzfelder-fehlend')).toHaveTextContent('Pflichtangabe fehlt: Region');
+    // Bis die Felddefinitionen da sind, steht dort der Code statt des Namens.
+    await waitFor(() => expect(screen.getByTestId('zusatzfelder-fehlend')).toHaveTextContent('Pflichtangabe fehlt: Region'));
     await user.click(screen.getByRole('button', { name: de.firmaDetail.stammdatenBearbeiten }));
     await user.type(await screen.findByLabelText(de.firmaFormular.ort, { exact: false }), 'er');
     await user.click(screen.getByRole('button', { name: de.allgemein.speichern }));

@@ -76,6 +76,8 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
   - Im Browser durchgespielt: Sprachnotiz am Handy (Firma erkannt, Notiz, Ansprechpartner zur Freigabe, Lead „Kundentipp“, nächster Kontakt), Angebot unter Mindestmarge, Annahmeseite des Kunden am Handy, Pipeline-Ampel.
   - `DATENSCHUTZ.md` (was die Software leistet, Datenflüsse nach außen mit Voreinstellung, Checkliste für EcoCan) und `BETRIEB.md` (EU-Server, HTTPS, Backup, Datenübernahme). Caddy mit HSTS und Permissions-Policy.
 
+- **Online-Vorführung (24.12.2026):** https://ecocan-demo.onrender.com (Render, Frankfurt, kostenlose Stufe, nur erfundene Daten). Von außen geprüft: Anmeldefenster, HTTPS, kein Zugriff ohne Anmeldung, öffentliches Test-Passwort abgelehnt. Der Container baut und startet auch im GitHub-Workflow `render-container.yml`, dort samt Anmeldung. `docker compose up` bleibt ungetestet. Die kostenlose Datenbank läuft nach 30 Tagen ab (um den 23.01.2027).
+
 ## Entscheidungen von Samuel
 
 - 21.12.2026: Phase 1 zuerst nur mit Liste 1, auf Basis von `ergebnis_20261221_191411.jsonl`. Übersichtsliste und Bestellliste kommen dazu, sobald der Prototyp für Liste 1 läuft. Z-01 und Z-02 gelten erst als erfüllt, wenn alle drei Listen importiert sind.

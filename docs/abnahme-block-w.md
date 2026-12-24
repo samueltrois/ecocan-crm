@@ -20,7 +20,7 @@ und festgelegte Startwerte. Die Erwartungswerte sind von Hand gerechnet; der Rec
 | Kennung | Ergebnis | Bemerkung |
 |---|---|---|
 | W-01 | API grün, Oberfläche nicht geprüft | |
-| W-02 | **API mit Befund B-W1 (niedrig, Test rot)** | Summen richtig; einzelne Zeilen weichen bei Filter oder eigener Sicht um 1 Cent ab |
+| W-02 | **API mit Befund B-W1 (mittel, Test rot)** | Bei Filter oder eigener Sicht kann eine Zeile oder die Summe um 1 Cent falsch sein |
 | W-03 | API grün, Oberfläche („Pipeline-Dashboard“) nicht geprüft | |
 | W-04 | API grün, Oberfläche nicht geprüft | |
 | W-05 | API und Job grün, **Mail und KI nur im Testmodus nachgewiesen** | echter Mailserver und KI-Dienst offen |
@@ -69,8 +69,8 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 | 29 | W-05 | Mailfehler bei einer Person stoppt die anderen nicht; Nachversand nur an sie; fehlende Adresse | m `w05_mailfehler_und_fehlende_adresse_nachversand` | grün, **Mail nur Testmodus** |
 | 30 | W-05 | Von Hand erstellen, neu berechnen nur vor dem Versand, laufender Monat 422, Rechte 403 | m `w05_von_hand_erstellen_regeln_und_rechte` | grün |
 | 31 | W-01, W-03, W-05, T-08 | MCP-Token darf Soll, Teams, Berichte nicht schreiben | m `w01_w03_w05_t08_mcp_token_schreibt_nicht` | grün |
-| 32 | R-02 | Querschnitt mit eigener Auswertung: 563 GET-Aufrufe, davon 373 Auswertungen; kein Fund | q `r02_querschnitt_alle_get_pfade_aus_openapi` | grün |
-| 33 | R-02, W-05 | Querschnitt mit `auswertung.alle` und `bericht.empfangen`: kein Fund; Monatsbericht 403 mit `firma.lesen_alle` | q `r02_querschnitt_erweiterte_rechte_protokoll_auskunft_mailing` | grün |
+| 32 | R-02 | Querschnitt mit eigener Auswertung: 563 GET-Aufrufe, davon 373 Auswertungen (176 × 200, 197 × 403); kein Fund | q `r02_querschnitt_alle_get_pfade_aus_openapi` | grün |
+| 33 | R-02, W-05 | Querschnitt mit `auswertung.alle` und `bericht.empfangen`: 373 Auswertungen (337 × 200, 36 × 403 bei Sortierung nach Marge), kein Fund; Monatsbericht 403 mit `firma.lesen_alle` | q `r02_querschnitt_erweiterte_rechte_protokoll_auskunft_mailing` | grün |
 | 34 | R-02 | Exporte derselben Person mit und ohne EK-Recht: genau die sieben EK-Spalten fehlen (csv und xlsx) | q `r02_w02_exporte_ohne_ek_recht_verlieren_genau_die_ek_spalten` | grün |
 | 35 | R-02, T-08 | MCP `ist_soll_lesen`, `forecast_lesen` | q `r02_t08_querschnitt_alle_lesenden_mcp_werkzeuge` | grün |
 
@@ -86,6 +86,8 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
   `gruppe=lieferant` erlaubt.
 - **Selbstprüfung** (Sondenlauf, gelöscht): Mit vollen Rechten melden dieselben Regeln 3 613 Funde, darunter in jeder
   Auswertung, die F-Daten enthält. Mit den beiden eingeschränkten Rechtelagen sind es 0.
+  Ausnahme: Für die Ampel meldet der Querschnitt auch mit vollen Rechten nichts, weil der Verantwortliche von F kein Verkäufer
+  ist. Der Nachweis für die Ampel ist allein Prüfpunkt 21.
 
 | Ausnahme | Erlaubt nur hier | Grundlage |
 |---|---|---|
@@ -98,13 +100,16 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 
 ## Befunde
 
-**B-W1 – W-02, Zeilen weichen um 1 Cent von der Summe ab (niedrig).**
-- Betroffen: `GET /auswertungen/umsatz-marge` mit Verkäufer-Filter oder mit nur `auswertung.eigene`, wenn eine Rechnung nach
-  Provision auf Bruchteile von Cent aufgeteilt ist. Die Summe ist richtig, eine Zeile nicht. Das betrifft jeden Verkäufer mit
-  solchen Anteilen in seiner eigenen Auswertung.
-- Reproduktion: Projekt mit Provision TVK 60 % / TEA 40 %, Ausgangsrechnung 100,01; dazu TVK 3 000,00 ohne Aufteilung.
-  `?gruppe=verkaeufer&gj=2026&benutzer_id=<TVK>` liefert `summe.umsatz_rechnung` 3060,01, die einzige Zeile 3060,00. Für TEA
-  (40,004 + 2 200) steht 2240,01 in der Zeile bei Summe 2240,00. Ohne Filter stimmen beide Zeilen.
+**B-W1 – W-02, Zeilen oder Summe um 1 Cent falsch (mittel).**
+- Betroffen: `GET /auswertungen/umsatz-marge`, wenn Rechnungen nach Provision auf Bruchteile von Cent aufgeteilt sind.
+  Nachgewiesen mit Verkäufer-Filter und mit nur `auswertung.eigene`. Es geht immer um 1 Cent. Mittel, weil auch die Gesamtsumme
+  falsch sein kann und dann `ist-soll` widerspricht.
+- Reproduktion 1 (Zeile falsch): Projekt mit Provision TVK 60 % / TEA 40 %, Ausgangsrechnung 100,01; dazu TVK 3 000,00 ohne
+  Aufteilung. `?gruppe=verkaeufer&gj=2026&benutzer_id=<TVK>` liefert `summe.umsatz_rechnung` 3060,01, die einzige Zeile 3060,00.
+  Für TEA (40,004 + 2 200) steht 2240,01 in der Zeile bei Summe 2240,00. Ohne Filter stimmen beide Zeilen.
+- Reproduktion 2 (Summe falsch): zwei Ausgangsrechnungen zu 100,03 im selben Projekt am 1.10.2024, Kunden KA und KB.
+  `?gruppe=kunde&gj=2024&benutzer_id=<TEA>` liefert Zeilen 40,01 + 40,01, aber Summe **80,03**. Richtig ist 80,02
+  (2 × 40,012 = 80,024); `ist-soll?gj=2024&benutzer_id=<TEA>` liefert 80,02.
 - Maßstab: Vertrag, Ergänzungen Teil 1, „Rundung“: Σ Zeilen = `summe` gilt exakt.
 - Ursache (nach dem Fund nachgesehen): `auswertung_dienst.py`, Aufruf `werte_ausgeben(rohe + [_roh(summe_b, summe_r)], …)`.
   Die Summe wird als weitere Zeile mitverteilt. Der größte Rest wird so über Zeilen **und** Summe ausgeglichen. `ek_rechnung`
@@ -121,6 +126,8 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
   Bericht, Nachholen vom 1. bis 7. des Monats). Beim geprüften Stand war das im Backend noch nicht umgesetzt: War der Worker am
   1. um 06:30 aus, entsteht der Bericht nicht von selbst nach. §15.13 braucht nach dem Bau eine eigene Abnahme.
 - **H-W4 (W-05):** Der Test-Hinweis „1 Leads, noch keine Umwandlung“ ist sprachlich falsch (Einzahl).
+- **H-W5 (Tests):** Der Querschnitt legt Bestellung und Rechnung zwei bzw. drei Tage vor heute an. Vom 1. bis 3. Juli liegen sie
+  im vorigen Geschäftsjahr; dann wird die Gegenprobe rot, ohne dass die Anwendung einen Fehler hat.
 - **Startwerte:** Die Zahlen gelten für die Startwerte zu den Fragen 3, 4, 13, 41 und 45 bis 50. Andere Antworten von Samuel
   können Erwartungswerte ändern.
 
@@ -153,4 +160,5 @@ Ganze Backend-Suite auf `ecocan_tester`, Stand `bc4d902` (Backend-Code während 
 - Rot ist nur `test_abnahme_w02_befund_bw1_zeilen_ergeben_summe_auf_den_cent_auch_mit_filter` (B-W1). Der Test bleibt rot, bis der
   Fehler behoben ist.
 - Danach nur noch geändert: der Stichtag im Test zu Prüfpunkt 24 (8. statt 2. November, damit er auch mit §15.13 gilt). Die
-  Dateien `m` und `u` liefen damit erneut: 28 grün, 1 rot (B-W1).
+  Dateien `m` und `u` liefen damit erneut: 28 grün, 1 rot (B-W1). Danach kam Reproduktion 2 in den Test zu B-W1; `u` lief
+  erneut: 20 grün, 1 rot (B-W1).

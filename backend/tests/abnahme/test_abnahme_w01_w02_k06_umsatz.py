@@ -11,7 +11,7 @@ import io
 
 import pytest
 
-from tests.abnahme._auswertung_basis import auswertung, einstellung, felder, konzern, soll, sql, team, welt
+from tests.abnahme._auswertung_basis import auswertung, einstellung, felder, konzern, rechnung, soll, sql, team, welt
 from tests.abnahme._basis import API, als, benutzer, fehlercode, neue_firma, protokoll, rechte_setzen
 from tests.abnahme._bestellung_basis import bestellung, lieferant
 
@@ -256,15 +256,19 @@ def test_abnahme_w02_eigene_auswertung_nur_eigene_anteile(client, testnutzer):
 def test_abnahme_w02_befund_bw1_zeilen_ergeben_summe_auf_den_cent_auch_mit_filter(client, testnutzer):
     """Vertrag „Rundung“: Σ Zeilen = summe gilt exakt (60/40 von 100,01 -> 60,01 + 40,00), auch gefiltert und bei eigener Sicht.
 
-    TVK: 60,006 + 3000 = 3060,006 -> 3060,01; TEA: 40,004 + 700 + 1500 = 2240,004 -> 2240,00 (Kunde KA 40,00)."""
+    TVK: 60,006 + 3000 = 3060,006 -> 3060,01; TEA: 40,004 + 700 + 1500 = 2240,004 -> 2240,00 (Kunde KA 40,00).
+    GJ 2024, zwei Rechnungen zu 100,03 (KA, KB) auf P1: TEA 40,012 + 40,012 = 80,024 -> Zeilen 40,01 + 40,01, Summe 80,02."""
     w = welt(client)
+    for nr, f in (("CENT-A", w["ka"]), ("CENT-B", w["kb"])):
+        rechnung(client, "ausgang", nr, f["id"], "2024-10-01", 100.03, projekt_id=w["p1"])
     falsch = []
 
     def pruefen(wer, k, erwartet, **p):
         for g in ("verkaeufer", "kunde", "konzern", "lieferant", "monat"):
             a = auswertung(client, "umsatz-marge", gruppe=g, gj=2026, **p)
             zeilen = round(sum(z["umsatz_rechnung"] for z in a["eintraege"]), 2)
-            assert a["summe"]["umsatz_rechnung"] == erwartet
+            if a["summe"]["umsatz_rechnung"] != erwartet:
+                falsch.append((wer, k, g, "SUMME", a["summe"]["umsatz_rechnung"], "statt", erwartet))
             if zeilen != erwartet:
                 falsch.append((wer, k, g, "zeilen", zeilen, "summe", erwartet))
 
@@ -275,9 +279,14 @@ def test_abnahme_w02_befund_bw1_zeilen_ergeben_summe_auf_den_cent_auch_mit_filte
     ka = next(z["umsatz_rechnung"] for z in a["eintraege"] if z["kunde"]["id"] == w["ka"]["id"])
     if ka != 40.0:
         falsch.append(("GF mit Filter", "TEA", "Kunde KA", ka, "statt", 40.0))
+    a = auswertung(client, "umsatz-marge", gruppe="kunde", gj=2024, benutzer_id=benutzer("TEA"))
+    ist = ([z["umsatz_rechnung"] for z in a["eintraege"]], a["summe"]["umsatz_rechnung"])
+    assert auswertung(client, "ist-soll", gj=2024, benutzer_id=benutzer("TEA"))["summe"]["umsatz_rechnung"] == 80.02
+    if ist != ([40.01, 40.01], 80.02):
+        falsch.append(("GF mit Filter", "TEA", "GJ 2024 je Kunde (Zeilen, SUMME)", ist, "statt", ([40.01, 40.01], 80.02)))
     als(client, "TVK")
     pruefen("eigene Sicht", "TVK", 3060.01)
-    assert falsch == []
+    assert falsch == [], "\n".join(map(str, falsch))
 
 
 def test_abnahme_w01_w02_export_csv_gleiche_zahlen(client, testnutzer):

@@ -78,11 +78,13 @@ function BeschaeftigungZusatzDialog({ b, schliessen, gespeichert }: { b: Beschae
 function BeschaeftigungKarte({
   b,
   definitionen,
+  felderLaden,
   darfBearbeiten,
   geaendert,
 }: {
   b: BeschaeftigungAusgabe;
   definitionen: readonly FeldDefinition[];
+  felderLaden: boolean;
   darfBearbeiten: boolean;
   geaendert: () => void;
 }) {
@@ -132,7 +134,7 @@ function BeschaeftigungKarte({
             </Anchor>
           )}
         </Group>
-        <ZusatzfelderAnzeige definitionen={definitionen} werte={b.zusatzfelder} inaktiv={b.zusatzfelder_inaktiv} fehlend={b.zusatzfelder_fehlend} />
+        <ZusatzfelderAnzeige definitionen={definitionen} laden={felderLaden} werte={b.zusatzfelder} inaktiv={b.zusatzfelder_inaktiv} fehlend={b.zusatzfelder_fehlend} />
         {darfBearbeiten && aktiveFelder(definitionen).length > 0 && (
           <Button size="xs" variant="subtle" w="fit-content" px={0} onClick={() => setZusatz(true)}>
             {t('person.zusatzBearbeiten')}
@@ -271,8 +273,8 @@ export function PersonDetail() {
   const person = useAnfrage(`person|${id}`, (signal) => personLaden(id, signal));
   const [bearbeiten, setBearbeiten] = useState(false);
   const [meldung, setMeldung] = useState(false);
-  const personFelder = useFelddefinitionen('person');
-  const beschaeftigungFelder = useFelddefinitionen('beschaeftigung');
+  const { definitionen: personFelder, laden: personFelderLaden } = useFelddefinitionen('person');
+  const { definitionen: beschaeftigungFelder, laden: beschaeftigungFelderLaden } = useFelddefinitionen('beschaeftigung');
   const p = person.daten && String(person.daten.id) === id ? person.daten : null;
 
   if (!p) {
@@ -321,7 +323,7 @@ export function PersonDetail() {
               </Text>
             </Stack>
           )}
-          <ZusatzfelderAnzeige definitionen={personFelder} werte={p.zusatzfelder} inaktiv={p.zusatzfelder_inaktiv} fehlend={p.zusatzfelder_fehlend} />
+          <ZusatzfelderAnzeige definitionen={personFelder} laden={personFelderLaden} werte={p.zusatzfelder} inaktiv={p.zusatzfelder_inaktiv} fehlend={p.zusatzfelder_fehlend} />
           {darfBearbeiten && (
             <Button
               variant="default"
@@ -346,7 +348,7 @@ export function PersonDetail() {
       {aktuelle.length === 0 && <Text c="dimmed">{t('person.keineAktuelle')}</Text>}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {aktuelle.map((b) => (
-          <BeschaeftigungKarte key={b.id} b={b} definitionen={beschaeftigungFelder} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />
+          <BeschaeftigungKarte key={b.id} b={b} definitionen={beschaeftigungFelder} felderLaden={beschaeftigungFelderLaden} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />
         ))}
       </SimpleGrid>
 
@@ -357,7 +359,7 @@ export function PersonDetail() {
           </Title>
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             {ehemalige.map((b) => (
-              <BeschaeftigungKarte key={b.id} b={b} definitionen={beschaeftigungFelder} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />
+              <BeschaeftigungKarte key={b.id} b={b} definitionen={beschaeftigungFelder} felderLaden={beschaeftigungFelderLaden} darfBearbeiten={darfBearbeiten} geaendert={person.neuLaden} />
             ))}
           </SimpleGrid>
         </>

@@ -382,7 +382,7 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
   const { hatEinesDerRechte } = useAuth();
   const [bearbeiten, setBearbeiten] = useState(false);
   const [meldung, setMeldung] = useState(false);
-  const felder = useFelddefinitionen('projekt');
+  const { definitionen: felder, laden: felderLaden } = useFelddefinitionen('projekt');
 
   return (
     <Stack gap="md">
@@ -417,7 +417,7 @@ export function Uebersicht({ p, gespeichert }: { p: ProjektAusgabe; gespeichert:
       ) : (
         <>
           <Anzeige p={p} />
-          <ZusatzfelderAnzeige definitionen={felder} werte={p.zusatzfelder} inaktiv={p.zusatzfelder_inaktiv} fehlend={p.zusatzfelder_fehlend} />
+          <ZusatzfelderAnzeige definitionen={felder} laden={felderLaden} werte={p.zusatzfelder} inaktiv={p.zusatzfelder_inaktiv} fehlend={p.zusatzfelder_fehlend} />
         </>
       )}
     </Stack>

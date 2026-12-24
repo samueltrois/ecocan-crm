@@ -17,12 +17,14 @@ export type ZusatzEingabe = Record<string, string | string[]>;
 /**
  * Felddefinitionen eines Objekts (auch inaktive, für die Bezeichnung von `zusatzfelder_inaktiv`). Fehler beim Laden
  * werden verschluckt: ohne Definitionen erscheint nichts (§14.8: kein leerer Kasten).
+ * `laden` ist wahr, bis die erste Antwort (oder ein Fehler) da ist: Solange sind die Feldnamen unbekannt.
  */
-export function useFelddefinitionen(objekt: FeldObjekt): FeldDefinition[] {
-  const { daten } = useAnfrage(`felddefinitionen|${objekt}|alle`, (signal) => felddefinitionenLaden(objekt, false, signal));
-  return Array.isArray(daten)
+export function useFelddefinitionen(objekt: FeldObjekt): { definitionen: FeldDefinition[]; laden: boolean } {
+  const { daten, laden } = useAnfrage(`felddefinitionen|${objekt}|alle`, (signal) => felddefinitionenLaden(objekt, false, signal));
+  const definitionen = Array.isArray(daten)
     ? daten.filter((d) => d.objekt === objekt).sort((a, b) => a.sortierung - b.sortierung || a.code.localeCompare(b.code))
     : [];
+  return { definitionen, laden: laden && daten === null };
 }
 
 export function aktiveFelder(definitionen: readonly FeldDefinition[]): FeldDefinition[] {
@@ -148,6 +150,8 @@ export function zusatzFehlerAusApi(t: TFunction, fehler: unknown): Record<string
 
 export interface ZusatzFormular {
   definitionen: FeldDefinition[];
+  /** Felddefinitionen noch unterwegs (siehe useFelddefinitionen) */
+  laden: boolean;
   eingabe: ZusatzEingabe;
   setzen: (code: string, wert: string | string[]) => void;
   /** Fehler je Code (Eingabeprüfung oder Server) */
@@ -166,12 +170,13 @@ export interface ZusatzFormular {
 
 /** Zustand der Zusatzfelder in einem Formular (Anlegen oder Bearbeiten). `gespeichert` = bisherige Werte. */
 export function useZusatzfelderFormular(objekt: FeldObjekt, gespeichert?: ZusatzWerte | null): ZusatzFormular {
-  const definitionen = useFelddefinitionen(objekt);
+  const { definitionen, laden } = useFelddefinitionen(objekt);
   const [eingabe, setEingabe] = useState<ZusatzEingabe | null>(null);
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const aktuell = eingabe ?? eingabeAusWerten(definitionen, gespeichert);
   return {
     definitionen,
+    laden,
     eingabe: aktuell,
     fehler,
     setzen: (code, wert) => {

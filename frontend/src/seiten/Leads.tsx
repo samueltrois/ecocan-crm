@@ -181,7 +181,7 @@ function LeadZusatzfelder({ l, darfAendern, geaendert }: { l: LeadAusgabe; darfA
   }
   return (
     <Stack gap="xs">
-      <ZusatzfelderAnzeige definitionen={zusatz.definitionen} werte={l.zusatzfelder} inaktiv={l.zusatzfelder_inaktiv} fehlend={l.zusatzfelder_fehlend} />
+      <ZusatzfelderAnzeige definitionen={zusatz.definitionen} laden={zusatz.laden} werte={l.zusatzfelder} inaktiv={l.zusatzfelder_inaktiv} fehlend={l.zusatzfelder_fehlend} />
       {darfAendern && aktiveFelder(zusatz.definitionen).length > 0 && (
         <Button size="xs" variant="subtle" w="fit-content" px={0} onClick={() => setOffen(true)}>
           {t('zusatzfelder.bearbeiten')}

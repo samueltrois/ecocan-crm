@@ -114,7 +114,7 @@ export function BestellungDetail() {
   const [statusFehler, setStatusFehler] = useState<unknown>(null);
   const [phaseOffen, setPhaseOffen] = useState(false);
   const [phaseGesetzt, setPhaseGesetzt] = useState(false);
-  const zusatzFelder = useFelddefinitionen('bestellung');
+  const { definitionen: zusatzFelder, laden: felderLaden } = useFelddefinitionen('bestellung');
 
   const kandidat = neu && String(neu.id) === id && (!geladen.daten || neu.geaendert_am >= geladen.daten.geaendert_am) ? neu : geladen.daten;
   const b = kandidat && String(kandidat.id) === id ? kandidat : null;
@@ -270,7 +270,7 @@ export function BestellungDetail() {
         )}
         {/* [R-03] eigene Felder */}
         <Stack mt="sm" gap={0}>
-          <ZusatzfelderAnzeige definitionen={zusatzFelder} werte={b.zusatzfelder} inaktiv={b.zusatzfelder_inaktiv} fehlend={b.zusatzfelder_fehlend} />
+          <ZusatzfelderAnzeige definitionen={zusatzFelder} laden={felderLaden} werte={b.zusatzfelder} inaktiv={b.zusatzfelder_inaktiv} fehlend={b.zusatzfelder_fehlend} />
         </Stack>
       </Card>
 

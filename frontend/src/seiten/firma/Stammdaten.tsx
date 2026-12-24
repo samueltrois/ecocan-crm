@@ -160,7 +160,7 @@ export function Stammdaten({ firma, gespeichert }: { firma: FirmaAusgabe; gespei
         </Feld>
         <Feld label={t('firmaDetail.betreuer')}>{firma.betreuer ? `${firma.betreuer.name} (${firma.betreuer.kuerzel})` : ''}</Feld>
       </SimpleGrid>
-      <ZusatzfelderAnzeige definitionen={zusatz.definitionen} werte={firma.zusatzfelder} inaktiv={firma.zusatzfelder_inaktiv} fehlend={firma.zusatzfelder_fehlend} />
+      <ZusatzfelderAnzeige definitionen={zusatz.definitionen} laden={zusatz.laden} werte={firma.zusatzfelder} inaktiv={firma.zusatzfelder_inaktiv} fehlend={firma.zusatzfelder_fehlend} />
     </Stack>
   );
 }

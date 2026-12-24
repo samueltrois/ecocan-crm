@@ -54,6 +54,8 @@ export interface Nachschlagen {
   listen: readonly Auswahlliste[];
   benutzer: readonly BenutzerAuswahl[];
   felder: readonly FeldDefinition[];
+  /** Felddefinitionen noch unterwegs: Ladezustand statt Feldcode */
+  felderLaden?: boolean;
 }
 
 export interface FeldAenderung {
@@ -136,7 +138,7 @@ function eigenesFeld(tabelle: string, code: string, n: Nachschlagen): FeldDefini
 export function feldText(t: TFunction, sprache: string, tabelle: string, spalte: string, n: Nachschlagen, zusatz?: string): string {
   if (zusatz !== undefined) {
     const d = eigenesFeld(tabelle, zusatz, n);
-    const name = d ? (d.uebersetzungen?.[sprache] ?? d.bezeichnung) : zusatz;
+    const name = d ? (d.uebersetzungen?.[sprache] ?? d.bezeichnung) : n.felderLaden ? t('allgemein.laden') : zusatz;
     return t('protokoll.eigenesFeld', { name });
   }
   for (const schluessel of ['protokoll.spalten.' + tabelle + '.' + spalte, 'protokoll.spalten.allgemein.' + spalte]) {

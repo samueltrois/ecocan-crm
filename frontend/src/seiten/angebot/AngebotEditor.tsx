@@ -163,7 +163,7 @@ export function AngebotEditor() {
   const gruppen = useAnfrage(darfBearbeiten ? 'produktgruppen' : null, (signal) => produktgruppenLaden(signal));
   const [neu, setNeu] = useState<Angebot | null>(null);
   const [kopfBearbeiten, setKopfBearbeiten] = useState(false);
-  const zusatzFelder = useFelddefinitionen('angebot');
+  const { definitionen: zusatzFelder, laden: felderLaden } = useFelddefinitionen('angebot');
   const [duplizieren, setDuplizieren] = useState(false);
   const [exportOffen, setExportOffen] = useState(false);
   const [versandOffen, setVersandOffen] = useState(false);
@@ -280,7 +280,7 @@ export function AngebotEditor() {
               {a.einleitung}
             </Text>
           )}
-          <ZusatzfelderAnzeige definitionen={zusatzFelder} werte={a.zusatzfelder} inaktiv={a.zusatzfelder_inaktiv} fehlend={a.zusatzfelder_fehlend} />
+          <ZusatzfelderAnzeige definitionen={zusatzFelder} laden={felderLaden} werte={a.zusatzfelder} inaktiv={a.zusatzfelder_inaktiv} fehlend={a.zusatzfelder_fehlend} />
           {darfBearbeiten && (
             <Button size="xs" variant="subtle" leftSection={<IconPencil size={14} />} w="fit-content" onClick={() => setKopfBearbeiten(true)}>
               {t('angebote.kopf.bearbeiten')}

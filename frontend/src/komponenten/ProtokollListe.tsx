@@ -23,6 +23,7 @@ export function useProtokollNachschlagen(): Nachschlagen {
     listen,
     benutzer: Array.isArray(benutzer.daten) ? benutzer.daten : [],
     felder: Array.isArray(felder.daten) ? felder.daten : [],
+    felderLaden: felder.laden && felder.daten === null,
   };
 }
 

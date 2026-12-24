@@ -123,15 +123,26 @@ function wertText(d: FeldDefinition | undefined, wert: unknown, sprache: string,
 
 interface AnzeigeProps {
   definitionen: readonly FeldDefinition[];
+  /** Felddefinitionen noch unterwegs: neutraler Ladezustand statt Feldcodes */
+  laden: boolean;
   werte: ZusatzWerte | null | undefined;
   inaktiv?: ZusatzWerte | null;
   fehlend?: readonly string[] | null;
 }
 
 /** Anzeige der Zusatzfelder: aktive Felder, darunter Werte deaktivierter Felder grau (nur lesend). */
-export function ZusatzfelderAnzeige({ definitionen, werte, inaktiv, fehlend }: AnzeigeProps) {
+export function ZusatzfelderAnzeige({ definitionen, laden, werte, inaktiv, fehlend }: AnzeigeProps) {
   const { t, i18n } = useTranslation();
   const auswahl = useAuswahl();
+  if (laden) {
+    // Ohne Werte erscheint nichts, damit bei Datensätzen ohne eigene Felder kein Text aufblitzt.
+    const hatInhalt = Object.keys(werte ?? {}).length > 0 || Object.keys(inaktiv ?? {}).length > 0 || (fehlend ?? []).length > 0;
+    return hatInhalt ? (
+      <Text size="sm" c="dimmed" aria-busy data-testid="zusatzfelder-laden">
+        {t('allgemein.laden')}
+      </Text>
+    ) : null;
+  }
   const aktiv = aktiveFelder(definitionen);
   const inaktivEintraege = Object.entries(inaktiv ?? {});
   const fehlendNamen = (fehlend ?? []).map((c) => {

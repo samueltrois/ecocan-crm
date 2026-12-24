@@ -106,11 +106,8 @@ def auswahl_startstand(s) -> None:
 
 
 @pytest.fixture(autouse=True)
-def sauber(datenbank, request):
+def sauber(datenbank):
     """Jeder Test beginnt ohne Benutzer, Token, Protokoll und Fachdaten (Startwerte aus schema.sql bleiben)."""
-    # [T-06] Startwert angebot_oeffnung_verfolgen ist ab 0010 false (Art. 25 DSGVO). Die Abnahmetests des testers stammen
-    # aus der Zeit davor und erwarten true; sie bekommen den alten Wert, bis der tester sie selbst anpasst.
-    oeffnung = "true" if "abnahme" in request.node.nodeid.split("::")[0] else "false"
     from app import anmeldeschutz
 
     anmeldeschutz.zuruecksetzen()   # [T-02] Zähler gegen Passwort-Raten je Test leer
@@ -124,7 +121,7 @@ def sauber(datenbank, request):
                 "('garantie_monate_standard', '24'::jsonb), ('ki_bewertung_nachts', 'true'::jsonb), "
                 "('mindestmarge_pct', '20'::jsonb), ('co2_faktor_g_kwh_standard', NULL), "
                 "('nachfass_tage', '[7, 14]'::jsonb), ('angebot_gueltig_tage', '30'::jsonb), "
-                f"('angebot_oeffnung_verfolgen', '{oeffnung}'::jsonb), "
+                "('angebot_oeffnung_verfolgen', 'false'::jsonb), "   # [T-06] Startwert ab 0010 (Art. 25 DSGVO)
                 "('backup_aufbewahrung_tage', NULL), ('foerderung_erinnerung_tage', '[7, 2]'::jsonb), "
                 "('garantie_erinnerung_tage', '30'::jsonb), ('auswertung_ist_basis', '\"auftragseingang\"'::jsonb)) AS v(schluessel, wert) "
                 "WHERE e.schluessel = v.schluessel AND (e.wert IS DISTINCT FROM v.wert OR e.geaendert_von IS NOT NULL)"

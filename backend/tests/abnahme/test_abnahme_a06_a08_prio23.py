@@ -419,6 +419,10 @@ def test_abnahme_a08_nachfass_stoppt_bei_annahme_ablehnung_und_von_hand(client, 
 def test_abnahme_a08_oeffnung_wird_gezaehlt(client, testnutzer, startvorlagen):
     """[A-08] Öffnung verfolgen: Pixel ohne Login zählt, erste Öffnung meldet dem Ersteller, unbekannt verrät nichts."""
     gesendet_leeren()
+    # [T-06] Startwert ist aus (Art. 25 DSGVO); der Test schaltet die Verfolgung bewusst ein
+    als(client, "TGF")
+    assert client.get(f"{API}/einstellungen/angebot_oeffnung_verfolgen").json()["wert"] is False
+    einstellung(client, "angebot_oeffnung_verfolgen", True)
     a, _ = _versandfertig(client, "Öffnung Kunde GmbH")
     als(client, "TVK")
     versenden(client, a["id"])

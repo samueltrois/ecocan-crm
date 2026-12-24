@@ -321,3 +321,137 @@ describe('r03: Sprachnotiz', () => {
     expect(await dialog.findByText('Neuer Lead (Kundentipp)')).toBeInTheDocument();
   });
 });
+
+describe('r03: Phasenwechsel', () => {
+  const ohneAngaben = testProjekt(7, 'Halle Nord', { phase: { code: 'verloren', bezeichnung: 'Verloren' }, ist_offen: false, verantwortlich: null, wiedervorlage_am: null });
+  const routen: TestRoute = (a) => (a.pfad === '/projekte/7' ? [200, ohneAngaben] : undefined);
+
+  it('[P-08] Pflichtdialog: Verantwortlicher lädt; Absenden vor dem Laden sendet nichts und behält die Eingaben, danach geht alles in einem PATCH', async () => {
+    const freigeben = zurueckgehalten(PERSONEN, RECHTE_VERKAUF, mit(routen));
+    const user = userEvent.setup();
+    appRendern('/projekte/7');
+    await user.selectOptions(await auswahlBereit(await phaseMitOption('angebot')), 'angebot');
+    const dialog = within(await screen.findByTestId('phasen-dialog'));
+    const person = dialog.getByLabelText(de.projekte.felder.verantwortlich, { exact: false });
+    laedt(person);
+    const datum = dialog.getByLabelText(de.projekte.felder.wiedervorlageAm, { exact: false });
+    fireEvent.change(datum, { target: { value: '2027-01-20' } });
+    await user.type(dialog.getByLabelText(de.projekte.felder.wiedervorlageNotiz), 'Rückruf');
+    await user.click(dialog.getByRole('button', { name: de.projekte.pflichtDialog.speichern }));
+    expect(dialog.getByText(de.projekte.pflicht.verantwortlich)).toBeInTheDocument();
+    expect(gesendet('PATCH', '/projekte/7')).toHaveLength(0);
+    freigeben();
+    await user.selectOptions(await auswahlBereit(person), '2');
+    expect(datum).toHaveValue('2027-01-20');
+    await user.click(dialog.getByRole('button', { name: de.projekte.pflichtDialog.speichern }));
+    await waitFor(() =>
+      expect(gesendet('PATCH', '/projekte/7')).toEqual([{ phase: 'angebot', verantwortlich_id: 2, wiedervorlage_am: '2027-01-20', wiedervorlage_notiz: 'Rückruf' }]),
+    );
+  });
+
+  async function phaseMitOption(code: string): Promise<HTMLElement> {
+    const feld = (await screen.findAllByTestId('phase-auswahl'))[0] as HTMLElement;
+    await waitFor(() => expect(feld.querySelector(`option[value="${code}"]`)).not.toBeNull());
+    return feld;
+  }
+
+  it('[A-08] [P-03] Phase aus der Benachrichtigung: Titel ohne Code, der Dialog wartet auf die Listen', async () => {
+    const nachricht = {
+      id: 1, art: 'angebot_angenommen', titel: 'Angebot A-2627-005 angenommen', text: 'x', bezug_tabelle: 'angebot', bezug_id: 5, projekt_id: 7,
+      erstellt_am: '2026-12-23T10:15:00Z', gelesen_am: null,
+    };
+    const freigeben = zurueckgehalten(LISTEN, RECHTE_VERKAUF, (a) =>
+      a.pfad === '/benachrichtigungen/anzahl' ? [200, { ungelesen: 1 }] : a.pfad === '/benachrichtigungen' ? [200, seite([nachricht])] : routen(a),
+    );
+    const user = userEvent.setup();
+    appRendern('/firmen/neu');
+    await user.click(await screen.findByTestId('glocke'));
+    await user.click(await screen.findByRole('button', { name: de.benachrichtigungen.aufAuftrag }));
+    await screen.findByTestId('phase-setzen-dialog');
+    expect(screen.getByRole('heading', { name: `Wechsel auf „${LADEN}“` })).toBeInTheDocument();
+    expect(screen.queryByTestId('phasen-dialog')).not.toBeInTheDocument();
+    freigeben();
+    expect(await screen.findByTestId('phasen-dialog')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wechsel auf „Auftrag“' })).toBeInTheDocument();
+  });
+});
+
+describe('r03: Beteiligte und Provisionen', () => {
+  const projekt = testProjekt(7, 'Halle Nord', {
+    beteiligte: [{ id: 3, firma: { id: 5, name: 'Testbau Nord GmbH' }, rolle: { code: 'elektriker', bezeichnung: 'Elektriker' }, ansprechpartner: null, ist_rechnungsempfaenger: true, notiz: null }],
+    provisionen: [{ id: 1, benutzer: { id: 2, kuerzel: 'AB', name: 'Anna Beispiel' }, partner_firma: null, anteil_pct: 100 }],
+  });
+  const routen: TestRoute = (a) => {
+    if (a.pfad === '/projekte/7') return [200, projekt];
+    if (a.pfad === '/projekte/7/beteiligte') return [200, projekt];
+    if (a.pfad === '/firmen/5/ansprechpartner') return [200, []];
+    return undefined;
+  };
+
+  it('[P-01] Beteiligte: Rolle lädt statt den Code zu zeigen; Speichern vor dem Laden behält sie', async () => {
+    const freigeben = zurueckgehalten(LISTEN, RECHTE_VERKAUF, mit(routen));
+    const user = userEvent.setup();
+    appRendern('/projekte/7?abschnitt=beteiligte');
+    await user.click(await screen.findByRole('button', { name: de.projekte.beteiligte.bearbeiten }));
+    laedt(screen.getByLabelText(de.projekte.beteiligte.rolle));
+    await user.click(screen.getByRole('button', { name: de.projekte.speichern }));
+    await waitFor(() => expect(gesendet('PUT', '/projekte/7/beteiligte')).toHaveLength(1));
+    expect(JSON.stringify(gesendet('PUT', '/projekte/7/beteiligte')[0])).toContain('"rolle":"elektriker"');
+    await user.click(await screen.findByRole('button', { name: de.projekte.beteiligte.bearbeiten }));
+    const rolle = screen.getByLabelText(de.projekte.beteiligte.rolle);
+    laedt(rolle);
+    freigeben();
+    expect(await auswahlBereit(rolle)).toHaveDisplayValue('Elektriker');
+  });
+
+  it('[P-11] Provisionen: gespeicherte Person bleibt beim Laden lesbar, eine neue Zeile wartet auf die Liste', async () => {
+    const freigeben = zurueckgehalten(PERSONEN, [...RECHTE_GF, 'provision.bearbeiten'], routen);
+    const user = userEvent.setup();
+    appRendern('/projekte/7?abschnitt=provisionen');
+    await user.click(await screen.findByRole('button', { name: de.projekte.provisionen.bearbeiten }));
+    const felder = () => screen.getAllByLabelText(de.projekte.provisionen.verkaeuferWahl);
+    expect(felder()[0]).toHaveDisplayValue('Anna Beispiel (AB)');
+    await user.click(screen.getByRole('button', { name: de.projekte.provisionen.hinzufuegen }));
+    const neu = felder()[1] as HTMLElement;
+    laedt(neu);
+    freigeben();
+    expect(await auswahlBereit(neu)).toHaveDisplayValue(de.allgemein.bitteWaehlen);
+    expect(within(neu).getByRole('option', { name: 'Anna Beispiel (AB)' })).toBeInTheDocument();
+  });
+});
+
+describe('r03: Freigaben und Änderungsprotokoll', () => {
+  it('[K-04] Firmenvorschlag: Ladetext statt Codes, leere Angaben bleiben leer', async () => {
+    const vorschlag = {
+      id: 1, typ: 'firma_anlage', status: 'offen', erforderliches_recht: 'firma.anlegen',
+      daten: { name: 'Tipp Firma', status: 'interesse', naechster_kontakt: '2027-01-15', typen: ['kunde', 'lieferant'] },
+      bezug_tabelle: null, bezug_id: null, ergebnis_tabelle: null, ergebnis_id: null, beantragt_von: { id: 2, kuerzel: 'AB', name: 'Anna Beispiel' },
+      beantragt_am: '2026-12-20T08:00:00Z', entschieden_von: null, entschieden_am: null, kommentar: null,
+    };
+    const freigeben = zurueckgehalten(LISTEN, ['firma.lesen_alle', 'firma.anlegen'], (a) =>
+      a.pfad === '/freigaben' ? [200, seite([vorschlag])] : a.pfad === '/firmen/aehnliche' ? [200, { suchbegriff_normalisiert: 'x', treffer: [] }] : undefined,
+    );
+    appRendern('/freigaben');
+    const karte = await screen.findByTestId('freigabe');
+    expect(karte).toHaveTextContent(LADEN);
+    expect(karte).not.toHaveTextContent(/interesse|kunde|lieferant/);
+    expect(karte).not.toHaveTextContent(de.firmaFormular.leadQuelle);
+    freigeben();
+    await waitFor(() => expect(karte).toHaveTextContent('Kunde, Lieferant'));
+    expect(karte).toHaveTextContent('Interesse');
+    expect(karte).not.toHaveTextContent(LADEN);
+  });
+
+  it.each([
+    ['danach der Name', false, 'Anna Beispiel (AB)'],
+    ['nach einem Ladefehler die Id', true, '2'],
+  ])('[T-06] Protokoll: Person aus der Adresse steht nicht als leer da, %s', async (_name, kaputt, text) => {
+    const freigeben = zurueckgehalten(PERSONEN, ['protokoll.lesen', 'firma.lesen_alle'], (a) => (a.pfad === '/protokoll' ? [200, seite([])] : a.pfad === '/protokoll/tabellen' ? [200, ['firma']] : undefined), kaputt);
+    appRendern('/verwaltung/protokoll?benutzer_id=2');
+    const person = await screen.findByRole('combobox', { name: de.protokoll.filter.benutzer }).catch(() => screen.getByRole('textbox', { name: de.protokoll.filter.benutzer }));
+    laedt(person);
+    freigeben();
+    await waitFor(() => expect(person).toHaveDisplayValue(text));
+    expect(person).toBeEnabled();
+  });
+});

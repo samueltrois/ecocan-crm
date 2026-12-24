@@ -96,6 +96,13 @@ export function Protokoll() {
     .map((x) => ({ value: x, label: tabelleText(t, x) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
+  // Eine Person aus der Adresse steht nie als „alle“ da: beim Laden der Ladetext, nach einem Fehler ihre Id
+  const personenLaden = personen.laden && personen.daten === null;
+  const personenAuswahl = (personen.daten ?? []).map((p) => ({ value: String(p.id), label: p.name + ' (' + p.kuerzel + ')' }));
+  if (benutzer && !personenAuswahl.some((o) => o.value === benutzer)) {
+    personenAuswahl.push({ value: benutzer, label: personenLaden ? t('allgemein.laden') : benutzer });
+  }
+
   function setzen(werte: Record<string, string | string[] | null>) {
     setSuche(
       (alt) => {
@@ -145,7 +152,8 @@ export function Protokoll() {
               <Select
                 label={t('protokoll.filter.benutzer')}
                 placeholder={t('protokoll.filter.benutzerAlle')}
-                data={(personen.daten ?? []).map((p) => ({ value: String(p.id), label: p.name + ' (' + p.kuerzel + ')' }))}
+                data={personenAuswahl}
+                disabled={personenLaden && benutzer !== ''}
                 value={benutzer || null}
                 onChange={(v) => setzen({ benutzer_id: v })}
                 searchable

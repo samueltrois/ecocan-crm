@@ -14,6 +14,7 @@ import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { LEERER_VERLUST, VerlustFelder, verlustDaten, verlustPruefen, type VerlustWerte } from './VerlustFelder';
 import { PHASE_VERLOREN, phaseIstOffen } from './werkzeug';
@@ -105,7 +106,8 @@ function PflichtDialog({
             </Text>
           )}
           {noetig.verantwortlich && (
-            <NativeSelect
+            <ListenSelect
+              laedt={personen.laden && personen.daten === null}
               label={t('projekte.felder.verantwortlich')}
               required
               data={[
@@ -254,8 +256,9 @@ export function PhaseSetzenDialog({
   const { t } = useTranslation();
   const auswahl = useAuswahl();
   const projekt = useAnfrage(`phase-setzen|${projektId}`, (signal) => projektLaden(projektId, signal));
-  const titel = t('projekte.pflichtDialog.titel', { phase: auswahl.bezeichnung('projektphase', ziel) });
-  const p = projekt.daten;
+  const titel = t('projekte.pflichtDialog.titel', { phase: auswahl.erstLaden ? t('allgemein.laden') : auswahl.bezeichnung('projektphase', ziel) });
+  // Erst mit den Auswahllisten weiter: Von ihnen hängen der Name der Phase und die Pflichtangaben ab.
+  const p = auswahl.erstLaden ? null : projekt.daten;
 
   if (p && p.phase.code !== ziel) {
     return <PflichtDialog projekt={p} ziel={ziel} bedarf={bedarfFuer(auswahl.listen, p, ziel)} startFehler={null} schliessen={schliessen} gespeichert={gespeichert} />;
@@ -263,7 +266,7 @@ export function PhaseSetzenDialog({
   return (
     <Modal opened onClose={schliessen} title={titel}>
       <Stack gap="sm" data-testid="phase-setzen-dialog">
-        {projekt.laden && !p && <Loader size="sm" aria-label={t('allgemein.laden')} />}
+        {(projekt.laden || auswahl.erstLaden) && !p && <Loader size="sm" aria-label={t('allgemein.laden')} />}
         <Fehlerhinweis fehler={projekt.fehler} />
         {p && (
           <Text size="sm" role="status">

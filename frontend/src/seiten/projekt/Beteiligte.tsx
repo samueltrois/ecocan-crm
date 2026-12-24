@@ -14,6 +14,7 @@ import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 
 interface Reihe {
@@ -78,7 +79,8 @@ function ReiheBearbeiten({
             label={t('projekte.beteiligte.firma')}
           />
           <Stack gap={4}>
-            <NativeSelect
+            <ListenSelect
+              laedt={auswahl.erstLaden}
               label={t('projekte.beteiligte.rolle')}
               data={rollen}
               value={reihe.rolle}

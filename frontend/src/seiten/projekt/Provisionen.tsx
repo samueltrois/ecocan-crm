@@ -1,7 +1,7 @@
 // [P-11] Mehrere Verkäufer oder Partnerfirmen je Projekt mit Provisionsaufteilung.
 // Bearbeiten nur mit provision.bearbeiten; vor dem Senden wird die Summe = 100 % geprüft (in Hundertstel, ohne
 // Rundungsfehler). Der Server prüft dasselbe (422 provision_summe_ungueltig); nichts wird dann gespeichert.
-import { Alert, Anchor, Button, Card, Group, NativeSelect, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Card, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import type { ProjektAusgabe, ProvisionEingabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { FirmaWahl, type FirmaKurz } from '../../sprachnotiz/FirmaWahl';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { summeHundertstel, zahlAnzeigen, zahlFuerEingabe, zahlLesen } from './werkzeug';
 
@@ -117,7 +118,9 @@ function Bearbeiten({ p, fertig, abbrechen }: { p: ProjektAusgabe; fertig: () =>
             />
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
               {r.art === 'verkaeufer' ? (
-                <NativeSelect
+                <ListenSelect
+                  // Gespeicherte Personen bringen ihren Namen mit, nur die leere Auswahl wartet auf die Liste.
+                  laedt={personen.laden && personen.daten === null && r.benutzer_id === ''}
                   label={t('projekte.provisionen.verkaeuferWahl')}
                   data={personOptionen(r)}
                   value={r.benutzer_id}

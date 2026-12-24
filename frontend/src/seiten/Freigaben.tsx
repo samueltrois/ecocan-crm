@@ -145,7 +145,10 @@ function FirmaFreigabeKarte({
   const { hatEinesDerRechte } = useAuth();
   const auswahl = useAuswahl();
   const d = f.daten;
-  const typen = Array.isArray(d.typen) ? d.typen.map((c) => auswahl.bezeichnung('firmentyp', String(c))).join(', ') : '';
+  // Solange die Listen unterwegs sind, Ladetext statt der Codes; leere Angaben bleiben leer.
+  const wert = (liste: string, code: string | null | undefined) => (code && auswahl.erstLaden ? t('allgemein.laden') : auswahl.bezeichnung(liste, code));
+  const codes = Array.isArray(d.typen) ? d.typen.map(String) : [];
+  const typen = auswahl.erstLaden ? wert('firmentyp', codes[0]) : codes.map((c) => wert('firmentyp', c)).join(', ');
   const darfEntscheiden = f.status === 'offen' && hatEinesDerRechte([f.erforderliches_recht]);
 
   return (
@@ -166,14 +169,14 @@ function FirmaFreigabeKarte({
           })}
         </Text>
         <Stack gap={0}>
-          <Zeile label={t('firmaFormular.status')} wert={auswahl.bezeichnung('kundenstatus', d.status)} />
+          <Zeile label={t('firmaFormular.status')} wert={wert('kundenstatus', d.status)} />
           <Zeile label={t('firmaFormular.naechsterKontakt')} wert={datumAnzeigen(d.naechster_kontakt, i18n.language)} />
           <Zeile label={t('firmaFormular.typen')} wert={typen} />
           <Zeile label={t('firmaFormular.uid')} wert={d.uid} />
           <Zeile label={t('firmaFormular.firmenbuchnummer')} wert={d.firmenbuchnummer} />
           <Zeile label={t('firmaDetail.adresse')} wert={[d.strasse, [d.plz, d.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')} />
           <Zeile label={t('firmaFormular.telefon')} wert={d.telefon} />
-          <Zeile label={t('firmaFormular.leadQuelle')} wert={auswahl.bezeichnung('lead_quelle', d.lead_quelle)} />
+          <Zeile label={t('firmaFormular.leadQuelle')} wert={wert('lead_quelle', d.lead_quelle)} />
         </Stack>
         {f.status !== 'offen' && (
           <Text size="sm">

@@ -3444,7 +3444,7 @@ Keine neuen Benachrichtigungen. Die Auslassungen stehen im Bericht (`empfaenger`
 
 ## Ergänzungen aus Block W, backend (Teil 1, Stand 23.12.2026)
 
-Gebaut: W1 (Teams), W2 (Soll-Werte), W3 (Ist-Soll), W4 (Umsatz/Marge, K-06), W10 (Einstellung). Teile 2 und 3 (W5–W9) sind **noch nicht gebaut**.
+Gebaut: W1 (Teams), W2 (Soll-Werte), W3 (Ist-Soll), W4 (Umsatz/Marge, K-06), W10 (Einstellung). Teile 2 und 3 siehe unten.
 
 - **`stichtag`** (optional, Datum 2000-01-01 … 2099-12-31) zusätzlich an `GET /auswertungen/ist-soll` und `GET /auswertungen/umsatz-marge`, wie an `GET /bestellungen/vergleich` (testbar, Standard heute).
 - **Rundung:** Rechnungsanteile werden erst je Zeile summiert und dann mit größtem Rest auf Cent verteilt, sodass Σ Zeilen = `summe` exakt gilt (auch bei 60/40 von 100,01 → 60,01 + 40,00). Ebenso die zwölf Monate in W3 (Σ `monate.umsatz_rechnung` = `summe.umsatz_rechnung`). `anzahl_rechnungen` zählt je Zeile verschiedene Ausgangsrechnungen; eine aufgeteilte Rechnung zählt in jeder Verkäuferzeile, die einen Anteil hat (Σ Anzahl ≠ `summe.anzahl_rechnungen` möglich).
@@ -3456,6 +3456,26 @@ Gebaut: W1 (Teams), W2 (Soll-Werte), W3 (Ist-Soll), W4 (Umsatz/Marge, K-06), W10
 - **`GET /einstellungen`:** `werte` steht in jeder Einstellung (bei anderen Typen `null`). `typ` kennt zusätzlich `"auswahl"`.
 - **Migration 0010:** In der Skizze §15.11 war `projekt_id` im ersten Zweig von `v_rechnung_zuordnung` mehrdeutig (`p` und `projekt_provision`). Die Spalten sind dort mit `p.` qualifiziert. Inhaltlich gleich.
 - **Beispieldaten:** `app.seed_test.auswertung_beispiele_anlegen()` (über `python -m app.seed_test`): Teams „Team Beispiel Nord“ (TVK, TEA) und „Team Beispiel Süd“, Gesamt-Soll 5 000 € und TVK-Soll 3 000 € je Monat im laufenden GJ, Konzern „Beispiel Sonnenschein Holding“ mit zwei Gesellschaften, Bestellungen in diesem und im Vorjahr, Ausgangsrechnungen mit einer Gutschrift.
+
+## Ergänzungen aus Block W, backend (Teil 2, Stand 24.12.2026)
+
+Gebaut: W5 (Forecast, Pipeline, Ampel), W6 (Lead-Quellen), W7 (Verlust), Exporte aus W0, W9 (MCP). Teil 3 (W8) folgt.
+
+- **`stichtag`** (optional, wie in Teil 1) auch an `forecast`, `pipeline`, `lead-quellen`, `verlustgruende`. Er bestimmt den laufenden Monat, das laufende Geschäftsjahr und ab wann eine Wiedervorlage überfällig ist. `pipeline-ampel` rechnet immer mit heute. Projekte haben keine Historie: Phase und Planwerte sind immer der heutige Stand.
+- **Forecast, `gruppe=monat`:** Jedes Projekt steht in genau einer Zeile. Vorrang: Monatszeile (`von`..`bis`), dann `ueberfaellig` (vor dem laufenden Monat), dann `spaeter` (nach `bis`). Liegt `von` **nach** dem laufenden Monat, gehören Projekte mit Vergabemonat dazwischen nicht zur Auswertung: Sie fehlen in den Zeilen **und** in `summe` (Σ Zeilen = `summe` gilt immer). Die drei Sonderzeilen kommen immer, auch mit 0.
+  - Nur `von` → `bis` = `von` + 11 Monate. Nur `bis` → `von` = laufender Monat (oder `bis`, wenn das früher ist). Höchstens 120 Monate, Jahre 2000–2099, sonst 422 `validierung`.
+- **Forecast, andere Gruppen:** `von`/`bis` sind `null`, wenn nicht gesendet. `gruppe=verkaeufer` hat zusätzlich die Sonderzeile `nicht_zugeordnet` (Projekt ohne Verantwortlichen, nur Altdaten). `ohne_team` und `nicht_zugeordnet` kommen nur, wenn es solche Projekte gibt. Reihenfolge: Kürzel bzw. Teamname, Sonderzeile am Ende. `gruppe=gesamt` ist auch mit `auswertung.eigene` erlaubt (eigene Projekte).
+- **Pipeline-Ampel:** Der Parameter heißt weiter `benutzer`. **Abweichung von W0:** Mit nur `auswertung.eigene` und fremdem `benutzer` kommt wie seit Block P die eigene Zeile (200), kein 403. `team_id` ergibt dann 403. Ein Verkäufer ohne sichtbare Projekte behält seine Zeile mit 0.
+- **Lead-Quellen:** `ohne_quelle` kommt immer, als letzte Zeile und ohne Schlüssel `quelle`. Eine inaktive Quelle erscheint nur, wenn sie im Zeitraum einen Wert ungleich 0 hat. Umsatz zählt nur, wenn Bestellung bzw. Rechnung, ihr Kunde **und** das Projekt sichtbar sind.
+- **Verlust:** `ohne_grund` und `unbekannt` kommen nur, wenn es solche Projekte gibt, immer am Ende und ohne Schlüssel `grund` bzw. `mitbewerber`.
+- **Exporte:** `seite`/`pro_seite` gelten nur für `format=json`.
+  - csv: Überschrift = Schlüssel (`kunde.name`). xlsx: deutsche Überschriften, `art` als deutscher Text.
+  - Objekte haben die Spalten `kuerzel`/`name` bzw. `code`/`bezeichnung`. Ids, `quelle.aktiv` und `lieferant.sichtbar` stehen nicht in der Datei. Es gibt keine Summenzeile.
+  - `ist-soll`: Datei der Monatsreihe, bei `ebene` ohne Id die Zeilen je Verkäufer bzw. Team.
+  - Text, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein `'` davor (Formelschutz wie im Lexware-Export).
+  - Dateiname: `<gj>` bei einem ganzen Geschäftsjahr, sonst `<von>_<bis>`; Forecast ohne Zeitraum: Stichtag.
+  - 422 `zu_viele_zeilen` mit `details: {"zeilen": n, "maximal": 10000}`.
+- **MCP:** `ist_soll_lesen(gj?, benutzer_id?)` und `forecast_lesen(gruppe?)` geben die Antwort der API unverändert zurück.
 
 ### Sicherheit und Datenschutz (Ergänzung Block W, backend) [T-02] [T-06] [A-08]
 

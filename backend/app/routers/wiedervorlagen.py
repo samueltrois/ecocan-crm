@@ -2,8 +2,8 @@
 
 * GET /wiedervorlagen: Sicht v_wiedervorlage (offene Projekte), Standard eigene, fällig bis heute,
   überfällige zuerst; nur sichtbare Projekte (R-02)
-* GET /auswertungen/pipeline-ampel: Sicht v_pipeline_ampel; auswertung.alle = alle Verkäufer,
-  auswertung.eigene = nur die eigene Zeile, sonst 403
+* GET /auswertungen/pipeline-ampel: Werte wie v_pipeline_ampel, nur über sichtbare Projekte (ab Block W, 15.2);
+  auswertung.alle = alle Verkäufer, auswertung.eigene = nur die eigene Zeile, sonst 403
 """
 
 from datetime import date
@@ -12,16 +12,15 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.auswertung_projekte import ampel
 from app.auth import angemeldeter_benutzer
 from app.db import db_sitzung
-from app.fehler import ApiFehler
 from app.fristen_dienst import stichtag_oder_heute
-from app.modelle import Benutzer
 from app.rechte import Angemeldet
 from app.schemas import Fehler
 from app.schemas_firmen import BenutzerKurz, Seite, WertKurz
 from app.schemas_personen import FirmaKurz
-from app.schemas_projekte_b import AmpelZeile, PipelineAmpel, WiedervorlageEintrag
+from app.schemas_projekte_b import PipelineAmpel, WiedervorlageEintrag
 from app.sichtbarkeit import projekt_sichtbar, projekt_t
 
 router = APIRouter(tags=["Wiedervorlagen und Pipeline"])
@@ -103,39 +102,10 @@ def get_wiedervorlagen(
 )
 def get_pipeline_ampel(
     benutzer: int | None = Query(default=None, description="nur diesen Verkäufer (mit auswertung.alle)"),
+    team_id: int | None = Query(default=None, description="[W-03] nur Verkäufer dieses Teams (nur auswertung.alle, sonst 403)"),
     angemeldet: Angemeldet = Depends(angemeldeter_benutzer),
     sitzung: Session = Depends(db_sitzung),
 ):
     """[P-09] Anzahl, Volumen und gewichtetes Volumen (Pipeline ohne Auftrag/Lieferung, dazu alle offenen),
-    Zahl überfälliger Wiedervorlagen, rot ab einstellung.ampel_rot_ab_ueberfaellig."""
-    if angemeldet.hat("auswertung.alle"):
-        nur = benutzer
-    elif angemeldet.hat("auswertung.eigene"):
-        nur = angemeldet.benutzer.id
-    else:
-        raise ApiFehler(403, "keine_berechtigung", "Dafür fehlt Ihnen die Berechtigung.", {"recht": "auswertung.eigene"})
-    schwelle = sitzung.execute(text("SELECT wert #>> '{}' FROM einstellung WHERE schluessel = 'ampel_rot_ab_ueberfaellig'")).scalar()
-    zeilen = sitzung.execute(
-        text(
-            "SELECT a.* FROM v_pipeline_ampel a WHERE (CAST(:b AS bigint) IS NULL OR a.benutzer_id = :b) ORDER BY a.kuerzel"
-        ),
-        {"b": nur},
-    ).mappings().all()
-    namen = {b.id: b for b in sitzung.query(Benutzer).filter(Benutzer.id.in_([z["benutzer_id"] for z in zeilen]))} if zeilen else {}
-    return PipelineAmpel(
-        schwelle_rot=int(schwelle) if schwelle is not None else None,
-        verkaeufer=[
-            AmpelZeile(
-                benutzer=BenutzerKurz(id=z["benutzer_id"], kuerzel=z["kuerzel"], name=namen[z["benutzer_id"]].name),
-                anzahl_pipeline=z["anzahl_pipeline"],
-                volumen_pipeline=z["volumen_pipeline"],
-                volumen_pipeline_gewichtet=z["volumen_pipeline_gewichtet"],
-                anzahl_offen=z["anzahl_offen"],
-                volumen=z["volumen"],
-                volumen_gewichtet=z["volumen_gewichtet"],
-                anzahl_ueberfaellig=z["anzahl_ueberfaellig"],
-                rot=bool(z["rot"]),
-            )
-            for z in zeilen
-        ],
-    )
+    Zahl überfälliger Wiedervorlagen, rot ab einstellung.ampel_rot_ab_ueberfaellig. [R-02] Nur sichtbare Projekte zählen."""
+    return ampel(sitzung, angemeldet, benutzer_id=benutzer, team_id=team_id, stichtag=stichtag_oder_heute(sitzung, None))

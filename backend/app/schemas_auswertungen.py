@@ -1,4 +1,5 @@
-"""Schemas Block W: Teams, Soll-Werte, Ist-Soll, Umsatz und Marge [W-01] [W-02] [W-03] [K-06] [R-02] (Vertrag W1–W4).
+"""Schemas Block W: Teams, Soll-Werte, Ist-Soll, Umsatz und Marge, Forecast, Pipeline, Lead-Quellen, Verlust
+[W-01] [W-02] [W-03] [W-04] [K-06] [R-02] (Vertrag W1–W7).
 
 EK-/Margenfelder sind optional und werden nur gesetzt, wenn die Person preise.ek_sehen hat; die Endpunkte geben mit
 response_model_exclude_unset=True aus, sodass sie ohne Recht ganz fehlen (nicht null).
@@ -9,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas_firmen import BenutzerKurz
+from app.schemas_firmen import BenutzerKurz, WertKurz
 
 
 class IdName(BaseModel):
@@ -189,3 +190,106 @@ class UmsatzMarge(Kopf):
     gesamt: int
     seite: int
     pro_seite: int
+
+
+# ---------------------------------------------------------------- Forecast und Pipeline (W5) [W-03]
+
+
+class PlanWerte(BaseModel):
+    """Planwerte des Verkäufers (Frage 41, Startwert: für alle sichtbar), keine Einkaufspreise. Darum nicht in EK_SCHLUESSEL."""
+
+    anzahl: int
+    budget: float
+    gewichteter_umsatz: float
+    erwartete_marge: float | None = None
+    erwartete_marge_gewichtet: float | None = None
+
+
+class ForecastZeile(PlanWerte):
+    art: Literal["eintrag", "ueberfaellig", "spaeter", "ohne_monat", "ohne_team", "nicht_zugeordnet"]
+    monat: str | None = None
+    verkaeufer: BenutzerKurz | None = None
+    team: IdName | None = None
+
+
+class Forecast(Kopf):
+    gruppe: Literal["monat", "verkaeufer", "team", "gesamt"]
+    umfang: Literal["pipeline", "offen"]
+    von: str | None
+    bis: str | None
+    summe: PlanWerte
+    zeilen: list[ForecastZeile]
+
+
+class PipelineSumme(PlanWerte):
+    anzahl_ueberfaellig: int
+
+
+class PipelinePhase(PipelineSumme):
+    phase: WertKurz
+    ist_pipeline: bool
+
+
+class Pipeline(Kopf):
+    phasen: list[PipelinePhase]
+    summe_pipeline: PipelineSumme
+    summe_offen: PipelineSumme
+
+
+# ---------------------------------------------------------------- Lead-Quellen (W6), Verlust (W7) [W-04]
+
+
+class QuelleWert(WertKurz):
+    aktiv: bool
+
+
+class QuelleWerte(BaseModel):
+    leads: int
+    leads_umgewandelt: int
+    leads_verworfen: int
+    leads_offen: int
+    firmen_neu: int
+    projekte_neu: int
+    projekte_gewonnen: int
+    projekte_verloren: int
+    projekte_offen: int
+    gewinnquote_pct: float | None
+    ist: float
+    auftragseingang: float
+    umsatz_rechnung: float
+
+
+class QuelleZeile(QuelleWerte):
+    art: Literal["eintrag", "ohne_quelle"]
+    quelle: QuelleWert | None = None
+
+
+class LeadQuellen(Kopf):
+    zeitraum: Zeitraum
+    zeilen: list[QuelleZeile]
+    summe: QuelleWerte
+
+
+class VerlustWerte(BaseModel):
+    anzahl: int
+    budget: float
+    vergabepreis_summe: float
+    anzahl_mit_vergabepreis: int
+
+
+class VerlustGrundZeile(VerlustWerte):
+    art: Literal["eintrag", "ohne_grund"]
+    grund: WertKurz | None = None
+    anteil_pct: float | None
+
+
+class VerlustMitbewerberZeile(VerlustWerte):
+    art: Literal["eintrag", "unbekannt"]
+    mitbewerber: WertKurz | None = None
+
+
+class Verlust(Kopf):
+    zeitraum: Zeitraum
+    summe: VerlustWerte
+    je_grund: list[VerlustGrundZeile]
+    je_mitbewerber: list[VerlustMitbewerberZeile]

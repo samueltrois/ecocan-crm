@@ -9,7 +9,7 @@ Leads, deren Firma oder Tippgeber-Firma die Person sehen darf.
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, or_, select, true
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ausgabe import benutzer_kurz, personenname
@@ -27,24 +27,12 @@ from app.schemas_firmen import FirmaNeu, Seite, WertKurz
 from app.schemas_personen import FirmaKurz, PersonKurz
 from app.email_zuordnung import zuordnen
 from app.firmen_dienst import aehnliche_firmen
-from app.sichtbarkeit import firma_holen, firma_ist_sichtbar, firma_sichtbar, person_holen, sieht_alle
+from app.sichtbarkeit import firma_holen, firma_ist_sichtbar, lead_sichtbar, person_holen
 
 router = APIRouter(tags=["Leads"])
 FEHLER = {401: {"model": Fehler, "description": "nicht angemeldet"}}
 anlegen = recht_erforderlich("firma.vorschlagen")
 bearbeiten = recht_erforderlich("firma.bearbeiten")
-
-
-def lead_sichtbar(angemeldet: Angemeldet):
-    if sieht_alle(angemeldet):
-        return true()
-    me = angemeldet.benutzer.id
-    return or_(
-        Lead.erstellt_von == me,
-        Lead.zugewiesen_an == me,
-        Lead.firma_id.is_not(None) & firma_sichtbar(angemeldet, Lead.firma_id),
-        Lead.tippgeber_firma_id.is_not(None) & firma_sichtbar(angemeldet, Lead.tippgeber_firma_id),
-    )
 
 
 def dubletten_hinweis(sitzung: Session, angemeldet: Angemeldet | None, lead: Lead) -> list[dict]:

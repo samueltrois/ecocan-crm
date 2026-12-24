@@ -12,7 +12,7 @@ from sqlalchemy import BigInteger, Column, ColumnElement, MetaData, Table, exist
 from sqlalchemy.orm import Session, aliased
 
 from app.fehler import ApiFehler
-from app.modelle import Beschaeftigung, Firma, Person
+from app.modelle import Beschaeftigung, Firma, Lead, Person
 from app.rechte import RECHT_FIRMA_LESEN_ALLE, Angemeldet
 
 # Leichte Tabellenabbildungen für Projekte (Projekt-Endpunkte folgen in Block P)
@@ -139,3 +139,16 @@ def rechnung_sichtbar(angemeldet: Angemeldet, art, firma_id, projekt_id) -> Colu
     if not angemeldet.hat(RECHT_PREISE_EK_SEHEN):
         bedingung = bedingung & (art == "ausgang")
     return bedingung
+
+
+def lead_sichtbar(angemeldet: Angemeldet) -> ColumnElement[bool]:
+    """Leads [R-02] [K-12] [W-04]: selbst angelegt, mir zugewiesen, oder Firma bzw. Tippgeber-Firma sichtbar."""
+    if sieht_alle(angemeldet):
+        return true()
+    me = angemeldet.benutzer.id
+    return or_(
+        Lead.erstellt_von == me,
+        Lead.zugewiesen_an == me,
+        Lead.firma_id.is_not(None) & firma_sichtbar(angemeldet, Lead.firma_id),
+        Lead.tippgeber_firma_id.is_not(None) & firma_sichtbar(angemeldet, Lead.tippgeber_firma_id),
+    )

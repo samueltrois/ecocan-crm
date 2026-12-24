@@ -280,6 +280,23 @@ async def bestellungen_vergleich(ctx: Context, gj: int | None = None, firma_id: 
     return await _api(ctx, "GET", "/bestellungen/vergleich", params=params)
 
 
+@server.tool(annotations=LESEN)
+async def ist_soll_lesen(ctx: Context, gj: int | None = None, benutzer_id: int | None = None) -> dict:
+    """[T-08] [W-01] Ist gegen Soll je Monat und im Geschäftsjahr `gj` (Startjahr, 2026 = 1.7.2026–30.6.2027; Standard laufendes)
+    mit Vorjahresvergleich. Optional ein Verkäufer (`benutzer_id`). Wer nur eigene Auswertungen sehen darf, bekommt die
+    eigenen Zahlen. Gerechnet wird nur über Daten, die der Nutzer sehen darf (R-02)."""
+    params = {k: v for k, v in (("gj", gj), ("benutzer_id", benutzer_id)) if v is not None}
+    return await _api(ctx, "GET", "/auswertungen/ist-soll", params=params)
+
+
+@server.tool(annotations=LESEN)
+async def forecast_lesen(ctx: Context, gruppe: str | None = None) -> dict:
+    """[T-08] [W-03] Forecast der Pipeline (Anfrage bis Verhandlung): Anzahl, Budget, gewichteter Umsatz und erwartete Marge
+    (Planwerte). `gruppe`: monat (Standard, nächste zwölf Monate nach Vergabemonat), verkaeufer, team oder gesamt. Nur Projekte,
+    die der Nutzer sehen darf (R-02)."""
+    return await _api(ctx, "GET", "/auswertungen/forecast", params={"gruppe": gruppe} if gruppe else {})
+
+
 # ---------------------------------------------------------------- schreiben (nur als Entwurf)
 
 

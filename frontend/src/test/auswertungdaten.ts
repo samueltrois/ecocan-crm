@@ -1,5 +1,5 @@
 // Synthetische Testdaten für Block W (Auswertungen) nach backend/API-VERTRAG.md „# Block W“. Nur erfundene Werte.
-import type { Forecast, IstSoll, IstSollMonat, LeadQuellen, LeadQuellenWerte, Pipeline, PlanWerte, UmsatzMarge, UmsatzZeile, Verlustgruende } from '../api/auswertungen';
+import type { Bericht, BerichtKurz, Forecast, IstSoll, IstSollMonat, LeadQuellen, LeadQuellenWerte, Pipeline, PlanWerte, UmsatzMarge, UmsatzZeile, Verlustgruende } from '../api/auswertungen';
 import { betragAnzeigen } from '../seiten/projekt/werkzeug';
 import { monateDesGj } from '../seiten/verwaltung/SollWerte';
 
@@ -177,6 +177,70 @@ export function verlustgruende(teil: Partial<Verlustgruende> = {}): Verlustgruen
     je_mitbewerber: [
       { art: 'eintrag', mitbewerber: { code: 'licht_beispiel', bezeichnung: 'Licht Beispiel AG' }, anzahl: 3, budget: 130000, vergabepreis_summe: 90000, anzahl_mit_vergabepreis: 2 },
       { art: 'unbekannt', anzahl: 6, budget: 280000, vergabepreis_summe: 60000, anzahl_mit_vergabepreis: 1 },
+    ],
+    ...teil,
+  };
+}
+
+// ---------- Teil 3: Monatsbericht (W8) ----------
+export function berichtKurz(teil: Partial<BerichtKurz> = {}): BerichtKurz {
+  return {
+    id: 4,
+    monat: '2026-11',
+    zeitraum: { von: '2026-11-01', bis: '2026-11-30' },
+    erstellt_am: '2026-12-01T06:30:00+01:00',
+    erstellt_von: null,
+    versendet_am: '2026-12-01T06:31:00+01:00',
+    anzahl_versendet: 2,
+    anzahl_ausgelassen: 2,
+    anzahl_fehler: 1,
+    ki_status: 'ok',
+    ...teil,
+  };
+}
+
+export function bericht(teil: Partial<Bericht> = {}, mitEk = true): Bericht {
+  const tv = { id: 1, kuerzel: 'TV', name: 'Test Verkauf' };
+  const verlust = verlustgruende();
+  const werte = umsatzZeile({}, mitEk);
+  return {
+    ...berichtKurz(),
+    ist_basis: 'auftragseingang',
+    ek_sichtbar: mitEk,
+    inhalt: {
+      version: 1,
+      monat: '2026-11',
+      gj: 2026,
+      stichtag: '2026-11-30',
+      ist_basis: 'auftragseingang',
+      ist_soll: {
+        monat: { soll: 25000, ist: 24000, auftragseingang: 24000, umsatz_rechnung: 11400, vorjahr_ist: 18000, erreichung_pct: 96 },
+        gj_kumuliert: istSoll().summe,
+        je_verkaeufer: [{ benutzer: tv, summe: istSoll().summe }],
+        je_team: [{ team: { id: 5, name: 'Team Süd' }, summe: istSoll().summe }],
+      },
+      umsatz_marge: {
+        gesamt_monat: werte,
+        gesamt_gj: { ...werte, auftragseingang: 135000 },
+        top_kunden: [umsatzZeile({ kunde: { id: 7, name: 'Muster Licht GmbH' } }, mitEk)],
+        top_konzerne: [umsatzZeile({ konzern: { id: 3, name: 'Muster Holding' } }, mitEk)],
+        je_verkaeufer: [umsatzZeile({ verkaeufer: tv }, mitEk)],
+      },
+      forecast: { naechste_monate: forecast().zeilen.slice(0, 3), je_verkaeufer: [{ art: 'eintrag', verkaeufer: tv, ...planWerte(7) }] },
+      pipeline: {
+        phasen: pipeline().phasen,
+        summe_pipeline: pipeline().summe_pipeline,
+        ampel: [{ benutzer: tv, anzahl_pipeline: 1, volumen_pipeline: 1000, volumen_pipeline_gewichtet: 500, anzahl_offen: 1, volumen: 1000, volumen_gewichtet: 500, anzahl_ueberfaellig: 3, rot: true }],
+      },
+      lead_quellen: leadQuellen().zeilen,
+      verlust: { zeitraum: verlust.zeitraum, summe: verlust.summe, je_grund: verlust.je_grund, je_mitbewerber: verlust.je_mitbewerber },
+    },
+    ki_hinweise: [{ text: 'Beispielhinweis: Verkäufer TV hat eine rote Ampel.' }, { text: 'Beispielhinweis: Der Monat liegt über dem Vorjahr.' }],
+    empfaenger: [
+      { benutzer: tv, status: 'versendet', grund: null, zeitpunkt: '2026-12-01T06:31:00+01:00' },
+      { benutzer: { id: 2, kuerzel: 'AB', name: 'Anna Beispiel' }, status: 'ausgelassen', grund: 'recht_fehlt:firma.lesen_alle', zeitpunkt: '2026-12-01T06:31:00+01:00' },
+      { benutzer: { id: 3, kuerzel: 'CD', name: 'Clara Demo' }, status: 'ausgelassen', grund: 'keine_email', zeitpunkt: '2026-12-01T06:31:00+01:00' },
+      { benutzer: { id: 4, kuerzel: 'EF', name: 'Emil Fiktiv' }, status: 'fehler', grund: 'Postfach nicht erreichbar', zeitpunkt: '2026-12-01T06:31:00+01:00' },
     ],
     ...teil,
   };

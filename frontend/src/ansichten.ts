@@ -377,6 +377,18 @@ export const ANSICHTEN: readonly Ansicht[] = [
     kennungen: ['W-05'],
   },
   {
+    // [W-05] Ziel des Links in der Berichts-Mail; auswertung.alle und firma.lesen_alle prüfen Seite und API zusätzlich
+    code: 'berichtDetail',
+    pfad: '/berichte/:id',
+    titelSchluessel: 'ansichten.berichtDetail.titel',
+    kurzSchluessel: 'ansichten.berichtDetail.kurz',
+    beschreibungSchluessel: 'ansichten.berichtDetail.beschreibung',
+    rechte: ['bericht.empfangen'],
+    nav: 'keine',
+    icon: IconFileReport,
+    kennungen: ['W-05', 'R-02'],
+  },
+  {
     code: 'veranstaltungen',
     pfad: '/veranstaltungen',
     titelSchluessel: 'ansichten.veranstaltungen.titel',

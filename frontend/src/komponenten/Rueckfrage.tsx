@@ -1,4 +1,4 @@
-// Rückfrage vor dem Löschen (P-12, P-14, P-15): Abbrechen oder bestätigen; Fehler bleiben im Dialog sichtbar.
+// Rückfrage vor dem Löschen (P-12, P-14, P-15) oder Versenden (W-05): Abbrechen oder bestätigen; Fehler bleiben im Dialog sichtbar.
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ export function Rueckfrage({
   frage,
   hinweis,
   knopf,
+  farbe = 'red',
   laeuft,
   fehler,
   abbrechen,
@@ -20,6 +21,7 @@ export function Rueckfrage({
   frage: string;
   hinweis?: ReactNode;
   knopf: string;
+  farbe?: string;
   laeuft: boolean;
   fehler: unknown;
   abbrechen: () => void;
@@ -40,7 +42,7 @@ export function Rueckfrage({
           <Button variant="default" onClick={abbrechen}>
             {t('allgemein.abbrechen')}
           </Button>
-          <Button color="red" loading={laeuft} onClick={bestaetigen}>
+          <Button color={farbe} loading={laeuft} onClick={bestaetigen}>
             {knopf}
           </Button>
         </Group>

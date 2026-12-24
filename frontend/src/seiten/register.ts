@@ -5,6 +5,8 @@ import { AngebotEditor } from './angebot/AngebotEditor';
 import { Angebote } from './angebot/AngeboteListe';
 import { Anrufe } from './Anrufe';
 import { Auswertungen } from './Auswertungen';
+import { BerichtDetail } from './berichte/BerichtDetail';
+import { Berichte } from './berichte/Berichte';
 import { BestellungDetail } from './bestellung/BestellungDetail';
 import { Bestellungen } from './bestellung/Bestellungen';
 import { LieferungWeiterleitung } from './bestellung/LieferungWeiterleitung';
@@ -82,4 +84,6 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   referenzliste: ReferenzlisteSeite,
   sollWerte: SollWerte,
   teams: Teams,
+  berichte: Berichte,
+  berichtDetail: BerichtDetail,
 };

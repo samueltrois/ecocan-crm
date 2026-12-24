@@ -12,7 +12,7 @@ import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { useAnfrage, type AnfrageErgebnis } from '../../werkzeuge/useAnfrage';
 import { betragAnzeigen } from '../projekt/werkzeug';
 
-function Ampelkarte({ z }: { z: AmpelZeile }) {
+export function Ampelkarte({ z }: { z: AmpelZeile }) {
   const { t, i18n } = useTranslation();
   const euro = (n: number) => betragAnzeigen(n, i18n.language);
   return (

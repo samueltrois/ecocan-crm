@@ -86,7 +86,7 @@ function Monatstabelle({ d, groesse }: { d: IstSollDaten; groesse: Groesse }) {
   return <AuswertungTabelle spalten={spalten} zeilen={d.monate ?? []} schluessel={(m) => m.monat} zeilenTestId="istsoll-monat" />;
 }
 
-function Einheitentabelle({ zeilen, groesse }: { zeilen: IstSollZeile[]; groesse: Groesse }) {
+export function Einheitentabelle({ zeilen, groesse }: { zeilen: IstSollZeile[]; groesse: Groesse }) {
   const { t } = useTranslation();
   const f = useFormat();
   const name = (z: IstSollZeile): ReactNode => (z.benutzer ? `${z.benutzer.name} (${z.benutzer.kuerzel})` : (z.team?.name ?? ''));

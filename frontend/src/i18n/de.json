@@ -444,6 +444,11 @@
       "kurz": "Berichte",
       "beschreibung": "Monatsberichte für Geschäftsführung und Verkaufsleitung."
     },
+    "berichtDetail": {
+      "titel": "Monatsbericht",
+      "kurz": "Monatsbericht",
+      "beschreibung": "Kennzahlen, Hinweise und Empfänger eines Monatsberichts."
+    },
     "veranstaltungen": {
       "titel": "Veranstaltungen",
       "kurz": "Veranstaltungen",
@@ -3545,5 +3550,91 @@
     "verteilenFuer": "Jahressoll für {{name}} gleichmäßig verteilen",
     "speichernFuer": "Soll für {{name}} speichern",
     "betragUngueltig": "Bitte einen Betrag ab 0 mit höchstens zwei Nachkommastellen eingeben."
+  },
+  "berichte": {
+    "erklaerung": "Am 1. jedes Monats entsteht der Bericht über den Vormonat und geht per E-Mail an alle Berechtigten. Fehlende Berichte lassen sich hier erstellen.",
+    "volleSicht": "Monatsberichte enthalten Kunden und Summen über alle Firmen. Dafür braucht es die Rechte „Monatsbericht empfangen“, „Auswertungen aller“ und „Alle Kunden lesen“.",
+    "leer": "Noch kein Monatsbericht vorhanden.",
+    "titelMonat": "Monatsbericht {{monat}}",
+    "zurueck": "Alle Berichte",
+    "automatisch": "automatisch",
+    "spalten": {
+      "monat": "Monat",
+      "erstellt": "Erstellt",
+      "von": "Erstellt von",
+      "versendet": "Versendet",
+      "empfaenger": "Empfänger",
+      "ki": "KI-Hinweise"
+    },
+    "nichtVersendet": "noch nicht versendet",
+    "zaehler": "{{versendet}} versendet · {{ausgelassen}} ausgelassen · {{fehler}} Fehler",
+    "erstelltText": "Erstellt am {{zeitpunkt}} von {{name}}",
+    "erstelltAutomatisch": "Automatisch erstellt am {{zeitpunkt}}",
+    "versendetText": "Zuerst versendet am {{zeitpunkt}}",
+    "zeitraum": "Zeitraum {{von}} bis {{bis}}",
+    "stand": "Der Bericht hält den Stand bei seiner Erstellung fest. Spätere Änderungen stehen in den Auswertungen.",
+    "erstellen": {
+      "knopf": "Bericht erstellen",
+      "titel": "Monatsbericht erstellen",
+      "monat": "Monat",
+      "versenden": "Gleich per E-Mail an alle Berechtigten versenden",
+      "nur": "Erstellen",
+      "mitVersand": "Erstellen und versenden",
+      "neuBerechnen": "Neu berechnen",
+      "neuBerechnenHinweis": "Der vorhandene Bericht wird ersetzt. Das geht nur, solange er an niemanden versendet wurde."
+    },
+    "versenden": {
+      "knopf": "Versenden",
+      "titel": "Bericht versenden",
+      "frage": "Den Monatsbericht {{monat}} jetzt per E-Mail versenden?",
+      "hinweis": "Er geht an alle Berechtigten, die ihn noch nicht bekommen haben. Niemand bekommt ihn doppelt.",
+      "fertig": "Versand abgeschlossen: {{versendet}} versendet, {{ausgelassen}} ausgelassen, {{fehler}} Fehler.",
+      "testmodus": "Der E-Mail-Versand läuft im Testmodus: Es geht nichts nach außen."
+    },
+    "ki": {
+      "titel": "Hinweise zu Auffälligkeiten (KI)",
+      "ok": "vorhanden",
+      "fehler": "nicht verfügbar",
+      "aus": "abgeschaltet",
+      "keine": "Keine Auffälligkeiten gefunden.",
+      "fehlerText": "KI-Hinweise nicht verfügbar: Der KI-Dienst hat beim Erstellen nicht geantwortet. Die Zahlen sind vollständig.",
+      "ausText": "Der KI-Dienst war beim Erstellen abgeschaltet.",
+      "testmodus": "Der KI-Dienst läuft derzeit im Testmodus: Hinweise entstehen nach festen Regeln als Beispieltext, nicht durch eine KI.",
+      "pruefen": "Automatisch erzeugt. Bitte vor Entscheidungen anhand der Zahlen prüfen."
+    },
+    "abschnitt": {
+      "istSollMonat": "Ist im Monat",
+      "istSollGj": "Ist im Geschäftsjahr bis Monatsende",
+      "jeVerkaeuferGj": "Ist-Soll je Verkäufer (Geschäftsjahr bis Monatsende)",
+      "jeTeamGj": "Ist-Soll je Team (Geschäftsjahr bis Monatsende)",
+      "istSoll": "Ist-Soll",
+      "umsatz": "Umsatz und Marge",
+      "umsatzGesamt": "Gesamt",
+      "topKunden": "Größte Kunden (Geschäftsjahr bis Monatsende)",
+      "topKonzerne": "Größte Konzerne (Geschäftsjahr bis Monatsende)",
+      "umsatzVerkaeufer": "Je Verkäufer (Monat)",
+      "forecastMonate": "Forecast der nächsten drei Monate",
+      "forecastVerkaeufer": "Forecast der nächsten drei Monate je Verkäufer",
+      "pipeline": "Pipeline nach Phase",
+      "ampel": "Pipeline-Ampel je Verkäufer",
+      "leads": "Lead-Quellen (Monat)",
+      "verlust": "Verlustgründe (Monat)",
+      "zeitraum": "Zeitraum",
+      "gj": "Geschäftsjahr bis Monatsende"
+    },
+    "sollVorjahr": "Soll {{soll}} · Erreichung {{erreichung}} · Vorjahr {{vorjahr}}",
+    "empfaenger": {
+      "titel": "Empfänger",
+      "name": "Name",
+      "status": "Status",
+      "grund": "Grund",
+      "zeitpunkt": "Zeitpunkt",
+      "leer": "Der Bericht wurde noch nicht versendet.",
+      "versendet": "versendet",
+      "fehler": "Fehler",
+      "ausgelassen": "ausgelassen",
+      "rechtFehlt": "Recht „{{recht}}“ fehlt",
+      "keineEmail": "Keine E-Mail-Adresse hinterlegt"
+    }
   }
 }

@@ -2,7 +2,7 @@
 // Auswertungen, Soll-Werte, Teams, Forecast, Pipeline, Lead-Quellen, Verlustgründe, Monatsberichte.
 // [R-02] Die EK-/Margenschlüssel (EK_SCHLUESSEL) fehlen ohne preise.ek_sehen ganz; deshalb sind sie hier optional.
 import { apiAnfrage, apiDatei, mitParametern, type ApiDatei } from './client';
-import type { BenutzerKurz, Seite, Wert } from './typen';
+import type { AmpelZeile, BenutzerKurz, Seite, Wert } from './typen';
 
 type Parameter = Record<string, string | number | boolean | null | undefined>;
 
@@ -391,7 +391,7 @@ export interface BerichtInhalt {
     je_verkaeufer?: UmsatzZeile[];
   };
   forecast?: { naechste_monate?: ForecastZeile[]; je_verkaeufer?: ForecastZeile[] };
-  pipeline?: { phasen?: PipelinePhase[]; summe_pipeline?: PipelineSumme; ampel?: { benutzer: BenutzerKurz; rot: boolean }[] };
+  pipeline?: { phasen?: PipelinePhase[]; summe_pipeline?: PipelineSumme; ampel?: AmpelZeile[] };
   lead_quellen?: LeadQuelleZeile[];
   verlust?: Partial<Verlustgruende>;
 }

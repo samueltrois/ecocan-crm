@@ -31,6 +31,7 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
         'mailings',
         'auswertungen',
         'berichte',
+        'berichtDetail',
         'veranstaltungen',
         'verwaltung',
         'import',

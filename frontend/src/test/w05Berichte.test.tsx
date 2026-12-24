@@ -121,10 +121,18 @@ describe('w05: Liste und Erstellen', () => {
     expect(await dialog.findByTestId('mail-testmodus')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: de.berichte.erstellen.mitVersand }));
     expect(await dialog.findByText(de.fehler.api.bericht_vorhanden)).toBeInTheDocument();
-    await user.click(dialog.getByRole('button', { name: de.berichte.erstellen.neuBerechnen }));
+    // Der Haken gilt weiter, also muss der Knopf den Versand nennen; ohne Haken nicht.
+    await user.click(dialog.getByRole('checkbox'));
+    expect(dialog.getByRole('button', { name: de.berichte.erstellen.neuBerechnen })).toBeInTheDocument();
+    await user.click(dialog.getByRole('checkbox'));
+    await user.click(dialog.getByRole('button', { name: de.berichte.erstellen.neuBerechnenMitVersand }));
     expect(await dialog.findByText(de.fehler.api.bericht_versendet)).toBeInTheDocument();
-    expect(dialog.queryByRole('button', { name: de.berichte.erstellen.neuBerechnen })).not.toBeInTheDocument();
-    expect(posts(protokoll).map((a) => (a.body as { neu_berechnen: boolean }).neu_berechnen)).toEqual([false, true]);
+    expect(dialog.queryByRole('button', { name: /^Neu berechnen/ })).not.toBeInTheDocument();
+    const monat = abgeschlosseneMonate(new Date())[0];
+    expect(posts(protokoll).map((a) => a.body)).toEqual([
+      { monat, neu_berechnen: false, versenden: true },
+      { monat, neu_berechnen: true, versenden: true },
+    ]);
   });
 });
 
@@ -224,7 +232,7 @@ describe('w05: Bericht', () => {
     expect(dialog.getByText(/Testmodus/)).toBeInTheDocument();
     const vorher = berichtAnfragen(protokoll).filter((a) => a.methode === 'GET').length;
     await user.click(dialog.getByRole('button', { name: de.berichte.versenden.knopf }));
-    expect(await screen.findByTestId('versand-ergebnis')).toHaveTextContent('3 versendet, 2 ausgelassen, 0 Fehler');
+    expect(await screen.findByTestId('versand-ergebnis')).toHaveTextContent('Stand insgesamt: 3 versendet, 2 ausgelassen, 0 Fehler');
     expect(posts(protokoll).map((a) => a.pfad)).toEqual(['/berichte/4/versenden']);
     await waitFor(() => expect(berichtAnfragen(protokoll).filter((a) => a.methode === 'GET').length).toBe(vorher + 1));
   });

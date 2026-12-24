@@ -3581,6 +3581,7 @@
       "nur": "Erstellen",
       "mitVersand": "Erstellen und versenden",
       "neuBerechnen": "Neu berechnen",
+      "neuBerechnenMitVersand": "Neu berechnen und versenden",
       "neuBerechnenHinweis": "Der vorhandene Bericht wird ersetzt. Das geht nur, solange er an niemanden versendet wurde."
     },
     "versenden": {
@@ -3588,7 +3589,7 @@
       "titel": "Bericht versenden",
       "frage": "Den Monatsbericht {{monat}} jetzt per E-Mail versenden?",
       "hinweis": "Er geht an alle Berechtigten, die ihn noch nicht bekommen haben. Niemand bekommt ihn doppelt.",
-      "fertig": "Versand abgeschlossen: {{versendet}} versendet, {{ausgelassen}} ausgelassen, {{fehler}} Fehler.",
+      "fertig": "Versand gelaufen. Stand insgesamt: {{versendet}} versendet, {{ausgelassen}} ausgelassen, {{fehler}} Fehler.",
       "testmodus": "Der E-Mail-Versand läuft im Testmodus: Es geht nichts nach außen."
     },
     "ki": {
@@ -3597,7 +3598,7 @@
       "fehler": "nicht verfügbar",
       "aus": "abgeschaltet",
       "keine": "Keine Auffälligkeiten gefunden.",
-      "fehlerText": "KI-Hinweise nicht verfügbar: Der KI-Dienst hat beim Erstellen nicht geantwortet. Die Zahlen sind vollständig.",
+      "fehlerText": "KI-Hinweise nicht verfügbar: Der KI-Dienst war beim Erstellen nicht erreichbar oder nicht eingerichtet. Die Zahlen sind vollständig.",
       "ausText": "Der KI-Dienst war beim Erstellen abgeschaltet.",
       "testmodus": "Der KI-Dienst läuft derzeit im Testmodus: Hinweise entstehen nach festen Regeln als Beispieltext, nicht durch eine KI.",
       "pruefen": "Automatisch erzeugt. Bitte vor Entscheidungen anhand der Zahlen prüfen."

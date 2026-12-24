@@ -75,7 +75,7 @@ function ErstellenDialog({ schliessen }: { schliessen: () => void }) {
           </Button>
           {vorhanden ? (
             <Button color="orange" loading={laeuft} onClick={() => void erstellen(true)}>
-              {t('berichte.erstellen.neuBerechnen')}
+              {versenden ? t('berichte.erstellen.neuBerechnenMitVersand') : t('berichte.erstellen.neuBerechnen')}
             </Button>
           ) : (
             <Button loading={laeuft} onClick={() => void erstellen(false)}>

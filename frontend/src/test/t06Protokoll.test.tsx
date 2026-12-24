@@ -47,6 +47,8 @@ describe('t06: Änderungsprotokoll, Gesamtliste', () => {
     const aenderungen = z.getAllByTestId('protokoll-aenderung');
     expect(aenderungen.map((a) => a.getAttribute('data-feld'))).toEqual(['status_id', 'naechster_kontakt', 'zusatzfelder.messe_kontakt']);
     // Status als Bezeichnung des Auswahlwerts statt Id, Datum deutsch
+    // (Auswahllisten und Felddefinitionen kommen einzeln an, bis dahin steht „Wird geladen …“ da)
+    await waitFor(() => aenderungen.forEach((x) => expect(x).not.toHaveTextContent(de.allgemein.laden)));
     expect(aenderungen[0]).toHaveTextContent(`${de.protokoll.spalten.allgemein.status_id}: Chance → Interesse`);
     expect(aenderungen[1]).toHaveTextContent(`${de.protokoll.spalten.allgemein.naechster_kontakt}: 01.12.2026 → 15.01.2027`);
     expect(aenderungen[2]).toHaveTextContent('Eigenes Feld „messe_kontakt“: nein → ja');

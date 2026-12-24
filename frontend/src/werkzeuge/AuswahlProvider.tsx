@@ -23,6 +23,7 @@ export function AuswahlProvider({ children }: { children: ReactNode }) {
     return {
       listen,
       laden,
+      erstLaden: laden && daten === null,
       neuLaden,
       optionen: (liste) => werte(liste).map((w) => ({ value: w.code, label: text(w, sprache) })),
       bezeichnung: (liste, code) => {

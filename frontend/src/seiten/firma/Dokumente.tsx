@@ -1,7 +1,7 @@
 // [K-13] Dokumentenablage je Firma, [P-13] je Projekt, [P-18] je Reklamation: hochladen (multipart), Liste, herunterladen.
 // [T-01] Am Handy „Foto aufnehmen“ direkt mit der Kamera (accept image/*, capture).
 // Fehler 413 (zu groß) und 409 (gleiche Datei schon abgelegt) verständlich auf Deutsch.
-import { Anchor, Badge, Button, Card, FileButton, FileInput, Group, Loader, NativeSelect, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Badge, Button, Card, FileButton, FileInput, Group, Loader, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { IconCamera, IconDownload, IconUpload } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { apiAdresse } from '../../api/client';
 import type { FirmaAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { zeitpunktAnzeigen } from '../../werkzeuge/datum';
@@ -64,6 +65,10 @@ function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void
   const [beschreibung, setBeschreibung] = useState('');
   const [fehler, setFehler] = useState<unknown>(null);
   const [sendet, setSendet] = useState(false);
+  // „Foto aufnehmen“ wählt die Kategorie auch vor dem Laden der Liste; gibt es sie dann nicht, bleibt sie leer.
+  const kategorieGueltig =
+    auswahl.erstLaden || auswahl.optionen('dokumentkategorie').some((o) => o.value === kategorie) ? kategorie : '';
+  const kategorieOffen = auswahl.erstLaden && kategorie !== '';
   const doppelt = fehlerCode(fehler) === 'dokument_doppelt' ? fehlerDetails(fehler).dateiname : undefined;
 
   async function absenden(e: FormEvent<HTMLFormElement>) {
@@ -72,7 +77,7 @@ function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void
     setSendet(true);
     setFehler(null);
     try {
-      await dokumentHochladen({ datei, ...hochladeBezug(bezug), kategorie: kategorie || null, beschreibung: beschreibung.trim() || null });
+      await dokumentHochladen({ datei, ...hochladeBezug(bezug), kategorie: kategorieGueltig || null, beschreibung: beschreibung.trim() || null });
       setDatei(null);
       setBeschreibung('');
       setKategorie('');
@@ -99,10 +104,11 @@ function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void
               clearable
               leftSection={<IconUpload size={16} />}
             />
-            <NativeSelect
+            <ListenSelect
+              laedt={auswahl.erstLaden}
               label={t('dokumente.kategorie')}
               data={[{ value: '', label: t('allgemein.keineAngabe') }, ...auswahl.optionen('dokumentkategorie')]}
-              value={kategorie}
+              value={kategorieGueltig}
               onChange={(e) => setKategorie(e.currentTarget.value)}
             />
             <TextInput label={t('dokumente.beschreibung')} value={beschreibung} onChange={(e) => setBeschreibung(e.currentTarget.value)} />
@@ -113,9 +119,7 @@ function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void
             onChange={(d) => {
               setDatei(d);
               setFehler(null);
-              if (d && auswahl.optionen('dokumentkategorie').some((o) => o.value === 'foto')) {
-                setKategorie('foto');
-              }
+              if (d) setKategorie('foto');
             }}
           >
             {(props) => (
@@ -128,7 +132,7 @@ function Hochladen({ bezug, fertig }: { bezug: DokumentBezug; fertig: () => void
             {typeof doppelt === 'string' && <Text size="sm">{t('dokumente.schonAbgelegtAls', { dateiname: doppelt })}</Text>}
           </Fehlerhinweis>
           <Group justify="flex-end">
-            <Button type="submit" disabled={!datei} loading={sendet} leftSection={<IconUpload size={18} />}>
+            <Button type="submit" disabled={!datei || kategorieOffen} loading={sendet} leftSection={<IconUpload size={18} />}>
               {t('dokumente.hochladen')}
             </Button>
           </Group>

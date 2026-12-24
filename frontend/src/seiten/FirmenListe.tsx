@@ -8,7 +8,6 @@ import {
   Card,
   Group,
   Loader,
-  NativeSelect,
   SimpleGrid,
   Stack,
   Table,
@@ -27,6 +26,7 @@ import type { FirmaAusgabe } from '../api/typen';
 import { useAuth } from '../auth/kontext';
 import { HANDY_MEDIA_QUERY } from '../layout/navigation';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
+import { ListenSelect } from '../komponenten/ListenSelect';
 import { Seitenblaettern } from '../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
 import { StatusBadge } from '../komponenten/StatusBadge';
@@ -191,8 +191,9 @@ export function FirmenListe() {
   }
 
   const alle = [{ value: '', label: t('allgemein.alle') }];
-  const filterfeld = (name: (typeof FILTER)[number], schluesselLabel: string, daten: { value: string; label: string }[]) => (
-    <NativeSelect
+  const filterfeld = (name: (typeof FILTER)[number], schluesselLabel: string, daten: { value: string; label: string }[], laedt = false) => (
+    <ListenSelect
+      laedt={laedt}
       label={t(schluesselLabel)}
       data={daten}
       value={suchParameter.get(name) ?? ''}
@@ -224,14 +225,14 @@ export function FirmenListe() {
         onChange={(e) => sucheAendern(e.currentTarget.value)}
       />
       <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="xs">
-        {filterfeld('typ', 'firmen.filter.typ', [...alle, ...auswahl.optionen('firmentyp')])}
-        {filterfeld('status', 'firmen.filter.status', [...alle, ...auswahl.optionen('kundenstatus')])}
-        {filterfeld('klassifizierung', 'firmen.filter.klassifizierung', [...alle, ...auswahl.optionen('klassifizierung')])}
-        {filterfeld('lead_quelle', 'firmen.filter.leadQuelle', [...alle, ...auswahl.optionen('lead_quelle')])}
+        {filterfeld('typ', 'firmen.filter.typ', [...alle, ...auswahl.optionen('firmentyp')], auswahl.erstLaden)}
+        {filterfeld('status', 'firmen.filter.status', [...alle, ...auswahl.optionen('kundenstatus')], auswahl.erstLaden)}
+        {filterfeld('klassifizierung', 'firmen.filter.klassifizierung', [...alle, ...auswahl.optionen('klassifizierung')], auswahl.erstLaden)}
+        {filterfeld('lead_quelle', 'firmen.filter.leadQuelle', [...alle, ...auswahl.optionen('lead_quelle')], auswahl.erstLaden)}
         {filterfeld('konzern_id', 'firmen.filter.konzern', [
           ...alle,
           ...(konzerne.daten?.eintraege ?? []).map((k) => ({ value: String(k.id), label: k.name })),
-        ])}
+        ], konzerne.laden && konzerne.daten === null)}
         {filterfeld('sortierung', 'firmen.filter.sortierung', [
           { value: '', label: t('firmen.sortierung.name') },
           { value: 'naechster_kontakt', label: t('firmen.sortierung.naechsterKontakt') },
@@ -239,7 +240,9 @@ export function FirmenListe() {
           { value: '-erstellt_am', label: t('firmen.sortierung.erstellt') },
         ])}
       </SimpleGrid>
-      <NativeSelect
+      <ListenSelect
+        // „Alle“ und „ich“ sind ohne Personenliste wählbar; nur eine bestimmte Person wartet auf ihren Namen.
+        laedt={personen.laden && personen.daten === null && betreuer !== '' && betreuer !== 'ich'}
         label={t('firmen.filter.betreuer')}
         data={[
           ...alle,

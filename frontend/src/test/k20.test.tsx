@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { LeadAusgabe } from '../api/typen';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 
 const RECHTE_INNENDIENST = ['firma.lesen_alle', 'firma.anlegen', 'firma.bearbeiten', 'firma.vorschlagen'];
 
@@ -101,7 +101,7 @@ describe('k20: Website-Anfragen als Lead', () => {
     // vorausgefüllt aus der Anfrage
     expect(bereich.getByLabelText(de.firmaFormular.name, { exact: false })).toHaveValue('Musterhallen Bau GmbH');
     expect(bereich.getByLabelText(de.firmaFormular.telefon)).toHaveValue('+43316000111');
-    await user.selectOptions(bereich.getByLabelText(de.firmaFormular.status, { exact: false }), 'interesse');
+    await user.selectOptions(await auswahlBereit(bereich.getByLabelText(de.firmaFormular.status, { exact: false })), 'interesse');
     fireEvent.change(bereich.getByLabelText(de.firmaFormular.naechsterKontakt, { exact: false }), { target: { value: '2027-01-15' } });
     await user.click(bereich.getByRole('button', { name: de.leads.umwandeln.ausfuehren }));
     expect(await bereich.findByTestId('umwandeln-aehnliche')).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe('k20: Website-Anfragen als Lead', () => {
     const bereich = within(await screen.findByTestId('lead-umwandeln'));
     await user.click(bereich.getByRole('radio', { name: de.leads.umwandeln.neu }));
     expect(bereich.getByTestId('umwandeln-vorschlag-hinweis')).toBeInTheDocument();
-    await user.selectOptions(bereich.getByLabelText(de.firmaFormular.status, { exact: false }), 'interesse');
+    await user.selectOptions(await auswahlBereit(bereich.getByLabelText(de.firmaFormular.status, { exact: false })), 'interesse');
     fireEvent.change(bereich.getByLabelText(de.firmaFormular.naechsterKontakt, { exact: false }), { target: { value: '2027-01-15' } });
     await user.click(bereich.getByRole('button', { name: de.leads.umwandeln.vorschlagen }));
     const ergebnis = await screen.findByTestId('umwandlung-ergebnis');
@@ -143,7 +143,7 @@ describe('k20: Website-Anfragen als Lead', () => {
     appRendern('/leads?lead=4');
     await user.click(await screen.findByRole('button', { name: de.leads.umwandeln.knopf }));
     const bereich = within(await screen.findByTestId('lead-umwandeln'));
-    await user.selectOptions(bereich.getByLabelText(de.firmaFormular.status, { exact: false }), 'interesse');
+    await user.selectOptions(await auswahlBereit(bereich.getByLabelText(de.firmaFormular.status, { exact: false })), 'interesse');
     fireEvent.change(bereich.getByLabelText(de.firmaFormular.naechsterKontakt, { exact: false }), { target: { value: '2027-01-15' } });
     await user.click(bereich.getByRole('button', { name: de.leads.umwandeln.ausfuehren }));
     expect(await bereich.findByRole('alert')).toHaveTextContent(de.fehler.api.dublette_uid);

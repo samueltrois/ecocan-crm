@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { FeldDefinition } from '../api/verwaltung';
 import { eingabeAusWerten, eingabePruefen, zusatzfelderAenderung, zusatzfelderFuerNeu } from '../werkzeuge/zusatzfelder';
-import { apiAttrappe, appRendern, AUSWAHLLISTEN, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, AUSWAHLLISTEN, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 
 export function feldDef(id: number, code: string, bezeichnung: string, datentyp: FeldDefinition['datentyp'], extra: Partial<FeldDefinition> = {}): FeldDefinition {
@@ -72,7 +72,7 @@ function routen(protokoll: TestAnfrage[], defs: FeldDefinition[], extra: (a: Tes
 
 async function pflichtfelder(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(de.firmaFormular.name, { exact: false }), 'Testhalle Nord');
-  await user.selectOptions(screen.getByLabelText(de.firmaFormular.status, { exact: false }), 'interesse');
+  await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.firmaFormular.status, { exact: false })), 'interesse');
   fireEvent.change(screen.getByLabelText(de.firmaFormular.naechsterKontakt, { exact: false }), { target: { value: '2027-01-15' } });
   expect(await screen.findByText(de.firmaAnlegen.keineAehnlichen)).toBeInTheDocument();
 }

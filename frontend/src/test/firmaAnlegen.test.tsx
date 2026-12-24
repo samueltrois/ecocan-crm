@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { AehnlicheFirma } from '../api/typen';
-import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 
 const RECHTE_INNENDIENST = ['firma.lesen_alle', 'firma.anlegen', 'firma.bearbeiten', 'firma.vorschlagen'];
@@ -38,7 +38,7 @@ function routen(protokoll: TestAnfrage[], o: Optionen = {}) {
 
 async function pflichtfelderAusfuellen(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.type(await screen.findByLabelText(de.firmaFormular.name, { exact: false }), name);
-  await user.selectOptions(screen.getByLabelText(de.firmaFormular.status, { exact: false }), 'interesse');
+  await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.firmaFormular.status, { exact: false })), 'interesse');
   fireEvent.change(screen.getByLabelText(de.firmaFormular.naechsterKontakt, { exact: false }), {
     target: { value: '2027-01-15' },
   });

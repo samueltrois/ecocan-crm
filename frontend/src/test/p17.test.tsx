@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Foerderung } from '../api/typen';
 import { fristStufeFoerderung } from '../seiten/projekt/Foerderungen';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { seite, testFoerderung, testProjekt } from './projektdaten';
 
 const LISTE = [
@@ -59,7 +59,7 @@ describe('p17: Förderungen je Projekt', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: de.foerderungen.speichern }));
     expect(await dialog.findByText(de.foerderungen.pflicht.programm)).toBeInTheDocument();
-    await user.selectOptions(dialog.getByLabelText(new RegExp(de.foerderungen.felder.programm)), 'beispielprogramm');
+    await user.selectOptions(await auswahlBereit(dialog.getByLabelText(new RegExp(de.foerderungen.felder.programm))), 'beispielprogramm');
     await user.type(dialog.getByLabelText(de.foerderungen.felder.fristAntrag), '2027-02-01');
     await user.type(dialog.getByLabelText(de.foerderungen.felder.betragBeantragt), '12.000');
     await user.type(dialog.getByLabelText(de.foerderungen.felder.notiz), 'Antrag über Planer');

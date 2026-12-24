@@ -9,6 +9,7 @@ import { foerderungAendern, foerderungAnlegen, foerderungenLaden } from '../../a
 import type { Foerderung, FoerderungAenderung, FoerderungNeu, FoerderungStatus, ProjektAusgabe } from '../../api/typen';
 import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { datumAnzeigen } from '../../werkzeuge/datum';
@@ -156,7 +157,9 @@ function Formular({ p, f, fertig, abbrechen }: { p: ProjektAusgabe; f: Foerderun
       <Stack gap="sm">
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Stack gap={4}>
-            <NativeSelect
+            <ListenSelect
+              // Ein gespeichertes Programm bringt seine Bezeichnung mit, nur die leere Auswahl wartet auf die Liste.
+              laedt={auswahl.erstLaden && werte.programm === ''}
               label={t('foerderungen.felder.programm')}
               data={[{ value: '', label: t('allgemein.bitteWaehlen') }, ...programme]}
               value={werte.programm}

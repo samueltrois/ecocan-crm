@@ -16,7 +16,7 @@ import { useAnfrage } from '../werkzeuge/useAnfrage';
 
 /** Auswahlwerte, Personen (auch inaktive) und eigene Felder zum Übersetzen von Ids; Fehler beim Laden ohne Folgen. */
 export function useProtokollNachschlagen(): Nachschlagen {
-  const { listen } = useAuswahl();
+  const { listen, erstLaden } = useAuswahl();
   const benutzer = useAnfrage('benutzer/auswahl|alle', (signal) => benutzerAuswahlLaden(true, signal));
   const felder = useAnfrage('felddefinitionen|alle|alle', (signal) => felddefinitionenLaden(null, false, signal));
   return {
@@ -24,6 +24,8 @@ export function useProtokollNachschlagen(): Nachschlagen {
     benutzer: Array.isArray(benutzer.daten) ? benutzer.daten : [],
     felder: Array.isArray(felder.daten) ? felder.daten : [],
     felderLaden: felder.laden && felder.daten === null,
+    listenLaden: erstLaden,
+    benutzerLaden: benutzer.laden && benutzer.daten === null,
   };
 }
 

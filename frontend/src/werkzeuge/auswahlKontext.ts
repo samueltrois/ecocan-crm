@@ -10,6 +10,8 @@ export interface AuswahlOption {
 export interface AuswahlWert {
   listen: Auswahlliste[];
   laden: boolean;
+  /** Erstes Laden noch unterwegs: Optionen fehlen, Bezeichnungen wären Codes. Beim Neuladen und nach einem Fehler false. */
+  erstLaden: boolean;
   /** Optionen einer Liste nach `sortierung`, Bezeichnung in der aktuellen Sprache. */
   optionen: (liste: string) => AuswahlOption[];
   /** Bezeichnung zu einem Code (z. B. Klassifizierung „a“ -> „A“). */
@@ -21,6 +23,7 @@ export interface AuswahlWert {
 export const AuswahlKontext = createContext<AuswahlWert>({
   listen: [],
   laden: false,
+  erstLaden: false,
   optionen: () => [],
   bezeichnung: (_liste, code) => code ?? '',
   neuLaden: () => undefined,

@@ -1,12 +1,13 @@
 // Felder einer Firma, gemeinsam für „Firma anlegen“ und „Stammdaten bearbeiten“.
 // [K-01] Typen mehrfach, [K-02] UID/FN/Gemeinde, [K-06] Konzern, [K-08] Status + nächster Kontakt (Pflicht),
 // [K-11] A/B/C, [K-12] Lead-Quelle, [K-09] [R-02] Betreuer (GET /benutzer/auswahl).
-import { Checkbox, Group, NativeSelect, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Checkbox, Group, NativeSelect, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { konzerneLaden } from '../api/crm';
 import { benutzerAuswahlLaden } from '../api/prio2';
 import type { FirmaAenderung, FirmaAusgabe, FirmaNeu } from '../api/typen';
 import { useAuswahl } from '../werkzeuge/auswahlKontext';
+import { ListenSelect } from './ListenSelect';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
 
 export interface FirmaWerte {
@@ -169,7 +170,8 @@ export function FirmaFormular({ werte, setzen, feldfehler }: Props) {
     <Stack gap="md">
       {textfeld('name', 'firmaFormular.name', { required: true, autoComplete: 'organization' })}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('firmaFormular.status')}
           required
           data={[...bitteWaehlen, ...auswahl.optionen('kundenstatus')]}
@@ -194,6 +196,11 @@ export function FirmaFormular({ werte, setzen, feldfehler }: Props) {
         error={feldfehler.typen}
       >
         <Group gap="md" mt={6}>
+          {auswahl.erstLaden && (
+            <Text size="sm" c="dimmed" aria-busy data-testid="typen-laden">
+              {t('allgemein.laden')}
+            </Text>
+          )}
           {auswahl.optionen('firmentyp').map((o) => (
             <Checkbox key={o.value} value={o.value} label={o.label} />
           ))}
@@ -209,14 +216,16 @@ export function FirmaFormular({ werte, setzen, feldfehler }: Props) {
         />
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('firmaFormular.klassifizierung')}
           data={[...ohne, ...auswahl.optionen('klassifizierung')]}
           value={werte.klassifizierung}
           onChange={(e) => setzen({ klassifizierung: e.currentTarget.value })}
           error={feldfehler.klassifizierung}
         />
-        <NativeSelect
+        <ListenSelect
+          laedt={auswahl.erstLaden}
           label={t('firmaFormular.leadQuelle')}
           data={[...ohne, ...auswahl.optionen('lead_quelle')]}
           value={werte.lead_quelle}

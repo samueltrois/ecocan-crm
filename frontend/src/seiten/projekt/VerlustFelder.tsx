@@ -1,10 +1,11 @@
 // [P-07] Verlust: Grund (Pflicht), Mitbewerber mit Ähnlichkeitssuche beim Tippen, Vergabepreis, Bemerkung.
 // [R-03] Ein neuer Mitbewerber wird ohne felder.verwalten als Freigabe eingereicht (Vertrag §11.3).
-import { Alert, Anchor, Button, Group, Loader, NativeSelect, Stack, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Loader, Stack, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { aehnlicheAuswahlwerte } from '../../api/projekte';
 import type { ProjektAenderung, Wert } from '../../api/typen';
+import { ListenSelect } from '../../komponenten/ListenSelect';
 import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { useAuth } from '../../auth/kontext';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
@@ -75,7 +76,8 @@ export function VerlustFelder({
 
   return (
     <Stack gap="sm" data-testid="verlust-felder">
-      <NativeSelect
+      <ListenSelect
+        laedt={auswahl.erstLaden}
         label={t('projekte.verlust.grund')}
         required
         data={[{ value: '', label: t('allgemein.bitteWaehlen') }, ...auswahl.optionen('verlustgrund')]}

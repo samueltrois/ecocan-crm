@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { ProjektAusgabe } from '../api/typen';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 import { seite, testProjekt } from './projektdaten';
 
@@ -222,7 +222,7 @@ describe('p06: Projekt-Detail', () => {
     await user.click(verlust.getByRole('button', { name: de.projekte.verlust.bearbeiten }));
     const formular = within(verlust.getByTestId('verlust-bearbeiten'));
     expect(formular.queryByLabelText(de.projekte.verlust.bemerkung)).not.toBeInTheDocument();
-    expect(formular.getByLabelText(de.projekte.verlust.grund, { exact: false })).toHaveValue('preis');
+    expect(await auswahlBereit(formular.getByLabelText(de.projekte.verlust.grund, { exact: false }))).toHaveValue('preis');
     await user.type(formular.getByLabelText(de.projekte.verlust.vergabepreis), '105000');
     await user.click(formular.getByRole('button', { name: de.projekte.speichern }));
     await waitFor(() => expect(protokoll.filter((a) => a.methode === 'PATCH')).toHaveLength(1));

@@ -56,6 +56,10 @@ export interface Nachschlagen {
   felder: readonly FeldDefinition[];
   /** Felddefinitionen noch unterwegs: Ladezustand statt Feldcode */
   felderLaden?: boolean;
+  /** Auswahllisten noch unterwegs: Ladezustand statt Id oder Code */
+  listenLaden?: boolean;
+  /** Personen noch unterwegs: Ladezustand statt Id */
+  benutzerLaden?: boolean;
 }
 
 export interface FeldAenderung {
@@ -172,7 +176,9 @@ export function wertText(
   if (typeof wert === 'boolean') return wert ? t('allgemein.ja') : t('allgemein.nein');
   if (zusatz !== undefined) {
     const d = eigenesFeld(tabelle, zusatz, n);
+    if (!d && n.felderLaden) return t('allgemein.laden');
     if (d?.auswahlliste) {
+      if (n.listenLaden) return t('allgemein.laden');
       const liste = n.listen.find((l) => l.code === d.auswahlliste);
       const name = (code: unknown) => {
         const w = liste?.werte.find((x) => x.code === code);
@@ -183,11 +189,11 @@ export function wertText(
   }
   if (typeof wert === 'number') {
     if (zusatz === undefined && AUSWAHL_SPALTEN.has(spalte)) {
-      return auswahlNachId(wert, n, sprache) ?? String(wert);
+      return auswahlNachId(wert, n, sprache) ?? (n.listenLaden ? t('allgemein.laden') : String(wert));
     }
     if (zusatz === undefined && BENUTZER_SPALTEN.has(spalte)) {
       const b = n.benutzer.find((x) => x.id === wert);
-      return b ? b.name + ' (' + b.kuerzel + ')' : String(wert);
+      return b ? b.name + ' (' + b.kuerzel + ')' : n.benutzerLaden ? t('allgemein.laden') : String(wert);
     }
     if (spalte === 'id' || spalte.endsWith('_id')) return String(wert);
     return new Intl.NumberFormat(sprache, { maximumFractionDigits: 4, useGrouping: 'min2' }).format(wert);

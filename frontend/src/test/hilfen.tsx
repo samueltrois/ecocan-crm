@@ -1,7 +1,7 @@
 // Testhilfen: fetch-Attrappe für den API-Vertrag, Bildschirmgröße, App-Rendering.
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { BenutzerIch } from '../api/auth';
 import { App } from '../App';
 import { Wurzel } from '../Wurzel';
@@ -183,4 +183,10 @@ export function appRendern(pfad = '/') {
       </Wurzel>
     </MemoryRouter>,
   );
+}
+
+/** Auswahlfeld, dessen Optionen vom Server kommen: wartet, bis sie geladen sind (bis dahin ist das Feld gesperrt). */
+export async function auswahlBereit(feld: HTMLElement): Promise<HTMLElement> {
+  await waitFor(() => expect(feld).toBeEnabled());
+  return feld;
 }

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 
 const FIRMEN = [
@@ -56,10 +56,10 @@ describe('k01 k08 k11 k12: Firmenliste mit Suche und Filtern', () => {
     appRendern('/firmen');
     await screen.findAllByTestId('firma-zeile');
 
-    await user.selectOptions(screen.getByLabelText(de.firmen.filter.typ), 'lieferant');
-    await user.selectOptions(screen.getByLabelText(de.firmen.filter.status), 'angebot');
-    await user.selectOptions(screen.getByLabelText(de.firmen.filter.klassifizierung), 'b');
-    await user.selectOptions(screen.getByLabelText(de.firmen.filter.leadQuelle), 'messe');
+    await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.firmen.filter.typ)), 'lieferant');
+    await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.firmen.filter.status)), 'angebot');
+    await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.firmen.filter.klassifizierung)), 'b');
+    await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.firmen.filter.leadQuelle)), 'messe');
     await waitFor(() => expect(screen.getByLabelText(de.firmen.filter.konzern)).toHaveTextContent('Muster Holding'));
     await user.selectOptions(screen.getByLabelText(de.firmen.filter.konzern), '3');
 

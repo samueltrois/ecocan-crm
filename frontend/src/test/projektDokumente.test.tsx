@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { apiAttrappe, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, bildschirmSetzen, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { seite, testProjekt } from './projektdaten';
 
 const DOKUMENT = {
@@ -51,7 +51,7 @@ describe('p13: Projektdokumente', () => {
     await screen.findByTestId('dokument');
     const eingabe = container.querySelector('input[type="file"]:not([capture])') as HTMLInputElement;
     await user.upload(eingabe, new File(['%PDF-1.4 test'], 'Plan EG.pdf', { type: 'application/pdf' }));
-    await user.selectOptions(screen.getByLabelText(de.dokumente.kategorie), 'plan');
+    await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.dokumente.kategorie)), 'plan');
     await user.click(screen.getByRole('button', { name: de.dokumente.hochladen }));
     await waitFor(() => expect(protokoll.some((a) => a.pfad === '/dokumente' && a.methode === 'POST')).toBe(true));
     const formular = protokoll.find((a) => a.methode === 'POST')?.body as FormData;
@@ -71,7 +71,7 @@ describe('p13: Projektdokumente', () => {
     expect(kamera).toHaveAttribute('accept', 'image/*');
     expect(kamera).toHaveAttribute('capture', 'environment');
     await user.upload(kamera, new File(['jpg'], 'baustelle.jpg', { type: 'image/jpeg' }));
-    expect(screen.getByLabelText(de.dokumente.kategorie)).toHaveValue('foto');
+    expect(await auswahlBereit(screen.getByLabelText(de.dokumente.kategorie))).toHaveValue('foto');
     await user.click(screen.getByRole('button', { name: de.dokumente.hochladen }));
     await waitFor(() => expect(protokoll.some((a) => a.pfad === '/dokumente' && a.methode === 'POST')).toBe(true));
     const formular = protokoll.find((a) => a.methode === 'POST')?.body as FormData;

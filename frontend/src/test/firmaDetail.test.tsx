@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { AnsprechpartnerAusgabe } from '../api/typen';
-import { apiAttrappe, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
+import { apiAttrappe, auswahlBereit, appRendern, de, RECHTE_VERKAUF, testBenutzer, type TestAnfrage } from './hilfen';
 import { testFirma } from './testdaten';
 
 // Synthetische Testdaten
@@ -325,7 +325,7 @@ describe('k13: Dokumente je Firma', () => {
     await screen.findByTestId('dokument');
     const eingabe = container.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(eingabe, new File(['%PDF-1.4 test'], 'Plan.pdf', { type: 'application/pdf' }));
-    await user.selectOptions(screen.getByLabelText(de.dokumente.kategorie), 'plan');
+    await user.selectOptions(await auswahlBereit(screen.getByLabelText(de.dokumente.kategorie)), 'plan');
     await user.click(screen.getByRole('button', { name: de.dokumente.hochladen }));
   }
 

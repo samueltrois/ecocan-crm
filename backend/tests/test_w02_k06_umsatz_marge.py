@@ -318,3 +318,41 @@ def test_t08_mcp_token_schreibt_keine_teams_und_soll(client, testnutzer):
         r = getattr(client, methode)(f"{API}{pfad}", json=daten, headers=kopf)
         assert r.status_code == 403 and r.json()["code"] == "mcp_nur_ueber_entwurf"
     assert client.get(f"{API}/auswertungen/umsatz-marge", headers=kopf).status_code == 200
+
+
+def test_w02_bw1_summe_getrennt_gerundet_und_gleich_ist_soll(client, testnutzer):
+    """Befund B-W1: Die Summe ist der exakte Wert, kaufmännisch gerundet, und nimmt nicht an der Restverteilung der Zeilen teil.
+
+    Zwei Rechnungen zu 100,03 mit 60/40: TEA 40,012 + 40,012 = 80,024 -> 80,02; TVK 60,018 + 60,018 = 120,036 -> 120,04.
+    Eingangsrechnungen (EK) 50,03 und 50,03: TEA 20,012 + 20,012 = 40,024 -> 40,02."""
+    k1, k2, l = firma("Centgenau Eins GmbH"), firma("Centgenau Zwei GmbH"), firma("Centgenau Lieferant AG")
+    for k in (k1, k2):
+        p = projekt(f"Cent {k}", "TVK", k)
+        provision(p, [("TVK", 60), ("TEA", 40)])
+        rechnung("ausgang", k, "2026-10-01", 100.03, projekt_id=p)
+        rechnung("eingang", l, "2026-10-01", 50.03, projekt_id=p)
+    als(client, "TGF")
+    for kuerzel, umsatz, ek in (("TEA", 80.02, 40.02), ("TVK", 120.04, 60.04)):
+        wer = benutzer_id(kuerzel)
+        soll = get(client, "/auswertungen/ist-soll", gj=GJ, benutzer_id=wer)["summe"]["umsatz_rechnung"]
+        for gruppe in ("verkaeufer", "kunde", "konzern", "lieferant", "monat"):
+            d = _um(client, gruppe=gruppe, benutzer_id=wer)
+            s = d["summe"]
+            assert (s["umsatz_rechnung"], s["ek_rechnung"], s["marge_rechnung_eur"]) == (umsatz, ek, round(umsatz - ek, 2)), (kuerzel, gruppe)
+            assert s["umsatz_rechnung"] == soll
+            for feld in ("umsatz_rechnung", "ek_rechnung", "marge_rechnung_eur"):
+                assert round(sum(z[feld] for z in d["eintraege"]), 2) == s[feld], (kuerzel, gruppe, feld)
+
+
+@pytest.mark.anforderung("W-04")
+def test_w04_w03_bw1_andere_auswertungen_ohne_dasselbe_muster(client, testnutzer):
+    """Lead-Quellen: Σ Zeilen = Summe = exakter gerundeter Wert, auch wenn Anteile Bruchteile von Cent haben (nur sichtbare Zeilen)."""
+    k = firma("Centgenau Drei GmbH")
+    for quelle in ("messe", "website", "planer"):
+        p = projekt(f"Cent {quelle}", "TVK", k)
+        sql("UPDATE projekt SET lead_quelle_id = (SELECT id FROM auswahlwert WHERE liste = 'lead_quelle' AND code = :c) WHERE id = :p", c=quelle, p=p)
+        provision(p, [("TVK", 33.33), ("TEA", 66.67)])
+        rechnung("ausgang", k, "2026-10-01", 100.01, projekt_id=p)
+    als(client, "TGF")
+    d = get(client, "/auswertungen/lead-quellen", gj=GJ)
+    assert d["summe"]["umsatz_rechnung"] == 300.03 == round(sum(z["umsatz_rechnung"] for z in d["zeilen"]), 2)

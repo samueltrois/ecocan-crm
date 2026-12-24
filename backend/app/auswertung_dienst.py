@@ -303,7 +303,8 @@ def _roh(b: dict, r: dict) -> dict:
 
 
 def werte_ausgeben(rohe: list[dict], basis: str, darf_ek: bool) -> list[dict]:
-    """Rohwerte mehrerer Zeilen → Werte-Objekte (W4), Rechnungsbeträge mit größtem Rest verteilt."""
+    """Rohwerte aller Zeilen einer Auswertung → Werte-Objekte (W4), Rechnungsbeträge mit größtem Rest verteilt. Die Summe gehört
+    nicht in dieselbe Liste (Befund B-W1): sie wird mit einem eigenen Aufruf für sich gerundet, dann gilt Σ Zeilen = Summe."""
     umsatz = verteilt_runden([x["r"]["umsatz"] for x in rohe])
     ek_r = verteilt_runden([x["r"]["ek"] for x in rohe])
     aus = []
@@ -397,8 +398,8 @@ def umsatz_marge(
         if not alle and gruppe == "verkaeufer" and me not in schluessel:
             schluessel.append(me)
     rohe = [_roh(gb.get(k, LEER_B), gr.get(k, LEER_R)) for k in schluessel]
-    werte = werte_ausgeben(rohe + [_roh(summe_b, summe_r)], basis, darf_ek)
-    summe = werte.pop()
+    werte = werte_ausgeben(rohe, basis, darf_ek)
+    summe = werte_ausgeben([_roh(summe_b, summe_r)], basis, darf_ek)[0]
     ids = {k for k in schluessel if isinstance(k, int)}
     namen = _namen(sitzung, angemeldet, gruppe, ids) if gruppe != "monat" else {}
 

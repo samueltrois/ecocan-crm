@@ -53,7 +53,8 @@ const anfragen = (p: TestAnfrage[], methode: string, pfad: string) => p.filter((
 async function rolleOeffnen(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: de.projekte.beteiligte.bearbeiten }));
   const reihe = within((await screen.findAllByTestId('beteiligung-bearbeiten'))[0] as HTMLElement);
-  await user.click(reihe.getByRole('button', { name: de.auswahlwerte.neu }));
+  // Der Knopf erscheint erst mit den geladenen Auswahllisten (erweiterbar).
+  await user.click(await reihe.findByRole('button', { name: de.auswahlwerte.neu }));
   return reihe;
 }
 
@@ -137,7 +138,7 @@ describe('r03: neue Auswahlwerte bei Projektrolle und Verlustgrund', () => {
     const verlust = within(await screen.findByTestId('projekt-verlust'));
     await user.click(verlust.getByRole('button', { name: de.projekte.verlust.bearbeiten }));
     const felder = within(verlust.getByTestId('verlust-felder'));
-    await user.click(felder.getByRole('button', { name: de.auswahlwerte.neu }));
+    await user.click(await felder.findByRole('button', { name: de.auswahlwerte.neu }));
     await user.type(felder.getByLabelText(de.auswahlwerte.bezeichnung), 'Umsetzungstermin');
     await user.click(felder.getByRole('button', { name: de.auswahlwerte.vorschlagen }));
     await waitFor(() => expect(felder.getByLabelText(new RegExp(de.projekte.verlust.grund))).toHaveValue('termin'));
@@ -155,6 +156,8 @@ describe('r03: neue Auswahlwerte bei Projektrolle und Verlustgrund', () => {
     appRendern('/projekte/7?abschnitt=beteiligte');
     await user.click(await screen.findByRole('button', { name: de.projekte.beteiligte.bearbeiten }));
     const reihe = within((await screen.findAllByTestId('beteiligung-bearbeiten'))[0] as HTMLElement);
+    // Erst mit geladenen Listen ist der fehlende Knopf ein Beweis.
+    expect(await reihe.findByRole('option', { name: 'Architekt' })).toBeInTheDocument();
     expect(reihe.getByLabelText(de.projekte.beteiligte.rolle)).toBeInTheDocument();
     expect(reihe.queryByRole('button', { name: de.auswahlwerte.neu })).not.toBeInTheDocument();
   });

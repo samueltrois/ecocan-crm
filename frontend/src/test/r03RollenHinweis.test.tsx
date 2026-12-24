@@ -30,7 +30,8 @@ describe('p01 r03: Beteiligten-Editor', () => {
     appRendern('/projekte/7?abschnitt=beteiligte');
     await user.click(await screen.findByRole('button', { name: de.projekte.beteiligte.bearbeiten }));
     await screen.findAllByTestId('beteiligung-bearbeiten');
+    // Zuerst auf die geladenen Auswahllisten warten, sonst wäre der fehlende Hinweis kein Beweis.
+    expect((await screen.findAllByRole('button', { name: de.auswahlwerte.neu })).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Neue Rollen legt die Verwaltung an/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: de.auswahlwerte.neu }).length).toBeGreaterThan(0);
   });
 });

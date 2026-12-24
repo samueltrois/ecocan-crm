@@ -76,7 +76,7 @@ describe('r03: Zusatzfelder an Projekt, Angebot, Bestellung und Lead', () => {
     await user.click(screen.getByRole('button', { name: de.projekte.bearbeiten }));
     const formular = within(screen.getByTestId('projekt-bearbeiten'));
     // Änderung, aber Pflichtfeld leer: kein PATCH, Fehler am Feld
-    await user.type(formular.getByLabelText('Fördernummer', { exact: false }), '-B');
+    await user.type(await formular.findByLabelText('Fördernummer', { exact: false }), '-B');
     await user.click(formular.getByRole('button', { name: de.projekte.speichern }));
     expect(await formular.findByText(de.fehler.api.zusatzfeld_pflicht)).toBeInTheDocument();
     expect(anfragen(protokoll, 'PATCH', '/projekte/7')).toHaveLength(0);
@@ -101,7 +101,7 @@ describe('r03: Zusatzfelder an Projekt, Angebot, Bestellung und Lead', () => {
     expect(screen.getByTestId('zusatzwert-inaktiv-alte_kennung')).toHaveTextContent('K-7');
     await user.click(screen.getByRole('button', { name: de.angebote.kopf.bearbeiten }));
     const kopf = within(screen.getByTestId('kopf-formular'));
-    await user.clear(kopf.getByLabelText('Fördernummer', { exact: false }));
+    await user.clear(await kopf.findByLabelText('Fördernummer', { exact: false }));
     await user.click(kopf.getByRole('button', { name: de.allgemein.speichern }));
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/angebote/5')).toHaveLength(1));
     expect(anfragen(protokoll, 'PATCH', '/angebote/5')[0]?.body).toEqual({ zusatzfelder: { foerdernummer: null } });
@@ -159,7 +159,7 @@ describe('r03: Zusatzfelder an Projekt, Angebot, Bestellung und Lead', () => {
     anzeigePruefen();
     await user.click(screen.getByRole('button', { name: de.allgemein.bearbeiten }));
     const dialog = within(await screen.findByRole('dialog'));
-    await user.type(dialog.getByLabelText('Anzahl Hallen', { exact: false }), '12,5');
+    await user.type(await dialog.findByLabelText('Anzahl Hallen', { exact: false }), '12,5');
     await user.click(dialog.getByRole('button', { name: de.bestellungen.formular.speichern }));
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/bestellungen/3')).toHaveLength(1));
     expect(anfragen(protokoll, 'PATCH', '/bestellungen/3')[0]?.body).toEqual({ zusatzfelder: { hallen: 12.5 } });

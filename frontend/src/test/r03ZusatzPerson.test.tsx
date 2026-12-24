@@ -109,7 +109,7 @@ describe('r03: Zusatzfelder an Person und Beschäftigung', () => {
     const karte = within(await screen.findByTestId('beschaeftigung'));
     await user.click(await karte.findByRole('button', { name: de.person.zusatzBearbeiten }));
     const dialog = within(await screen.findByRole('dialog'));
-    await user.selectOptions(dialog.getByLabelText('Entscheider', { exact: false }), 'true');
+    await user.selectOptions(await dialog.findByLabelText('Entscheider', { exact: false }), 'true');
     await user.click(dialog.getByRole('button', { name: de.allgemein.speichern }));
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/beschaeftigungen/7')).toHaveLength(1));
     expect(anfragen(protokoll, 'PATCH', '/beschaeftigungen/7')[0]?.body).toEqual({ zusatzfelder: { entscheider: true } });

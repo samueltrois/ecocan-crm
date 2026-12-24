@@ -1,5 +1,5 @@
 // Synthetische Testdaten für Block W (Auswertungen) nach backend/API-VERTRAG.md „# Block W“. Nur erfundene Werte.
-import type { IstSoll, IstSollMonat, UmsatzMarge, UmsatzZeile } from '../api/auswertungen';
+import type { Forecast, IstSoll, IstSollMonat, LeadQuellen, LeadQuellenWerte, Pipeline, PlanWerte, UmsatzMarge, UmsatzZeile, Verlustgruende } from '../api/auswertungen';
 import { betragAnzeigen } from '../seiten/projekt/werkzeug';
 import { monateDesGj } from '../seiten/verwaltung/SollWerte';
 
@@ -94,4 +94,90 @@ export function umsatzMarge(eintraege: UmsatzZeile[], teil: Partial<UmsatzMarge>
 /** Betrag wie in der Oberfläche, Leerzeichen normalisiert (toHaveTextContent fasst Leerraum zusammen). */
 export function euroText(n: number): string {
   return betragAnzeigen(n, 'de').replace(/\s/g, ' ');
+}
+
+// ---------- Teil 2: Forecast, Pipeline, Lead-Quellen, Verlustgründe (W5–W7) ----------
+export function planWerte(anzahl: number, mitMarge = true): PlanWerte {
+  const w: PlanWerte = { anzahl, budget: anzahl * 10000, gewichteter_umsatz: anzahl * 4000 };
+  return mitMarge ? { ...w, erwartete_marge: anzahl * 2500, erwartete_marge_gewichtet: anzahl * 1000 } : w;
+}
+
+/** Monate Dezember 2026 bis November 2027 mit 1, 2, 3, … Projekten; Sonderzeilen mit auffällig großen Werten. */
+export function forecast(teil: Partial<Forecast> = {}, mitMarge = true): Forecast {
+  const monate = ['2026-12', ...Array.from({ length: 11 }, (_, i) => `2027-${String(i + 1).padStart(2, '0')}`)];
+  return {
+    ...KOPF,
+    gruppe: 'monat',
+    umfang: 'pipeline',
+    von: '2026-12',
+    bis: '2027-11',
+    summe: planWerte(1278, mitMarge),
+    zeilen: [
+      ...monate.map((monat, i) => ({ art: 'eintrag', monat, ...planWerte(i + 1, mitMarge) })),
+      { art: 'ueberfaellig', ...planWerte(300, mitMarge) },
+      { art: 'spaeter', ...planWerte(400, mitMarge) },
+      { art: 'ohne_monat', ...planWerte(500, mitMarge) },
+    ],
+    ...teil,
+  };
+}
+
+export function pipeline(teil: Partial<Pipeline> = {}): Pipeline {
+  const phase = (code: string, bezeichnung: string, anzahl: number, ist_pipeline = true) => ({
+    phase: { code, bezeichnung },
+    ist_pipeline,
+    ...planWerte(anzahl),
+    anzahl_ueberfaellig: anzahl > 2 ? 1 : 0,
+  });
+  return {
+    ...KOPF,
+    phasen: [
+      phase('anfrage', 'Anfrage', 5),
+      phase('lichtplanung', 'Lichtplanung', 0),
+      phase('angebot', 'Angebot', 3),
+      phase('verhandlung', 'Verhandlung', 2),
+      phase('auftrag', 'Auftrag', 4, false),
+      phase('lieferung', 'Lieferung', 1, false),
+    ],
+    summe_pipeline: { ...planWerte(10), anzahl_ueberfaellig: 2 },
+    summe_offen: { ...planWerte(15), anzahl_ueberfaellig: 3 },
+    ...teil,
+  };
+}
+
+const LEAD_WERTE: LeadQuellenWerte = {
+  leads: 12, leads_umgewandelt: 5, leads_verworfen: 3, leads_offen: 4, firmen_neu: 4,
+  projekte_neu: 6, projekte_gewonnen: 2, projekte_verloren: 1, projekte_offen: 3, gewinnquote_pct: 66.67,
+  ist: 40000, auftragseingang: 40000, umsatz_rechnung: 25000,
+};
+
+export function leadQuellen(teil: Partial<LeadQuellen> = {}): LeadQuellen {
+  return {
+    ...KOPF,
+    zeitraum: { von: '2026-07-01', bis: '2027-06-30' },
+    zeilen: [
+      { art: 'eintrag', quelle: { code: 'messe', bezeichnung: 'Messe', aktiv: true }, ...LEAD_WERTE },
+      { art: 'eintrag', quelle: { code: 'alt', bezeichnung: 'Alte Quelle', aktiv: false }, ...LEAD_WERTE, gewinnquote_pct: null },
+      { art: 'ohne_quelle', ...LEAD_WERTE, leads: 0 },
+    ],
+    summe: { ...LEAD_WERTE, leads: 24, gewinnquote_pct: 60 },
+    ...teil,
+  };
+}
+
+export function verlustgruende(teil: Partial<Verlustgruende> = {}): Verlustgruende {
+  return {
+    ...KOPF,
+    zeitraum: { von: '2026-07-01', bis: '2027-06-30' },
+    summe: { anzahl: 9, budget: 410000, vergabepreis_summe: 150000, anzahl_mit_vergabepreis: 3 },
+    je_grund: [
+      { art: 'eintrag', grund: { code: 'preis', bezeichnung: 'Preis zu hoch' }, anzahl: 4, budget: 200000, vergabepreis_summe: 90000, anzahl_mit_vergabepreis: 2, anteil_pct: 44.44 },
+      { art: 'ohne_grund', anzahl: 5, budget: 210000, vergabepreis_summe: 60000, anzahl_mit_vergabepreis: 1, anteil_pct: 55.56 },
+    ],
+    je_mitbewerber: [
+      { art: 'eintrag', mitbewerber: { code: 'licht_beispiel', bezeichnung: 'Licht Beispiel AG' }, anzahl: 3, budget: 130000, vergabepreis_summe: 90000, anzahl_mit_vergabepreis: 2 },
+      { art: 'unbekannt', anzahl: 6, budget: 280000, vergabepreis_summe: 60000, anzahl_mit_vergabepreis: 1 },
+    ],
+    ...teil,
+  };
 }

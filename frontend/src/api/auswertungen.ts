@@ -219,8 +219,9 @@ export interface PlanWerte {
   anzahl: number;
   budget: number;
   gewichteter_umsatz: number;
-  erwartete_marge: number;
-  erwartete_marge_gewichtet: number;
+  /** Planwerte des Verkäufers, keine EK-Werte (Frage 41): auch ohne preise.ek_sehen sichtbar */
+  erwartete_marge?: number;
+  erwartete_marge_gewichtet?: number;
 }
 
 export interface ForecastZeile extends PlanWerte {

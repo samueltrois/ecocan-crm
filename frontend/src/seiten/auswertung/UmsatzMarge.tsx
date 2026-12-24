@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 import { umsatzMargeLaden, type UmsatzGruppe, type UmsatzParameter, type UmsatzWerte, type UmsatzZeile } from '../../api/auswertungen';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { ExportKnoepfe } from './ExportKnoepfe';
 import { AuswertungFehler, AuswertungTabelle, IST_BASIS_SCHLUESSEL, KopfHinweise, monatText, useAuswertungRechte, useFormat, type Spalte } from './teile';
 
 const PRO_SEITE = 50;
@@ -53,7 +54,7 @@ const SORTIERUNGEN: readonly { wert: string; schluessel: string; ek?: boolean }[
 ];
 
 /** Name der Zeile (Gruppenschlüssel oder Sonderzeile). */
-export function UmsatzZeileName({ z }: { z: UmsatzZeile }): ReactNode {
+export function UmsatzZeileName({ z }: { z: Omit<UmsatzZeile, keyof UmsatzWerte> }): ReactNode {
   const { t, i18n } = useTranslation();
   if (z.art !== 'eintrag') return <Text span fs="italic">{t(SONDERZEILE_SCHLUESSEL[z.art] ?? 'auswertung.sonderzeile.sonstige')}</Text>;
   if (z.verkaeufer) return `${z.verkaeufer.name} (${z.verkaeufer.kuerzel})`;
@@ -159,6 +160,7 @@ export function UmsatzMarge({ gj }: { gj: number }) {
         <Title order={2} size="h4">
           {t('auswertung.umsatz.titel')}
         </Title>
+        <ExportKnoepfe art="umsatz-marge" parameter={parameter} titel={t('auswertung.umsatz.titel')} />
       </Group>
       <Group gap="xs" wrap="wrap" align="flex-end">
         <NativeSelect

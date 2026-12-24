@@ -1,15 +1,17 @@
 // [W-01] [W-03] [P-09] Übersicht der Auswertungen (§15.10): Kennzahlen-Kacheln
 // - Ist/Soll des Geschäftsjahres bis heute mit Erreichung (Ist-Basis laut Einstellung),
 // - Ist des laufenden Monats, Vorjahr und Veränderung,
+// - [W-03] gewichteter Forecast der nächsten drei Monate (laufender und zwei folgende),
 // - Anzahl roter Ampeln (P-09).
 // Mit auswertung.eigene liefert der Server nur die eigenen Zahlen (Standard ohne Ebene).
 import { Loader, Stack, Title } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { istSollLaden } from '../../api/auswertungen';
+import { forecastLaden, istSollLaden } from '../../api/auswertungen';
 import { pipelineAmpelLaden } from '../../api/projektarbeit';
 import { geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { PipelineAmpelAnzeige } from './Ampel';
+import { ForecastKachel } from './ForecastPipeline';
 import { groesseAusBasis } from './IstSoll';
 import { AuswertungFehler, Kacheln, Kennzahl, KopfHinweise, monatText, useFormat } from './teile';
 
@@ -18,6 +20,7 @@ export function Uebersicht({ gj }: { gj: number }) {
   const f = useFormat();
   const istSoll = useAnfrage(`ist-soll|uebersicht|${gj}`, (signal) => istSollLaden({ gj }, signal));
   const ampel = useAnfrage('pipeline-ampel', (signal) => pipelineAmpelLaden({}, signal));
+  const forecast = useAnfrage('forecast|uebersicht', (signal) => forecastLaden({ gruppe: 'monat', umfang: 'pipeline' }, signal));
   const d = istSoll.daten;
   const laufend = d?.monate?.find((m) => !m.abgeschlossen) ?? null;
   const roteAmpeln = ampel.daten ? ampel.daten.verkaeufer.filter((z) => z.rot).length : null;
@@ -56,6 +59,7 @@ export function Uebersicht({ gj }: { gj: number }) {
             zusatz={t('auswertung.uebersicht.vorjahrText', { ist: f.euro(d.summe.ist), vorjahr: f.euro(d.summe.vorjahr_ist) })}
           />
         )}
+        {forecast.daten && <ForecastKachel zeilen={forecast.daten.zeilen} />}
         {roteAmpeln !== null && (
           <Kennzahl
             testId="kachel-rote-ampeln"
@@ -66,6 +70,7 @@ export function Uebersicht({ gj }: { gj: number }) {
           />
         )}
       </Kacheln>
+      <AuswertungFehler fehler={forecast.fehler} />
       <PipelineAmpelAnzeige ampel={ampel} />
     </Stack>
   );

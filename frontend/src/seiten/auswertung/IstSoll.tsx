@@ -10,6 +10,7 @@ import { benutzerAuswahlLaden } from '../../api/prio2';
 import { datumAnzeigen } from '../../werkzeuge/datum';
 import { geschaeftsjahrKurz } from '../../werkzeuge/geschaeftsjahr';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
+import { ExportKnoepfe } from './ExportKnoepfe';
 import { AuswertungFehler, AuswertungTabelle, IST_BASIS_SCHLUESSEL, Kacheln, Kennzahl, KopfHinweise, monatText, useAuswertungRechte, useFormat, type Spalte } from './teile';
 
 export type Groesse = 'auftragseingang' | 'umsatz_rechnung';
@@ -171,6 +172,7 @@ export function IstSoll({ gj }: { gj: number }) {
         <Title order={2} size="h4">
           {t('auswertung.istSoll.titel')}
         </Title>
+        <ExportKnoepfe art="ist-soll" parameter={parameter} titel={t('auswertung.istSoll.titel')} />
       </Group>
       <Group gap="xs" wrap="wrap" align="flex-end">
         {rechte.alle && (

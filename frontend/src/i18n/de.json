@@ -3360,7 +3360,31 @@
       "ohneEk": "Bestellungen ohne EK",
       "ekRechnung": "EK laut Eingangsrechnungen",
       "margeRechnung": "Marge laut Rechnungen",
-      "margeRechnungPct": "Marge laut Rechnungen %"
+      "margeRechnungPct": "Marge laut Rechnungen %",
+      "projekte": "Projekte",
+      "budget": "Budget",
+      "gewichteterUmsatz": "Gewichteter Umsatz",
+      "erwarteteMarge": "Erwartete Marge (Plan)",
+      "erwarteteMargeGewichtet": "Erwartete Marge gewichtet (Plan)",
+      "ueberfaellig": "Überfällige Wiedervorlagen",
+      "phase": "Phase",
+      "quelle": "Lead-Quelle",
+      "leads": "Leads",
+      "leadsUmgewandelt": "davon umgewandelt",
+      "leadsVerworfen": "davon verworfen",
+      "leadsOffen": "davon offen",
+      "firmenNeu": "Neue Firmen",
+      "projekteNeu": "Neue Projekte",
+      "projekteGewonnen": "davon gewonnen",
+      "projekteVerloren": "davon verloren",
+      "projekteOffen": "davon offen (Projekte)",
+      "gewinnquote": "Gewinnquote",
+      "grund": "Verlustgrund",
+      "mitbewerber": "Mitbewerber",
+      "verloreneProjekte": "Verlorene Projekte",
+      "anteil": "Anteil",
+      "vergabepreis": "Bekannte Vergabepreise",
+      "mitVergabepreis": "Projekte mit Vergabepreis"
     },
     "istSoll": {
       "titel": "Ist-Soll je Monat",
@@ -3393,7 +3417,9 @@
       "vorjahr": "Veränderung zum Vorjahr",
       "vorjahrText": "Ist {{ist}} · Vorjahr {{vorjahr}}",
       "roteAmpeln": "Rote Ampeln",
-      "roteAmpelnText": "von {{anzahl}} Verkäufern"
+      "roteAmpelnText": "von {{anzahl}} Verkäufern",
+      "forecast": "Forecast nächste 3 Monate (gewichtet)",
+      "forecastText": "{{von}} bis {{bis}} · {{anzahl}} Projekte · Budget {{budget}}"
     },
     "gruppe": {
       "titel": "Gruppiert nach",
@@ -3441,6 +3467,48 @@
       "margeText": "{{pct}} · Marge laut Rechnungen {{rechnung}}",
       "keineUmsaetze": "Im gewählten Geschäftsjahr keine Umsätze der (für Sie sichtbaren) Gesellschaften.",
       "summe": "Konzern gesamt"
+    },
+    "export": {
+      "csv": "CSV",
+      "xlsx": "Excel",
+      "csvLabel": "{{titel}} als CSV exportieren",
+      "xlsxLabel": "{{titel}} als Excel exportieren"
+    },
+    "filter": {
+      "verkaeufer": "Verkäufer",
+      "team": "Team",
+      "alleVerkaeufer": "Alle Verkäufer",
+      "alleTeams": "Alle Teams"
+    },
+    "pipeline": {
+      "titel": "Pipeline nach Phase",
+      "kachelPipeline": "Pipeline (Anfrage bis Verhandlung), gewichtet",
+      "kachelOffen": "Alle offenen Projekte, gewichtet",
+      "kachelText": "{{anzahl}} Projekte · Budget {{budget}} · {{ueberfaellig}} überfällig",
+      "summePipeline": "Summe Pipeline",
+      "summeOffen": "Summe alle offenen",
+      "balken": "Gewichteter Umsatz {{name}}"
+    },
+    "forecast": {
+      "titel": "Forecast",
+      "umfang": "Umfang",
+      "umfangPipeline": "Pipeline (bis Verhandlung)",
+      "umfangOffen": "Alle offenen (mit Auftrag/Lieferung)",
+      "erklaerung": "Nach geplantem Vergabemonat. Gewichtet = Budget × Wahrscheinlichkeit. Die erwartete Marge ist ein Planwert aus dem Projekt."
+    },
+    "leads": {
+      "titel": "Lead-Quellen",
+      "erklaerung": "Leads, Firmen und Projekte zählen, wenn sie im Zeitraum neu waren, mit ihrem heutigen Stand. Umsatz stammt aus Projekten mit dieser Quelle im Zeitraum.",
+      "inaktiv": "inaktiv"
+    },
+    "verlust": {
+      "titel": "Verlustgründe",
+      "erklaerung": "Projekte, die im Zeitraum verloren wurden.",
+      "jeGrund": "Nach Grund",
+      "jeMitbewerber": "Nach Mitbewerber",
+      "leer": "Keine verlorenen Projekte im gewählten Zeitraum.",
+      "balken": "Anteil {{name}}",
+      "verantwortlich": "Verantwortlich"
     }
   },
   "teams": {

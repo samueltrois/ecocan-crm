@@ -139,19 +139,44 @@ export function KopfHinweise({ kopf, mitBasis = true }: { kopf: AuswertungKopf; 
   );
 }
 
+/** [R-02] Neutraler Hinweis: Für diese Ansicht fehlt ein Recht. */
+export function KeinZugriff({ recht }: { recht?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Alert color="gray" variant="light" icon={<IconLock size={16} />} role="note" data-testid="hinweis-kein-zugriff">
+      {recht ? t('auswertung.keinZugriffRecht', { recht }) : t('auswertung.keinZugriff')}
+    </Alert>
+  );
+}
+
 /** [R-02] 403 keine_berechtigung als neutraler Hinweis mit dem fehlenden Recht; andere Fehler wie üblich. */
 export function AuswertungFehler({ fehler }: { fehler: unknown }) {
-  const { t } = useTranslation();
   if (!fehler) return null;
   if (fehlerCode(fehler) === 'keine_berechtigung') {
     const recht = fehlerDetails(fehler).recht;
-    return (
-      <Alert color="gray" variant="light" icon={<IconLock size={16} />} role="note" data-testid="hinweis-kein-zugriff">
-        {typeof recht === 'string' ? t('auswertung.keinZugriffRecht', { recht }) : t('auswertung.keinZugriff')}
-      </Alert>
-    );
+    return <KeinZugriff recht={typeof recht === 'string' ? recht : undefined} />;
   }
   return <Fehlerhinweis fehler={fehler} />;
+}
+
+/** Schlichte waagrechte Balken (keine Diagramm-Abhängigkeit, §15.10). */
+export function Balken({ zeilen, testId }: { zeilen: readonly { schluessel: string; name: string; wert: number; text: string; label: string; farbe?: string }[]; testId: string }) {
+  const max = Math.max(1, ...zeilen.map((z) => z.wert));
+  return (
+    <Stack gap={6} data-testid={testId}>
+      {zeilen.map((z) => (
+        <Stack key={z.schluessel} gap={1}>
+          <Group justify="space-between" gap="xs" wrap="wrap">
+            <Text size="sm">{z.name}</Text>
+            <Text size="xs" c="dimmed">
+              {z.text}
+            </Text>
+          </Group>
+          <Progress value={Math.max(0, (z.wert / max) * 100)} size="sm" color={z.farbe ?? 'blue'} aria-label={z.label} />
+        </Stack>
+      ))}
+    </Stack>
+  );
 }
 
 export interface Spalte<Z> {

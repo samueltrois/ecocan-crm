@@ -627,6 +627,9 @@ Neue Fragen aus Phase 4, Block W (Startwert vorgegeben, Umsetzung mit Migration 
 48. **Teams (W-03):** Startwert: Teams legt an, wer Benutzer verwaltet (Geschäftsführung). Die Zugehörigkeit steht an der Person. Es gibt keine Team-Historie: Wechselt jemand das Team, zählen auch seine früheren Zahlen zum neuen Team. Gibt es bei euch Teams, und braucht ihr die Historie?
 49. **Monatsbericht (W-05):** Startwert: Am 1. jedes Monats um 06:30 geht der Bericht über den Vormonat an alle aktiven Personen mit dem Recht „Monatsbericht empfangen“, die zusätzlich alle Kunden und alle Auswertungen sehen dürfen (der Bericht nennt Kunden und Summen über alle Firmen). Ohne „Einkaufspreise sehen“ fehlen Margen und Margen-Hinweise. Die „Verkaufsleitung“ bekommt das Recht je Person. An die KI gehen nur Beträge und Verkäufer-Kürzel, keine Firmen- oder Personennamen. Wer genau soll den Bericht bekommen, und passt der Zeitpunkt?
 50. **Lead-Quellen (W-04):** Startwert: Als „gewonnen“ gelten Projekte in den Phasen Auftrag, Lieferung und Abgeschlossen. Ausgewertet werden die im Zeitraum angelegten Projekte und eingegangenen Leads (mit ihrem heutigen Stand). Umsatz je Quelle zählt nur über Projekte, nicht über die Quelle der Firma. Passt das?
+51. **Löschen bei Monatsberichten und Einzelunternehmern (T-06, W-05; ergänzt Fragen 7 und 44):** (a) Nach wie vielen Monaten sollen Monatsberichte gelöscht werden? Sie enthalten Umsätze je Verkäufer. Startwert: keine Frist, es wird nichts gelöscht. (b) Trägt eine Firma den Namen einer Person (Einzelunternehmen), bleibt der Firmenname beim Anonymisieren der Person stehen, auch im Bericht und im Änderungsprotokoll. Soll man ihn mitschwärzen können, und ab wann erlaubt das die Aufbewahrungspflicht? Startwert: Er bleibt. Bitte rechtlich prüfen.
+52. **Kundennamen in der Berichts-Mail (W-05, T-06):** Die Mail nennt die Top 5 Kunden. Verschickte Mails kann das CRM nicht mehr ändern oder löschen. Startwert: Die Namen bleiben in der Mail. Oder sollen sie nur im CRM hinter dem Link stehen?
+53. **Monatsbericht nachholen (W-05):** Startwert: War der Server am 1. aus, wird der Bericht bis zum 7. automatisch nachgeholt, danach nur von Hand. Schlägt der Versand fehl oder wurde der Bericht von Hand erstellt, versendet das CRM nicht von selbst nach. Passt das?
 
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
@@ -3851,9 +3854,9 @@ Jeder Teil besteht aus genau den Zeilen der Auswertungs-Endpunkte (gleiche Funkt
 - **Fehler:** Scheitert der Adapter, wird der Bericht ohne Hinweise erstellt und versendet (`ki_status = 'fehler'`, die Mail sagt „KI-Hinweise nicht verfügbar“).
 - Gespeichert in `bericht.ki_hinweise` als Liste `[{text, ek}]`. Die Spalte wird in 0010 von `text` auf `jsonb` umgestellt. Die Tabelle ist leer, weil der Job bisher ein Platzhalter ist.
 
-**Ablauf, Idempotenz:**
-- Job `monatsbericht` (vorhanden, 1. des Monats 06:30) erstellt den Bericht des Vormonats, wenn es ihn noch nicht gibt (UNIQUE (`art`, `zeitraum_von`) seit 0001). Danach versendet er an alle Empfänger, die noch nicht `versendet` sind. Ein zweiter Lauf erzeugt nichts Neues und schickt niemandem doppelt.
-- **Manuell:** `POST /berichte/monatsbericht` (berichtsberechtigt) für einen vergangenen Monat. Gibt es ihn schon: 409 `bericht_vorhanden`. Mit `neu_berechnen: true` nur, solange noch an niemanden versendet wurde (sonst 409 `bericht_versendet`): Ein versendeter Bericht ist der Beleg dessen, was verschickt wurde. `POST /berichte/{id}/versenden` holt fehlgeschlagene oder neu hinzugekommene Empfänger nach.
+**Ablauf, Idempotenz** (Nachholen, gespeicherte Namen und KI-Adapter: geändert durch 15.13):
+- Job `monatsbericht` erstellt den Bericht des Vormonats, wenn es ihn noch nicht gibt (UNIQUE (`art`, `zeitraum_von`) seit 0001), und versendet ihn dann einmal. Er läuft vom 1. bis 7. des Monats um 06:30 (15.13, Punkt 3). Ein weiterer Lauf erzeugt nichts Neues und versendet nichts.
+- **Manuell:** `POST /berichte/monatsbericht` (berichtsberechtigt) für einen vergangenen Monat. Gibt es ihn schon: 409 `bericht_vorhanden`. Mit `neu_berechnen: true` nur, solange noch an niemanden versendet wurde (sonst 409 `bericht_versendet`): Die Zahlen eines versendeten Berichts bleiben, wie sie verschickt wurden (Namen werden beim Lesen aufgelöst, 15.13). `POST /berichte/{id}/versenden` holt fehlgeschlagene oder neu hinzugekommene Empfänger nach.
 - **Versand** über den Mail-Adapter (A-07). Die Mail enthält eine kurze Zusammenfassung (Kacheln Ist/Soll, Vorjahr, Forecast, rote Ampeln, Top 5 Kunden, Hinweise) und den Link auf `/berichte/{id}`. Je Empfänger wird nach EK-Recht gefiltert. Empfänger ohne E-Mail: `ausgelassen`, `grund: "keine_email"`.
 - **T-06:** `bericht` bleibt ohne Protokoll-Trigger (10.1). Er ist erzeugter Inhalt, keine Eingabe. `empfaenger` hält Versand und Auslassungen je Person fest. Neue Spalte `erstellt_von` (NULL = Job).
 
@@ -3962,8 +3965,8 @@ WITH r AS (
          EXISTS (SELECT 1 FROM projekt_provision pv WHERE pv.projekt_id = r.projekt_id) AS hat_provision
   FROM r LEFT JOIN projekt pr ON pr.id = r.projekt_id
 )
-SELECT rechnung_id, art, firma_id, projekt_id, bestellung_id, rechnungsdatum, geschaeftsjahr, betrag_netto, kunde_firma_id, lieferant_firma_id,
-       pv.benutzer_id, pv.partner_firma_id, pv.anteil_pct, p.betrag_netto * pv.anteil_pct / 100 AS betrag_anteil, 'provision'::text AS zuordnung
+SELECT p.rechnung_id, p.art, p.firma_id, p.projekt_id, p.bestellung_id, p.rechnungsdatum, p.geschaeftsjahr, p.betrag_netto, p.kunde_firma_id,
+       p.lieferant_firma_id, pv.benutzer_id, pv.partner_firma_id, pv.anteil_pct, p.betrag_netto * pv.anteil_pct / 100 AS betrag_anteil, 'provision'::text AS zuordnung
 FROM p JOIN projekt_provision pv ON pv.projekt_id = p.projekt_id
 UNION ALL
 SELECT rechnung_id, art, firma_id, projekt_id, bestellung_id, rechnungsdatum, geschaeftsjahr, betrag_netto, kunde_firma_id, lieferant_firma_id,
@@ -4088,3 +4091,76 @@ UPDATE recht SET bezeichnung = 'Monatsbericht empfangen (mit allen Kunden lesen 
     - ohne `preise.ek_sehen` fehlen EK-Schlüssel und Hinweise mit `ek: true` in Mail und `GET`;
     - KI-Eingabe enthält keinen Firmennamen (Test-Adapter zeichnet die Eingabe auf).
   - `[T-06]`: Trigger-Abdeckung unverändert grün (`bericht` bleibt Ausnahme).
+
+### 15.13 Monatsbericht: Namen, KI-Adapter, Nachholen [W-05] [T-06] – Fragen 51–53, Startwerte
+
+Agent: architekt · Stand 25.12.2026 · **Keine Migration nötig.** 0011 kommt erst, wenn Samuel eine Löschfrist für Berichte will (Punkt 1).
+
+#### Punkt 1 – Kunden- und Verkäufernamen in `bericht.inhalt` [T-06] [W-05]: **Ids speichern, Namen beim Lesen auflösen**
+
+**Warum nicht schwärzen?** Die Textsuche des DSGVO-Dienstes trifft schon den bloßen Nachnamen. Eine Person „Huber“ würde im Bericht auch die fremde „Huber GmbH“ schwärzen. Mit Ids gibt es keine zweite Kopie des Namens (Grundsatz 3.1), und Berichtigungen (Art. 16) wirken sofort.
+
+**Regel:**
+- Vor dem Speichern entfällt der Schlüssel `name` in den Objekten `kunde`, `konzern`, `verkaeufer` und `benutzer`, an jeder Stelle in `inhalt`. `id` und `kuerzel` bleiben. Teamnamen bleiben (kein Personenbezug, Teams sind löschbar).
+- `GET /berichte/{id}` und die Mail setzen den **heutigen** Namen aus `firma`, `konzern` und `benutzer` ein. Fehlt der Datensatz, steht `"?"` (wie in `auswertung_dienst`). Die Ausgabeform bleibt gleich, `version` bleibt 1.
+- Aufgelöst wird immer auf einer Kopie, nie auf dem ORM-Objekt. Sonst speichert der nächste Commit die Namen wieder.
+- **Altbestand:** Der nächtliche Job `loeschfristen_entwuerfe` entfernt die Namen aus schon gespeicherten Berichten, auch aus versendeten. Der Schritt ist idempotent.
+- Zahlen, Hinweise und Empfänger bleiben wie erstellt. Ein versendeter Bericht belegt also die Zahlen, nicht die damalige Schreibweise der Namen.
+
+**Was damit erreicht ist und was nicht:**
+- Der Bericht ist keine eigene Fundstelle für Kunden- und Verkäufernamen mehr. Wird der Name am Stammdatensatz geändert, zeigt ihn auch kein alter Bericht mehr.
+- **Offen, unabhängig vom Bericht:** `anonymisieren` ändert `firma.name` nicht, und die Vorschau weist nicht darauf hin. Bei Einzelunternehmern bleibt der Personenname an der Firma stehen, damit auch im aufgelösten Bericht. Ein von Hand geänderter Firmenname bleibt außerdem im Änderungsprotokoll. Art. 17 ist für Einzelunternehmer also noch nicht vollständig umgesetzt. Ob und wann der Firmenname weichen darf, hängt an der Aufbewahrungspflicht (Frage 44): **Frage 51**. Startwert: unverändert.
+- **Mitbewerber** bleiben mit `code` und `bezeichnung` im Bericht. Der Code entsteht aus dem Namen und steht dauerhaft in `auswahlwert`. Nur die Bezeichnung zu entfernen, würde den Namen nicht entfernen.
+- **Verschickte Mails** enthalten die Top 5 Kunden mit Namen. Sie liegen in den Postfächern der Empfänger und eventuell auf dem Mailserver. Das CRM kann sie weder zurückholen noch schwärzen und speichert selbst keine Kopie. EcoCan muss sie nach eigener Regel löschen. Ob die Mail künftig ohne Kundennamen auskommt: **Frage 52**. Startwert: wie gebaut.
+- **Backups** enthalten alte Stände, bis `backup_aufbewahrung_tage` abläuft (14.11).
+
+**Löschfrist (Art. 5 Abs. 1 lit. e):** Umsatz und Ampel je Verkäufer bleiben personenbezogen, auch nur mit Id und Kürzel. Es braucht also eine Frist. Sie ist fachlich offen (**Frage 51**, gehört zu Frage 7). Bis zur Antwort wird nichts gelöscht, wie bei allen Löschregeln. Diese Teilanforderung ist damit **nicht erfüllt**, bis eine Frist gesetzt ist.
+
+Skizze, erst nach der Antwort bauen:
+
+```sql
+-- 0011_bericht_loeschfrist  [T-06] [W-05]
+INSERT INTO loeschregel (objekt, frist_monate, bezugsdatum, aktion, aktiv)
+VALUES ('bericht', NULL, 'zeitraum_bis (Ende des Berichtsmonats)', 'loeschen', false);
+-- Downgrade: DELETE FROM loeschregel WHERE objekt = 'bericht';
+-- _LOESCHFRIST_SQL: DELETE FROM bericht WHERE zeitraum_bis < CAST(:grenze AS date)
+```
+
+Der Vergleich läuft auf `date`, damit auch bei einer Frist von einem Monat nie der Vormonat gelöscht und danach neu erstellt und versendet wird.
+
+#### Punkt 2 – Mit welchem KI-Adapter erstellt [W-05] [T-03]: **`inhalt.ki_adapter`, ohne Migration**
+
+- Beim Erstellen und Neuberechnen wird `inhalt.ki_adapter` gespeichert: `adapter.name` (`test`, `ollama`, `anthropic`). Ist der Dienst nicht wählbar (unbekannter Name) oder abgeschaltet (`aus`), steht `null`. Bei `ki_status = 'fehler'` steht der Adapter, der versucht wurde.
+- **Altbestand, ohne Raten:** Fehlt der Schlüssel und ist `ki_status = 'ok'`, gilt `test`. Bis heute kann nur der Test-Adapter Hinweise liefern, `ollama` und `anthropic` brechen immer ab. Sonst `null` (unbekannt).
+- Die API liefert `ki_adapter` in `BerichtKurz` und `Bericht`, nicht in `inhalt`.
+- Die Oberfläche kennzeichnet nach diesem Wert, nicht nach dem heutigen Adapter-Status.
+- Auch die Mail kennzeichnet: Mit `test` heißt der Abschnitt „Auffälligkeiten (KI-Hinweise, Testmodus)“.
+
+#### Punkt 3 – Nachholen nach einem Ausfall [W-05]: **Job läuft vom 1. bis 7., versendet nur, was er selbst neu erstellt** (Frage 53)
+
+**Befund:** Der Planer hält seine Termine nur im Speicher. Ist der Worker am 1. um 06:30 nicht gestartet, entfällt der Lauf, auch bei wenigen Minuten Ausfall. `misfire_grace_time` hilft nur, wenn der Prozess läuft und verspätet dran ist.
+
+**Regel:**
+- Cron `{"day": "1-7", "hour": 6, "minute": 30}`. Jeder Lauf betrifft nur den Vormonat.
+- **Bericht fehlt:** erstellen und genau einen Versandlauf starten.
+- **Bericht vorhanden**, gleich von wem und mit welchem Versandstand: nichts tun. So geht ein von Hand mit `versenden: false` erstellter Bericht nicht am nächsten Morgen ungewollt hinaus.
+- Fehlgeschlagene, ausgelassene und neue Empfänger holt nur der Knopf „Versenden“ nach.
+- **Neue Installation:** Vom 2. bis 7. wird nur nachgeholt, wenn das CRM schon vor dem Monatsersten in Betrieb war (`min(benutzer.erstellt_am)` vor dem 1. des laufenden Monats). Sonst ginge nach der Installation ein leerer Bericht hinaus.
+- Ab dem 8. und für ältere Monate nur von Hand. Grund: Forecast, Pipeline und Ampel zeigen den Stand beim Erstellen und passen später nicht mehr zum Berichtsmonat.
+
+**Höchstens einmal je Monat** sichert UNIQUE (`art`, `zeitraum_von`), auch bei gleichzeitigen Läufen: Nur der Lauf, der den Bericht angelegt hat, versendet. **Kein doppelter Versand** durch den Job, denn er versucht keinen Versand ein zweites Mal.
+- Preis dafür: Fällt der Mailserver aus oder bricht der Worker zwischen Erstellen und Versand ab, bleibt der Versand liegen. Die Seite „Berichte“ zeigt das als „nicht versendet“ oder „Fehler“, ein Mensch versendet nach.
+- Restrisiko beim Nachversand von Hand: Bricht der Prozess zwischen Annahme durch den Mailserver und Speichern ab, ist der Empfänger nicht als `versendet` vermerkt und kann die Mail ein zweites Mal bekommen. SMTP erlaubt hier keine Garantie. Die feste `message_id` je Bericht und Person macht das Duplikat erkennbar.
+
+#### Punkt 4 – Skizze `v_rechnung_zuordnung` [W-02]
+
+Der erste Zweig in 15.11 ist jetzt mit `p.` qualifiziert, wie in der angewendeten Migration 0010. Inhaltlich ändert sich nichts.
+
+#### Tests mit Kennung
+
+- `[T-06]` `bericht.inhalt::text` enthält keinen Kunden-, Konzern- oder Verkäufernamen, `GET` und Mail zeigen sie.
+- `[T-06]` Firma und Benutzer umbenennen: `GET` und Nachversand zeigen den neuen Namen, die Zahlen bleiben. Nach `GET` und Versand steht weiter kein Name in der Datenbank.
+- `[T-06]` Altbericht mit Namen: Der nächtliche Job entfernt sie, ein zweiter Lauf ändert nichts.
+- `[W-05]` `ki_adapter` bleibt `test`, nachdem der Adapter umgestellt wurde; Altbericht ohne Schlüssel: `ok` → `test`, `fehler`/`aus` → `null`. Die Mail nennt den Testmodus.
+- `[W-05]` Lauf am 3. holt nach, der Lauf am 4. tut nichts. Lauf am 3. bei neuer Installation: kein Bericht.
+- `[W-05]` Von Hand mit `versenden: false` erstellt: Der Job versendet nicht. Alle Empfänger auf `fehler`: Der nächste Lauf versendet nicht, `POST …/versenden` schon.

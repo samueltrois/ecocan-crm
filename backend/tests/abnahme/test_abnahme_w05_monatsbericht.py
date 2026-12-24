@@ -94,7 +94,8 @@ def test_abnahme_w05_laeuft_automatisch_am_monatsersten(client, testnutzer):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
-    naechster = job.trigger.get_next_fire_time(None, datetime(2026, 11, 2, 12, 0, tzinfo=ZoneInfo("Europe/Vienna")))
+    # ab dem 8. gefragt: unabhängig davon, ob der Job bis zum 7. nachholt (§15.13)
+    naechster = job.trigger.get_next_fire_time(None, datetime(2026, 11, 8, 12, 0, tzinfo=ZoneInfo("Europe/Vienna")))
     assert naechster.strftime("%Y-%m-%d %H:%M") == "2026-12-01 06:30" and job.func is monatsbericht_erstellen
 
 

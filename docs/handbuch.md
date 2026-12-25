@@ -54,7 +54,7 @@ Solange Anbindungen im Testmodus sind, steht oben ein gelbes Band: „Testmodus:
 | Anfragen von der Website | Testmodus |
 | Lexware | Datei zum Importieren wird echt erzeugt. Ob sie zu Ihrer Lexware-Version passt, ist noch offen. Es gibt keine direkte Verbindung. |
 | Claude-App am Handy verbinden | noch nicht möglich |
-| Veranstaltungen, Import und Prüfliste, Hilfe | Menüpunkt vorhanden, Seite noch leer |
+| Veranstaltungen, Import und Prüfliste | Menüpunkt vorhanden, Seite noch leer |
 
 ---
 
@@ -94,6 +94,10 @@ Zum Beenden: Benutzermenü → **Abmelden**. Nach 12 Stunden endet die Anmeldung
 - Ein Klick auf **EcoCan CRM** führt zur Startseite.
 - Die Glocke **Benachrichtigungen** zeigt, was neu ist: Freigaben, fällige Wiedervorlagen, Fristen, Garantieabläufe, angenommene Angebote. Klick auf einen Eintrag öffnet die passende Seite. **Alle als gelesen markieren** räumt auf.
 
+### Hilfe
+
+Im Menü unter **Hilfe** steht dieses Handbuch. Am Handy finden Sie **Hilfe** unter **Mehr**.
+
 ### Rollen und was sie sehen
 
 Jede Person hat eine Rollenvorlage. Einzelne Rechte können je Person abweichen (Kapitel 15). Was Sie nicht dürfen, sehen Sie nicht im Menü oder ohne Knopf zum Ändern. Die Vorlagen sind Startwerte.
@@ -117,7 +121,7 @@ Jede Person hat eine Rollenvorlage. Einzelne Rechte können je Person abweichen 
 
 **„Benutzername oder Passwort ist falsch.“ Was tun?** Achten Sie auf Groß- und Kleinschreibung. Klappt es nicht, lassen Sie sich ein neues Passwort setzen.
 
-**„Die Anmeldung ist gerade nicht möglich. Bitte später erneut versuchen.“** Wahrscheinlich gab es zu viele falsche Versuche. Dann ist die Anmeldung gesperrt, als Startwert ab 5 Fehlversuchen für 15 Minuten, auch mit richtigem Passwort. Die Sperre kann auch Kolleginnen und Kollegen im selben Netz treffen. Warten Sie und probieren Sie es dann in Ruhe.
+**Die Anmeldung ist gesperrt. Warum?** Es gab zu viele falsche Versuche, als Startwert 5 in 15 Minuten. Die Anmeldeseite nennt den Grund und sagt, wie lange Sie warten müssen. Bis dahin hilft auch das richtige Passwort nicht. Die Sperre kann auch Kolleginnen und Kollegen im selben Netz treffen. Warten Sie die Zeit ab und probieren Sie es dann in Ruhe.
 
 **Mir fehlt ein Menüpunkt.** Dann fehlt Ihnen das Recht. Fragen Sie die Geschäftsführung.
 
@@ -241,7 +245,7 @@ Beispiel: Die „Alpenhof Gruppe“ besteht aus der Alpenhof Logistik GmbH und d
 2. Unter **Anrufe** können Sie eine Nummer eingeben → **Prüfen**. Das Programm zeigt, wem sie gehört.
 3. Beim Anruf in der Liste **Telefonnotiz** drücken und das Gespräch festhalten. Die Notiz landet im Verlauf der Firma.
 
-Die automatische Anzeige von Anrufern läuft im *Testmodus*. Zum Üben gibt es **Testanruf**.
+Die automatische Anzeige von Anrufern läuft im *Testmodus*. Zum Üben gibt es dort den Knopf **Testanruf**. Er erscheint nur, solange die Telefonanlage im Testmodus ist.
 
 ### Häufige Fragen
 
@@ -835,6 +839,8 @@ Prüfen Sie vor dem Weitergeben, dass wirklich diese Person anfragt. Jede Auskun
 
 Die Person heißt danach „Gelöschte Person“. Angebote, Bestellungen, Rechnungen und Inhalte von E-Mails bleiben bestehen. Auch in alten Sicherungen stehen die Daten noch, bis diese gelöscht werden.
 
+**Bei Einzelunternehmern aufpassen:** Der Firmenname bleibt unverändert. Steckt der Name der Person darin, ist er weiter sichtbar. Wie EcoCan damit umgeht, ist noch offen. Fragen Sie in so einem Fall die Geschäftsführung. Auch schon verschickte Monatsberichte kann das CRM nicht zurückholen.
+
 ### Schritt für Schritt: Löschfristen
 
 1. **Verwaltung** → **Datenschutz** → **Löschfristen**.
@@ -883,7 +889,7 @@ Die Übernahme der drei Excel-Listen und die Prüfliste für mögliche Doppelein
 - Passwörter nicht filmen. Mit der Aufnahme erst nach dem Eintippen beginnen.
 - Eine Folge zeigt ein Ziel. Richtwert: 2 bis 4 Minuten.
 
-**Vorführ-Nutzer:** Greta Testfeld (Geschäftsführung), Viktor Probst (Verkauf), Ida Musterlein (Innendienst). Für externe Akquise gibt es keinen. Für Folge 13 vorher einen Benutzer mit dieser Rolle anlegen.
+**Vorführ-Nutzer:** Greta Testfeld (Geschäftsführung), Viktor Probst (Verkauf), Ida Musterlein (Innendienst), Emil Beispielmann (Externe Akquise). Die Anmeldenamen stehen in `DEMO.md`.
 
 | Nr. | Folge | Ziel | Wer | Gezeigte Schritte | Beispieldaten | Kapitel |
 |---|---|---|---|---|---|---|
@@ -899,7 +905,7 @@ Die Übernahme der drei Excel-Listen und die Prüfliste für mögliche Doppelein
 | 10 | Was blieb übrig? | Nachkalkulation lesen | Ida, PC | **Rechnungen und Nachkalkulation**, Materialmarge, Aufteilung | Projekt „Werkstatt- und Hallenlicht“: RE-2026-0412 (16.100 €), LW-88123 (10.620 €), Marge 5.480 € | 11 |
 | 11 | Überblick für die Geschäftsführung | Zahlen lesen | Greta, PC | **Übersicht**, Ampel, **Umsatz & Marge**, **Konzerne**, **Bericht erstellen** | Alpenhof Gruppe | 14 |
 | 12 | Wer darf was? | Rechte ändern | Greta, PC | **Benutzer und Rechte**, **Einkaufspreise sehen** aus, Wirkung beim Verkauf zeigen, wieder ein, **Änderungsprotokoll** | Viktor Probst | 15 |
-| 13 | Für externe Akquise | Tipp und Vorschlag abgeben | neuer Benutzer, Handy | Suchen, **Firma vorschlagen**, **Meine Vorschläge** | vorher anlegen: Benutzer mit Rolle Externe Akquise; Firma „Musterbau Beispiel GmbH“ | 3, 4 |
+| 13 | Für externe Akquise | Tipp und Vorschlag abgeben | Emil, Handy | Suchen, **Firma vorschlagen**, **Vorschlag einreichen**, **Meine Vorschläge** | Neue Firma „Musterbau Beispiel GmbH“ (gibt es in den Vorführdaten nicht, wird im Video eingegeben) | 3, 4 |
 | 14 | Datenschutz | Auskunft und Anonymisieren | Greta, PC | **Auskunft**, **Anonymisieren** nur bis zur Vorschau, dann abbrechen | Sabine Leitner, Alpenhof Logistik | 16 |
 | 15 | Mailing und Tour | Zielgruppe und Route | Ida, PC | Einwilligung eintragen, **Neues Mailing**, **Empfänger-Vorschau**; **Route vorschlagen** | vorher bei zwei erfundenen Personen eine Einwilligung eintragen; vorher prüfen, ob mindestens zwei Firmen auf der Karte sind, sonst **Koordinaten ergänzen** | 12, 13 |
 | 16 | Veranstaltungen | folgt | | | | 17 |

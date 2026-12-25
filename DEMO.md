@@ -18,6 +18,7 @@ Dauer: etwa 15 Minuten. Zwei Beispiele, beide mit **frei erfundenen** Daten (kei
 | Geschäftsführung | `gf.test@ecocan.example` | Greta Testfeld |
 | Verkauf | `verkauf.test@ecocan.example` | Viktor Probst |
 | Innendienst | `innendienst.test@ecocan.example` | Ida Musterlein |
+| Externe Akquise | `akquise.test@ecocan.example` | Emil Beispielmann |
 
 **Auf einem anderen Laptop zeigen** (gleiches WLAN, dein Mac muss laufen): Statt Schritt 1
 `scripts/demo.sh netz` starten. Das Skript zeigt eine Adresse wie `http://172.20.10.4:5173`; diese im
@@ -78,7 +79,7 @@ Excel-Listen – oder gar nicht.
    von 20 %. Versenden ist gesperrt, bis die Geschäftsführung freigibt → **„Freigabe anfordern“** mit
    kurzer Begründung. *Kein Angebot geht mehr unbemerkt unter Preis hinaus.*
 5. Was der **Kunde** sieht: Angebot **A-2627-001** (Alpenhof Logistik) wurde per Mail mit Link
-   verschickt. Im Angebot unter „Annahme“ den Link öffnen → saubere Handy-Seite, **nur Verkaufspreise**,
+   verschickt. Im Angebot unter „Nachfass und Annahme“ den Link öffnen → saubere Handy-Seite, **nur Verkaufspreise**,
    der Kunde nimmt mit Namen an. Das CRM meldet die Annahme sofort.
 6. **Bestellliste → B-2627-001** (Tischlerei Gruber): Bestellung zum angenommenen Angebot A-2627-003,
    zwei Teillieferungen, das **Garantieende rechnet das System selbst** und erinnert 30 Tage vorher.
@@ -121,7 +122,8 @@ sieht jede Person nur, was sie sehen darf, und jede Änderung ist nachvollziehba
 ## Stand (ehrlich)
 
 - Gebaut und geprüft: Kunden und Kontakte, Projekte, Angebote und Lexware-Export, Bestellungen,
-  Rechte und Datenschutz, Auswertungen Ist/Soll und Umsatz & Marge (fast 1.000 automatische Tests).
-- In Arbeit: Forecast, Lead-Quellen und Verlustgründe, Monatsbericht (Rest von Block W).
+  Rechte und Datenschutz, Auswertungen: Ist/Soll, Umsatz & Marge, Forecast, Lead-Quellen und
+  Verlustgründe, Monatsbericht (E-Mail-Versand und KI-Hinweise im Testmodus).
+- In Arbeit: Veranstaltungen und Messen, Import der Excel-Listen mit Dubletten-Prüfliste (Block Z).
 - Noch offen: Übernahme der echten Excel-Daten (Phase 5), echte Anbindung von Outlook, Telefonanlage,
   Website, Lexware und KI (Phase 6), Betrieb auf dem Server.

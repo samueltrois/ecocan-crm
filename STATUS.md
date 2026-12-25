@@ -1,6 +1,6 @@
 # STATUS – EcoCan CRM
 
-Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B und R gebaut · Block W Teil 1 gebaut, Teile 2–3 offen**
+Stand: 25.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B, R und W gebaut · Block Z offen**
 
 ## Erledigt
 
@@ -71,6 +71,12 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
 - **Block W Teil 1 (23.12.2026):** W-01 Ist-Soll, W-02 Umsatz & Marge, K-06 Konzernumsatz, Soll-Werte, Teams, Einstellung Ist-Basis (Startwert Auftragseingang). Backend f85a469, d95c867; Frontend 1c3911d. Eigene Prüfung: Backend 986 Tests grün (der K-06-Abnahmetest ist jetzt grün), Frontend 709 grün (in einem von vier Läufen ein einmaliger Ausfall unter Last, wie bei Block R). Im Browser mit den Vorführdaten geprüft: Übersicht Ist/Soll, Vorjahr, Pipeline-Ampel, Umsatz & Marge je Verkäufer. Unabhängige Prüfung durch den tester steht noch aus (mit Teil 2–3).
   - Datenschutz-Nachtrag 00013c1: Sperre nach 5 falschen Passwörtern in 15 Minuten je Login und Adresse (429, Zähler je API-Prozess im Speicher); Mail-Öffnungsverfolgung ab Werk aus (Migration 0010).
   - Abweichung: Skizze §15.11 `v_rechnung_zuordnung` hatte eine mehrdeutige Spalte; das Backend hat sie qualifiziert. Skizze nachgezogen (architekt, 25.12.2026, §15.13).
+- **Block W Teil 2–3 und Abnahme (25.12.2026):** W-03 Forecast und Pipeline, W-04 Lead-Quellen und Verlustgründe, W-05 Monatsbericht mit KI-Hinweisen, Exporte (csv, xlsx), MCP `ist_soll_lesen` und `forecast_lesen`, Sichtbarkeitsfilter der Ampel (P-09, R-02).
+  - Abnahme durch den tester: `docs/abnahme-block-w.md`, 52 Prüfpunkte grün. Behoben: B-W1 und B-W2 (Summen auf den Cent), Rechnungsmarge zählt nur mit Gegenstück statt 100 % ohne Lieferantenrechnung (§15.14), Bericht ohne Kunden- und Verkäufernamen gespeichert und Nachholen bis zum 7. (§15.13).
+  - Eigener Gesamtlauf auf 55aa91e: Backend 1102 grün, Frontend 824 grün, Lint und Build grün.
+  - Im Browser mit echtem Backend und erfundenen Daten geprüft (PC und Handygröße, kein echtes Handy): Übersicht, Umsatz & Marge, Forecast & Pipeline, Lead-Quellen & Verlust, Monatsbericht erstellen und neu berechnen, alter Bericht gekennzeichnet.
+  - Nebenbei behoben: leere oder falsche Auswahlfelder bei langsamer Verbindung (R-03, auch Fotos ohne Kategorie), Monatsname „Jänner“, Einzahl in Texten.
+  - **Nicht nachgewiesen:** echter Mailversand und echter KI-Dienst (nur Testmodus), echter Cron-Lauf, große Datenmengen. **Nicht erfüllt:** Löschfrist für Monatsberichte (T-06, wartet auf die Antwort zu Frage 51).
 - **Vorführung für die Gesellschafter (23.12.2026, auf Wunsch von Samuel vor Block W vorgezogen)**
   - `DEMO.md` mit zwei Beispielen („Vom Kundenbesuch zum Auftrag“ am Handy, „Geschäftsführung und Datenschutz“ am PC), `scripts/demo.sh` setzt die Vorführ-Datenbank `ecocan_demo` frisch auf, `backend/app/seed_demo.py` spielt erfundene Daten über die echte API ein.
   - Im Browser durchgespielt: Sprachnotiz am Handy (Firma erkannt, Notiz, Ansprechpartner zur Freigabe, Lead „Kundentipp“, nächster Kontakt), Angebot unter Mindestmarge, Annahmeseite des Kunden am Handy, Pipeline-Ampel.
@@ -89,7 +95,7 @@ Stand: 23.12.2026 · Aktuelle Phase: **4 (Kernfunktionen) – Blöcke K, P, A, B
 - Block R (architekt, 23.12.2026): Die offenen Rechtefragen sind in `docs/architektur.md` §14 entschieden. Dort stehen die Verwaltungsbereiche je Recht (§14.5), Navigation Auswertungen/Berichte nach Rechten, Kanal `api` bestätigt, Schutz des letzten Admins in der Datenbank (§14.2), `GET /protokoll` (§14.6) und R-02-Querschnittsprüfung (§14.7). Vertrag: `backend/API-VERTRAG.md`, „# Block R“. Bau in drei Teilen: Teil 1 R-03/Admin-Schutz (Migration 0008), Teil 2 Protokoll, Teil 3 T-06 (Migration 0009). Befund dabei: Angebot und Bestellung nehmen heute beliebige Zusatzfelder an, das umgeht R-03 (wird in Teil 1 geschlossen).
 - OAuth 2.1 für den MCP-Server, damit sich die Claude-Apps anmelden können (Phase 6, T-08). Die Werkzeuge selbst sind fertig.
 - Playwright-Tests in Handy-Größe (T-07)
-- Blöcke W, Z (Phase 4)
+- Block Z (Phase 4). Z-01 und Z-02 brauchen die drei Original-Listen in `daten/`.
 - Block W (architekt, 23.12.2026): Architektur `docs/architektur.md` §15, Vertrag `backend/API-VERTRAG.md` „# Block W“, Migration 0010 (Einstellung `auswertung_ist_basis`, Sichten `v_rechnung_zuordnung` und `v_projekt_kunde`, `bericht.ki_hinweise` als Liste, Prüfungen für Soll und Teams; keine neue Tabelle). Bau in drei Teilen: Teil 1 W-01/W-02/K-06 mit Soll und Teams, Teil 2 W-03/W-04 mit Exporten und MCP, Teil 3 W-05. Die Pipeline-Ampel (P-09) bekommt den Sichtbarkeitsfilter (R-02). Der tester erweitert die R-02-Querschnittsprüfung um die neuen Ausnahmen (§14.7, §15.2) und prüft beim K-06-Abnahmetest die Summe.
 - Aus Block B: `GET /protokoll` fehlt noch (Recht `protokoll.lesen` existiert, EK-Filter `protokoll.ohne_ek` liegt bereit) – entschieden in `docs/architektur.md` §14.6, Bau in Block R Teil 2; es gibt keinen Mechanismus für Beispieldaten (für T-03 und Vorführung), Demo-Daten liegen nur in der Dev-DB; `GET /lieferanten` zeigt auch inaktive Lieferanten (Vertrag so, bestätigen); Vorjahresvergleich nur auf der Hauptliste, nicht in den Reitern von Firma und Projekt; Commit c90c2b0 wurde mit einem erwartbar roten xfail-Test (XPASS) committet, im nächsten Commit bereinigt.
 - Aus Block P: Reklamationen lassen sich nicht nach Lieferant filtern (Tab einer Lieferantenfirma unvollständig); Outlook-Status je Aufgabe unterscheidet nicht „kommt beim nächsten Abgleich“ von „Person nicht verbunden“; Downloads der Referenzliste melden 401/403 nicht in der Oberfläche; Pipeline über 200 Projekte braucht einen Summen-Endpunkt je Phase; Sichtbarkeit verknüpfter Firma/Projekt in Aufgaben für Verantwortliche ohne Leserecht (architekt).

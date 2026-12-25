@@ -236,7 +236,8 @@ def angebote_mit_annahme_name(sitzung: Session, person_id: int, w: Werte) -> lis
     der Firma des Angebots beschäftigt)."""
     zeilen = sitzung.execute(
         text(
-            "SELECT id, angenommen_name FROM angebot WHERE angenommen_name IS NOT NULL AND (ansprechpartner_id = :p "
+            "SELECT id, angenommen_name FROM angebot WHERE angenommen_name IS NOT NULL AND (ansprechpartner_id IN "
+            "(SELECT id FROM beschaeftigung WHERE person_id = :p) "
             "OR firma_id IN (SELECT firma_id FROM beschaeftigung WHERE person_id = :p)) ORDER BY id"
         ),
         {"p": person_id},
@@ -625,13 +626,14 @@ def auskunft(sitzung: Session, angemeldet: Angemeldet, person_id: int, backup_ta
         sitzung,
         "SELECT pb.id AS beteiligung_id, p.id AS projekt_id, p.nummer, p.name, pb.firma_id, r.code AS rolle, pb.notiz "
         "FROM projekt_beteiligung pb JOIN projekt p ON p.id = pb.projekt_id JOIN auswahlwert r ON r.id = pb.rolle_id "
-        "WHERE pb.ansprechpartner_id = :p ORDER BY p.id", p=person_id)
+        "WHERE pb.ansprechpartner_id IN (SELECT id FROM beschaeftigung WHERE person_id = :p) ORDER BY p.id", p=person_id)
     pr_ok = projekte_ok({z["projekt_id"] for z in projekte_roh})
     projekte = filtern(projekte_roh, lambda z: z["projekt_id"] in pr_ok)
     angebote = filtern(_zeilen(
         sitzung,
         "SELECT id, nummer, version, datum, status, firma_id, projekt_id, angenommen_am, angenommen_name "
-        "FROM angebot WHERE ansprechpartner_id = :p ORDER BY id", p=person_id), lambda z: firma_ok(z["firma_id"]))
+        "FROM angebot WHERE ansprechpartner_id IN (SELECT id FROM beschaeftigung WHERE person_id = :p) ORDER BY id",
+        p=person_id), lambda z: firma_ok(z["firma_id"]))
     b = betroffene(sitzung, person_id, w)
     emails = filtern(_zeilen(
         sitzung,
@@ -739,14 +741,16 @@ _LOESCHFRIST_SQL: dict[str, list[str]] = {
 }
 
 # Personen ohne Beziehung: nicht anonymisiert, keine laufende Beschäftigung, letzte Beschäftigung, letzter Verlaufseintrag
-# und Anlage liegen vor der Grenze; nicht Ansprechpartner in einem Angebot oder Projekt, nicht Tippgeber.
+# und Anlage liegen vor der Grenze; nicht Ansprechpartner in einem Angebot oder Projekt, das seit der Grenze geändert wurde.
+# ansprechpartner_id zeigt überall auf beschaeftigung.id, nie auf person.id (16.7).
 _SQL_PERSONEN_OHNE_BEZIEHUNG = (
     "SELECT p.id FROM person p WHERE p.anonymisiert_am IS NULL AND p.erstellt_am < :grenze "
     "AND NOT EXISTS (SELECT 1 FROM beschaeftigung b WHERE b.person_id = p.id AND (b.bis IS NULL OR b.bis >= CAST(:grenze AS date))) "
     "AND NOT EXISTS (SELECT 1 FROM verlaufseintrag v WHERE v.person_id = p.id AND v.zeitpunkt >= :grenze) "
-    "AND NOT EXISTS (SELECT 1 FROM angebot a WHERE a.ansprechpartner_id = p.id AND a.geaendert_am >= :grenze) "
+    "AND NOT EXISTS (SELECT 1 FROM angebot a WHERE a.ansprechpartner_id IN "
+    "                (SELECT id FROM beschaeftigung WHERE person_id = p.id) AND a.geaendert_am >= :grenze) "
     "AND NOT EXISTS (SELECT 1 FROM projekt_beteiligung pb JOIN projekt pr ON pr.id = pb.projekt_id "
-    "                WHERE pb.ansprechpartner_id = p.id AND pr.geaendert_am >= :grenze) "
+    "                WHERE pb.ansprechpartner_id IN (SELECT id FROM beschaeftigung WHERE person_id = p.id) AND pr.geaendert_am >= :grenze) "
     "ORDER BY p.id"
 )
 

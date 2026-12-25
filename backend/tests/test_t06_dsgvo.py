@@ -593,3 +593,92 @@ def test_t06_benachrichtigung_und_annahme_name_werden_geschwaerzt(client, testnu
     with neue_sitzung() as s:
         for t in ("benachrichtigung", "angebot", "aenderungsprotokoll"):
             assert s.execute(text("SELECT count(*) FROM " + t + " x WHERE x::text ILIKE :v"), {"v": "%" + NACHNAME + "%"}).scalar_one() == 0, t
+
+
+# --------------------------------------------------------------------------- Ansprechpartner = Beschäftigung, nicht Person (16.7)
+
+
+def _ohne_trigger(befehl: str, **p) -> None:
+    """Bestand herstellen, den Trigger sonst verhindern oder überschreiben (Statuswechsel, geaendert_am)."""
+    with neue_sitzung(kanal="job") as s:
+        s.execute(text("SET LOCAL session_replication_role = replica"))
+        s.execute(text(befehl), p)
+        s.commit()
+
+
+def _verschobene_ids(client) -> dict:
+    """Personen X und Y (gleicher Nachname, verschiedene Firmen) mit je zwei Beschäftigungen. Vorab Personen ohne Beschäftigung, damit
+    person.id nie die eigene beschaeftigung.id ist und X.person_id auf eine Beschäftigung von Y trifft."""
+    from tests.hilfen_angebote import angebot_anlegen
+
+    f1, f2, f3 = (firma_anlegen(client, n)["id"] for n in ("Ansprech Eins GmbH", "Ansprech Zwei GmbH", "Ansprech Drei GmbH"))
+
+    def person(vorname):
+        return sql("INSERT INTO person (vorname, nachname) VALUES (:v, 'Doppelnam') RETURNING id", v=vorname)
+
+    def besch(p, f, bis=None):
+        return sql("INSERT INTO beschaeftigung (person_id, firma_id, bis) VALUES (:p, :f, :b) RETURNING id", p=p, f=f, b=bis)
+
+    for i in range(3):
+        person(f"Ohne{i}")
+    x, y = person("Xaver"), person("Yvonne")
+    bx = [besch(x, f1, "2026-01-31"), besch(x, f2)]
+    by = [besch(y, f3, "2026-01-31"), besch(y, f3)]
+    assert (x, y) == (4, 5) and bx == [1, 2] and by == [3, 4]   # X.person_id = 4 = Beschäftigung von Y
+    rolle = sql("SELECT id FROM auswahlwert WHERE liste = 'projektrolle' ORDER BY id LIMIT 1")
+    d = {"x": x, "y": y, "firmen": (f1, f2, f3), "angebote": {}, "projekte": {}}
+    for b, f in ((bx[0], f1), (bx[1], f2), (by[0], f3), (by[1], f3)):
+        a = angebot_anlegen(client, f)["id"]
+        sql("UPDATE angebot SET ansprechpartner_id = :b WHERE id = :a", b=b, a=a)
+        p = sql("INSERT INTO projekt (nummer, name, phase_id, verantwortlich_id, wiedervorlage_am) VALUES (:n, :n, (SELECT id FROM auswahlwert "
+                "WHERE liste = 'projektphase' AND code = 'anfrage'), :v, '2099-01-01') RETURNING id", n=f"ANS-{b}", v=benutzer_id("TVK"))
+        sql("INSERT INTO projekt_beteiligung (projekt_id, firma_id, rolle_id, ansprechpartner_id) VALUES (:p, :f, :r, :b)", p=p, f=f, r=rolle, b=b)
+        d["angebote"][b], d["projekte"][b] = a, p
+    return d
+
+
+def test_t06_auskunft_ansprechpartner_ueber_alle_beschaeftigungen_und_nichts_fremdes(client, testnutzer):
+    d = _verschobene_ids(client)
+    als(client, "TGF")
+    for person, besch in ((d["x"], (1, 2)), (d["y"], (3, 4))):
+        a = client.get(f"{API}/personen/{person}/auskunft").json()
+        assert [z["id"] for z in a["angebote_als_ansprechpartner"]] == [d["angebote"][b] for b in besch]
+        assert [z["projekt_id"] for z in a["projekte_als_ansprechpartner"]] == [d["projekte"][b] for b in besch]
+
+
+def test_t06_annahme_name_fremder_person_mit_gleichem_nachnamen_bleibt(client, testnutzer):
+    d = _verschobene_ids(client)
+    # Angebote der Beschäftigungen 2 (X) und 4 (Y); 4 ist zugleich die person.id von X
+    for b in (2, 4):
+        _ohne_trigger("UPDATE angebot SET status = 'angenommen', annahme_token = gen_random_uuid(), gueltig_bis = '2099-01-01', angenommen_am = now(), angenommen_name = 'Doppelnam' WHERE id = :a", a=d["angebote"][b])
+    als(client, "TGF")
+    v = client.get(f"{API}/personen/{d['x']}/anonymisieren/vorschau").json()
+    assert v["aenderungen"]["angebote_annahme_name"] == 1
+    r = client.post(f"{API}/personen/{d['x']}/anonymisieren", json={"bestaetigung": "Doppelnam", "freitext_schwaerzen": []})
+    assert r.status_code == 200, r.text
+    namen = [sql("SELECT angenommen_name FROM angebot WHERE id = :a", a=d["angebote"][b]) for b in (2, 4)]
+    assert namen == ["[geschwärzt]", "Doppelnam"]
+    # Firma des Angebots passt nicht mehr zur Beschäftigung: der Weg über den Ansprechpartner findet das Angebot trotzdem
+    _ohne_trigger("UPDATE angebot SET firma_id = :f WHERE id = :a", f=d["firmen"][0], a=d["angebote"][4])
+    v = client.get(f"{API}/personen/{d['y']}/anonymisieren/vorschau").json()
+    assert v["aenderungen"]["angebote_annahme_name"] == 1
+
+
+@pytest.mark.parametrize("bezug", ["angebot", "projekt"])
+def test_t06_loeschfrist_verschont_ansprechpartner_mit_laufender_beziehung(client, testnutzer, bezug):
+    """Y ist über Beschäftigung 4 Ansprechpartnerin in einem jungen Angebot bzw. Projekt und bleibt. X (person.id 4) hat nur alte."""
+    d = _verschobene_ids(client)
+    sql("DELETE FROM person WHERE id < 4")
+    sql("UPDATE person SET erstellt_am = now() - interval '5 years'")
+    sql("UPDATE beschaeftigung SET von = NULL, bis = current_date - 2000")
+    tabellen = {"angebot": "angebote", "projekt": "projekte"}
+    for t in tabellen:
+        _ohne_trigger("UPDATE " + t + " SET geaendert_am = now() - interval '5 years'")
+    _ohne_trigger("UPDATE " + bezug + " SET geaendert_am = now() WHERE id = :i", i=d[tabellen[bezug]][4])
+    sql("UPDATE loeschregel SET aktiv = true, frist_monate = 24 WHERE objekt = 'person_ohne_beziehung'")
+    try:
+        assert loeschfristen_entwuerfe()["loeschfristen"] == {"person_ohne_beziehung": 1}
+    finally:
+        sql("UPDATE loeschregel SET frist_monate = NULL, aktiv = false")
+    assert sql("SELECT anonymisiert_am IS NOT NULL FROM person WHERE id = :p", p=d["x"]) is True
+    assert sql("SELECT vorname FROM person WHERE id = :p", p=d["y"]) == "Yvonne"

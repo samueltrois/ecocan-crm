@@ -7,6 +7,9 @@
 * KI: Die Eingabe wird aus einer festen Feldliste aufgebaut (`ki_kennzahlen`), nicht durch Weglassen. Keine Firmen-, Konzern-,
   Mitbewerber-, Team- oder Personennamen; Verkäufer nur als Kürzel. Zwei Aufrufe: ohne EK-Werte und nur Margen.
 * Versand: je Empfänger eine Transaktion mit Zeilensperre. Wer schon `versendet` hat, bekommt nichts mehr.
+* Namen (15.13, T-06): `bericht.inhalt` speichert Kunden, Konzerne und Verkäufer nur mit Id bzw. Kürzel (`ohne_namen`). Beim Lesen und in der
+  Mail setzt `mit_namen` die heutigen Namen in eine Kopie ein. Diese Kopie nie an `b.inhalt` zuweisen, sonst stehen die Namen wieder in der DB.
+* Der Job versendet nur einen Bericht, den er selbst neu erstellt hat. Alles andere holt POST /berichte/{id}/versenden nach.
 """
 
 import logging
@@ -28,7 +31,7 @@ from app.fehler import ApiFehler
 from app.integrationen import AdapterNichtKonfiguriert
 from app.integrationen.ki import KiKontext, ki_adapter
 from app.integrationen.mailversand import Nachricht, absender, mail_adapter
-from app.modelle import Benutzer, Bericht
+from app.modelle import Benutzer, Bericht, Firma, Konzern
 from app.rechte import RECHT_FIRMA_LESEN_ALLE, RECHT_PREISE_EK_SEHEN, Angemeldet, wirksame_rechte
 
 log = logging.getLogger("ecocan.bericht")
@@ -60,6 +63,72 @@ def inhalt_fuer(inhalt: dict, darf_ek: bool) -> dict:
 
 def hinweise_fuer(bericht: Bericht, darf_ek: bool) -> list[str]:
     return [h["text"] for h in bericht.ki_hinweise if darf_ek or h.get("ek") is False]
+
+
+# ---------------------------------------------------------------- Namen (15.13) [T-06]
+
+NAMENSOBJEKTE = {"kunde": "firma", "konzern": "konzern", "verkaeufer": "benutzer", "benutzer": "benutzer"}   # Schlüssel -> Tabelle
+
+
+def ohne_namen(x: Any) -> Any:
+    """Kopie ohne `name` in den Objekten kunde, konzern, verkaeufer und benutzer, an jeder Stelle. Team- und Mitbewerbernamen bleiben."""
+    if isinstance(x, list):
+        return [ohne_namen(v) for v in x]
+    if not isinstance(x, dict):
+        return x
+    return {k: ohne_namen({n: w for n, w in v.items() if n != "name"} if k in NAMENSOBJEKTE and isinstance(v, dict) else v)
+            for k, v in x.items()}
+
+
+def mit_namen(s: Session, inhalt: dict) -> dict:
+    """Kopie mit den heutigen Namen aus firma, konzern und benutzer; fehlt der Datensatz, steht „?“. Nur zum Ausgeben, nie speichern."""
+    kopie = ohne_namen(inhalt)
+    fundstellen: list[tuple[str, dict]] = []
+
+    def suchen(x: Any) -> None:
+        if isinstance(x, list):
+            for v in x:
+                suchen(v)
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                if k in NAMENSOBJEKTE and isinstance(v, dict):
+                    fundstellen.append((NAMENSOBJEKTE[k], v))
+                suchen(v)
+
+    suchen(kopie)
+    namen: dict[tuple[str, int], str] = {}
+    for tabelle, modell in (("firma", Firma), ("konzern", Konzern), ("benutzer", Benutzer)):
+        ids = {o["id"] for t, o in fundstellen if t == tabelle and o.get("id") is not None}
+        if ids:
+            namen |= {(tabelle, d.id): d.name for d in s.scalars(select(modell).where(modell.id.in_(ids)).execution_options(populate_existing=True))}
+    for tabelle, o in fundstellen:
+        o["name"] = namen.get((tabelle, o.get("id")), "?")
+    return kopie
+
+
+def altberichte_ohne_namen(s: Session) -> int:
+    """[T-06] Namen aus schon gespeicherten Berichten entfernen, auch aus versendeten (idempotent, ohne commit). Rückgabe: geänderte Berichte."""
+    geaendert = 0
+    for b in s.scalars(select(Bericht).order_by(Bericht.id).with_for_update()):
+        neu = ohne_namen(b.inhalt)
+        if neu != b.inhalt:
+            b.inhalt = neu
+            geaendert += 1
+    return geaendert
+
+
+def ki_adapter_von(bericht: Bericht) -> str | None:
+    """[T-03] Adapter beim Erstellen. Altbestand ohne Schlüssel: Hinweise konnte bis dahin nur der Test-Adapter liefern."""
+    if "ki_adapter" in bericht.inhalt:
+        return bericht.inhalt["ki_adapter"]
+    return "test" if bericht.ki_status == "ok" else None
+
+
+def inhalt_ausgeben(s: Session, bericht: Bericht, darf_ek: bool) -> dict:
+    """Inhalt für einen Leser: Kopie mit heutigen Namen, ohne ki_adapter (steht außerhalb), ohne EK-Schlüssel, wenn das Recht fehlt."""
+    inhalt = mit_namen(s, bericht.inhalt)
+    inhalt.pop("ki_adapter", None)
+    return inhalt_fuer(inhalt, darf_ek)
 
 
 # ---------------------------------------------------------------- Inhalt
@@ -161,21 +230,23 @@ def ki_kennzahlen(inhalt: dict, mindestmarge_pct: float | None) -> tuple[dict, d
     return allgemein, margen
 
 
-def ki_hinweise(s: Session, inhalt: dict, heute: date) -> tuple[list[dict], str]:
-    """([{text, ek}], ki_status). Fehler der KI verhindern den Bericht nie."""
+def ki_hinweise(s: Session, inhalt: dict, heute: date) -> tuple[list[dict], str, str | None]:
+    """([{text, ek}], ki_status, Name des (versuchten) Adapters). Fehler der KI verhindern den Bericht nie."""
     if (einstellungen().ki_adapter or "test").strip().lower() == "aus":
-        return [], "aus"
+        return [], "aus", None
     grenze = bd.einstellung(s, "mindestmarge_pct")
     allgemein, margen = ki_kennzahlen(inhalt, float(grenze) if isinstance(grenze, (int, float)) and not isinstance(grenze, bool) else None)
+    name = None   # bleibt None, wenn schon die Auswahl des Adapters scheitert
     try:
         adapter, aus = ki_adapter(), []
+        name = adapter.name
         for kennzahlen, ek in ((allgemein, False), (margen, True)):
             texte = [str(t).strip()[:MAX_HINWEIS_ZEICHEN] for t in adapter.bericht_hinweise(kennzahlen, KiKontext(heute=heute))]
             aus += [{"text": t, "ek": ek} for t in texte[:MAX_HINWEISE] if t]
-        return aus, "ok"
+        return aus, "ok", name
     except Exception:  # noqa: BLE001 – jeder KI-Fehler: Bericht ohne Hinweise
         log.exception("Monatsbericht %s: KI-Hinweise nicht verfügbar", inhalt["monat"])
-        return [], "fehler"
+        return [], "fehler", name
 
 
 # ---------------------------------------------------------------- Erstellen
@@ -193,8 +264,10 @@ def _suchen(s: Session, monat: date, sperren: bool = False) -> Bericht | None:
 
 
 def _fuellen(s: Session, b: Bericht, monat: date, benutzer_id: int | None) -> None:
-    b.inhalt = inhalt_berechnen(s, monat)
-    b.ki_hinweise, b.ki_status = ki_hinweise(s, b.inhalt, _heute(s))
+    inhalt = ohne_namen(inhalt_berechnen(s, monat))
+    hinweise, status, adapter = ki_hinweise(s, inhalt, _heute(s))
+    b.inhalt = {**inhalt, "ki_adapter": adapter}   # erst fertig zuweisen: spätere Änderungen am Objekt speichert JSONB nicht
+    b.ki_hinweise, b.ki_status = hinweise, status
     b.erstellt_am, b.erstellt_von, b.empfaenger, b.versendet_am = datetime.now(UTC), benutzer_id, [], None
 
 
@@ -246,9 +319,13 @@ def _pct(wert) -> str:
     return "–" if wert is None else f"{wert:.2f} %".replace(".", ",")
 
 
-def mail_teile(bericht: Bericht, darf_ek: bool) -> list[tuple[str, list[str]]]:
-    """Überschrift und Zeilen, für den Empfänger gefiltert; Grundlage für Text und HTML."""
-    i = inhalt_fuer(bericht.inhalt, darf_ek)
+def _anzahl(n: int, einzahl: str, mehrzahl: str) -> str:
+    return f"{n} {einzahl if n == 1 else mehrzahl}"
+
+
+def mail_teile(s: Session, bericht: Bericht, darf_ek: bool) -> list[tuple[str, list[str]]]:
+    """Überschrift und Zeilen, für den Empfänger gefiltert und mit heutigen Namen; Grundlage für Text und HTML."""
+    i = inhalt_ausgeben(s, bericht, darf_ek)
     m, g, um = i["ist_soll"]["monat"], i["ist_soll"]["gj_kumuliert"], i["umsatz_marge"]
     teile = [
         (monatsname(i["monat"]), [f"Ist {_euro(m['ist'])}, Soll {_euro(m['soll'])}, Erreichung {_pct(m['erreichung_pct'])}",
@@ -262,24 +339,27 @@ def mail_teile(bericht: Bericht, darf_ek: bool) -> list[tuple[str, list[str]]]:
             f"Monat {_euro(um['gesamt_monat']['marge_bestellung_eur'])} ({_pct(um['gesamt_monat']['marge_bestellung_pct'])})",
             f"Geschäftsjahr {_euro(um['gesamt_gj']['marge_bestellung_eur'])} ({_pct(um['gesamt_gj']['marge_bestellung_pct'])})"]))
     teile.append(("Forecast der nächsten drei Monate (gewichtet)",
-                  [f"{monatsname(z['monat'])}: {_euro(z['gewichteter_umsatz'])} aus {z['anzahl']} Projekten" for z in i["forecast"]["naechste_monate"]]))
-    rot = [f"{z['benutzer']['kuerzel']}: {z['anzahl_ueberfaellig']} überfällige Wiedervorlagen" for z in i["pipeline"]["ampel"] if z["rot"]]
+                  [f"{monatsname(z['monat'])}: {_euro(z['gewichteter_umsatz'])} aus {_anzahl(z['anzahl'], 'Projekt', 'Projekten')}"
+                   for z in i["forecast"]["naechste_monate"]]))
+    rot = [f"{z['benutzer']['kuerzel']}: {_anzahl(z['anzahl_ueberfaellig'], 'überfällige Wiedervorlage', 'überfällige Wiedervorlagen')}"
+           for z in i["pipeline"]["ampel"] if z["rot"]]
     teile.append(("Rote Ampeln", rot or ["keine"]))
     teile.append(("Top 5 Kunden im Geschäftsjahr", [f"{z['kunde']['name']}: {_euro(z['ist'])}" for z in um["top_kunden"][:5]] or ["keine"]))
     hinweise = hinweise_fuer(bericht, darf_ek)
     if bericht.ki_status == "fehler":
         hinweise = ["KI-Hinweise nicht verfügbar"]
     if bericht.ki_status != "aus":
-        teile.append(("Auffälligkeiten (KI-Hinweise)", hinweise or ["keine"]))
+        titel = "Auffälligkeiten (KI-Hinweise, Testmodus)" if ki_adapter_von(bericht) == "test" else "Auffälligkeiten (KI-Hinweise)"
+        teile.append((titel, hinweise or ["keine"]))
     return teile
 
 
-def mail_erzeugen(bericht: Bericht, an: Benutzer, darf_ek: bool) -> Nachricht:
+def mail_erzeugen(s: Session, bericht: Bericht, an: Benutzer, darf_ek: bool) -> Nachricht:
     monat = bericht.inhalt["monat"]
     betreff = f"EcoCan CRM – Monatsbericht {monatsname(monat)}"
     link = f"{einstellungen().oeffentliche_url.rstrip('/')}/berichte/{bericht.id}"
     basis = "Auftragseingang" if bericht.inhalt["ist_basis"] == "auftragseingang" else "Umsatz laut Rechnungen"
-    teile = mail_teile(bericht, darf_ek)
+    teile = mail_teile(s, bericht, darf_ek)
     zeilen = [betreff, f"Ist-Basis: {basis}", ""]
     html = [f"<h1>{escape(betreff)}</h1><p>Ist-Basis: {escape(basis)}</p>"]
     for titel, punkte in teile:
@@ -319,7 +399,7 @@ def _einer(s: Session, bericht_id: int, benutzer_id: int, adapter, adapter_fehle
         status, grund = "fehler", adapter_fehler
     else:
         try:
-            adapter.senden(mail_erzeugen(b, person, RECHT_PREISE_EK_SEHEN in rechte))
+            adapter.senden(mail_erzeugen(s, b, person, RECHT_PREISE_EK_SEHEN in rechte))
             status, grund = "versendet", None
         except Exception as f:  # noqa: BLE001 – ein Empfänger darf die anderen nicht aufhalten
             log.exception("Monatsbericht %s an Benutzer %s fehlgeschlagen", bericht_id, benutzer_id)
@@ -350,9 +430,18 @@ def versenden(s: Session, bericht_id: int) -> dict[str, int]:
     return zaehler
 
 
+def _schon_vorher_in_betrieb(s: Session, erster: date) -> bool:
+    """Gab es das CRM vor dem Monatsersten? Sonst ginge nach einer Neuinstallation ein leerer Bericht hinaus (15.13)."""
+    return bool(s.execute(text("SELECT min(erstellt_am)::date < :e FROM benutzer"), {"e": erster}).scalar_one())
+
+
 def monatslauf(s: Session, stichtag: date | None = None) -> dict:
-    """Job am 1. des Monats (15.8): Bericht des Vormonats, falls es ihn noch nicht gibt, danach (Nach-)Versand."""
-    monat = vormonat(stichtag or _heute(s))
-    neu = erstellen(s, monat)
+    """Job vom 1. bis 7. (15.13): Fehlt der Bericht des Vormonats, erstellen und genau einmal versenden. Gibt es ihn schon, gleich von wem und
+    mit welchem Versandstand, geschieht nichts. Ab dem 8. nur von Hand, weil Forecast und Ampel dann nicht mehr zum Monat passen."""
+    heute = stichtag or _heute(s)
+    monat = vormonat(heute)
+    faellig = heute.day == 1 or (heute.day <= 7 and _schon_vorher_in_betrieb(s, heute.replace(day=1)))
+    neu = erstellen(s, monat) if faellig else None
     b = neu or _suchen(s, monat)
-    return {"monat": ad.monat_text(monat), "bericht_id": b.id, "erstellt": neu is not None, "ki_status": b.ki_status, **versenden(s, b.id)}
+    ergebnis = {"monat": ad.monat_text(monat), "bericht_id": b.id if b else None, "erstellt": neu is not None, "ki_status": b.ki_status if b else None}
+    return {**ergebnis, **(versenden(s, b.id) if neu is not None else {"versendet": 0, "ausgelassen": 0, "fehler": 0})}

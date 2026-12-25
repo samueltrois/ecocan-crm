@@ -170,7 +170,9 @@ def ki_abschlusschance_bewerten() -> dict:
 
 def loeschfristen_entwuerfe() -> dict:
     """[T-06] Löschfristen anwenden (nur aktive Regeln mit Frist; Frist leer -> nichts) und [T-08] abgelaufene
-    Entwürfe schließen (status entwurf, ablauf_am vorbei -> abgelaufen, wie beim Bestätigen)."""
+    Entwürfe schließen (status entwurf, ablauf_am vorbei -> abgelaufen, wie beim Bestätigen).
+    [T-06] Dazu Kunden- und Verkäufernamen aus älteren Monatsberichten entfernen (15.13, idempotent)."""
+    from app.bericht_dienst import altberichte_ohne_namen
     from app.dsgvo_dienst import loeschfristen_anwenden
 
     with neue_sitzung(kanal="job") as s:
@@ -178,7 +180,10 @@ def loeschfristen_entwuerfe() -> dict:
             text("UPDATE erfassung_entwurf SET status = 'abgelaufen' WHERE status = 'entwurf' AND ablauf_am <= now()")
         ).rowcount
         s.commit()
-    ergebnis = {"loeschfristen": loeschfristen_anwenden(neue_sitzung), "entwuerfe_abgelaufen": geschlossen or 0}
+    with neue_sitzung(kanal="job") as s:
+        bereinigt = altberichte_ohne_namen(s)
+        s.commit()
+    ergebnis = {"loeschfristen": loeschfristen_anwenden(neue_sitzung), "entwuerfe_abgelaufen": geschlossen or 0, "berichte_ohne_namen": bereinigt}
     log.info("Löschfristen und Entwürfe: %s", ergebnis)
     return ergebnis
 
@@ -187,7 +192,7 @@ def loeschfristen_entwuerfe() -> dict:
 
 
 def monatsbericht_erstellen(stichtag: date | None = None) -> dict:
-    """[W-05] Bericht des Vormonats genau einmal erstellen und an alle Berichtsberechtigten senden, die ihn noch nicht haben."""
+    """[W-05] Bericht des Vormonats, falls er fehlt, erstellen und einmal versenden; sonst nichts tun (15.13)."""
     from app.bericht_dienst import monatslauf
 
     with neue_sitzung(kanal="job") as s:
@@ -227,9 +232,9 @@ JOBS: list[JobDefinition] = [
     JobDefinition("ki_abschlusschance", ki_abschlusschance_bewerten,
                   "cron", {"hour": 3, "minute": 0}, "P-19", "KI-Bewertung der Abschlusschance nachts (nur geänderte Pipeline-Projekte)", False),
     JobDefinition("monatsbericht", monatsbericht_erstellen,
-                  "cron", {"day": 1, "hour": 6, "minute": 30}, "W-05", "Monatsbericht mit KI-Hinweisen am 1. des Monats", False),
+                  "cron", {"day": "1-7", "hour": 6, "minute": 30}, "W-05", "Monatsbericht mit KI-Hinweisen am 1. des Monats (Nachholen bis zum 7.)", False),
     JobDefinition("loeschfristen_entwuerfe", loeschfristen_entwuerfe,
-                  "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen (nur mit Frist) und abgelaufene Entwürfe", False),
+                  "cron", {"hour": 4, "minute": 0}, "T-06, T-08", "Löschfristen (nur mit Frist), abgelaufene Entwürfe, Namen aus alten Berichten", False),
     JobDefinition("geocoding", geocoding_ausfuehren,
                   "interval", {"hours": 1}, "K-18", "Geocoding stündlich", False),
 ]

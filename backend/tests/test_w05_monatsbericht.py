@@ -11,6 +11,7 @@ from app.integrationen.ki import test as ki_test
 from app.integrationen.mailversand import TestVersand
 from app.worker.jobs import JOBS, monatsbericht_erstellen
 from tests.hilfen import tag
+from app.worker.jobs import loeschfristen_entwuerfe
 from tests.hilfen_w import (
     API, als, benutzer_id, bestellung, firma, get, konzern, lead, mitbewerber, projekt_w, rechnung, rechte, soll, sql, team,
 )
@@ -69,7 +70,7 @@ def test_w05_job_erstellt_vormonat_genau_einmal_und_versendet_einmal(client, tes
     assert sql("SELECT count(*) FROM bericht") == 1
     assert monatsbericht_erstellen(date(2027, 1, 1))["monat"] == "2026-12" and sql("SELECT count(*) FROM bericht") == 2
     job = next(j for j in JOBS if j.id == "monatsbericht")
-    assert job.funktion is monatsbericht_erstellen and job.platzhalter is False and job.parameter == {"day": 1, "hour": 6, "minute": 30}
+    assert job.funktion is monatsbericht_erstellen and job.platzhalter is False and job.parameter == {"day": "1-7", "hour": 6, "minute": 30}
     als(client, "TGF")
     liste = get(client, "/berichte")
     assert [b["monat"] for b in liste["eintraege"]] == ["2026-12", "2026-11"] and liste["gesamt"] == 2
@@ -243,6 +244,7 @@ def test_w05_mailfehler_je_empfaenger_und_nachversand(client, testnutzer, monkey
     assert _empfaenger(d)["ADM"]["status"] == "fehler" and "Postausgang nicht erreichbar" in _empfaenger(d)["ADM"]["grund"]
     zuerst = d["versendet_am"]
     monkeypatch.setattr(TestVersand, "senden", senden)
+    assert monatsbericht_erstellen(LAUF)["versendet"] == 0 and len(TestVersand.GESENDET) == 1   # der Job versendet kein zweites Mal
     r = client.post(f"{API}/berichte/{d['id']}/versenden")
     assert r.status_code == 200 and r.json()["anzahl_versendet"] == 2 and r.json()["versendet_am"] == zuerst
     assert sorted(n.an for n in TestVersand.GESENDET) == ["admin@ecocan.example", "gf.test@ecocan.example"]
@@ -325,3 +327,160 @@ def test_w05_ohne_daten_kein_absturz(client, testnutzer):
     als(client, "TGF")
     d = get(client, f"/berichte/{_bericht_id()}")
     assert d["ki_hinweise"] == [] and d["inhalt"]["ist_soll"]["monat"]["soll"] is None and "Rote Ampeln\n- keine" in TestVersand.GESENDET[-1].text
+
+
+# ---------------------------------------------------------------- §15.13: Namen, KI-Adapter, Nachholen
+
+VERKAEUFER = ("Viktor", "Probst", "Emil", "Beispielmann")
+
+
+def _gespeichert() -> str:
+    return sql("SELECT inhalt::text FROM bericht ORDER BY zeitraum_von DESC LIMIT 1")
+
+
+def _ohne_namen_gespeichert(*weitere: str) -> None:
+    roh = _gespeichert()
+    assert [n for n in (KUNDE, KONZERN, *VERKAEUFER, *weitere) if n in roh] == [] and TEAM in roh and '"TVK"' in roh
+
+
+@pytest.mark.anforderung("T-06")
+def test_t06_w05_inhalt_ohne_namen_gespeichert_get_und_mail_zeigen_sie(client, testnutzer):
+    _daten()
+    monatsbericht_erstellen(LAUF)
+    _ohne_namen_gespeichert()
+    als(client, "TGF")
+    i = get(client, f"/berichte/{_bericht_id()}")["inhalt"]
+    assert i["umsatz_marge"]["top_kunden"][0]["kunde"]["name"] == KUNDE and i["umsatz_marge"]["top_konzerne"][0]["konzern"]["name"] == KONZERN
+    assert {"kuerzel": "TVK", "name": "Viktor Probst", "id": benutzer_id("TVK")} in [z["benutzer"] for z in i["ist_soll"]["je_verkaeufer"]]
+    assert i["forecast"]["je_verkaeufer"][0]["verkaeufer"]["name"] == "Viktor Probst" and i["version"] == 1
+    assert KUNDE in TestVersand.GESENDET[0].text and KUNDE in TestVersand.GESENDET[0].html
+
+
+@pytest.mark.anforderung("T-06")
+def test_t06_w05_umbenennen_wirkt_in_get_und_nachversand_zahlen_bleiben(client, testnutzer):
+    d = _daten()
+    als(client, "TGF")
+    r = client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "versenden": False})
+    assert r.status_code == 201 and KUNDE in r.text
+    vorher = r.json()["inhalt"]
+    sql("UPDATE firma SET name = 'Umbenannt Beispiel KG' WHERE id = :i", i=d["k"])
+    sql("UPDATE konzern SET name = 'Neukonzern Beispiel' WHERE id = :i", i=d["h"])
+    sql("UPDATE benutzer SET nachname = 'Neuname' WHERE kuerzel = 'TVK'")
+    r = client.post(f"{API}/berichte/{_bericht_id()}/versenden")
+    assert r.status_code == 200 and KUNDE not in r.text and KONZERN not in r.text and "Viktor Probst" not in r.text
+    i = r.json()["inhalt"]
+    assert i["umsatz_marge"]["top_kunden"][0] == {**vorher["umsatz_marge"]["top_kunden"][0], "kunde": {"id": d["k"], "name": "Umbenannt Beispiel KG"}}
+    assert i["umsatz_marge"]["gesamt_gj"] == vorher["umsatz_marge"]["gesamt_gj"] and "Viktor Neuname" in r.text and "Neukonzern Beispiel" in r.text
+    assert len(TestVersand.GESENDET) == 2
+    for n in TestVersand.GESENDET:
+        assert "Umbenannt Beispiel KG" in n.text and KUNDE not in n.text + n.html
+    get(client, f"/berichte/{_bericht_id()}")
+    _ohne_namen_gespeichert("Umbenannt", "Neukonzern", "Neuname")
+
+
+@pytest.mark.anforderung("T-06")
+def test_t06_w05_fehlender_datensatz_ergibt_fragezeichen(client, testnutzer):
+    _daten()
+    monatsbericht_erstellen(LAUF)
+    sql("UPDATE bericht SET inhalt = jsonb_set(inhalt, '{umsatz_marge,top_kunden,0,kunde,id}', '999999')")
+    als(client, "TGF")
+    assert get(client, f"/berichte/{_bericht_id()}")["inhalt"]["umsatz_marge"]["top_kunden"][0]["kunde"] == {"id": 999999, "name": "?"}
+
+
+@pytest.mark.anforderung("T-06")
+def test_t06_w05_naechtlicher_job_entfernt_namen_aus_altbericht_idempotent(client, testnutzer):
+    d = _daten()
+    monatsbericht_erstellen(LAUF)
+    sql("UPDATE bericht SET inhalt = jsonb_set(jsonb_set(inhalt, '{umsatz_marge,top_kunden,0,kunde}', jsonb_build_object('id', CAST(:k AS bigint), "
+        "'name', CAST(:n AS text))), '{pipeline,ampel,0,benutzer,name}', '\"Viktor Probst\"')", k=d["k"], n=KUNDE)
+    assert KUNDE in _gespeichert() and "Viktor Probst" in _gespeichert()
+    protokoll = sql("SELECT count(*) FROM aenderungsprotokoll")
+    vorher = sql("SELECT ki_hinweise::text || empfaenger::text || versendet_am::text || erstellt_am::text FROM bericht")
+    assert loeschfristen_entwuerfe()["berichte_ohne_namen"] == 1
+    _ohne_namen_gespeichert()
+    assert sql("SELECT count(*) FROM aenderungsprotokoll") == protokoll   # keine Kopie der alten Namen im Protokoll
+    stand = _gespeichert()
+    assert loeschfristen_entwuerfe()["berichte_ohne_namen"] == 0 and _gespeichert() == stand
+    assert sql("SELECT ki_hinweise::text || empfaenger::text || versendet_am::text || erstellt_am::text FROM bericht") == vorher
+
+
+@pytest.mark.anforderung("T-03")
+def test_w05_ki_adapter_vom_erstellen_und_altbestand(client, testnutzer, monkeypatch):
+    _daten()
+    monatsbericht_erstellen(LAUF)
+    assert "Auffälligkeiten (KI-Hinweise, Testmodus)" in TestVersand.GESENDET[0].text
+    assert "Auffälligkeiten (KI-Hinweise, Testmodus)" in TestVersand.GESENDET[0].html
+    monkeypatch.setattr(einstellungen(), "ki_adapter", "ollama")
+    als(client, "TGF")
+    d = get(client, f"/berichte/{_bericht_id()}")
+    assert d["ki_adapter"] == "test" and "ki_adapter" not in d["inhalt"]
+    assert get(client, "/berichte")["eintraege"][0]["ki_adapter"] == "test"
+    # Altbestand ohne Schlüssel: ok -> test, sonst unbekannt
+    sql("UPDATE bericht SET inhalt = inhalt - 'ki_adapter'")
+    for status, erwartet in (("ok", "test"), ("fehler", None), ("aus", None)):
+        sql("UPDATE bericht SET ki_status = :s", s=status)
+        assert get(client, "/berichte")["eintraege"][0]["ki_adapter"] == erwartet, status
+    # Neuer Bericht: versuchter Adapter bei fehler; unbekannter Name oder abgeschaltet -> null
+    for monat, wahl, erwartet in (("2026-10", "ollama", ("fehler", "ollama")), ("2026-09", "gibtsnicht", ("fehler", None)), ("2026-08", "aus", ("aus", None))):
+        monkeypatch.setattr(einstellungen(), "ki_adapter", wahl)
+        r = client.post(f"{API}/berichte/monatsbericht", json={"monat": monat})
+        assert r.status_code == 201 and (r.json()["ki_status"], r.json()["ki_adapter"]) == erwartet
+        assert "Testmodus" not in TestVersand.GESENDET[-1].text
+
+
+@pytest.mark.anforderung("T-03")
+def test_w05_neu_berechnen_speichert_den_neuen_ki_adapter(client, testnutzer, monkeypatch):
+    als(client, "TGF")
+    assert client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "versenden": False}).json()["ki_adapter"] == "test"
+    monkeypatch.setattr(einstellungen(), "ki_adapter", "ollama")
+    r = client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "versenden": False, "neu_berechnen": True})
+    assert r.status_code == 200 and (r.json()["ki_adapter"], r.json()["ki_status"]) == ("ollama", "fehler")
+    assert sql("SELECT inhalt->>'ki_adapter' FROM bericht") == "ollama"
+
+
+def test_w05_job_holt_bis_zum_siebten_nach_ohne_zweiten_versand(client, testnutzer):
+    sql("UPDATE benutzer SET erstellt_am = '2026-05-01'")
+    e = monatsbericht_erstellen(date(2026, 12, 3))
+    assert e["erstellt"] is True and e["monat"] == "2026-11" and e["versendet"] == 2
+    sql("UPDATE bericht SET empfaenger = '[]', versendet_am = NULL")   # Abbruch vor dem Vermerk: der Job versucht es nicht noch einmal
+    e = monatsbericht_erstellen(date(2026, 12, 4))
+    assert e["erstellt"] is False and e["versendet"] == 0 and len(TestVersand.GESENDET) == 2 and sql("SELECT count(*) FROM bericht") == 1
+    assert monatsbericht_erstellen(date(2027, 1, 8))["erstellt"] is False and sql("SELECT count(*) FROM bericht") == 1   # ab dem 8. nur von Hand
+    assert monatsbericht_erstellen(date(2027, 1, 7))["erstellt"] is True
+
+
+def test_w05_neue_installation_kein_leerer_bericht(client, testnutzer):
+    sql("UPDATE benutzer SET erstellt_am = '2026-12-01 00:00'")
+    e = monatsbericht_erstellen(date(2026, 12, 3))
+    assert e["erstellt"] is False and e["bericht_id"] is None and sql("SELECT count(*) FROM bericht") == 0 and not TestVersand.GESENDET
+    sql("UPDATE benutzer SET erstellt_am = '2026-11-30 23:59' WHERE kuerzel = 'ADM'")
+    assert monatsbericht_erstellen(date(2026, 12, 3))["erstellt"] is True
+
+
+def test_w05_job_versendet_von_hand_erstellten_und_fehlgeschlagenen_bericht_nicht(client, testnutzer, monkeypatch):
+    als(client, "TGF")
+    assert client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "versenden": False}).status_code == 201
+    assert monatsbericht_erstellen(LAUF)["versendet"] == 0 and not TestVersand.GESENDET
+    sql("DELETE FROM bericht")
+    with monkeypatch.context() as mp:
+        mp.setattr(einstellungen(), "mail_adapter", "graph")
+        assert monatsbericht_erstellen(LAUF)["fehler"] == 2
+    assert monatsbericht_erstellen(LAUF)["versendet"] == 0 and not TestVersand.GESENDET
+    r = client.post(f"{API}/berichte/{_bericht_id()}/versenden")
+    assert r.json()["anzahl_versendet"] == 2 and len(TestVersand.GESENDET) == 2
+
+
+def test_w05_hinweise_und_mail_in_der_einzahl(client, testnutzer):
+    """H-W4: „1 Lead“, „1 überfällige Wiedervorlage“, „aus 1 Projekt“; Mehrzahl unverändert."""
+    sql("UPDATE einstellung SET wert = '1' WHERE schluessel = 'ampel_rot_ab_ueberfaellig'")
+    lead("messe", "2026-11-05")
+    for _ in range(2):
+        lead("planer", "2026-11-05")
+    projekt_w("Einzahl", budget=1000, chance=50, monat="2027-01", wv="2026-11-01")
+    monatsbericht_erstellen(LAUF)
+    als(client, "TGF")
+    h = "\n".join(x["text"] for x in get(client, f"/berichte/{_bericht_id()}")["ki_hinweise"])
+    assert "„Messe“: 1 Lead, noch keine Umwandlung" in h and "„Planer“: 2 Leads, noch keine Umwandlung" in h
+    assert "(1 überfällige Wiedervorlage)" in h
+    t = TestVersand.GESENDET[0].text
+    assert "TVK: 1 überfällige Wiedervorlage\n" in t and "aus 1 Projekt\n" in t and "aus 0 Projekten\n" in t

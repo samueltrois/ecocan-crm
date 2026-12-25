@@ -49,6 +49,7 @@ class BerichtKurz(BaseModel):
     anzahl_ausgelassen: int
     anzahl_fehler: int
     ki_status: Literal["ok", "fehler", "aus"]
+    ki_adapter: str | None = Field(description="Adapter beim Erstellen: test, ollama, anthropic; null = aus oder unbekannt")
 
 
 class Hinweis(BaseModel):
@@ -90,6 +91,7 @@ def _kurz(b: Bericht, personen: dict[int, BenutzerKurz]) -> dict:
         "erstellt_am": b.erstellt_am, "erstellt_von": personen.get(b.erstellt_von), "versendet_am": b.versendet_am,
         "anzahl_versendet": status.count("versendet"), "anzahl_ausgelassen": status.count("ausgelassen"),
         "anzahl_fehler": status.count("fehler"), "ki_status": b.ki_status,
+        "ki_adapter": dienst.ki_adapter_von(b),
     }
 
 
@@ -98,7 +100,7 @@ def _ausgeben(sitzung: Session, angemeldet: Angemeldet, b: Bericht) -> BerichtAu
     personen = _personen(sitzung, [b])
     empfaenger = [{**e, "benutzer": personen[e["benutzer_id"]]} for e in b.empfaenger if e["benutzer_id"] in personen]
     return BerichtAusgabe(
-        **_kurz(b, personen), ist_basis=b.inhalt["ist_basis"], ek_sichtbar=darf_ek, inhalt=dienst.inhalt_fuer(b.inhalt, darf_ek),
+        **_kurz(b, personen), ist_basis=b.inhalt["ist_basis"], ek_sichtbar=darf_ek, inhalt=dienst.inhalt_ausgeben(sitzung, b, darf_ek),
         ki_hinweise=[Hinweis(text=t) for t in dienst.hinweise_fuer(b, darf_ek)],
         empfaenger=sorted((Empfaenger(**{k: v for k, v in e.items() if k != "benutzer_id"}) for e in empfaenger), key=lambda e: e.benutzer.kuerzel),
     )
@@ -129,7 +131,7 @@ def get_berichte(
 
 @router.get("/berichte/{bericht_id}", response_model=BerichtAusgabe, summary="Ein Monatsbericht", responses={**FEHLER, **FEHLER_404})
 def get_bericht(bericht_id: int, angemeldet: Angemeldet = Depends(berichtsberechtigt), sitzung: Session = Depends(db_sitzung)):
-    """[W-05] [R-02] Inhalt und Hinweise für den Leser gefiltert."""
+    """[W-05] [R-02] [T-06] Inhalt und Hinweise für den Leser gefiltert, Namen nach heutigem Stand."""
     return _ausgeben(sitzung, angemeldet, _holen(sitzung, bericht_id))
 
 

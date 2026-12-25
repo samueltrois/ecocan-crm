@@ -3486,17 +3486,18 @@ Gebaut: W8 (Monatsbericht, vier Endpunkte, Worker-Job, KI-Hinweise, Mail). Block
 - **Inhalt:** `forecast.naechste_monate` sind die drei Monate nach dem Berichtsmonat (ohne Sonderzeilen), `forecast.je_verkaeufer` dieselben drei Monate. `top_kunden`/`top_konzerne` ohne Sonderzeilen. `verlust` = `{zeitraum, summe, je_grund, je_mitbewerber}`.
 - **`inhalt` ist für den Leser gefiltert:** Ohne `preise.ek_sehen` fehlen die Schlüssel aus `EK_SCHLUESSEL` ganz. Die Planmargen (`erwartete_marge*`) in `forecast` und `pipeline` bleiben (Frage 41).
 - **`POST /berichte/monatsbericht`:** Der Body darf fehlen. `monat` 2000–2099, sonst 422 `validierung`. `details` bei `bericht_vorhanden`: `{"monat", "bericht_id"}`, bei `bericht_versendet`: `{"bericht_id"}`. `neu_berechnen: true` ohne vorhandenen Bericht legt ihn an (201). Beim Neuberechnen werden `erstellt_am`, `erstellt_von` und die Empfängerliste neu gesetzt.
-- **`empfaenger`** kommt nach Kürzel sortiert. Bei `status: "fehler"` steht der Fehlertext des Mail-Adapters in `grund` (höchstens 300 Zeichen). Fehlt ein Recht und die E-Mail, steht das Recht in `grund`. Ausgelassene und fehlgeschlagene Empfänger werden bei jedem Versand neu geprüft.
+- **`empfaenger`** kommt nach Kürzel sortiert. Bei `status: "fehler"` steht der Fehlertext des Mail-Adapters in `grund` (höchstens 300 Zeichen). Fehlt ein Recht und die E-Mail, steht das Recht in `grund`. Ausgelassene und fehlgeschlagene Empfänger prüft nur `POST /berichte/{bericht_id}/versenden` neu, der Job nicht.
 - **Mail-Adapter nicht eingerichtet:** Der Bericht entsteht trotzdem, alle Empfänger stehen auf `fehler` (kein 503).
 - **KI:** `KI_ADAPTER=aus` schaltet die Hinweise ab (`ki_status: "aus"`). Ein nicht eingerichteter oder fehlerhafter KI-Dienst ergibt `"fehler"`. Die Eingabe besteht nur aus einer festen Feldliste: Beträge, Verkäufer-Kürzel, Phasen-Codes, Bezeichnungen der Lead-Quellen und Verlustgründe. Kunden, Konzerne, Mitbewerber, Teams und Personennamen gehen nicht hinaus.
 - **Regel „Verlustgrund“ im Testmodus:** Hinweis für jeden Grund mit mindestens drei Verlusten und für den bzw. die Gründe mit den meisten Verlusten.
 - **Job:** erstellt nur den Vormonat. Nachholen nach einem Ausfall: siehe nächster Abschnitt.
+- **Einzahl (H-W4):** Hinweise und Mail schreiben „1 Lead“, „1 überfällige Wiedervorlage“ und „aus 1 Projekt“.
 
-### Festlegungen des architekt zum Monatsbericht (Stand 25.12.2026) [W-05] [T-06] (§15.13) – noch zu bauen
+### Festlegungen des architekt zum Monatsbericht (Stand 25.12.2026) [W-05] [T-06] (§15.13) – gebaut am 25.12.2026
 
 - **Namen:** `bericht.inhalt` speichert `kunde`, `konzern`, `verkaeufer` und `benutzer` ohne `name` (`id` und `kuerzel` bleiben). `GET /berichte/{id}` und die Mail setzen den heutigen Namen ein, `"?"` bei fehlendem Datensatz. Die Antwort behält ihre Form, `version` bleibt 1. Der Job `loeschfristen_entwuerfe` entfernt Namen aus älteren Berichten.
 - **`ki_adapter`** in `BerichtKurz` und `Bericht`: Adapter beim Erstellen. Gespeichert in `inhalt.ki_adapter`, in der Antwort aber nicht in `inhalt`. Fehlt er in einem alten Bericht: `"test"` bei `ki_status: "ok"`, sonst `null`. Die Mail kennzeichnet Hinweise aus dem Testmodus.
-- **Nachholen:** Der Job läuft vom 1. bis 7. um 06:30. Fehlt der Bericht des Vormonats, erstellt er ihn und versendet einmal. Gibt es ihn schon, tut er nichts. Vom 2. bis 7. nur, wenn der älteste Benutzer vor dem Monatsersten angelegt wurde.
+- **Nachholen:** Der Job läuft vom 1. bis 7. um 06:30. Fehlt der Bericht des Vormonats, erstellt er ihn und versendet einmal. Gibt es ihn schon, tut er nichts. Vom 2. bis 7. nur, wenn der älteste Benutzer vor dem Monatsersten angelegt wurde. Ab dem 8. entsteht der Bericht nur von Hand.
 - **Nachversand** (Fehler, Ausgelassene, neue Empfänger) nur über `POST /berichte/{bericht_id}/versenden`.
 
 ### Sicherheit und Datenschutz (Ergänzung Block W, backend) [T-02] [T-06] [A-08]

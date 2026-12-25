@@ -323,11 +323,12 @@ def bericht_hinweise_regeln(k: dict) -> list[str]:
         diff = (monat["ist"] - monat["vorjahr_ist"]) / abs(monat["vorjahr_ist"]) * 100
         if abs(diff) >= 20:
             aus.append(f"Der Monat liegt {_prozent(abs(diff))} {'über' if diff > 0 else 'unter'} dem Vorjahresmonat.")
-    aus += [f"Die Ampel von {z['kuerzel']} steht auf Rot ({z['anzahl_ueberfaellig']} überfällige Wiedervorlagen)." for z in k["ampel"] if z["rot"]]
+    aus += [f"Die Ampel von {z['kuerzel']} steht auf Rot ({z['anzahl_ueberfaellig']} "
+            f"{'überfällige Wiedervorlage' if z['anzahl_ueberfaellig'] == 1 else 'überfällige Wiedervorlagen'})." for z in k["ampel"] if z["rot"]]
     groesster = max((z["anzahl"] for z in k["verlust"]), default=0)
     aus += [f"Verlustgrund „{z['grund']}“: {z['anzahl']} im Monat ({_prozent(z['anteil_pct'])} der Verluste)." for z in k["verlust"]
             if z["anzahl"] >= 3 or z["anzahl"] == groesster]
-    aus += [f"Lead-Quelle „{z['quelle']}“: {z['leads']} Leads, noch keine Umwandlung." for z in k["lead_quellen"]
+    aus += [f"Lead-Quelle „{z['quelle']}“: {z['leads']} {'Lead' if z['leads'] == 1 else 'Leads'}, noch keine Umwandlung." for z in k["lead_quellen"]
             if z["leads"] and not z["leads_umgewandelt"]]
     return aus
 

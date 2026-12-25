@@ -484,3 +484,21 @@ def test_w05_hinweise_und_mail_in_der_einzahl(client, testnutzer):
     assert "(1 überfällige Wiedervorlage)" in h
     t = TestVersand.GESENDET[0].text
     assert "TVK: 1 überfällige Wiedervorlage\n" in t and "aus 1 Projekt\n" in t and "aus 0 Projekten\n" in t
+
+
+@pytest.mark.anforderung("W-02")
+def test_w05_rechnungsmarge_im_bericht_nur_mit_gegenstueck_im_monat(client, testnutzer):
+    """15.14: Eingang im Oktober, Ausgang im November: kein Prozentwert im Novemberbericht, im Geschäftsjahr zählt das Paar."""
+    k = firma("Berichtspaar Kunde GmbH")
+    p = projekt_w("Berichtspaar", kunde_id=k)
+    rechnung("eingang", firma("Berichtspaar Lieferant AG"), "2026-10-20", 60, projekt_id=p)
+    rechnung("ausgang", k, "2026-11-10", 100, projekt_id=p)
+    monatsbericht_erstellen(LAUF)
+    als(client, "TGF")
+    um = get(client, f"/berichte/{_bericht_id()}")["inhalt"]["umsatz_marge"]
+    felder = ("umsatz_rechnung", "marge_rechnung_eur", "marge_rechnung_pct", "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz")
+    assert [um["gesamt_monat"][f] for f in felder] == [100.0, 0.0, None, 1, 0]
+    assert [um["gesamt_gj"][f] for f in felder] == [100.0, 40.0, 40.0, 0, 0]
+    rechte(client, "TGF", **{"preise.ek_sehen": False})
+    als(client, "TGF")
+    assert "marge_rechnung" not in client.get(f"{API}/berichte/{_bericht_id()}").text

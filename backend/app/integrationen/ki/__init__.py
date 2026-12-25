@@ -154,7 +154,8 @@ class KiAdapter(Protocol):
 
     def bericht_hinweise(self, kennzahlen: dict, kontext: KiKontext) -> list[str]:
         """[W-05] (15.8) Auffälligkeiten zum Monatsbericht. `kennzahlen["teil"]` ist „allgemein“ (ohne EK-Werte) oder „margen“
-        (nur EK-/Margenwerte). Enthält nie Firmen-, Konzern- oder Personennamen, Verkäufer nur als Kürzel."""
+        (nur EK-/Margenwerte). Enthält nie Firmen-, Konzern- oder Personennamen, Verkäufer nur als Kürzel.
+        Ein echter Dienst muss im Prompt erfahren: `marge_rechnung_*` umfasst nur Rechnungen mit Gegenstück (15.14)."""
         ...
 
 

@@ -31,7 +31,8 @@ UEBERSCHRIFT = {
     "anzahl_bestellungen": "Anzahl Bestellungen", "anzahl_rechnungen": "Anzahl Rechnungen", "ek_bestellung": "Einkauf Bestellungen (EUR)",
     "marge_bestellung_eur": "Marge Bestellungen (EUR)", "marge_bestellung_pct": "Marge Bestellungen %",
     "anzahl_ohne_ek": "Bestellungen ohne EK", "ek_rechnung": "Einkauf Rechnungen (EUR)", "marge_rechnung_eur": "Marge Rechnungen (EUR)",
-    "marge_rechnung_pct": "Marge Rechnungen %", "anzahl": "Anzahl", "budget": "Budget", "gewichteter_umsatz": "Gewichteter Umsatz",
+    "marge_rechnung_pct": "Marge Rechnungen %", "marge_rechnung_anzahl_ohne_ek": "Kundenrechnungen ohne Lieferantenrechnung",
+    "marge_rechnung_anzahl_ohne_umsatz": "Lieferantenrechnungen ohne Kundenrechnung", "anzahl": "Anzahl", "budget": "Budget", "gewichteter_umsatz": "Gewichteter Umsatz",
     "erwartete_marge": "Erwartete Marge (Planwert)", "erwartete_marge_gewichtet": "Erwartete Marge gewichtet (Planwert)",
     "quelle.code": "Code", "quelle.bezeichnung": "Lead-Quelle", "leads": "Leads", "leads_umgewandelt": "Leads umgewandelt",
     "leads_verworfen": "Leads verworfen", "leads_offen": "Leads offen", "firmen_neu": "Neue Firmen", "projekte_neu": "Neue Projekte",
@@ -51,6 +52,7 @@ _VORJAHR = ["vorjahr_ist", "vorjahr_auftragseingang", "vorjahr_umsatz_rechnung"]
 _UMSATZ = [
     "ist", "auftragseingang", "anzahl_bestellungen", "umsatz_rechnung", "anzahl_rechnungen", "ek_bestellung", "marge_bestellung_eur",
     "marge_bestellung_pct", "anzahl_ohne_ek", "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct",
+    "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz",
 ]
 _VERLUST = ["anzahl", "budget", "vergabepreis_summe", "anzahl_mit_vergabepreis"]
 _NAMEN = {

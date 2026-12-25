@@ -8,6 +8,7 @@
   `v_rechnung_zuordnung` (Anteile ungerundet). Team = aktuelles `team_id`, Konzern = aktuelles `konzern_id` des Kunden.
 * Summen über Bestellungen rechnet nur `bestellung_dienst.kennzahlen()` (13.7), hier mit `gruppe`.
 * Gerundet wird erst die Summe; die Zeilen werden mit größtem Rest auf Cent verteilt, damit Σ Zeilen = `summe` bleibt.
+* Rechnungsmarge (15.14): zählt nur Rechnungen mit Gegenstück, also nicht `umsatz_rechnung − ek_rechnung` (siehe `_mit_gegenstueck`).
 * R-02: Ohne preise.ek_sehen entfernt `ohne_ek()` die Schlüssel aus `EK_SCHLUESSEL` überall (API, Export, Bericht).
 """
 
@@ -17,7 +18,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, Column, Date, MetaData, Numeric, String, Table, Text, case, cast, func, or_, select
+from sqlalchemy import BigInteger, Column, Date, MetaData, Numeric, String, Table, Text, case, cast, func, not_, or_, select
 from sqlalchemy.orm import Session
 
 from app import bestellung_dienst as bd
@@ -32,7 +33,7 @@ RECHT_EIGENE = "auswertung.eigene"
 # Die eine Liste der EK-/Margenschlüssel (15.2); ohne preise.ek_sehen fehlen sie überall.
 EK_SCHLUESSEL = (
     "ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek",
-    "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct",
+    "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct", "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz",
 )
 IST_BASEN = ("auftragseingang", "rechnung")
 CENT = Decimal("0.01")
@@ -203,11 +204,16 @@ def bestellung_bedingungen(angemeldet: Angemeldet, f: Filter) -> list:
     return b
 
 
-def rechnung_bedingungen(angemeldet: Angemeldet, f: Filter) -> list:
-    b = [
-        rechnung_sichtbar(angemeldet, rz.c.art, rz.c.firma_id, rz.c.projekt_id),
-        or_(rz.c.kunde_firma_id.is_(None), firma_sichtbar(angemeldet, rz.c.kunde_firma_id)),
+def _rechnung_basisfilter(angemeldet: Angemeldet, t) -> list:
+    """Basisfilter (15.2) auf der Sicht v_rechnung_zuordnung oder einem Alias davon."""
+    return [
+        rechnung_sichtbar(angemeldet, t.c.art, t.c.firma_id, t.c.projekt_id),
+        or_(t.c.kunde_firma_id.is_(None), firma_sichtbar(angemeldet, t.c.kunde_firma_id)),
     ]
+
+
+def rechnung_bedingungen(angemeldet: Angemeldet, f: Filter) -> list:
+    b = _rechnung_basisfilter(angemeldet, rz)
     if f.benutzer_id is not None:
         b.append(rz.c.benutzer_id == f.benutzer_id)
     if f.team_id is not None:
@@ -263,15 +269,42 @@ def _schluessel(gruppe: str, wert) -> Any:
     return int(wert)
 
 
-def rechnung_summen(sitzung: Session, bedingungen: list, von: date, bis: date, je_monat: bool = False, gruppe=None) -> dict:
+def _mit_gegenstueck(angemeldet: Angemeldet, von: date, bis: date):
+    """[W-02] [R-02] (15.14) Bedingung: Projekt oder Bestellung der Rechnung hat im Zeitraum der ganzen Abfrage je mindestens eine sichtbare
+    Ausgangs- und Eingangsrechnung mit positivem Betrag. Bewusst ohne die Filter der Zeilen (Verkäufer, Team, Kunde, Konzern, Lieferant)
+    und ohne Beschränkung auf eigene Anteile. Kein Bezug über bestellung.projekt_id: es zählen nur die Angaben an der Rechnung."""
+
+    def vollstaendig(spalte: str):
+        t = rz.alias(f"gegenstueck_{spalte}")   # eigener Alias, sonst bezöge sich die Unterabfrage auf die äußere Zeile
+        return select(t.c[spalte]).where(
+            *_rechnung_basisfilter(angemeldet, t), t.c[spalte].is_not(None), t.c.betrag_netto > 0,
+            t.c.rechnungsdatum >= von, t.c.rechnungsdatum <= bis,
+        ).group_by(t.c[spalte]).having(func.count(func.distinct(t.c.art)) == 2)
+
+    # coalesce: ohne Projekt bzw. Bestellung ist IN unbekannt (NULL), gemeint ist „kein Gegenstück“
+    return or_(*(func.coalesce(rz.c[s].in_(vollstaendig(s)), False) for s in ("projekt_id", "bestellung_id")))
+
+
+def rechnung_summen(
+    sitzung: Session, bedingungen: list, von: date, bis: date, je_monat: bool = False, gruppe=None, marge_fuer: Angemeldet | None = None,
+) -> dict:
     """Σ Anteile der Ausgangsrechnungen (umsatz), Anzahl verschiedener Ausgangsrechnungen, Σ Eingangsrechnungen (ek),
-    ungerundet, nach Rechnungsdatum. Schlüssel wie bei kennzahlen()."""
-    ausgang = rz.c.art == "ausgang"
+    ungerundet, nach Rechnungsdatum. Schlüssel wie bei kennzahlen(). Mit `marge_fuer` (Person mit preise.ek_sehen) dazu die Werte
+    der Rechnungsmarge (15.14): umsatz_mit und ek_mit Gegenstück, Anzahl verschiedener Rechnungen ohne_ek und ohne_umsatz."""
+    ausgang, eingang = rz.c.art == "ausgang", rz.c.art == "eingang"
     spalten = [
         func.coalesce(func.sum(rz.c.betrag_anteil).filter(ausgang), 0).label("umsatz"),
         func.count(func.distinct(rz.c.rechnung_id)).filter(ausgang).label("anzahl"),
-        func.coalesce(func.sum(rz.c.betrag_anteil).filter(rz.c.art == "eingang"), 0).label("ek"),
+        func.coalesce(func.sum(rz.c.betrag_anteil).filter(eingang), 0).label("ek"),
     ]
+    if marge_fuer is not None:
+        mit = _mit_gegenstueck(marge_fuer, von, bis)
+        spalten += [
+            func.coalesce(func.sum(rz.c.betrag_anteil).filter(ausgang, mit), 0).label("umsatz_mit"),
+            func.coalesce(func.sum(rz.c.betrag_anteil).filter(eingang, mit), 0).label("ek_mit"),
+            func.count(func.distinct(rz.c.rechnung_id)).filter(ausgang, not_(mit)).label("ohne_ek"),
+            func.count(func.distinct(rz.c.rechnung_id)).filter(eingang, not_(mit)).label("ohne_umsatz"),
+        ]
     monat = func.to_char(rz.c.rechnungsdatum, "YYYY-MM")
     gruppen = ([monat.label("monat")] if je_monat else []) + ([gruppe.label("gruppe")] if gruppe is not None else [])
     q = select(*gruppen, *spalten).select_from(rz).where(*bedingungen, rz.c.rechnungsdatum >= von, rz.c.rechnungsdatum <= bis)
@@ -279,7 +312,10 @@ def rechnung_summen(sitzung: Session, bedingungen: list, von: date, bis: date, j
         q = q.group_by(*[g.element for g in gruppen])
 
     def werte(z) -> dict:
-        return {"umsatz": Decimal(z.umsatz), "anzahl": int(z.anzahl), "ek": Decimal(z.ek)}
+        d = {**LEER_R, "umsatz": Decimal(z.umsatz), "anzahl": int(z.anzahl), "ek": Decimal(z.ek)}
+        if marge_fuer is not None:
+            d |= {"umsatz_mit": Decimal(z.umsatz_mit), "ek_mit": Decimal(z.ek_mit), "ohne_ek": z.ohne_ek, "ohne_umsatz": z.ohne_umsatz}
+        return d
 
     zeilen = sitzung.execute(q).all()
     if je_monat and gruppe is not None:
@@ -292,7 +328,7 @@ def rechnung_summen(sitzung: Session, bedingungen: list, von: date, bis: date, j
 
 
 LEER_B = {"anzahl": 0, "vk_netto": Decimal(0), "ek_netto": Decimal(0), "marge_eur": Decimal(0), "marge_pct": None, "anzahl_ohne_ek": 0}
-LEER_R = {"umsatz": Decimal(0), "anzahl": 0, "ek": Decimal(0)}
+LEER_R = {"umsatz": Decimal(0), "anzahl": 0, "ek": Decimal(0), "umsatz_mit": Decimal(0), "ek_mit": Decimal(0), "ohne_ek": 0, "ohne_umsatz": 0}
 
 
 # ---------------------------------------------------------------- Werte je Zeile (W4)
@@ -304,9 +340,9 @@ def _roh(b: dict, r: dict) -> dict:
 
 def werte_ausgeben(rohe: list[dict], basis: str, darf_ek: bool) -> list[dict]:
     """Rohwerte aller Zeilen einer Auswertung → Werte-Objekte (W4), Rechnungsbeträge mit größtem Rest verteilt. Die Summe gehört
-    nicht in dieselbe Liste (Befund B-W1): sie wird mit einem eigenen Aufruf für sich gerundet, dann gilt Σ Zeilen = Summe."""
-    umsatz = verteilt_runden([x["r"]["umsatz"] for x in rohe])
-    ek_r = verteilt_runden([x["r"]["ek"] for x in rohe])
+    nicht in dieselbe Liste (Befund B-W1): sie wird mit einem eigenen Aufruf für sich gerundet, dann gilt Σ Zeilen = Summe. Die
+    Rechnungsmarge (15.14) ist die Differenz der Beträge mit Gegenstück, jeder für sich verteilt; ohne Umsatz oder EK kein Prozentwert."""
+    umsatz, ek_r, umsatz_mit, ek_mit = (verteilt_runden([x["r"][k] for x in rohe]) for k in ("umsatz", "ek", "umsatz_mit", "ek_mit"))
     aus = []
     for i, x in enumerate(rohe):
         b, r = x["b"], x["r"]
@@ -317,10 +353,12 @@ def werte_ausgeben(rohe: list[dict], basis: str, darf_ek: bool) -> list[dict]:
         }
         d["ist"] = d["auftragseingang"] if basis == "auftragseingang" else d["umsatz_rechnung"]
         if darf_ek:
+            marge = umsatz_mit[i] - ek_mit[i]
             d.update(
                 ek_bestellung=rund(b["ek_netto"]), marge_bestellung_eur=rund(b["marge_eur"]), marge_bestellung_pct=rund(b["marge_pct"]),
                 anzahl_ohne_ek=b["anzahl_ohne_ek"], ek_rechnung=float(ek_r[i]),
-                marge_rechnung_eur=float(umsatz[i] - ek_r[i]), marge_rechnung_pct=pct(umsatz[i] - ek_r[i], umsatz[i]),
+                marge_rechnung_eur=float(marge), marge_rechnung_pct=pct(marge, umsatz_mit[i]) if umsatz_mit[i] > 0 and ek_mit[i] > 0 else None,
+                marge_rechnung_anzahl_ohne_ek=r["ohne_ek"], marge_rechnung_anzahl_ohne_umsatz=r["ohne_umsatz"],
             )
         aus.append(d)
     return aus
@@ -328,7 +366,8 @@ def werte_ausgeben(rohe: list[dict], basis: str, darf_ek: bool) -> list[dict]:
 
 def _ist_null(x: dict) -> bool:
     b, r = x["b"], x["r"]
-    return b["anzahl"] == 0 and r["anzahl"] == 0 and r["umsatz"] == 0 and r["ek"] == 0 and b["vk_netto"] == 0
+    # r vollständig: EK kann sich zu 0 aufheben, während die Marge (nur mit Gegenstück) nicht 0 ist (15.14)
+    return b["anzahl"] == 0 and b["vk_netto"] == 0 and not any(r.values())
 
 
 # ---------------------------------------------------------------- Umsatz und Marge (W4) [W-02] [K-06]
@@ -383,9 +422,10 @@ def umsatz_marge(
     rb = rechnung_bedingungen(angemeldet, f)
 
     summe_b = bd.kennzahlen(sitzung, bb, von_, bis_)
-    summe_r = rechnung_summen(sitzung, rb, von_, bis_)
+    marge_fuer = angemeldet if darf_ek else None
+    summe_r = rechnung_summen(sitzung, rb, von_, bis_, marge_fuer=marge_fuer)
     gb = {_schluessel(gruppe, k): v for k, v in bd.kennzahlen(sitzung, bb, von_, bis_, gruppe=bestellung_gruppe(gruppe)).items()}
-    gr = {_schluessel(gruppe, k): v for k, v in rechnung_summen(sitzung, rb, von_, bis_, gruppe=rechnung_gruppe(gruppe)).items()}
+    gr = {_schluessel(gruppe, k): v for k, v in rechnung_summen(sitzung, rb, von_, bis_, gruppe=rechnung_gruppe(gruppe), marge_fuer=marge_fuer).items()}
 
     if gruppe == "monat":
         schluessel = []

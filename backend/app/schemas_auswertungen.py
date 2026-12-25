@@ -168,8 +168,10 @@ class Werte(BaseModel):
     marge_bestellung_pct: float | None = None
     anzahl_ohne_ek: int | None = None
     ek_rechnung: float | None = None
-    marge_rechnung_eur: float | None = None
-    marge_rechnung_pct: float | None = None
+    marge_rechnung_eur: float | None = Field(default=None, description="nur Rechnungen mit Gegenstück (§15.14), nicht umsatz_rechnung - ek_rechnung")
+    marge_rechnung_pct: float | None = Field(default=None, description="null, wenn Umsatz oder EK mit Gegenstück <= 0")
+    marge_rechnung_anzahl_ohne_ek: int | None = Field(default=None, description="Ausgangsrechnungen ohne Gegenstück")
+    marge_rechnung_anzahl_ohne_umsatz: int | None = Field(default=None, description="Eingangsrechnungen ohne Gegenstück")
 
 
 class UmsatzZeile(Werte):

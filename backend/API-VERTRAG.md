@@ -3504,7 +3504,7 @@ Gebaut: W8 (Monatsbericht, vier Endpunkte, Worker-Job, KI-Hinweise, Mail). Block
 - **Nachholen:** Der Job läuft vom 1. bis 7. um 06:30. Fehlt der Bericht des Vormonats, erstellt er ihn und versendet einmal. Gibt es ihn schon, tut er nichts. Vom 2. bis 7. nur, wenn der älteste Benutzer vor dem Monatsersten angelegt wurde. Ab dem 8. entsteht der Bericht nur von Hand.
 - **Nachversand** (Fehler, Ausgelassene, neue Empfänger) nur über `POST /berichte/{bericht_id}/versenden`.
 
-### Festlegungen des architekt zur Rechnungsmarge (Stand 25.12.2026) [W-02] [W-05] [K-06] [P-10] [R-02] (§15.14) – noch zu bauen
+### Festlegungen des architekt zur Rechnungsmarge (Stand 25.12.2026) [W-02] [W-05] [K-06] [P-10] [R-02] (§15.14) – gebaut am 25.12.2026
 
 - **Vollständiger Bezug:** eine `projekt_id` oder `bestellung_id` mit mindestens einer Ausgangs- **und** einer Eingangsrechnung, beide mit `betrag_netto > 0`, `rechnungsdatum` in `von`–`bis` der ganzen Abfrage und erfülltem Basisfilter W0. **Mit Gegenstück** ist jede Rechnung oder Gutschrift, deren Projekt oder Bestellung vollständig ist. Die Prüfung läuft ohne die Filter `benutzer_id`, `team_id`, `kunde_id`, `konzern_id`, `lieferant_id` und ohne die Beschränkung auf eigene Anteile.
 - `marge_rechnung_eur` = Umsatz mit Gegenstück − EK mit Gegenstück. `marge_rechnung_pct` bezieht sich auf den Umsatz mit Gegenstück und ist `null`, wenn dieser Umsatz oder der angerechnete EK der Zeile ≤ 0 ist.

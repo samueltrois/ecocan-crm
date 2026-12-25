@@ -1693,6 +1693,9 @@
     "empfaenger": "Verkäufer oder Partner",
     "anteil": "Anteil",
     "margenanteil": "Anteil Marge",
+    "vorlaeufig": "vorläufig",
+    "vorlaeufigOhneLieferanten": "Materialmarge und Margenanteile sind vorläufig: Es ist noch keine Lieferantenrechnung erfasst.",
+    "vorlaeufigOhneKunden": "Materialmarge und Margenanteile sind vorläufig: Es ist noch keine Kundenrechnung erfasst.",
     "prozent": "{{wert}} %",
     "kundenrechnungen": "Kundenrechnungen",
     "lieferantenrechnungen": "Lieferantenrechnungen",
@@ -3472,13 +3475,24 @@
       "titel": "Umsatz und Marge",
       "hauptgroesse": "Hervorgehoben ist die Ist-Basis laut Einstellung ({{basis}})."
     },
+    "rechnungsmarge": {
+      "kundenrechnungen": "{{count}} Kundenrechnungen ohne Gegenstück im Zeitraum",
+      "kundenrechnungen_one": "{{count}} Kundenrechnung ohne Gegenstück im Zeitraum",
+      "kundenrechnungen_other": "{{count}} Kundenrechnungen ohne Gegenstück im Zeitraum",
+      "lieferantenrechnungen": "{{count}} Lieferantenrechnungen ohne Gegenstück im Zeitraum",
+      "lieferantenrechnungen_one": "{{count}} Lieferantenrechnung ohne Gegenstück im Zeitraum",
+      "lieferantenrechnungen_other": "{{count}} Lieferantenrechnungen ohne Gegenstück im Zeitraum",
+      "erklaerung": "Die Marge laut Rechnungen zählt nur Rechnungen, zu deren Projekt oder Bestellung im Zeitraum Kunden- und Lieferantenrechnung vorliegen.",
+      "alt": "alte Berechnung",
+      "altErklaerung": "Alte Berechnung: In diesem Bericht zählt die Marge laut Rechnungen auch Rechnungen ohne Gegenstück. Fehlte eine Lieferantenrechnung, ist sie zu hoch; fehlte eine Kundenrechnung, zu niedrig."
+    },
     "konzern": {
       "titel": "Konzernumsatz",
       "gesellschaft": "Gesellschaft",
       "anzahlGesellschaften": "aus {{count}} Gesellschaften",
       "anzahlGesellschaften_one": "aus 1 Gesellschaft",
       "anzahlGesellschaften_other": "aus {{count}} Gesellschaften",
-      "margeText": "{{pct}} · Marge laut Rechnungen {{rechnung}}",
+      "margeRechnung": "Marge laut Rechnungen:",
       "keineUmsaetze": "Im gewählten Geschäftsjahr keine Umsätze der (für Sie sichtbaren) Gesellschaften.",
       "summe": "Konzern gesamt"
     },

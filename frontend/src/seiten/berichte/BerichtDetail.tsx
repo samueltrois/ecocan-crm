@@ -28,7 +28,7 @@ import { ForecastTabelle, PhasenTabelle } from '../auswertung/ForecastPipeline';
 import { Einheitentabelle, groesseAusBasis } from '../auswertung/IstSoll';
 import { LeadQuellenTabelle, VerlustTabellen } from '../auswertung/LeadsVerlust';
 import { AuswertungFehler, AuswertungTabelle, IST_BASIS_SCHLUESSEL, Kacheln, Kennzahl, monatText, useFormat, type Spalte } from '../auswertung/teile';
-import { hatEk, UmsatzZeileName, useWerteSpalten } from '../auswertung/UmsatzMarge';
+import { hatEk, hatGegenstueckAnzahl, UmsatzZeileName, useWerteSpalten } from '../auswertung/UmsatzMarge';
 import { OhneVolleSicht, TestmodusText, useFehlendesBerichtRecht, useTestmodus, VersandZaehler } from './teile';
 
 function Abschnitt({ titel, testId, children }: { titel: string; testId: string; children: ReactNode }) {
@@ -128,9 +128,14 @@ function IstSollTeil({ inhalt }: { inhalt: BerichtInhalt }) {
   );
 }
 
+/** [W-05] [R-02] Gespeicherter Bericht von vor §15.14: Margen sind da, die Anzahlen ohne Gegenstück fehlen. Ohne EK-Recht nie. */
+function istAlteBerechnung(w: UmsatzWerte | undefined, mitEk: boolean): boolean {
+  return mitEk && !!w && w.marge_rechnung_eur !== undefined && !hatGegenstueckAnzahl(w);
+}
+
 function UmsatzTabelle({ zeilen, kopf, istBasis, ekSichtbar }: { zeilen: readonly UmsatzZeile[]; kopf: string; istBasis: string; ekSichtbar: boolean }) {
   const mitEk = ekSichtbar && hatEk(zeilen[0]);
-  const werte = useWerteSpalten<UmsatzZeile>(istBasis, mitEk);
+  const werte = useWerteSpalten<UmsatzZeile>(istBasis, mitEk, istAlteBerechnung(zeilen[0], mitEk));
   const spalten: Spalte<UmsatzZeile>[] = [{ schluessel: 'name', titel: kopf, wert: (z) => <UmsatzZeileName z={z} /> }, ...werte];
   return <AuswertungTabelle spalten={spalten} zeilen={zeilen} schluessel={(z, i) => `${z.art}|${i}`} zeilenTestId="bericht-umsatz-zeile" minBreite={mitEk ? 1200 : 720} />;
 }
@@ -144,11 +149,18 @@ function UmsatzTeil({ inhalt, ekSichtbar }: { inhalt: BerichtInhalt; ekSichtbar:
     ...(d?.gesamt_gj ? [{ ...d.gesamt_gj, name: t('berichte.abschnitt.gj') }] : []),
   ];
   const mitEk = ekSichtbar && hatEk(gesamt[0]);
-  const werte = useWerteSpalten<Gesamt>(inhalt.ist_basis, mitEk);
+  const alleWerte: (UmsatzWerte | undefined)[] = [gesamt[0], d?.top_kunden?.[0], d?.top_konzerne?.[0], d?.je_verkaeufer?.[0]];
+  const alt = alleWerte.some((w) => istAlteBerechnung(w, ekSichtbar && hatEk(w)));
+  const werte = useWerteSpalten<Gesamt>(inhalt.ist_basis, mitEk, istAlteBerechnung(gesamt[0], mitEk));
   if (!d) return null;
   const tabelle = (zeilen: UmsatzZeile[] | undefined, kopf: string) => <UmsatzTabelle zeilen={zeilen ?? []} kopf={kopf} istBasis={inhalt.ist_basis} ekSichtbar={ekSichtbar} />;
   return (
     <Abschnitt titel={t('berichte.abschnitt.umsatz')} testId="bericht-umsatz">
+      {alt && (
+        <Alert color="orange" variant="light" p="xs" role="note" data-testid="hinweis-alte-berechnung">
+          {t('auswertung.rechnungsmarge.altErklaerung')}
+        </Alert>
+      )}
       <Teil titel={t('berichte.abschnitt.umsatzGesamt')} zeilen={gesamt}>
         <AuswertungTabelle
           spalten={[{ schluessel: 'name', titel: t('berichte.abschnitt.zeitraum'), wert: (z) => z.name }, ...werte]}

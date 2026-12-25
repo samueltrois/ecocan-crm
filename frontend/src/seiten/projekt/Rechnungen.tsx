@@ -217,6 +217,16 @@ function Formular({
 
 function Nachkalkulationsblock({ n }: { n: Nachkalkulation }) {
   const { t, i18n } = useTranslation();
+  // §15.14: Fehlt eine Rechnungsart ganz, ist die Marge nur ein Zwischenstand. Ohne EK-Recht fehlen die
+  // Lieferantenrechnungen immer (R-02), dort darf kein Hinweis entstehen.
+  const hatKunden = n.rechnungen.some((r) => r.art === 'ausgang');
+  const hatLieferanten = n.rechnungen.some((r) => r.art === 'eingang');
+  const vorlaeufig = n.ek_sichtbar && hatKunden !== hatLieferanten;
+  const vorlaeufigBadge = vorlaeufig && (
+    <Badge size="xs" variant="light" color="orange" ml={4} style={{ textTransform: 'none' }} data-testid="vorlaeufig">
+      {t('rechnungen.vorlaeufig')}
+    </Badge>
+  );
   const anVerantwortlichen = n.aufteilung.some((a) => a.zuordnung === 'verantwortlich');
   return (
     <Paper withBorder p="sm" radius="md" data-testid="nachkalkulation">
@@ -244,8 +254,9 @@ function Nachkalkulationsblock({ n }: { n: Nachkalkulation }) {
                 </Text>
               </Stack>
               <Stack gap={0}>
-                <Text size="xs" c="dimmed">
+                <Text size="xs" c="dimmed" component="div">
                   {t('rechnungen.materialmarge')}
+                  {vorlaeufigBadge}
                 </Text>
                 <Text fw={700} c={typeof n.materialmarge === 'number' && n.materialmarge < 0 ? 'red.7' : undefined} data-testid="materialmarge">
                   {betragAnzeigen(n.materialmarge, i18n.language)}
@@ -254,6 +265,11 @@ function Nachkalkulationsblock({ n }: { n: Nachkalkulation }) {
             </>
           )}
         </SimpleGrid>
+        {vorlaeufig && (
+          <Alert color="orange" variant="light" role="note" data-testid="hinweis-vorlaeufig">
+            {hatKunden ? t('rechnungen.vorlaeufigOhneLieferanten') : t('rechnungen.vorlaeufigOhneKunden')}
+          </Alert>
+        )}
         {!n.ek_sichtbar && (
           <Alert color="gray" variant="light" role="note">
             {t('rechnungen.ohneEk')}
@@ -273,7 +289,12 @@ function Nachkalkulationsblock({ n }: { n: Nachkalkulation }) {
                 <Table.Tr>
                   <Table.Th>{t('rechnungen.empfaenger')}</Table.Th>
                   <Table.Th ta="right">{t('rechnungen.anteil')}</Table.Th>
-                  {n.ek_sichtbar && <Table.Th ta="right">{t('rechnungen.margenanteil')}</Table.Th>}
+                  {n.ek_sichtbar && (
+                    <Table.Th ta="right">
+                      {t('rechnungen.margenanteil')}
+                      {vorlaeufigBadge}
+                    </Table.Th>
+                  )}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>

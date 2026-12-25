@@ -57,6 +57,8 @@ export const EK_WERTE = {
   ek_rechnung: 5000,
   marge_rechnung_eur: 3000,
   marge_rechnung_pct: 37.5,
+  marge_rechnung_anzahl_ohne_ek: 0,
+  marge_rechnung_anzahl_ohne_umsatz: 0,
 };
 
 export function umsatzZeile(teil: Partial<UmsatzZeile>, mitEk = true): UmsatzZeile {

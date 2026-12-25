@@ -11,6 +11,7 @@ import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { groesseAusBasis } from './IstSoll';
+import { RechnungsmargeWert } from './Rechnungsmarge';
 import { GjWahl, Kacheln, Kennzahl, KopfHinweise, laufendesGj, useAuswertungRechte, useFormat, type Spalte, AuswertungTabelle } from './teile';
 import { hatEk, UmsatzZeileName, useWerteSpalten } from './UmsatzMarge';
 
@@ -65,7 +66,11 @@ export function KonzernUmsatz({ konzernId }: { konzernId: string }) {
                   testId="konzernumsatz-marge"
                   titel={t('auswertung.spalten.margeBestellung')}
                   wert={f.euro(d.summe.marge_bestellung_eur)}
-                  zusatz={t('auswertung.konzern.margeText', { pct: f.pct(d.summe.marge_bestellung_pct), rechnung: f.euro(d.summe.marge_rechnung_eur) })}
+                  zusatz={
+                    <>
+                      {f.pct(d.summe.marge_bestellung_pct)} · {t('auswertung.konzern.margeRechnung')} <RechnungsmargeWert w={d.summe} />
+                    </>
+                  }
                 />
               )}
             </Kacheln>

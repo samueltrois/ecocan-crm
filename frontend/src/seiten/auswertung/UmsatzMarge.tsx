@@ -12,6 +12,7 @@ import { umsatzMargeLaden, type UmsatzGruppe, type UmsatzParameter, type UmsatzW
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { ExportKnoepfe } from './ExportKnoepfe';
+import { RechnungsmargeWert } from './Rechnungsmarge';
 import { AuswertungFehler, AuswertungTabelle, IST_BASIS_SCHLUESSEL, KopfHinweise, monatText, useAuswertungRechte, useFormat, type Spalte } from './teile';
 
 const PRO_SEITE = 50;
@@ -83,14 +84,22 @@ export function UmsatzZeileName({ z }: { z: Omit<UmsatzZeile, keyof UmsatzWerte>
   return '';
 }
 
-/** [R-02] Spalten der Werte; EK-Spalten nur, wenn die Schlüssel in der Antwort stehen. */
-export function useWerteSpalten<Z extends UmsatzWerte>(istBasis: string, mitEk: boolean): Spalte<Z>[] {
+/**
+ * [R-02] Spalten der Werte; EK-Spalten nur, wenn die Schlüssel in der Antwort stehen.
+ * alteBerechnung: nur für gespeicherte Berichte von vor §15.14, kennzeichnet die Rechnungsmarge im Spaltentitel.
+ */
+export function useWerteSpalten<Z extends UmsatzWerte>(istBasis: string, mitEk: boolean, alteBerechnung = false): Spalte<Z>[] {
   const { t } = useTranslation();
   const f = useFormat();
   const hauptAe = istBasis !== 'rechnung';
   const basisBadge = (
     <Badge size="xs" variant="light" ml={4} style={{ textTransform: 'none' }}>
       {t('auswertung.istBasisKurz')}
+    </Badge>
+  );
+  const altBadge = alteBerechnung && (
+    <Badge size="xs" variant="light" color="orange" ml={4} style={{ textTransform: 'none' }} data-testid="alte-berechnung">
+      {t('auswertung.rechnungsmarge.alt')}
     </Badge>
   );
   const spalten: Spalte<Z>[] = [
@@ -128,8 +137,8 @@ export function useWerteSpalten<Z extends UmsatzWerte>(istBasis: string, mitEk: 
       { schluessel: 'marge_bestellung_pct', titel: t('auswertung.spalten.margeBestellungPct'), wert: (z) => f.pct(z.marge_bestellung_pct), rechts: true },
       { schluessel: 'anzahl_ohne_ek', titel: t('auswertung.spalten.ohneEk'), wert: (z) => f.zahl(z.anzahl_ohne_ek), rechts: true },
       { schluessel: 'ek_rechnung', titel: t('auswertung.spalten.ekRechnung'), wert: (z) => f.euro(z.ek_rechnung), rechts: true },
-      { schluessel: 'marge_rechnung_eur', titel: t('auswertung.spalten.margeRechnung'), wert: (z) => f.euro(z.marge_rechnung_eur), rechts: true },
-      { schluessel: 'marge_rechnung_pct', titel: t('auswertung.spalten.margeRechnungPct'), wert: (z) => f.pct(z.marge_rechnung_pct), rechts: true },
+      { schluessel: 'marge_rechnung_eur', titel: <>{t('auswertung.spalten.margeRechnung')}{altBadge}</>, wert: (z) => <RechnungsmargeWert w={z} />, rechts: true },
+      { schluessel: 'marge_rechnung_pct', titel: <>{t('auswertung.spalten.margeRechnungPct')}{altBadge}</>, wert: (z) => f.pct(z.marge_rechnung_pct), rechts: true },
     );
   }
   return spalten;
@@ -138,6 +147,11 @@ export function useWerteSpalten<Z extends UmsatzWerte>(istBasis: string, mitEk: 
 /** EK-Schlüssel vorhanden? (fehlen ohne preise.ek_sehen ganz, kein Fehler) */
 export function hatEk(w: UmsatzWerte | null | undefined): boolean {
   return !!w && w.marge_bestellung_eur !== undefined;
+}
+
+/** §15.14: Marge laut Rechnungen nur mit Gegenstück gerechnet? Alten Berichten fehlen die Anzahlen. */
+export function hatGegenstueckAnzahl(w: UmsatzWerte): boolean {
+  return w.marge_rechnung_anzahl_ohne_ek !== undefined || w.marge_rechnung_anzahl_ohne_umsatz !== undefined;
 }
 
 export function UmsatzMarge({ gj }: { gj: number }) {
@@ -192,6 +206,11 @@ export function UmsatzMarge({ gj }: { gj: number }) {
           <Text size="xs" c="dimmed">
             {t('auswertung.umsatz.hauptgroesse', { basis: t(IST_BASIS_SCHLUESSEL[d.ist_basis] ?? '') })}
           </Text>
+          {hatGegenstueckAnzahl(d.summe) && mitEk && (
+            <Text size="xs" c="dimmed">
+              {t('auswertung.rechnungsmarge.erklaerung')}
+            </Text>
+          )}
           {d.eintraege.length === 0 && <Text c="dimmed">{t('auswertung.leer')}</Text>}
           <AuswertungTabelle
             spalten={spalten}

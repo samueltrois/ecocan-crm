@@ -163,9 +163,13 @@ export interface UmsatzWerte {
   ek_rechnung?: number;
   marge_rechnung_eur?: number;
   marge_rechnung_pct?: number | null;
+  /** §15.14: Kundenrechnungen ohne Lieferantenrechnung im Zeitraum; fehlt in alten Berichten (alte Berechnung) */
+  marge_rechnung_anzahl_ohne_ek?: number;
+  /** §15.14: Lieferantenrechnungen ohne Kundenrechnung im Zeitraum; fehlt in alten Berichten (alte Berechnung) */
+  marge_rechnung_anzahl_ohne_umsatz?: number;
 }
 
-/** Die sieben EK-Schlüssel (auswertung_dienst.EK_SCHLUESSEL). */
+/** Die neun EK-Schlüssel (auswertung_dienst.EK_SCHLUESSEL). */
 export const EK_SCHLUESSEL = [
   'ek_bestellung',
   'marge_bestellung_eur',
@@ -174,6 +178,8 @@ export const EK_SCHLUESSEL = [
   'ek_rechnung',
   'marge_rechnung_eur',
   'marge_rechnung_pct',
+  'marge_rechnung_anzahl_ohne_ek',
+  'marge_rechnung_anzahl_ohne_umsatz',
 ] as const;
 
 export interface UmsatzZeile extends UmsatzWerte {

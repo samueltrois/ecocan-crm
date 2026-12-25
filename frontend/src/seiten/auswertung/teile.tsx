@@ -211,10 +211,10 @@ export function AuswertungTabelle<Z>({ spalten, zeilen, schluessel, zeilenTestId
           <Text fw={600}>{titel ?? kopfSpalte.wert(z)}</Text>
           {werte.map((s) => (
             <Group key={s.schluessel} justify="space-between" gap="xs" wrap="nowrap">
-              <Text size="sm" c="dimmed">
+              <Text size="sm" c="dimmed" component="div">
                 {s.titel}
               </Text>
-              <Text size="sm" fw={s.haupt ? 700 : undefined} ta="right">
+              <Text size="sm" fw={s.haupt ? 700 : undefined} ta="right" component="div">
                 {s.wert(z)}
               </Text>
             </Group>

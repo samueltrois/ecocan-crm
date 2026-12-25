@@ -13,7 +13,7 @@ const VERKAEUFER = [
   umsatzZeile({ art: 'nicht_zugeordnet', ist: 300, auftragseingang: 300 }),
 ];
 
-/** Zeilen ohne die sieben EK-Schlüssel (wie ohne_ek() im Backend). */
+/** Zeilen ohne die neun EK-Schlüssel (wie ohne_ek() im Backend). */
 function ohneEk(z: UmsatzZeile): UmsatzZeile {
   return Object.fromEntries(Object.entries(z).filter(([k]) => !(EK_SCHLUESSEL as readonly string[]).includes(k))) as unknown as UmsatzZeile;
 }

@@ -125,7 +125,7 @@ export function ForecastKachel({ zeilen }: { zeilen: readonly ForecastZeile[] })
       zusatz={t('auswertung.uebersicht.forecastText', {
         von: monatText(monate[0]?.monat ?? '', i18n.language, true),
         bis: monatText(monate.at(-1)?.monat ?? '', i18n.language, true),
-        anzahl: summe((z) => z.anzahl),
+        count: summe((z) => z.anzahl),
         budget: f.euro(summe((z) => z.budget)),
       })}
     />
@@ -159,7 +159,7 @@ export function ForecastPipeline() {
 
   const p = pipeline.fehler ? null : pipeline.daten;
   const fc = forecast.fehler ? null : forecast.daten;
-  const kachelText = (s: PipelineSumme) => t('auswertung.pipeline.kachelText', { anzahl: s.anzahl, budget: f.euro(s.budget), ueberfaellig: s.anzahl_ueberfaellig });
+  const kachelText = (s: PipelineSumme) => t('auswertung.pipeline.kachelText', { count: s.anzahl, budget: f.euro(s.budget), ueberfaellig: s.anzahl_ueberfaellig });
 
   return (
     <Stack gap="md" data-testid="reiter-pipeline">

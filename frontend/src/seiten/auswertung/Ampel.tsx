@@ -97,7 +97,7 @@ export function PipelineAmpelAnzeige({ ampel }: { ampel: AnfrageErgebnis<Pipelin
       {daten && (
         <Group gap="xs" wrap="wrap">
           <Text size="sm">
-            {daten.schwelle_rot === null ? t('ampel.keineSchwelle') : t('ampel.schwelle', { anzahl: daten.schwelle_rot })}
+            {daten.schwelle_rot === null ? t('ampel.keineSchwelle') : t('ampel.schwelle', { count: daten.schwelle_rot })}
           </Text>
           {hatEinesDerRechte(['einstellungen.verwalten']) && (
             <Anchor component={Link} to="/verwaltung/einstellungen" size="sm">

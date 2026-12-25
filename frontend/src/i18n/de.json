@@ -1759,7 +1759,9 @@
     "pipeline": "Pipeline",
     "auftragLieferung": "Auftrag/Lieferung",
     "ueberfaellig": "Überfällige Wiedervorlagen: {{anzahl}}",
-    "schwelle": "Rot ab {{anzahl}} überfälligen Wiedervorlagen.",
+    "schwelle": "Rot ab {{count}} überfälligen Wiedervorlagen.",
+    "schwelle_one": "Rot ab {{count}} überfälligen Wiedervorlage.",
+    "schwelle_other": "Rot ab {{count}} überfälligen Wiedervorlagen.",
     "keineSchwelle": "Keine Grenze festgelegt: Die Ampel wird nie rot.",
     "schwelleAendern": "Grenze ändern",
     "leer": "Keine Verkäufer mit offenen Projekten.",
@@ -3425,9 +3427,13 @@
       "vorjahr": "Veränderung zum Vorjahr",
       "vorjahrText": "Ist {{ist}} · Vorjahr {{vorjahr}}",
       "roteAmpeln": "Rote Ampeln",
-      "roteAmpelnText": "von {{anzahl}} Verkäufern",
+      "roteAmpelnText": "von {{count}} Verkäufern",
+      "roteAmpelnText_one": "von {{count}} Verkäufer",
+      "roteAmpelnText_other": "von {{count}} Verkäufern",
       "forecast": "Forecast nächste 3 Monate (gewichtet)",
-      "forecastText": "{{von}} bis {{bis}} · {{anzahl}} Projekte · Budget {{budget}}"
+      "forecastText": "{{von}} bis {{bis}} · {{count}} Projekte · Budget {{budget}}",
+      "forecastText_one": "{{von}} bis {{bis}} · {{count}} Projekt · Budget {{budget}}",
+      "forecastText_other": "{{von}} bis {{bis}} · {{count}} Projekte · Budget {{budget}}"
     },
     "gruppe": {
       "titel": "Gruppiert nach",
@@ -3492,7 +3498,9 @@
       "titel": "Pipeline nach Phase",
       "kachelPipeline": "Pipeline (Anfrage bis Verhandlung), gewichtet",
       "kachelOffen": "Alle offenen Projekte, gewichtet",
-      "kachelText": "{{anzahl}} Projekte · Budget {{budget}} · {{ueberfaellig}} überfällig",
+      "kachelText": "{{count}} Projekte · Budget {{budget}} · {{ueberfaellig}} überfällig",
+      "kachelText_one": "{{count}} Projekt · Budget {{budget}} · {{ueberfaellig}} überfällig",
+      "kachelText_other": "{{count}} Projekte · Budget {{budget}} · {{ueberfaellig}} überfällig",
       "summePipeline": "Summe Pipeline",
       "summeOffen": "Summe alle offenen",
       "balken": "Gewichteter Umsatz {{name}}"

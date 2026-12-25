@@ -66,7 +66,7 @@ export function Uebersicht({ gj }: { gj: number }) {
             titel={t('auswertung.uebersicht.roteAmpeln')}
             wert={String(roteAmpeln)}
             farbe={roteAmpeln > 0 ? 'red.7' : undefined}
-            zusatz={t('auswertung.uebersicht.roteAmpelnText', { anzahl: ampel.daten?.verkaeufer.length ?? 0 })}
+            zusatz={t('auswertung.uebersicht.roteAmpelnText', { count: ampel.daten?.verkaeufer.length ?? 0 })}
           />
         )}
       </Kacheln>

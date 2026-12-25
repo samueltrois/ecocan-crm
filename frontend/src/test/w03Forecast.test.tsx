@@ -44,6 +44,33 @@ describe('w03: Forecast und Pipeline', () => {
     expect(kachel).toHaveTextContent(euroText(60000));
   });
 
+  it('[W-03] [P-09] [T-04] Einzahl: „1 Projekt“, „von 1 Verkäufer“, „Rot ab 1 überfälligen Wiedervorlage“; Mehrzahl auch bei 0', async () => {
+    const einProjekt = { ...pipeline(), summe_pipeline: { ...planWerte(1), anzahl_ueberfaellig: 0 }, summe_offen: { ...planWerte(0), anzahl_ueberfaellig: 0 } };
+    const tv = { id: 1, kuerzel: 'TV', name: 'Test Verkauf' };
+    const ampel = {
+      schwelle_rot: 1,
+      verkaeufer: [{ benutzer: tv, anzahl_pipeline: 1, volumen_pipeline: 1000, volumen_pipeline_gewichtet: 500, anzahl_offen: 1, volumen: 1000, volumen_gewichtet: 500, anzahl_ueberfaellig: 1, rot: true }],
+    };
+    apiAttrappe({
+      angemeldet: testBenutzer(RECHTE_GF),
+      routen: routen([], (a) => {
+        if (a.pfad === '/auswertungen/pipeline') return [200, einProjekt];
+        if (a.pfad === '/auswertungen/pipeline-ampel') return [200, ampel];
+        if (a.pfad === '/auswertungen/forecast') return [200, forecast({ zeilen: [{ art: 'eintrag', monat: '2026-12', ...planWerte(1) }, { art: 'eintrag', monat: '2027-01', ...planWerte(0) }] })];
+        return undefined;
+      }),
+    });
+    const { unmount } = appRendern('/auswertungen');
+    expect(await screen.findByTestId('kachel-forecast')).toHaveTextContent(/ 1 Projekt ·/);
+    expect(await screen.findByTestId('kachel-rote-ampeln')).toHaveTextContent(/von 1 Verkäufer$/);
+    expect(await screen.findByText('Rot ab 1 überfälligen Wiedervorlage.')).toBeInTheDocument();
+    unmount();
+    appRendern('/auswertungen?reiter=pipeline');
+    expect(await screen.findByTestId('kachel-pipeline')).toHaveTextContent(/1 Projekt ·/);
+    expect(screen.getByTestId('kachel-offen')).toHaveTextContent(/0 Projekte ·/);
+    expect(await screen.findByTestId('kachel-forecast')).toHaveTextContent(/ 1 Projekt ·/);
+  });
+
   it('[W-03] [P-06] Pipeline je Phase in der Reihenfolge des Servers mit leeren Phasen, Summe Pipeline und Summe aller offenen', async () => {
     apiAttrappe({ angemeldet: testBenutzer(RECHTE_GF), routen: routen([]) });
     appRendern('/auswertungen?reiter=pipeline');

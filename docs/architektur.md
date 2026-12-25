@@ -258,15 +258,17 @@ Schreibweise: **Feld** Typ – Regel – Kennung. PK = Primärschlüssel, FK = F
 **tour**, **tour_stopp** – [K-18]: gespeicherte Tour mit Route (jsonb) und Reihenfolge der Firmen
 
 **import_lauf** – [Z-01]: `liste` (Freitext: `liste1_kunden_projekte`, später `liste2_uebersicht`, `liste3_bestellungen`), `dateiname`, `sha256` (UK je Liste: dieselbe Datei nicht zweimal), `status`, `zeilen_gesamt`
-**import_zeile** – [Z-01] [Z-02]: `lauf_id`, `zeilennummer` (UK je Lauf), `rohdaten` jsonb, `status` (neu, uebernommen, pruefliste, verworfen)
+**import_zeile** – [Z-01] [Z-02]: `lauf_id`, `zeilennummer` (UK je Lauf), `rohdaten` jsonb, `status` (neu, uebernommen, pruefliste, verworfen), ab 0011 `fingerabdruck` und `wartet_auf` (16.3, 16.5)
 **import_zuordnung** – [Z-01]: welche Datensätze aus welcher Zeile entstanden sind (Herkunftsnachweis)
-**pruefliste_eintrag** – [Z-02] [K-02] [K-03]: `art` (dublette_firma, dublette_person, dublette_projekt, firma_fehlt, wert_unklar, phase_unklar, kuerzel_unbekannt, pflichtfeld_fehlt), Bezug auf Importzeile und/oder Objekt, `kandidat_*`, `aehnlichkeit`, `vorschlag`, `status`. Jeder andere Status als `offen` verlangt `entschieden_von`. Es gibt keine automatische Zusammenlegung
+**pruefliste_eintrag** – [Z-02] [K-02] [K-03]: `art` (dublette_firma, dublette_person, dublette_projekt, firma_fehlt, wert_unklar, phase_unklar, kuerzel_unbekannt, pflichtfeld_fehlt), Bezug auf Importzeile und/oder Objekt, `kandidat_*`, `aehnlichkeit`, `vorschlag`, `status`. Jeder andere Status als `offen` verlangt `entschieden_von`. Es gibt keine automatische Zusammenlegung. Ab 0011 `schluessel` (eindeutig, Entscheidung gilt für alle Läufe) und `entscheidung` (16.5)
 
 **aenderungsprotokoll** – [T-06]: `zeitpunkt`, `benutzer_id`, `kanal` (web, api, mcp, job, import, integration, abmeldung, ab 0005 kunde, oder leer; CHECK ab 0002; `api` bestätigt in 14.5), `tabelle`, `datensatz_id`, `aktion`, `alt`/`neu` jsonb
 **loeschregel** – [T-06]: `objekt` PK, `frist_monate` (NULL = noch nicht festgelegt), `bezugsdatum`, `aktion` (loeschen/anonymisieren), `aktiv`
 **dsgvo_vorgang** – [T-06]: `person_id`, `art` (auskunft, loeschung, berichtigung, widerspruch), `erledigt_am`, `erledigt_von`, `ergebnis`
 
 ### 3.3 Import Liste 1 im Datenmodell (nach docs/datenanalyse.md)
+
+Die genauen Regeln, Startwerte und der Ablauf stehen seit Block Z in Abschnitt 16. Bei Abweichungen gilt 16.
 
 | Quelle | Ziel |
 |---|---|
@@ -375,8 +377,8 @@ Alle Listen-Endpunkte haben Filter, Sortierung und Seitenblättern (`?seite=&pro
 | Auswertungen | `GET /auswertungen/ist-soll?gj=`, `/umsatz-marge?gruppe=verkaeufer\|team\|kunde\|konzern\|lieferant\|monat`, `/forecast?gruppe=monat\|verkaeufer\|team\|gesamt`, `/pipeline` (je Phase, ab Block W), `/pipeline-ampel`, `/lead-quellen`, `/verlustgruende`; Export mit `format=csv\|xlsx` (ab Block W, 15.10) | W-01–W-04, K-06, P-09 |
 | Soll-Werte, Teams (ab Block W) | `GET/PUT /soll-werte`, `GET/POST/PATCH/DELETE /teams` (15.4, 15.9) | W-01, W-03, R-01 |
 | Berichte | `GET /berichte`, `GET /berichte/{id}`, `POST /berichte/monatsbericht` (manuell auslösen), `POST /berichte/{id}/versenden` (ab Block W, 15.8) | W-05 |
-| Veranstaltungen | `GET/POST/PATCH /veranstaltungen`, `PUT /veranstaltungen/{id}/teilnehmer` | Z-04 |
-| Import & Prüfliste | `POST /importe` (Datei + Liste), `GET /importe/{id}`, `GET /pruefliste?status=offen`, `POST /pruefliste/{id}/entscheiden` | Z-01, Z-02 |
+| Veranstaltungen | `GET/POST/PATCH/DELETE /veranstaltungen`, `POST/PATCH/DELETE /veranstaltungen/{id}/teilnehmer[/{teilnehmer_id}]` (ab Block Z, 16.6; ersetzt `PUT …/teilnehmer`), Filter `veranstaltung_id` an `/leads` und `/projekte` | Z-04 |
+| Import & Prüfliste | `GET /importe/listen`, `POST /importe` (Datei, Liste, Probelauf), `GET /importe`, `GET /importe/{id}`, `GET /pruefliste?status=offen`, `POST /pruefliste/{id}/entscheiden`, `POST /pruefliste/{id}/oeffnen` (ab Block Z, 16.1–16.5) | Z-01, Z-02 |
 | DSGVO & Protokoll | `GET /personen/{id}/auskunft` (JSON + Druckansicht), `GET /personen/{id}/anonymisieren/vorschau`, `POST /personen/{id}/anonymisieren` (statt `/loeschen`; inkl. Protokoll), `GET/PATCH /loeschregeln`, `GET /dsgvo-vorgaenge`, `GET /protokoll?objekt=&objekt_id=&tabelle=&datensatz_id=&benutzer_id=&kanal=&von=&bis=` (ab Block R, 14.6, 14.11) | T-06, R-02 |
 | System | `GET /gesundheit`, `GET /openapi.json` | T-03, T-05 |
 
@@ -521,7 +523,7 @@ Mobil-first (T-01): untere Navigationsleiste am Handy, Seitenleiste am PC. Alle 
 | **W-03** | v_projekt_forecast, team, v_pipeline_ampel | GET /auswertungen/forecast, /pipeline, /pipeline-ampel, /teams | Dashboard, Verwaltung Teams | MCP forecast_lesen |
 | **W-04** | firma/projekt/lead lead_quelle, projekt.verlustgrund_id, v_bestellung_projekt | GET /auswertungen/lead-quellen, /verlustgruende | Auswertungen | – |
 | **W-05** | bericht (ki_hinweise jsonb ab 0010), recht bericht.empfangen | /berichte, POST /berichte/monatsbericht, /berichte/{id}/versenden | Berichte | Monatsbericht-Job, KI-Adapter bericht_hinweise, Mail-Adapter |
-| **Z-01** | import_lauf, import_zeile, import_zuordnung, benutzer.kuerzel | POST /importe | Import & Prüfliste | Import-Befehl `python -m app.import` |
+| **Z-01** | import_lauf, import_zeile, import_zuordnung, benutzer.kuerzel | /importe | Import & Prüfliste | `backend/app/importe/` (16.1, kein eigener Befehl) |
 | **Z-02** | pruefliste_eintrag (keine automatische Zusammenlegung) | /pruefliste | Import & Prüfliste | – |
 | **Z-03** | – | – | Hilfe-Link | `docs/handbuch.md` (Agent doku, laufend) |
 | **Z-04** | veranstaltung, veranstaltung_teilnehmer, lead.veranstaltung_id, projekt.veranstaltung_id | /veranstaltungen | Veranstaltungen | – |
@@ -631,6 +633,16 @@ Neue Fragen aus Phase 4, Block W (Startwert vorgegeben, Umsetzung mit Migration 
 52. **Kundennamen in der Berichts-Mail (W-05, T-06):** Die Mail nennt die Top 5 Kunden. Verschickte Mails kann das CRM nicht mehr ändern oder löschen. Startwert: Die Namen bleiben in der Mail. Oder sollen sie nur im CRM hinter dem Link stehen?
 53. **Monatsbericht nachholen (W-05):** Startwert: War der Server am 1. aus, wird der Bericht bis zum 7. automatisch nachgeholt, danach nur von Hand. Schlägt der Versand fehl oder wurde der Bericht von Hand erstellt, versendet das CRM nicht von selbst nach. Passt das?
 54. **Marge laut Rechnungen (W-02, W-05, P-10):** Startwert: Eine Kundenrechnung zählt für die Marge, sobald im Zeitraum mindestens eine Lieferantenrechnung zum selben Projekt oder zur selben Bestellung erfasst ist, und umgekehrt. Ob noch Rechnungen fehlen, erkennt das CRM nicht, die Marge ist dann falsch. Genügt das, oder soll man ein Projekt als „Rechnungen vollständig“ kennzeichnen?
+
+Neue Fragen aus Block Z (Startwert vorgegeben, Umsetzung mit Migration 0011; Details in Abschnitt 16). Weiter offen und für den Import nötig: Datenanalyse-Fragen 2–5, 7 und 8. Frage 14 bekommt mit Nr. 57–58 Startwerte.
+
+55. **Original-Excel von Liste 1 (Z-01):** Startwert: Der Import der jsonl ist nur eine Probe in einer eigenen Datenbank. Der Echtimport beginnt leer mit den drei Original-Excel-Dateien, weil sich jsonl- und Excel-Zeilen nicht zuverlässig als gleich erkennen lassen. Kannst du die Original-Excel mit Kopfzeile bereitstellen, oder soll die jsonl endgültig gelten (dann bleiben 32 von 51 Zeilen einzeln zu klären)?
+56. **Wann ist es sicher dieselbe Firma (Z-02)?** Startwert: gleiche UID oder Firmenbuchnummer, oder wörtlich gleicher Name ohne widersprechende PLZ. Alles andere entscheidet ein Mensch, auch wenn nur „GmbH“ fehlt. Passt das?
+57. **Neue Firmen aus dem Import (K-08, Z-01, T-06):** (a) Startwert: nächster Kontakt = Importdatum + 14 Tage, Kundenstatus aus der Projektphase, sonst „Kontakt halten“, kein Firmentyp. Dann stehen alle neuen Firmen am selben Tag in „Heute anrufen“. Soll das Datum verteilt werden? (b) Wie lange sollen die Rohdaten der Excel-Zeilen als Herkunftsnachweis bleiben? Startwert: keine Frist.
+58. **Projekte aus Liste 1 (P-03, P-08):** Startwert: Name „Projekt <Nummer>“, Wiedervorlage = Importdatum + 14 Tage (das alte Datum steht in der Notiz), Phase und Verantwortlichen legst du je Projekt auf der Prüfliste fest. Die Einträge sind von 2021: Sollen sie als offene Projekte ins CRM oder als abgeschlossen gelten?
+59. **Nächste Schritte aus Liste 1 (P-14):** Startwert: Aufgabe ohne Fälligkeit beim zuständigen Mitarbeiter. Ist keiner bekannt, steht der Schritt nur im Verlauf. Die Datenanalyse hatte dafür die Prüfliste vorgesehen. Reicht das so?
+60. **Wer importiert (R-01):** Startwert: Innendienst laut Vorlage. Die Geschäftsführung braucht dafür „Importe ausführen“ und „Firmen anlegen“ je Person dazu. Wer soll importieren und die Prüfliste entscheiden?
+61. **Veranstaltungen (Z-04):** Startwert: Pflegen darf, wer Firmen bearbeiten darf, also nicht die externe Akquise. Kein Export der Teilnehmerliste und keine Einladungen per Mail. Braucht ihr eine Liste zum Ausdrucken oder als Excel?
 
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
@@ -4226,3 +4238,230 @@ Der erste Zweig in 15.11 ist jetzt mit `p.` qualifiziert, wie in der angewendete
 - `ist`, `vorjahr_ist`, `erreichung_pct` und `veraenderung_pct` rechnen mit den verteilten Beträgen. Der Auftragseingang wird nicht aufgeteilt und bleibt unverändert.
 - **Einzelansicht** (mit `benutzer_id` oder `team_id`) und `ebene=gesamt` runden ihren eigenen exakten Wert. Eine Zeile der Liste kann davon um 1 Cent abweichen. Das ist gewollt: Eine Liste muss in sich aufgehen, und der halbe Cent lässt sich nicht in beiden Ansichten gleich runden.
 - **Monatsbericht:** `ist_soll.je_verkaeufer` und `je_team` kommen aus derselben Funktion und folgen der Regel ohne eigenen Code. Gespeicherte Berichte bleiben, wie sie sind.
+
+---
+
+## 16. Nachträge Phase 4/5 (Block Z)
+
+Agent: architekt · Stand 25.12.2026 · Anlass: Start von Block Z (Z-01, Z-02, Z-04). Z-03 (Handbuch) schreibt doku, dafür ist nichts zu entwerfen.
+
+**Grundsatz:** Es gibt **keine neue Tabelle**, nur vier Spalten, drei Indizes und einen CHECK (Migration 0011, 16.9). Endpunkte: `backend/API-VERTRAG.md`, „# Block Z“. Startwerte gelten, bis Samuel entscheidet (Fragen 55–61 in Abschnitt 9).
+
+**Stand der Daten:** Nur Liste 1 ist analysiert, als jsonl aus der Ollama-Harmonisierung. Für Liste 2 und 3 gibt es keinen Spaltenplan, und es wird keiner erfunden. **Z-01 und Z-02 gelten erst als erfüllt, wenn alle drei Listen importiert sind.**
+
+### 16.1 Bedienung und Ort des Codes [Z-01] [T-02]
+
+- Der Import läuft über die Seite **„Import und Prüfliste“** (`/import`): Liste wählen, Datei aus `daten/` auswählen, „Prüfen“, „Übernehmen“, danach die Prüfliste abarbeiten. Es braucht kein Terminal.
+- Der Code liegt in `backend/app/importe/`. Der Wurzelordner `import/` ist nicht im Container-Image, und `import` ist in Python als Paketname nicht möglich. Der geplante Befehl `python -m app.import` entfällt.
+- Die hochgeladene Datei wird nicht gespeichert. Es bleiben Dateiname, Prüfsumme und die Rohdaten je Zeile.
+- Es gibt kein MCP-Werkzeug für den Import.
+
+| Baustein | Aufgabe |
+|---|---|
+| `importe/listen.py` | Verzeichnis der Listen: Code, Bezeichnung, erlaubte Formate, Leser oder „noch nicht eingerichtet“ |
+| `importe/leser_liste1.py` | liest die jsonl (6 Felder laut Datenanalyse) und liefert die Zwischenform |
+| `importe/zwischenform.py` | gemeinsame Zwischenform je Zeile |
+| `importe/abgleich.py` | Firma, Projekt und Kürzel gegen Bestand und frühere Entscheidungen (Z-02) |
+| `importe/uebernahme.py` | legt Datensätze über die vorhandenen Dienste an, eine Transaktion je Zeile |
+| `importe/lauf.py` | Probelauf, Übernahme, Fortsetzen, Bericht |
+
+**Zwischenform je Zeile:** Zeilennummer, Rohdaten, optionaler fachlicher Schlüssel (16.3), erkannte Teile (Kürzel, Firma, Projekt, Verlauf, Aufgabe), offene Punkte und Hinweise. Der Leser entscheidet nichts und liest nicht aus der Datenbank. Teile für Person und Bestellung kommen erst dazu, wenn Liste 2 und 3 analysiert sind.
+
+**Neue Liste einrichten:** Datenanalyse, dann ein Leser mit Spaltenplan und ein Eintrag in `listen.py`. Bis dahin antwortet die API 422 `liste_nicht_eingerichtet` und zeigt die gefundenen Blätter und Kopfzeilen, damit der analyst weiß, was in der Datei steht. Dasselbe gilt für die Original-Excel von Liste 1.
+- Fehlt später eine erwartete Spalte, kommt 422 `spalten_unbekannt`.
+- Eine zusätzliche, nicht zugeordnete Spalte bleibt in den Rohdaten und ergibt den Hinweis `spalte_nicht_zugeordnet`. Nichts geht still verloren.
+
+### 16.2 Ablauf eines Laufs [Z-01] [T-06] [K-02] [K-03] [K-04]
+
+1. **Lesen:** alle Zeilen in die Zwischenform.
+2. **Auflösen über die ganze Datei:** Projektnummer → Firma. Steht die Firma nur in einer anderen Zeile derselben Nummer, gilt sie auch hier. Nennt keine Zeile eine Firma, gilt der Auftraggeber des Projekts im CRM. Gibt es auch den nicht: **ein** Eintrag `firma_fehlt` je Projektnummer, die gewählte Firma wird Auftraggeber. Mehrere Firmen je Nummer: siehe 16.5.
+3. **Übernehmen je Zeile, ganz oder gar nicht.** Fehlt eine Entscheidung, wartet die ganze Zeile (Status `pruefliste`). So entsteht kein Verlaufseintrag ohne sein Projekt, der sich später nicht mehr zuordnen ließe.
+4. **Herkunft:** `import_zuordnung` entsteht in derselben Transaktion wie der Datensatz. Lauf → Liste und Datei, Zeile → Zeilennummer. Vermerkt werden auch bestehende Datensätze, denen die Zeile zugeordnet wurde.
+
+**Über die vorhandenen Dienste, ohne Umgehung:** `firma_anlegen` (`zusatz="ohne_pflicht"`), `projekt_anlegen` und zwei neue Dienstfunktionen `verlauf_anlegen` und `aufgabe_anlegen`, die backend aus den Routern herauslöst. Kein direktes INSERT in Fachtabellen. K-02 bleibt eine harte Sperre, die Pflichtregeln aus P-07, P-08 und K-08 gelten.
+- Kanal `import`, Benutzer = angemeldete Person. Das gilt auch für die Zeilen, die nach einer Entscheidung übernommen werden.
+- **Jede wartende Zeile hat mindestens einen offenen Prüflisten-Eintrag**, sonst könnte niemand sie lösen. Lehnt ein Dienst eine Zeile unerwartet ab, entsteht `wert_unklar` mit Grund `dienst_abgelehnt` und `meldung = fehler:<code>`. Der Lauf geht weiter. Jeder Durchgang versucht die Zeile erneut, sonst lässt sie sich verwerfen.
+
+**Probelauf:** `POST /importe` mit `probelauf=true` (Standard) führt denselben Code aus und schreibt nichts. Er ist **zustandslos**: Die Antwort ist der Bericht, zum Übernehmen sendet die Oberfläche dieselbe Datei noch einmal mit `probelauf=false`.
+- Technik: Verbindung mit äußerer Transaktion, darauf `Session(bind=verbindung, join_transaction_mode="create_savepoint")`, je Zeile `SET CONSTRAINTS ALL IMMEDIATE`, am Ende Rollback der äußeren Transaktion. Grund: `firma_anlegen` ruft bei einem Eindeutigkeitsfehler selbst `rollback()` auf und würde sonst den ganzen Probelauf verwerfen.
+- Die Hilfsfunktion `probelauf_sitzung(kanal, benutzer_id)` liegt in `app/db.py`.
+
+**Kein paralleler Lauf:** Sitzungssperre (`pg_try_advisory_lock`) auf einer eigenen Verbindung für die ganze Dauer, auch beim Probelauf und beim Entscheiden. Belegt: 409 `import_laeuft`. Eine Transaktionssperre reicht nicht, weil je Zeile ein Commit erfolgt. Die Sperre wird im `finally` ausdrücklich freigegeben, sonst behält sie die Verbindung im Pool.
+
+**Rechte:** Lesen von Läufen und Prüfliste: `import.ausfuehren` **und** `firma.lesen_alle`, denn Rohdaten und Kandidaten nennen beliebige Firmen. Prüfen, Übernehmen und Entscheiden zusätzlich `firma.anlegen`, `firma.bearbeiten` und `projekt.bearbeiten`. Die Vorlage Innendienst hat alle, die Geschäftsführung nicht (Frage 60).
+- [R-02] Der Leser kennzeichnet EK-Spalten. Ohne `preise.ek_sehen` fehlen sie in `rohdaten` ganz. EK-Werte stehen nie in `pruefliste_eintrag`, weil dessen Protokoll keinen EK-Filter hat. Ein unklarer EK in Liste 3 bleibt leer und ergibt einen Hinweis.
+
+**Bericht:** gelesen, bekannt, übernommen, auf der Prüfliste, verworfen, dazu angelegte Datensätze je Art und eine Zeile je Quellzeile mit Gründen als Code. `import_zeile.meldung` enthält nur Codes, keine Inhalte.
+
+### 16.3 Wiederholen ohne Doppelanlage [Z-01]
+
+| Fall | Verhalten |
+|---|---|
+| dieselbe Datei noch einmal | derselbe Lauf wird fortgesetzt, nur noch offene Zeilen. Übernommene Zeilen werden nie angefasst |
+| Datei mit neuen Zeilen | neuer Lauf. Bekannte Zeilen werden übersprungen und als „bekannt“ gezählt, nicht noch einmal gespeichert |
+| Zeilen umsortiert | keine Wirkung, die Zeilennummer zählt nicht zum Vergleich |
+| gleiche Zeile mehrfach in der Datei | das n-te Vorkommen ist bekannt, wenn es schon n gespeicherte Zeilen mit diesem Fingerabdruck gibt |
+| Zeile in der Excel geändert | Prüfliste, siehe unten |
+| Zeile aus der Excel gelöscht | keine Wirkung, der Import löscht nie |
+
+- **Fingerabdruck:** SHA-256 über Listencode und Zellwerte (Leerzeichen am Rand entfernt). Ein Vergleich über `rohdaten` genügt nicht: Nach einer DSGVO-Schwärzung wären die Werte anders, und der nächste Import legte die Angaben zur Person wieder an.
+- **Geänderte Zeile:** Hat eine früher übernommene Zeile denselben fachlichen Schlüssel und fehlt ihr Fingerabdruck in der neuen Datei, gilt die neue Zeile als geändert. Sie kommt als `wert_unklar` (Grund `zeile_geaendert`) auf die Prüfliste: „als neuen Eintrag übernehmen“ oder „verwerfen“ und von Hand im CRM ändern. Überschrieben wird nie. Schlüssel in Liste 1: Projektnummer und Datum. Fehlt eines davon, gibt es keinen Schlüssel, und die Zeile gilt als neu. Der Schlüssel wird nicht gespeichert, der Leser berechnet ihn aus den gespeicherten `rohdaten`.
+- **Bestehende Felder:** Der Import überschreibt keine gefüllten Felder im CRM.
+
+**jsonl und Original-Excel derselben Liste (Frage 55):** Aus einer Ollama-Zeile und einer Excel-Zeile lässt sich nicht erkennen, dass sie dasselbe meinen. Startwert: Der Import der jsonl ist eine **Probe in einer eigenen lokalen Datenbank**. Der Echtimport beginnt in einer leeren Datenbank mit der Original-Excel. Technisch gesichert: Gibt es zu einer Liste schon übernommene oder offene Zeilen aus einem anderen Dateiformat (Endung von `import_lauf.dateiname`), kommt 409 `quellformat_gemischt`.
+
+Echte Daten gehören nie in die Online-Vorführung.
+
+### 16.4 Regeln für Liste 1 [Z-01] [K-08] [P-03] [P-05] [P-08] [P-14] – Fragen 57–59
+
+Grundlage ist `docs/datenanalyse.md`, Abschnitte 1 und 4. Festgelegt oder ergänzt wird hier:
+
+| Teil | Regel |
+|---|---|
+| Kürzel | vorhandenes `benutzer.kuerzel` → `erfasst_von`. Unbekannt: **ein** Prüflisten-Eintrag je Kürzel. Wahl: Mitarbeiter (vorher in der Verwaltung anlegen, auch ohne Login), „kein Mitarbeiter“ (`erfasst_von` leer) oder „ist ein Firmenname“ |
+| Mischform `Kürzel/Name` | Kürzel wie oben. Der Name kann Firma oder Person sein (Datenanalyse Frage 4), daher `firma_fehlt` (Grund `firma_oder_person`) mit dem Namen als Vorschlag |
+| Möglicher Personenname | Genau zwei Wörter, keine Rechtsform, keine Ziffer, kein Treffer im Abgleich → ebenfalls `firma_oder_person`. Das trifft auch manche echte Firma, dann genügt „neu“. Wird eine andere Firma zugeordnet, kommt „Kontakt laut Liste: …“ in den Verlaufstext. Keine Namensliste im Code |
+| Firma neu | Kundenstatus aus der Phase des Projekts der Zeile: Angebot/Verhandlung → `angebot`, Anfrage/Lichtplanung → `chance`, Verloren → `kein_bedarf`, sonst und ohne Projekt → `kontakt_halten`. Nächster Kontakt: Importdatum + 14 Tage. Kein Firmentyp |
+| Projekt neu | Nummer unverändert. Name „Projekt <Nummer>“, weil Liste 1 keinen nennt. Firma als Auftraggeber |
+| Phase | `beauftragt` → Auftrag, aber nur mit bekanntem aktivem Verantwortlichen (P-08), sonst nur als Vorschlag. Alles andere: **ein** Eintrag `phase_unklar` je Projekt mit Vorschlag aus dem Text. Dort werden auch Verantwortlicher, Wiedervorlage, Verlustgrund und bei widersprüchlichen Beträgen das Budget festgelegt |
+| Wiedervorlage | Daten in der Vergangenheit werden nie Wiedervorlage, sonst lösen sie sofort Warnungen aus (P-08). Startwert: Importdatum + 14 Tage, das alte Datum steht in `wiedervorlage_notiz` |
+| Betrag | an Zeilen mit Projekt → Budgetpreis. Ohne Projekt → Zusatz „Betrag laut Liste: …“ im Verlaufstext. 0 und 10: **ein** Eintrag je Wert mit der Wahl „kein Betrag“ oder „Betrag stimmt so“, die Entscheidung gilt für alle Zeilen |
+| Sonstige Referenz in `auftragsnummer` | mit Projekt → `fremdreferenz`, ohne Projekt → Zusatz „Referenz laut Liste: …“ im Verlaufstext |
+| Verlauf | Text unverändert, Quelle `import`, Art `telefon` oder `email` bei eindeutigem Muster, sonst `import`. Nur Datum bekannt: 12:00 Uhr. Kein Datum oder kein Text: `pflichtfeld_fehlt` je Zeile. Es wird kein Datum erfunden |
+| Nächster Schritt | Aufgabe **ohne Fälligkeit**, wenn ein aktiver Verantwortlicher bekannt ist (Kürzel, sonst Projekt). Sonst steht er als „Nächster Schritt: …“ im Verlaufstext. Nie an beiden Stellen |
+| `AG…`-Nummern, Mitbewerber | bleiben im Text. Angebote nach 12.15 entstehen erst, wenn Datenanalyse-Frage 5 beantwortet ist |
+| Zeile ohne Firma und Projekt | `firma_fehlt` je Zeile |
+| unlesbare Zeile | `verworfen` mit `zeile_unlesbar`, im Bericht sichtbar |
+
+### 16.5 Dublettencheck und Prüfliste [Z-02] [K-02] [K-03]
+
+**Wann ist es dieselbe Firma? (Frage 56)** Der Abgleich läuft **vor** der Anlage gegen den ganzen Bestand. Darin stehen auch die Firmen aus früheren Listen und aus früheren Zeilen derselben Datei. Reihenfolge:
+
+1. **Frühere Entscheidung** zu diesem Schlüssel → gilt. Gibt es nur eine Entscheidung zum selben Namen mit weniger Angaben (z. B. Liste 1 ohne PLZ, Liste 2 mit PLZ), gilt sie ebenfalls, sofern PLZ, UID und Firmenbuchnummer der gewählten Firma nicht widersprechen.
+2. **Gleiche UID oder Firmenbuchnummer** → dieselbe Firma (K-02), abweichender Name als Hinweis. Zeigen UID und Firmenbuchnummer auf verschiedene Firmen: Prüfliste.
+3. **Wörtlich gleicher Name** (nur Groß/Klein und Leerzeichen egal) → dieselbe Firma, wenn es genau eine solche gibt und PLZ, UID und Firmenbuchnummer nicht widersprechen.
+4. **Ähnlich** nach K-03, auch wenn nur die Rechtsform abweicht → `dublette_firma` auf die Prüfliste.
+5. **Kein Treffer** → neue Firma.
+
+Zusammengelegt wird sonst nie ohne Entscheidung. Gleiche Projektnummer heißt gleiches Projekt (3.3).
+
+**Mehrere Firmen zu einer Projektnummer** sind entweder Beteiligte (z. B. der Elektriker, P-01) oder ein Nummernfehler. Dafür gibt es genau einen Weg: Die Firma der ersten Zeile mit dieser Nummer wird Auftraggeber, falls das Projekt noch nicht existiert. Jede weitere, nicht beteiligte Firma ergibt `dublette_projekt` (Schlüssel: Nummer und Firma). „Zuordnen“ verlangt eine `rolle` und trägt die Firma als Beteiligte ein, „neu“ legt ein eigenes Projekt mit CRM-Nummer an. Ist der Auftraggeber falsch, wird er danach im Projekt geändert.
+
+Regeln für Personen (`dublette_person`) folgen mit der Analyse von Liste 2.
+
+**Entscheiden in der Oberfläche, nicht in einer Datei.** Eine Datei enthielte echte Namen neben einem öffentlichen Repository und müsste zurückgelesen werden. `docs/dublettenpruefliste.md` entfällt.
+
+| Aktion | Wirkung | Status |
+|---|---|---|
+| zuordnen | vorhandene Firma, vorhandenes Projekt oder vorhandener Mitarbeiter | `zusammengelegt` |
+| neu | neue Firma anlegen, trotz ähnlicher (`aehnliche_bestaetigt`, K-03) | `getrennt_lassen` |
+| wert | fehlende oder unklare Werte eintragen | `korrigiert` |
+| verwerfen | wartende Zeilen nicht übernehmen | `verworfen` |
+
+**Eine Entscheidung gilt für den Namen, nicht für ein Paar.** „Dieser Name (mit UID, Firmenbuchnummer, PLZ, falls vorhanden) ist Firma X“ oder „ist eine neue Firma“. Ein Name ergibt also einen Eintrag, auch bei mehreren Kandidaten.
+
+**Wie die Entscheidung erhalten bleibt:**
+- `pruefliste_eintrag.schluessel` ist ein SHA-256 aus Art und Merkmal und eindeutig. Merkmale:
+  - Firma: Name, UID, Firmenbuchnummer, PLZ, **ohne** Liste, gilt also für alle drei Listen
+  - Kürzel: das Kürzel, ebenfalls für alle Listen
+  - Projekt: die Nummer
+  - Betrag: Liste und Wert
+  - Zeile: der Fingerabdruck und das Vorkommen
+- Die gewählte Firma steht in `kandidat_id`. Bei „neu“ wird dort nach der Anlage die neue Firma eingetragen, damit weitere Zeilen und Listen sie finden. `entscheidung` hält die eingetragenen Werte.
+- `import_zeile.wartet_auf` nennt die offenen Einträge einer Zeile. Nach jeder Entscheidung laufen alle Zeilen mit Status `pruefliste` erneut durch, denn eine Entscheidung kann auch andere Zeilen lösen.
+- Offene Einträge, auf die keine Zeile mehr wartet, werden gelöscht. Das Protokoll behält sie.
+- **Korrigieren:** Nur `verworfen` lässt sich wieder öffnen, die betroffenen Zeilen warten dann erneut. Nach einer Übernahme wird der Datensatz im CRM geändert.
+- `vorschlag` enthält nur Ids, Codes und Feldnamen. Namen liest die API aus Rohdaten und Firma. So stehen sie nicht zusätzlich im Änderungsprotokoll.
+
+**Grenze:** Zwei Firmen, die schon beide im CRM stehen, kann das CRM nicht verschmelzen. Wird bei einer Dublette „neu“ gewählt, bleibt sie, bis jemand sie von Hand bereinigt. Vor dem Echtimport deshalb ein Backup ziehen (`scripts/backup.sh`). Es gibt keine Rücknahme eines Laufs.
+
+**Empfohlene Reihenfolge:** Übersichtsliste, dann Kunden- und Projektliste, dann Bestellliste, falls Liste 2 wie erwartet die Stammdaten enthält. Das bestätigt erst ihre Analyse.
+
+### 16.6 Veranstaltungen und Messen [Z-04] [K-12] [R-02] – Frage 61
+
+- **Rechte:** Lesen dürfen alle Angemeldeten, schreiben mit `firma.bearbeiten`. Kein neues Recht, kein MCP-Werkzeug.
+- **Teilnehmer** ist genau eines: eine Person (optional mit Firma), eine Firma ohne Person oder ein eigener Mitarbeiter. Status: eingeladen, zugesagt, teilgenommen, abgesagt.
+- **Einzelne Endpunkte je Teilnehmer** statt `PUT` der ganzen Liste (ändert Abschnitt 5). Wer nicht alle Teilnehmer sieht, würde mit einem `PUT` die ausgeblendeten löschen.
+- **Sichtbarkeit:** Die Veranstaltung selbst sehen alle. Ein Teilnehmer erscheint nur, wenn Person und Firma sichtbar sind, soweit angegeben. Eigene Mitarbeiter erscheinen immer. Fehlt jemand, steht `teilnehmer_ausgeblendet: true`, ohne Anzahl. Die Notiz der Veranstaltung ist für alle lesbar, das Formular sagt das.
+- **Löschen** nur ohne Teilnehmer, Leads und Projekte, sonst 409 `veranstaltung_in_verwendung` ohne Angabe, was daran hängt. Die Datenbank würde Teilnehmer sonst mitlöschen, auch ausgeblendete.
+- **Leads:** `veranstaltung_id` bei Neuanlage und Änderung. Bei der Neuanlage wird der Kanal `veranstaltung`, eine Änderung lässt den Kanal stehen. Die Lead-Quelle bleibt Pflicht, das Formular schlägt bei einer Messe „Messe“ vor.
+- **Projekte:** `veranstaltung_id` bei Neuanlage und Änderung. Die Umwandlung eines Leads übernimmt sie, wenn das Projekt keine eigene Angabe hat.
+- Leads und Projekte einer Veranstaltung kommen über die vorhandenen Listen mit dem Filter `veranstaltung_id`. Damit gilt deren Sichtbarkeit.
+- **Kein Export der Teilnehmerliste** (Startwert). Er wäre eine Datei mit Personendaten außerhalb von Auskunft und Löschung, und Z-04 verlangt ihn nicht. Einladungen per Mail sind nicht Teil von Z-04.
+
+### 16.7 DSGVO [T-06]
+
+- Die Auskunft enthält Teilnahmen schon. Nach dem Anonymisieren zeigt der Teilnehmer auf „Gelöschte Person“.
+- **Lücke, die Block Z schließen muss:** In die Freitext-Suche kommen `import_zeile.rohdaten`, `pruefliste_eintrag.entscheidung` und `begruendung` sowie `veranstaltung.notiz`. Die beiden jsonb-Spalten kommen auch in `JSON_FELDER`. Sonst überdauern Namen aus den Excel-Listen eine Löschung.
+- Eine geschwärzte, noch wartende Zeile gilt als Zeile ohne Firma. Der Fingerabdruck bleibt, die Zeile wird also nicht neu importiert.
+- Aufbewahrung der Rohdaten: Startwert keine Frist, nichts wird gelöscht (Frage 57 b, ergänzt Frage 7).
+
+**Fehler im Bestand (Block R), im Schema geprüft:** `angebot.ansprechpartner_id` und `projekt_beteiligung.ansprechpartner_id` zeigen auf `beschaeftigung.id`. `dsgvo_dienst.py` vergleicht sie an fünf Stellen mit der **Person**-Id.
+- Folgen: Die Auskunft kann Angebote und Projekte anderer Personen enthalten und eigene auslassen. `angenommen_name` kann falsch zugeordnet werden. Die Löschfrist kann Personen mit laufender Beziehung treffen (ab Werk ist sie aus).
+- Korrektur: `ansprechpartner_id IN (SELECT id FROM beschaeftigung WHERE person_id = :p)`. Test mit absichtlich verschiedenen Ids.
+
+### 16.8 Tests mit Kennung
+
+- `[Z-01]` Probelauf: Zeilenzahl aller Tabellen unverändert, auch wenn ein Dienst intern `rollback()` aufruft. Bericht von Probelauf und Übernahme stimmen in den Zahlen überein.
+- `[Z-01]` Zweimal dieselbe Datei: keine neuen Datensätze. Datei mit einer Zeile mehr, umsortiert: genau eine neue. Zwei gleiche Zeilen: beide, beim zweiten Lauf keine.
+- `[Z-01]` Abbruch nach der halben Datei, erneut gesendet: Ergebnis wie ohne Abbruch.
+- `[Z-01]` Geänderte Zeile: Prüfliste, der alte Eintrag bleibt. jsonl, danach anderes Format: 409.
+- `[Z-01]` Projektnummer in Zeile 1 ohne Firma, Firma in Zeile 5: beide übernommen, ein Projekt, zwei Verlaufseinträge.
+- `[Z-01]` `[T-06]` Jeder Datensatz hat eine Herkunft und Protokolleinträge mit Kanal `import`, auch nach einer Entscheidung.
+- `[Z-01]` `[P-08]` Wiedervorlage aus 2021: nach der Übernahme ist nichts überfällig.
+- `[Z-02]` Name mit anderer Rechtsform: Prüfliste, keine zweite Firma, keine Zusammenlegung. Gleicher Name mit anderer PLZ und zwei gleichnamige Bestandsfirmen: Prüfliste.
+- `[Z-02]` Eine Entscheidung löst alle Zeilen mit diesem Namen, gilt beim nächsten Lauf und für eine zweite Liste (im Test mit einem erfundenen Leser).
+- `[Z-02]` Entscheidung zu einem Namen ohne PLZ gilt für denselben Namen mit PLZ, bei widersprechender PLZ kommt ein neuer Eintrag.
+- `[Z-02]` Keine Zeile auf `pruefliste` ohne offenen Eintrag, auch wenn ein Dienst ablehnt oder der Verantwortliche fehlt.
+- `[Z-02]` `[P-01]` Zwei Firmen zu einer Projektnummer: ein Eintrag, nach der Entscheidung ein Projekt mit zwei Beteiligten.
+- `[Z-02]` Zwei Wörter ohne Rechtsform werden nicht automatisch als Firma angelegt.
+- `[Z-02]` Verwerfen und wieder öffnen.
+- `[R-02]` Ohne `firma.lesen_alle` 403 auf Läufe und Prüfliste. EK-Spalten fehlen ohne `preise.ek_sehen`.
+- `[T-06]` Name aus `rohdaten` wird gefunden und geschwärzt, der Fingerabdruck bleibt, ein neuer Import legt nichts an.
+- `[Z-04]` Drei Arten von Teilnehmern, Doppelte abgelehnt, Lead und Projekt verknüpft, Umwandlung übernimmt die Veranstaltung. `[R-02]` Verborgener Teilnehmer fehlt in Antwort und Fehlermeldung.
+
+Testdateien enthalten nur erfundene Namen. Ein Lauf mit der echten jsonl geschieht nur lokal in einer eigenen Datenbank, im Bericht stehen nur Anzahlen.
+
+### 16.9 Migration 0011 (Skizze) [Z-01] [Z-02] [Z-04]
+
+```sql
+-- Wiedererkennen einer Zeile, auch nach einer Schwärzung [Z-01] [T-06] (16.3)
+ALTER TABLE import_zeile
+  ADD COLUMN fingerabdruck char(64) NOT NULL,
+  ADD COLUMN wartet_auf    bigint[] NOT NULL DEFAULT '{}';
+CREATE INDEX import_zeile_fingerabdruck_idx ON import_zeile (fingerabdruck);
+
+-- Entscheidung je Merkmal, gültig für alle Läufe und Listen [Z-02] (16.5)
+ALTER TABLE pruefliste_eintrag
+  ADD COLUMN schluessel   char(64),
+  ADD COLUMN entscheidung jsonb;
+CREATE UNIQUE INDEX pruefliste_schluessel_uk ON pruefliste_eintrag (schluessel) WHERE schluessel IS NOT NULL;
+
+-- Firma ohne Person nur einmal je Veranstaltung; Mitarbeiter ohne Person und Firma [Z-04] (16.6)
+CREATE UNIQUE INDEX veranstaltung_firma_uk ON veranstaltung_teilnehmer (veranstaltung_id, firma_id)
+  WHERE firma_id IS NOT NULL AND person_id IS NULL;
+ALTER TABLE veranstaltung_teilnehmer ADD CONSTRAINT veranstaltung_teilnehmer_art_ck
+  CHECK (benutzer_id IS NULL OR (person_id IS NULL AND firma_id IS NULL));
+```
+
+- **Warum nötig:** Ohne Fingerabdruck und Schlüssel lassen sich „wiederholbar ohne Doppelanlage“ und „Entscheidung bleibt erhalten“ nicht sicher erfüllen, sobald Rohdaten geschwärzt wurden. Der dritte Teil verhindert doppelte Teilnehmer.
+- Die Import-Tabellen wurden bisher von keinem Code benutzt. Enthält `import_zeile` wider Erwarten Zeilen, bricht die Migration ab, statt etwas zu erfinden.
+- Der Pflicht-Test zur Trigger-Abdeckung (10.1) ist nicht betroffen, es gibt keine neue Tabelle.
+- Downgrade entfernt Spalten, Indizes und CHECK. Entscheidungen gehen dabei verloren.
+
+### 16.10 Umsetzung und Dateigrenzen
+
+**Schritt 1, backend allein:** Migration 0011, Modelle (`modelle.py`), `probelauf_sitzung` in `db.py`, `verlauf_dienst.py` und `aufgaben_dienst.py` (ohne Commit, die Router nutzen sie, das Verhalten der API bleibt gleich), Router `veranstaltungen` und ein leerer Router `importe` in `main.py`.
+
+**Schritt 2, parallel:**
+
+| Agent | ändert |
+|---|---|
+| backend | `routers/veranstaltungen.py`, `schemas_veranstaltungen.py`, `routers/leads.py`, `routers/projekte.py`, `projekt_dienst.py`, `schemas_erfassung.py`, `schemas_projekte.py`, `dsgvo_dienst.py`, eigene Tests |
+| import | `app/importe/`, `routers/importe.py`, `schemas_importe.py`, `tests/test_z01_*`, `tests/test_z02_*` |
+| frontend | nur `frontend/`: Seiten Veranstaltungen und Import, Lead- und Projektformular, `de.json` |
+| tester | nur `tests/abnahme/` und `docs/abnahme-block-z.md` |
+
+Braucht import eine Änderung an einem Dienst, meldet er sie, und backend macht sie. Jeder Agent nutzt eine eigene Test-Datenbank.
+
+**R-02-Querschnittsprüfung (14.7):** Sie wird rot, sobald die neuen Pfade in der OpenAPI stehen, bis der tester `veranstaltung_id`, `teilnehmer_id`, `import_id` und `eintrag_id` ergänzt. Das ist gewollt. Im zweiten Durchlauf bekommt die Prüferin zusätzlich `import.ausfuehren` und muss trotzdem 403 erhalten.

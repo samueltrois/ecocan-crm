@@ -3517,3 +3517,170 @@ Gebaut: W8 (Monatsbericht, vier Endpunkte, Worker-Job, KI-Hinweise, Mail). Block
 
 - **Passwort-Raten (Art. 32 DSGVO):** `POST /auth/anmelden` zählt Fehlversuche je normalisiertem Login (getrimmt, klein) und je Client-IP im gleitenden Fenster. Ab `ANMELDUNG_MAX_VERSUCHE` (Standard 5) Fehlversuchen in `ANMELDUNG_SPERRE_MINUTEN` (Standard 15) → **429 `zu_viele_versuche`** mit Kopf `Retry-After` (Sekunden) und `details: {"retry_after": n}`, auch bei richtigem Passwort. Eine erfolgreiche Anmeldung setzt den Login-Zähler zurück. Antwort und Zählung sind für bekannte und unbekannte Logins gleich (kein Hinweis auf Existenz). Client-IP = Verbindungsadresse; `X-Forwarded-For` (rechter Eintrag) nur, wenn die Verbindung von einer Adresse aus `ANMELDUNG_VERTRAUTE_PROXIES` kommt (im Container setzt uvicorn `--proxy-headers` die Adresse schon aus dem Kopf von Caddy). Der Zähler liegt im Speicher und gilt **je API-Prozess**; ein Neustart leert ihn. Keine Datenmodelländerung.
 - **Datenschutz durch Voreinstellung (Art. 25 DSGVO):** Migration 0010 setzt den Startwert `angebot_oeffnung_verfolgen` auf `false`, wenn er noch der unbestätigte Startwert `true` aus 0005 ist. Downgrade setzt ihn zurück. Die Oberfläche zeigt die Einstellung wie bisher; wer das Pixel will, schaltet es bewusst ein.
+
+---
+
+# Block Z: Import, Dublettencheck mit Prüfliste, Veranstaltungen [Z-01] [Z-02] [Z-04] [K-02] [K-03] [K-12] [R-01] [R-02] [T-05] [T-06]
+
+Stand 25.12.2026, Entwurf des architekt, noch nicht gebaut. Begründungen in `docs/architektur.md` §16. Migration 0011. Startwerte gelten bis zur Antwort auf die Fragen 55–61. Alle Beispiele sind erfunden.
+
+## Z1. Import [Z-01] (§16.1–§16.4)
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/importe/listen` | Lesen | 200 `[Liste]` |
+| POST | `/importe` (multipart) | Schreiben | 200 `ImportBericht` beim Probelauf und beim Fortsetzen, 201 bei neuem Lauf; 409 `import_laeuft`, `quellformat_gemischt`; 413 `datei_zu_gross`; 422 `liste_unbekannt`, `liste_nicht_eingerichtet`, `spalten_unbekannt`, `datei_unlesbar`, `zu_viele_zeilen` |
+| GET | `/importe?seite=&pro_seite=` | Lesen | 200 `Seite[ImportLauf]`, neueste zuerst |
+| GET | `/importe/{import_id}?status=` | Lesen | 200 `ImportBericht` mit heutigem Stand; 404 |
+
+- **Rechte:** „Lesen“ = `import.ausfuehren` und `firma.lesen_alle`. „Schreiben“ = zusätzlich `firma.anlegen`, `firma.bearbeiten`, `projekt.bearbeiten`. Fehlt eines: 403 `keine_berechtigung` mit `details.recht`.
+- **Formular:** `liste` (Code), `datei`, `probelauf` (Standard `true`). Höchstens 20 MB und 5000 Zeilen.
+- **Probelauf** speichert nichts, auch keinen Lauf. `id`, `eintrag_id` und die Ids in `angelegt` sind dann `null`. Zum Übernehmen dieselbe Datei mit `probelauf=false` senden.
+- **Dieselbe Datei noch einmal** (gleiche Prüfsumme) setzt den vorhandenen Lauf fort: 200, nur offene Zeilen.
+- Bekannte Zeilen aus früheren Läufen zählen in `bekannt` und stehen nicht in `zeilen`.
+- `liste_nicht_eingerichtet` liefert `details.blaetter`: `[{"name": "Tabelle1", "kopfzeile": ["…"], "zeilen": 120}]`. `kopfzeile` ist die erste nicht leere Zeile.
+- `spalten_unbekannt` liefert `details: {"fehlend": ["…"]}`.
+
+```jsonc
+// Liste
+{"code": "liste1_kunden_projekte", "bezeichnung": "Kunden- und Projektliste", "formate": ["jsonl"], "eingerichtet": true}
+// weitere Codes: liste2_uebersicht, liste3_bestellungen, zunächst "formate": [], "eingerichtet": false
+
+// ImportLauf
+{"id": 3, "liste": "liste1_kunden_projekte", "dateiname": "beispiel.jsonl", "status": "laeuft"|"fertig"|"fehler",
+ "gestartet_am": "…", "beendet_am": "…"|null, "gestartet_von": {"id", "kuerzel", "name"},
+ "anzahl": {"gelesen": 51, "bekannt": 0, "uebernommen": 19, "pruefliste": 31, "verworfen": 1}}
+
+// ImportBericht = ImportLauf, dazu
+{"probelauf": false,
+ "angelegt": {"firma": 8, "projekt": 5, "verlaufseintrag": 19, "aufgabe": 4},
+ "zeilen": [{"zeile": 7, "status": "uebernommen"|"pruefliste"|"verworfen",
+             "rohdaten": {"firma": "Musterbau GmbH", "…": "…"},
+             "punkte": [{"eintrag_id": 12, "art": "dublette_firma", "grund": "name_aehnlich"}],
+             "hinweise": ["name_abweichend"],
+             "angelegt": [{"tabelle": "firma", "id": 41}]}]}
+```
+
+- `status: "fertig"` heißt, dass die Datei durchgelaufen ist. Offene Zeilen stehen in `anzahl.pruefliste`.
+- Es gilt: `gelesen` = Summe der vier anderen Zahlen. `angelegt` zählt nur neue Datensätze, keine Zuordnungen zu vorhandenen.
+- `rohdaten` enthält ohne `preise.ek_sehen` keine EK-Spalten (Schlüssel fehlt).
+- Hinweise: `name_abweichend`, `spalte_nicht_zugeordnet`, `ek_unklar`, `zeile_unlesbar`, `fehler:<code>` (ein Dienst hat die Zeile abgelehnt, dazu gibt es den Punkt `dienst_abgelehnt`).
+- Jede Zeile mit `status: "pruefliste"` hat mindestens einen Eintrag in `punkte`.
+
+## Z2. Prüfliste [Z-02] (§16.5)
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/pruefliste?status=offen&art=&import_id=&seite=&pro_seite=` | Lesen | 200 `Seite[PrueflisteEintrag]`, `status=alle` möglich |
+| GET | `/pruefliste/{eintrag_id}` | Lesen | 200; 404 |
+| POST | `/pruefliste/{eintrag_id}/entscheiden` | Schreiben | 200 `EntscheidungAntwort`; 404; 409 `bereits_entschieden`, `import_laeuft`, `dublette_*` (K-02); 422 `aktion_ungueltig`, `firma_unbekannt`, `projekt_unbekannt`, `benutzer_unbekannt`, `verlustgrund_fehlt`, `validierung` |
+| POST | `/pruefliste/{eintrag_id}/oeffnen` | Schreiben | 200 `PrueflisteEintrag`; 409 `nicht_oeffenbar` (nur `verworfen` lässt sich wieder öffnen) |
+
+```jsonc
+// PrueflisteEintrag
+{"id": 12, "art": "dublette_firma", "grund": "name_aehnlich", "status": "offen",
+ "merkmal": {"name": "Musterbau", "uid": null, "firmenbuchnummer": null, "plz": null},
+ "kandidaten": [{"id": 41, "name": "Musterbau GmbH", "plz": "4020", "ort": "Linz", "aehnlichkeit": 0.87}],
+ "vorschlag": {"phase": "angebot"}|null,
+ "aktionen": ["zuordnen", "neu", "verwerfen"],
+ "zeilen": [{"import_id": 3, "liste": "liste1_kunden_projekte", "zeile": 8, "rohdaten": {}}], "zeilen_gesamt": 3,
+ "entschieden_von": null, "entschieden_am": null, "begruendung": null}
+
+// Entscheidung (Body)
+{"aktion": "zuordnen"|"neu"|"wert"|"verwerfen", "firma_id": 41, "projekt_id": null, "benutzer_id": null,
+ "name": null, "werte": null, "begruendung": null}
+
+// EntscheidungAntwort
+{"eintrag": {}, "verarbeitet": {"uebernommen": 3, "pruefliste": 28, "verworfen": 0}}
+```
+
+| `art` | `grund` | Aktionen |
+|---|---|---|
+| `dublette_firma` | `name_aehnlich`, `name_mehrfach`, `angaben_widersprechen` | `zuordnen` (`firma_id`), `neu` (optional `name`), `verwerfen` |
+| `firma_fehlt` | `keine_firma` (je Projektnummer, ohne Nummer je Zeile), `firma_oder_person` | `zuordnen` (`firma_id`; `projekt_id` nur bei Zeilen ohne Projektnummer), `neu` (`name`), `verwerfen` |
+| `dublette_projekt` | `firma_nicht_beteiligt` | `zuordnen` (`werte: {"rolle": "elektriker"}`, Liste `projektrolle`, Pflicht), `neu` (CRM-Nummer, alte Nummer wird `fremdreferenz`), `verwerfen` |
+| `kuerzel_unbekannt` | `kuerzel_unbekannt` | `zuordnen` (`benutzer_id`), `wert` (`{"kein_mitarbeiter": true}` oder `{"ist_firmenname": true}`) |
+| `phase_unklar` | `phase_unklar` | `wert` (`phase`, `verantwortlich_id`, `wiedervorlage_am`, `verlustgrund`, optional `name`, `budgetpreis`), `verwerfen` |
+| `wert_unklar` | `betrag_platzhalter` | `wert` (`{"betrag_gilt": false}` = kein Betrag, `true` = stimmt so) |
+| `wert_unklar` | `dienst_abgelehnt` | `verwerfen` (die Zeile wird bei jedem Durchgang erneut versucht) |
+| `wert_unklar` | `nummer_reserviert` | `neu` (wie bei `dublette_projekt`), `verwerfen` |
+| `wert_unklar` | `zeile_geaendert` | `neu`, `verwerfen` |
+| `pflichtfeld_fehlt` | `datum_fehlt`, `text_fehlt` | `wert` (`{"datum": "2021-06-15"}` bzw. `{"text": "…"}`), `verwerfen` |
+
+- `aktionen` nennt die erlaubten Aktionen, die Oberfläche richtet sich danach. Andere Aktion: 422 `aktion_ungueltig`.
+- `kandidaten` wird beim Lesen neu berechnet (höchstens 10, nur bei Firmen). `zeilen` nennt höchstens 20 wartende Zeilen, `zeilen_gesamt` alle.
+- **`werte` ist je `art` streng geprüft.** Unbekannte Schlüssel: 422. Offene Phasen verlangen `verantwortlich_id` und `wiedervorlage_am` (P-08), `verloren` den `verlustgrund` (P-07).
+- Nach dem Speichern der Entscheidung laufen alle wartenden Zeilen erneut durch. Kommt dabei ein Fehler, bleibt die Entscheidung gespeichert, und die Zeile wartet weiter. Eine K-02-Dublette bei „neu“ wird **vor** dem Speichern geprüft.
+- Eine Entscheidung gilt für alle späteren Läufe und bei Firma und Kürzel für alle Listen.
+
+## Z3. Veranstaltungen [Z-04] [R-02] (§16.6)
+
+| Methode | Pfad | Recht | Antwort / Fehler |
+|---|---|---|---|
+| GET | `/veranstaltungen?suche=&art=&von=&bis=&seite=&pro_seite=` | angemeldet | 200 `Seite[VeranstaltungKurz]`, neueste zuerst; `von`/`bis` = Veranstaltungen, die in den Zeitraum fallen |
+| POST | `/veranstaltungen` | `firma.bearbeiten` | 201 `Veranstaltung`; 422 `auswahlwert_unbekannt`, `zeitraum_ungueltig` |
+| GET | `/veranstaltungen/{veranstaltung_id}` | angemeldet | 200 `Veranstaltung`; 404 |
+| PATCH | `/veranstaltungen/{veranstaltung_id}` | `firma.bearbeiten` | 200; 404; 422 |
+| DELETE | `/veranstaltungen/{veranstaltung_id}` | `firma.bearbeiten` | 204; 404; 409 `veranstaltung_in_verwendung` (ohne Details) |
+| POST | `/veranstaltungen/{veranstaltung_id}/teilnehmer` | `firma.bearbeiten` | 201 `Teilnehmer`; 404 (Person oder Firma nicht sichtbar); 409 `teilnehmer_vorhanden`; 422 `teilnehmer_ungueltig`, `person_nicht_bei_firma`, `benutzer_unbekannt` |
+| PATCH | `/veranstaltungen/{veranstaltung_id}/teilnehmer/{teilnehmer_id}` | `firma.bearbeiten` | 200; 404; nur `status` und `notiz` |
+| DELETE | `/veranstaltungen/{veranstaltung_id}/teilnehmer/{teilnehmer_id}` | `firma.bearbeiten` | 204; 404 |
+
+```jsonc
+// VeranstaltungNeu (Änderung: dieselben Felder optional)
+{"name": "Beispielmesse", "art": "messe", "von": "2027-03-10", "bis": "2027-03-12"|null, "ort": "Wels"|null, "notiz": null}
+// VeranstaltungKurz
+{"id": 2, "name": "Beispielmesse", "art": {"code": "messe", "bezeichnung": "Messe"}, "von": "2027-03-10", "bis": "2027-03-12", "ort": "Wels"}
+// Veranstaltung = VeranstaltungKurz, dazu
+{"notiz": null, "teilnehmer": [], "teilnehmer_ausgeblendet": false, "erstellt_am": "…", "geaendert_am": "…"}
+// TeilnehmerNeu: genau eine Form
+{"person_id": 8, "firma_id": 5|null} | {"firma_id": 5} | {"benutzer_id": 3}   // dazu optional "status", "notiz"
+// Teilnehmer
+{"id": 11, "person": {"id", "name"}|null, "firma": {"id", "name"}|null, "benutzer": {"id", "kuerzel", "name"}|null,
+ "status": "eingeladen"|"zugesagt"|"teilgenommen"|"abgesagt", "notiz": null}
+```
+
+- Bei `person_id` mit `firma_id` muss die Person dort beschäftigt sein oder gewesen sein.
+- [R-02] Ein Teilnehmer erscheint nur, wenn Person und Firma sichtbar sind, soweit angegeben. Mitarbeiter erscheinen immer. Ein ausgeblendeter Teilnehmer ergibt bei PATCH und DELETE 404. `teilnehmer_vorhanden` nennt keine Details.
+- `teilnehmer_ausgeblendet` ist nur ja/nein, keine Anzahl.
+
+## Z4. Leads und Projekte mit Veranstaltung [Z-04] [K-12]
+
+- `LeadNeu`, `LeadAenderung`: neu `veranstaltung_id` (optional). `LeadAusgabe`: neu `veranstaltung: {"id", "name"}|null`.
+- `POST /leads` mit `veranstaltung_id` setzt `kanal: "veranstaltung"`, sonst wie bisher `manuell`. `PATCH` ändert den Kanal nicht. `quelle` bleibt Pflicht.
+- `ProjektNeu`, `ProjektLeadNeu`, `ProjektAenderung`: neu `veranstaltung_id` (optional). `ProjektAusgabe`: neu `veranstaltung`.
+- Die Lead-Umwandlung übernimmt die Veranstaltung ins Projekt, wenn das Projekt keine eigene nennt. Das gilt auch, wenn die Firma erst freigegeben wird.
+- `GET /leads` und `GET /projekte`: neuer Filter `veranstaltung_id`, unbekannte Id ergibt eine leere Liste.
+- Unbekannte Veranstaltung beim Schreiben: 422 `veranstaltung_unbekannt`.
+
+## Z5. DSGVO [T-06] (§16.7)
+
+- `freitext_treffer` nennt zusätzlich `import_zeile` (`rohdaten`), `pruefliste_eintrag` (`entscheidung`, `begruendung`) und `veranstaltung` (`notiz`), alle schwärzbar.
+- **Korrektur:** `angebote_als_ansprechpartner` und `projekte_als_ansprechpartner` in der Auskunft, die Suche nach `angenommen_name` und die Löschfrist `person_ohne_beziehung` finden Ansprechpartner über `beschaeftigung`. Bisher wurde die Person-Id mit der Beschäftigungs-Id verglichen. Die Form der Antwort ändert sich nicht.
+
+## Z6. Überholte Zeilen
+
+- „Leads“ (Block K, Scheibe C): „`kanal manuell`“ gilt nur ohne `veranstaltung_id`.
+- `PUT /veranstaltungen/{id}/teilnehmer` aus der Architektur-Übersicht wird nicht gebaut.
+
+## Z7. Neue Fehlercodes (Block Z)
+
+| Code | Status | Wann |
+|---|---|---|
+| `import_laeuft` | 409 | ein anderer Import oder eine Entscheidung läuft gerade |
+| `quellformat_gemischt` | 409 | die Liste wurde schon aus einem anderen Dateiformat importiert |
+| `liste_unbekannt` | 422 | Listencode gibt es nicht |
+| `liste_nicht_eingerichtet` | 422 | für diese Liste oder dieses Format gibt es noch keinen Spaltenplan |
+| `spalten_unbekannt` | 422 | erwartete Spalten fehlen |
+| `datei_unlesbar` | 422 | keine gültige Datei des Formats |
+| `zu_viele_zeilen` | 422 | mehr als 5000 Zeilen (Code besteht seit Block W) |
+| `bereits_entschieden` | 409 | der Eintrag ist nicht mehr offen |
+| `nicht_oeffenbar` | 409 | der Eintrag ist nicht `verworfen` |
+| `aktion_ungueltig` | 422 | Aktion passt nicht zur Art des Eintrags |
+| `veranstaltung_in_verwendung` | 409 | Teilnehmer, Leads oder Projekte hängen daran |
+| `veranstaltung_unbekannt` | 422 | Veranstaltung gibt es nicht |
+| `teilnehmer_vorhanden` | 409 | schon eingetragen |
+| `teilnehmer_ungueltig` | 422 | nicht genau eine der drei Formen |
+| `person_nicht_bei_firma` | 422 | Person war nie bei dieser Firma beschäftigt |
+
+Keine neuen Benachrichtigungen, keine MCP-Werkzeuge.

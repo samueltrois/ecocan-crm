@@ -14,6 +14,7 @@ import { useAuth } from '../../auth/kontext';
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { useAuswahl } from '../../werkzeuge/auswahlKontext';
 import { fehlerCode, fehlerDetails } from '../../werkzeuge/fehler';
+import { Ladefehler } from '../../komponenten/Ladefehler';
 import { ListenSelect } from '../../komponenten/ListenSelect';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { LEERER_VERLUST, VerlustFelder, verlustDaten, verlustPruefen, type VerlustWerte } from './VerlustFelder';
@@ -118,6 +119,9 @@ function PflichtDialog({
               onChange={(e) => setVerantwortlich(e.currentTarget.value)}
               error={pflicht.verantwortlich_id ? t(pflicht.verantwortlich_id) : undefined}
             />
+          )}
+          {noetig.verantwortlich && Boolean(personen.fehler) && personen.daten === null && (
+            <Ladefehler text={t('projekte.pflichtDialog.personenFehler')} neuLaden={personen.neuLaden} />
           )}
           {noetig.wiedervorlage && (
             <>

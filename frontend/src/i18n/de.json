@@ -10,6 +10,7 @@
   },
   "allgemein": {
     "laden": "Wird geladen …",
+    "erneutLaden": "Erneut laden",
     "phase4": "Diese Ansicht wird in Phase 4 gebaut.",
     "schliessen": "Schließen",
     "kennung": "Kennung: {{id}}",
@@ -1462,6 +1463,7 @@
       "mitbewerberNeu": "„{{name}}“ ist neu.",
       "mitbewerberFreigabe": "Ein neuer Mitbewerber wird erst nach der Freigabe in die Liste eingetragen. Der Verlust wird sofort gespeichert.",
       "mitbewerberDirekt": "Der neue Mitbewerber wird in die Liste eingetragen.",
+      "gruendeFehler": "Die Verlustgründe konnten nicht geladen werden. Ihre Eingaben bleiben erhalten.",
       "mitbewerberGewaehlt": "Gewählt: {{name}}",
       "mitbewerberAendern": "Anderen Mitbewerber wählen",
       "mitbewerberVorgeschlagen": "Mitbewerber vorgeschlagen: {{name}} (Freigabe offen)",
@@ -1474,6 +1476,7 @@
       "titel": "Wechsel auf „{{phase}}“",
       "hinweis": "Für diese Phase fehlen noch Angaben.",
       "speichern": "Phase ändern",
+      "personenFehler": "Die Personen konnten nicht geladen werden, daher ist noch kein Verantwortlicher wählbar. Ihre Eingaben bleiben erhalten.",
       "schonInPhase": "Das Projekt „{{name}}“ ist schon in der Phase „{{phase}}“."
     },
     "bearbeiten": "Bearbeiten",

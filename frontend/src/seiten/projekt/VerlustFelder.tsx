@@ -5,6 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { aehnlicheAuswahlwerte } from '../../api/projekte';
 import type { ProjektAenderung, Wert } from '../../api/typen';
+import { Ladefehler } from '../../komponenten/Ladefehler';
 import { ListenSelect } from '../../komponenten/ListenSelect';
 import { NeuerAuswahlwert } from '../../komponenten/NeuerAuswahlwert';
 import { useAuth } from '../../auth/kontext';
@@ -85,6 +86,7 @@ export function VerlustFelder({
         onChange={(e) => setzen({ grund: e.currentTarget.value })}
         error={fehler.verlustgrund ? t(fehler.verlustgrund) : undefined}
       />
+      {auswahl.ladefehler && <Ladefehler text={t('projekte.verlust.gruendeFehler')} neuLaden={auswahl.neuLaden} />}
       <NeuerAuswahlwert liste="verlustgrund" gewaehlt={(grund) => setzen({ grund })} />
       {werte.mitbewerber ? (
         <Stack gap={2}>

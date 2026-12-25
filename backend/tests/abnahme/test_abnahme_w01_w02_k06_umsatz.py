@@ -18,7 +18,9 @@ from tests.abnahme._bestellung_basis import beteiligen, bestellung, lieferant
 STICHTAG = "2026-11-15"
 MONATE = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"]
 SOLL_GESAMT = {m: 30000 for m in MONATE} | {"2026-11": 40000}   # Jahr: 11 × 30000 + 40000 = 370000
-EK = {"ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek", "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct"}
+EK = {"ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek", "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct",
+      "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz"}   # neun seit §15.14
+MARGE_R = ("marge_rechnung_eur", "marge_rechnung_pct", "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz")
 
 
 # ---------------------------------------------------------------- W-01
@@ -148,28 +150,36 @@ def test_abnahme_w01_rechte(client, testnutzer):
 # ---------------------------------------------------------------- W-02
 
 WERTE = ("auftragseingang", "anzahl_bestellungen", "umsatz_rechnung", "ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct",
-         "anzahl_ohne_ek", "ek_rechnung", "marge_rechnung_eur")
+         "anzahl_ohne_ek", "ek_rechnung", *MARGE_R)
 # Summe: 10000+20000+5000+1000+8000+4000 = 48000; EK 31400; Marge nur über Bestellungen mit EK: 43000 - 31400 = 11600 = 26,98 %
-# Rechnungen 100,01+1000+2000-500+3000+400 = 6000,01; Eingang 40+1200+250 = 1490; Marge 4510,01
-SUMME = (48000.0, 6, 6000.01, 31400.0, 11600.0, 26.98, 1, 1490.0, 4510.01)
+# Rechnungen vollständig: 100,01+1000+2000-500+3000+400 = 6000,01; Eingang 40+1200+250 = 1490
+# Rechnungsmarge nur mit Gegenstück (§15.14): Projekt P1 (AR1 100,01 / ER1 40) und Bestellung 10.07. (AR4 3000 / ER2 1200).
+#   Umsatz 3100,01 - EK 1240 = 1860,01 = 60,00 %. Ohne EK: AR2, AR3, GS3, AR5 = 4. Ohne Umsatz: ER3 = 1.
+SUMME = (48000.0, 6, 6000.01, 31400.0, 11600.0, 26.98, 1, 1490.0, 1860.01, 60.0, 4, 1)
 SOLLZEILEN = {
-    # TVK: 34000 / 25000 -> 9000 = 26,47 %; Rechnungen 60 % von 100,01 = 60,006 -> 60,01 + 3000; Eingang 24 + 1200
-    # TEA: 13000, mit EK nur 8000 / 6000 -> 2000 = 25 %; 40,00 + 700 + 2000 - 500; Eingang 16
-    "verkaeufer": {"TVK": (34000.0, 3, 3060.01, 25000.0, 9000.0, 26.47, 0, 1224.0, 1836.01),
-                   "TEA": (13000.0, 2, 2240.0, 6000.0, 2000.0, 25.0, 1, 16.0, 2224.0),
-                   "partneranteile": (0.0, 0, 300.0, 0.0, 0.0, None, 0, 0.0, 300.0),
-                   "nicht_zugeordnet": (1000.0, 1, 400.0, 400.0, 600.0, 60.0, 0, 250.0, 150.0)},
-    "team": {"Team Nord": (47000.0, 5, 5300.01, 31000.0, 11000.0, 26.19, 1, 1240.0, 4060.01),
-             "ohne_team": (1000.0, 1, 700.0, 400.0, 600.0, 60.0, 0, 250.0, 450.0)},
-    "kunde": {"Sonnwend Werk Alpha GmbH": (18000.0, 2, 3100.01, 13000.0, 5000.0, 27.78, 0, 1240.0, 1860.01),
-              "Birkenhof Logistik KG": (24000.0, 2, 1000.0, 18000.0, 6000.0, 25.0, 0, 0.0, 1000.0),
-              "Ziegelau Druckerei OG": (6000.0, 2, 1900.0, 400.0, 600.0, 60.0, 1, 0.0, 1900.0),
-              "ohne_kunde": (0.0, 0, 0.0, 0.0, 0.0, None, 0, 250.0, -250.0)},
-    "konzern": {"Holding Abnahme Morgenrot": (42000.0, 4, 4100.01, 31000.0, 11000.0, 26.19, 0, 1240.0, 2860.01),
-                "ohne_konzern": (6000.0, 2, 1900.0, 400.0, 600.0, 60.0, 1, 250.0, 1650.0)},
-    "lieferant": {"Lumenta Leuchten AG": (34000.0, 3, 3000.0, 25000.0, 9000.0, 26.47, 0, 1240.0, 1760.0),
-                  "Kabelquelle Nord GmbH": (14000.0, 3, 0.0, 6400.0, 2600.0, 28.89, 1, 250.0, -250.0),
-                  "ohne_lieferant": (0.0, 0, 3000.01, 0.0, 0.0, None, 0, 0.0, 3000.01)},
+    # TVK: 34000 / 25000 -> 9000 = 26,47 %; Rechnungen 60 % von 100,01 = 60,006 -> 60,01 + 3000; Eingang 24 + 1200;
+    #      alles mit Gegenstück: 3060,01 - 1224 = 1836,01 = 60,00 %
+    # TEA: 13000, mit EK nur 8000 / 6000 -> 2000 = 25 %; 40,00 + 700 + 2000 - 500; Eingang 16;
+    #      mit Gegenstück nur AR1: 40,00 - 16 = 24,00 = 60,00 %; ohne EK AR2, AR3, GS3
+    "verkaeufer": {"TVK": (34000.0, 3, 3060.01, 25000.0, 9000.0, 26.47, 0, 1224.0, 1836.01, 60.0, 0, 0),
+                   "TEA": (13000.0, 2, 2240.0, 6000.0, 2000.0, 25.0, 1, 16.0, 24.0, 60.0, 3, 0),
+                   "partneranteile": (0.0, 0, 300.0, 0.0, 0.0, None, 0, 0.0, 0.0, None, 1, 0),              # AR2
+                   "nicht_zugeordnet": (1000.0, 1, 400.0, 400.0, 600.0, 60.0, 0, 250.0, 0.0, None, 1, 1)},  # AR5, ER3
+    # ohne_team: AR2 (Partneranteil) und AR5; ER3
+    "team": {"Team Nord": (47000.0, 5, 5300.01, 31000.0, 11000.0, 26.19, 1, 1240.0, 1860.01, 60.0, 3, 0),
+             "ohne_team": (1000.0, 1, 700.0, 400.0, 600.0, 60.0, 0, 250.0, 0.0, None, 2, 1)},
+    # KA: AR1, AR4 gegen ER1, ER2; KB: AR2; KC: AR3, GS3, AR5
+    "kunde": {"Sonnwend Werk Alpha GmbH": (18000.0, 2, 3100.01, 13000.0, 5000.0, 27.78, 0, 1240.0, 1860.01, 60.0, 0, 0),
+              "Birkenhof Logistik KG": (24000.0, 2, 1000.0, 18000.0, 6000.0, 25.0, 0, 0.0, 0.0, None, 1, 0),
+              "Ziegelau Druckerei OG": (6000.0, 2, 1900.0, 400.0, 600.0, 60.0, 1, 0.0, 0.0, None, 3, 0),
+              "ohne_kunde": (0.0, 0, 0.0, 0.0, 0.0, None, 0, 250.0, 0.0, None, 0, 1)},
+    "konzern": {"Holding Abnahme Morgenrot": (42000.0, 4, 4100.01, 31000.0, 11000.0, 26.19, 0, 1240.0, 1860.01, 60.0, 1, 0),
+                "ohne_konzern": (6000.0, 2, 1900.0, 400.0, 600.0, 60.0, 1, 250.0, 0.0, None, 3, 1)},
+    # L1: Umsatz AR4 3000 - EK ER1 40 - ER2 1200 = 1760 = 58,67 %. AR1 hat keine Bestellung und steht unter ohne_lieferant:
+    # 100,01 ohne EK in der Zeile -> kein Prozentwert (nie 100 %)
+    "lieferant": {"Lumenta Leuchten AG": (34000.0, 3, 3000.0, 25000.0, 9000.0, 26.47, 0, 1240.0, 1760.0, 58.67, 0, 0),
+                  "Kabelquelle Nord GmbH": (14000.0, 3, 0.0, 6400.0, 2600.0, 28.89, 1, 250.0, 0.0, None, 0, 1),
+                  "ohne_lieferant": (0.0, 0, 3000.01, 0.0, 0.0, None, 0, 0.0, 100.01, None, 4, 0)},
 }
 
 
@@ -184,7 +194,7 @@ def test_abnahme_w02_umsatz_und_marge_je_gruppe(client, testnutzer, gruppe):
     welt(client)
     als(client, "TGF")
     a = auswertung(client, "umsatz-marge", gruppe=gruppe, gj=2026)
-    assert felder(a["summe"], *WERTE) == SUMME and a["summe"]["marge_rechnung_pct"] == 75.17   # 4510,01 / 6000,01
+    assert felder(a["summe"], *WERTE) == SUMME
     zeilen = {_schluessel(z, gruppe): felder(z, *WERTE) for z in a["eintraege"]}
     assert zeilen == SOLLZEILEN[gruppe]
     # Σ Zeilen = Summe, auf den Cent
@@ -205,6 +215,12 @@ def test_abnahme_w02_je_monat_filter_zeitraum_und_sortierung(client, testnutzer)
     assert [z["auftragseingang"] for z in a["eintraege"]] == [10000, 20000, 5000, 1000, 12000] + [0] * 7
     assert [z["umsatz_rechnung"] for z in a["eintraege"]] == [0, 100.01, 1000, 5000, -100] + [0] * 7
     assert [z["ek_rechnung"] for z in a["eintraege"]] == [0, 40, 0, 1450, 0] + [0] * 7
+    # August AR1 100,01 - ER1 40; September AR2; Oktober AR4 3000 - ER2 1200, dazu AR3 und ER3 ohne Gegenstück; November GS3, AR5
+    leer = (0.0, None, 0, 0)
+    assert [felder(z, *MARGE_R) for z in a["eintraege"]] == [
+        leer, (60.01, 60.0, 0, 0), (0.0, None, 1, 0), (1800.0, 60.0, 1, 1), (0.0, None, 2, 0)] + [leer] * 7
+    # Filter ändern die Prüfung auf Vollständigkeit nicht: ER1 von L1 hat sein Gegenstück AR1 außerhalb des Filters
+    assert felder(auswertung(client, "umsatz-marge", gj=2026, lieferant_id=w["l1"]["id"])["summe"], *MARGE_R) == (1760.0, 58.67, 0, 0)
     # Anteile von TEA je Kunde: KA 8000 / 40,00; KB 0 / 700; KC 5000 / 1500 (Rechnungsanteil KA auf den Cent: siehe Befund B-W1)
     a = auswertung(client, "umsatz-marge", gruppe="kunde", gj=2026, benutzer_id=benutzer("TEA"))
     assert {z["kunde"]["name"]: z["auftragseingang"] for z in a["eintraege"]} == {
@@ -249,6 +265,7 @@ def test_abnahme_w02_eigene_auswertung_nur_eigene_anteile(client, testnutzer):
     for g in ("verkaeufer", "kunde", "konzern", "lieferant", "monat"):
         a = auswertung(client, "umsatz-marge", gruppe=g, gj=2026)
         assert felder(a["summe"], "auftragseingang", "umsatz_rechnung", "ek_rechnung") == (34000.0, 3060.01, 1224.0), g
+        assert felder(a["summe"], *MARGE_R) == (1836.01, 60.0, 0, 0), g
     assert auswertung(client, "umsatz-marge", erwartet=403, gruppe="team")["details"]["recht"] == "auswertung.alle"
     auswertung(client, "umsatz-marge", erwartet=403, benutzer_id=benutzer("TEA"))
 
@@ -310,6 +327,186 @@ def test_abnahme_w01_ist_soll_zeilen_ergeben_gesamt_auf_den_cent(client, testnut
            "umsatz-marge": [x["umsatz_rechnung"] for x in um]}
     assert {n: round(sum(w), 2) for n, w in ist.items()} == {"ist-soll": 100.01, "vorjahr": 100.01, "umsatz-marge": 100.01}, ist
     assert sorted(ist["ist-soll"]) == sorted(ist["umsatz-marge"]), ist
+
+
+def test_abnahme_w01_ist_soll_zeilen_mit_partneranteil_wie_umsatz_marge(client, testnutzer):
+    """§15.15: 100,01 zu 33,33 / 33,33 / 33,34 (TVK, TEA, Partner; je rund 33,33 und ein Rest). Der Partneranteil steht nicht in
+    ist-soll, zählt beim Verteilen aber mit: gleiche Beträge wie umsatz-marge, Zeilen + Partneranteil = 100,01. Auch als Ist."""
+    k, partner = neue_firma(client, "Drittel Kunde"), neue_firma(client, "Drittel Partner")
+    p = projekt_neu(client, "Drittel Projekt")["id"]
+    beteiligen(client, p, [(k["id"], "auftraggeber")], kuerzel="TGF")
+    provisionen(client, p, [{"benutzer_id": benutzer("TVK"), "anteil_pct": 33.33}, {"benutzer_id": benutzer("TEA"), "anteil_pct": 33.33},
+                            {"partner_firma_id": partner["id"], "anteil_pct": 33.34}])
+    for nr, datum, betrag in (("D1", "2026-10-01", 100.01), ("D2", "2026-10-02", 50.03), ("D0", "2025-10-01", 100.01)):
+        rechnung(client, "ausgang", nr, k["id"], datum, betrag, projekt_id=p)
+    einstellung(client, "auswertung_ist_basis", "rechnung")
+    als(client, "TGF")
+    for gj, feld, gesamt in ((2026, "umsatz_rechnung", 150.04), (2025, "vorjahr_umsatz_rechnung", 100.01)):
+        z = auswertung(client, "ist-soll", gj=2026, stichtag=STICHTAG, ebene="verkaeufer")["zeilen"]
+        ist = {x["benutzer"]["kuerzel"]: x["summe"][feld] for x in z}
+        um = {_schluessel(x, "verkaeufer"): x["umsatz_rechnung"] for x in auswertung(client, "umsatz-marge", gj=gj)["eintraege"]}
+        assert ist == {n: b for n, b in um.items() if n != "partneranteile"}, gj
+        assert round(sum(ist.values()) + um["partneranteile"], 2) == gesamt, gj
+        assert ist == {x["benutzer"]["kuerzel"]: x["summe"]["ist" if gj == 2026 else "vorjahr_ist"] for x in z}
+
+
+# ---------------------------------------------------------------- §15.14 Rechnungsmarge nur mit Gegenstück
+
+
+@pytest.fixture
+def paar(client, testnutzer):
+    """Kunde, Lieferant, zwei Projekte und Bestellungen; buchen(art, betrag, datum, projekt/bestellung) und werte(...)."""
+    class W:
+        k, l = neue_firma(client, "Gegenstück Kunde"), lieferant(client, "Gegenstück Lieferant")
+        n = 0
+
+        def projekt(self) -> int:
+            self.n += 1
+            p = projekt_neu(client, f"Gegenstück Projekt {self.n}")["id"]
+            beteiligen(client, p, [(self.k["id"], "auftraggeber")], kuerzel="TGF")
+            return p
+
+        def bestellung(self, **p) -> int:
+            return bestellung(client, self.k["id"], self.l["id"], vk=1, kuerzel="TGF", bestelldatum="2026-07-01", verkaeufer_id=benutzer("TVK"), **p)["id"]
+
+        def buchen(self, betrag, art="ausgang", datum="2026-09-10", **bezug) -> int:
+            self.n += 1
+            return rechnung(client, art, f"G{self.n}", (self.k if art == "ausgang" else self.l)["id"], datum, betrag, **bezug)
+
+        def werte(self, **p) -> tuple:
+            als(client, "TGF")
+            p = p or {"gj": 2026}
+            a = auswertung(client, "umsatz-marge", **p)
+            for g in ("verkaeufer", "kunde", "lieferant", "monat", "konzern", "team"):   # Σ Zeilen = Summe in jeder Gruppe
+                x = auswertung(client, "umsatz-marge", gruppe=g, **p)
+                assert felder(x["summe"], *MARGE_R) == felder(a["summe"], *MARGE_R), g
+                assert round(sum(z["marge_rechnung_eur"] for z in x["eintraege"]), 2) == a["summe"]["marge_rechnung_eur"], g
+                assert all(z["marge_rechnung_pct"] is None for z in x["eintraege"] if z["ek_rechnung"] <= 0), g   # nie 100 %
+            return felder(a["summe"], "umsatz_rechnung", "ek_rechnung", *MARGE_R)
+
+    return W()
+
+
+def test_abnahme_w02_rechnung_ohne_einkauf_ist_keine_marge(paar):
+    paar.buchen(25000, projekt_id=paar.projekt())
+    assert paar.werte() == (25000.0, 0.0, 0.0, None, 1, 0)
+
+
+def test_abnahme_w02_gegenstueck_ueber_projekt_oder_bestellung(paar):
+    # beide Seiten ohne jeden Bezug
+    paar.buchen(100)
+    paar.buchen(70, "eingang")
+    assert paar.werte() == (100.0, 70.0, 0.0, None, 1, 1)
+    # Bezug über bestellung.projekt_id zählt nicht: Ausgang am Projekt, Eingang nur an dessen Bestellung
+    p = paar.projekt()
+    b = paar.bestellung(projekt_id=p)
+    paar.buchen(1000, projekt_id=p)
+    paar.buchen(600, "eingang", bestellung_id=b, projekt_id=None)   # ausdrücklich ohne Projekt (sonst übernimmt die API es, §13.11)
+    assert paar.werte() == (1100.0, 670.0, 0.0, None, 2, 2)
+    # Eingang auch am Projekt: 1000 - 100 = 900 = 90 %; die 600 bleiben ohne Umsatz
+    paar.buchen(100, "eingang", projekt_id=p)
+    assert paar.werte() == (1100.0, 770.0, 900.0, 90.0, 1, 2)
+    # Ausgang an der Bestellung: jetzt zählen auch 200 und 600 -> 1200 - 700 = 500 = 41,67 %
+    paar.buchen(200, bestellung_id=b, projekt_id=None)
+    assert paar.werte() == (1300.0, 770.0, 500.0, 41.67, 1, 1)
+    # Üblicher Weg: Rechnung zur Bestellung ohne Projektangabe übernimmt das Projekt und zählt dort: 1500 - 700 = 800 = 53,33 %
+    paar.buchen(300, bestellung_id=paar.bestellung(projekt_id=p))
+    assert paar.werte() == (1600.0, 770.0, 800.0, 53.33, 1, 1)
+
+
+def test_abnahme_w02_gutschrift_allein_ist_kein_gegenstueck(paar):
+    p1, p2 = paar.projekt(), paar.projekt()
+    paar.buchen(1000, projekt_id=p1)
+    paar.buchen(-50, "eingang", projekt_id=p1)
+    assert paar.werte() == (1000.0, -50.0, 0.0, None, 1, 1)
+    paar.buchen(500, "eingang", projekt_id=p2)
+    paar.buchen(-500, projekt_id=p2)
+    assert paar.werte() == (500.0, 450.0, 0.0, None, 2, 2)
+    # mit echtem Einkauf in p1 mindern Gutschriften beide Seiten: 1000 - 200 - (450 - 50) = 400 von 800 = 50 %
+    paar.buchen(450, "eingang", projekt_id=p1)
+    paar.buchen(-200, projekt_id=p1)
+    assert paar.werte() == (300.0, 900.0, 400.0, 50.0, 1, 1)
+
+
+def test_abnahme_w02_kein_prozentwert_bei_umsatz_oder_ek_bis_null(paar):
+    p = paar.projekt()
+    for b, art in ((100, "ausgang"), (-300, "ausgang"), (50, "eingang")):
+        paar.buchen(b, art, projekt_id=p)
+    assert paar.werte() == (-200.0, 50.0, -250.0, None, 0, 0)   # Umsatz mit Gegenstück -200
+    paar.buchen(1200, projekt_id=p)
+    paar.buchen(-80, "eingang", projekt_id=p)
+    assert paar.werte() == (1000.0, -30.0, 1030.0, None, 0, 0)   # EK -30
+
+
+def test_abnahme_w02_paar_ueber_zwei_monate_und_ueber_das_geschaeftsjahr(client, paar):
+    p, q = paar.projekt(), paar.projekt()
+    paar.buchen(600, "eingang", "2026-10-20", projekt_id=p)
+    paar.buchen(1000, datum="2026-11-05", projekt_id=p)
+    assert paar.werte() == (1000.0, 600.0, 400.0, 40.0, 0, 0)
+    assert paar.werte(von="2026-10-01", bis="2026-10-31") == (0.0, 600.0, 0.0, None, 0, 1)
+    assert paar.werte(von="2026-11-01", bis="2026-11-30") == (1000.0, 0.0, 0.0, None, 1, 0)
+    # gruppe=monat prüft gegen den ganzen Zeitraum: Teile des Paares stehen in ihren Monaten
+    z = {x["monat"]: felder(x, *MARGE_R) for x in auswertung(client, "umsatz-marge", gruppe="monat", gj=2026)["eintraege"]}
+    assert z["2026-10"] == (-600.0, None, 0, 0) and z["2026-11"] == (1000.0, None, 0, 0)
+    # über den 30.6. hinweg: in keinem der beiden Geschäftsjahre, erst im gemeinsamen Zeitraum
+    paar.buchen(300, "eingang", "2025-06-30", projekt_id=q)
+    paar.buchen(500, datum="2025-07-01", projekt_id=q)
+    assert paar.werte(gj=2024) == (0.0, 300.0, 0.0, None, 0, 1) and paar.werte(gj=2025) == (500.0, 0.0, 0.0, None, 1, 0)
+    assert paar.werte(von="2025-06-30", bis="2025-07-01") == (500.0, 300.0, 200.0, 40.0, 0, 0)
+
+
+def test_abnahme_w02_rechnungsmarge_auf_den_cent_bei_provision(client, paar):
+    """100,01 und Eingang 50,01 je 50/50: Umsatz 50,005, EK 25,005 je Person; Σ Zeilen = 50,00 (Prüfung in werte)."""
+    p = paar.projekt()
+    provisionen(client, p, [{"benutzer_id": benutzer("TVK"), "anteil_pct": 50}, {"benutzer_id": benutzer("TEA"), "anteil_pct": 50}])
+    paar.buchen(100.01, projekt_id=p)
+    paar.buchen(50.01, "eingang", projekt_id=p)
+    assert paar.werte() == (100.01, 50.01, 50.0, 50.0, 0, 0)   # 50,00 / 100,01 = 49,995 %
+    r = client.get(f"{API}/auswertungen/umsatz-marge", params={"gruppe": "lieferant", "gj": 2026, "format": "csv"})
+    z = {x["lieferant.name"]: x for x in csv.DictReader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";")}
+    assert z[""]["marge_rechnung_pct"] == "" and z[""]["marge_rechnung_eur"] == "100,01"   # ohne_lieferant: leere Zelle statt 100
+
+
+def test_abnahme_r02_w02_verborgenes_gegenstueck_verraet_nichts(client, testnutzer):
+    """Prüferin TID: auswertung.alle und EK-Recht, ohne firma.lesen_alle; Betreuerin von Kunde E und Lieferant M.
+    1. Eingang vom verborgenen Lieferanten L zur Bestellung von E: AR an E steht da wie ohne Einkauf.
+    2. Ausgang an den verborgenen Kunden F im sichtbaren Projekt ohne Auftraggeber: ER von M steht da wie ohne Umsatz.
+    Maßstab: dieselbe Antwort wie nach dem Löschen der verborgenen Rechnung."""
+    tid = benutzer("TID")
+    e, m = neue_firma(client, "Paar Kunde E", betreuer_id=tid), neue_firma(client, "Paar Lieferant M", betreuer_id=tid, typen=["lieferant"])
+    f, l = neue_firma(client, "Paar Verborgen F"), lieferant(client, "Paar Verborgen L")
+    b = bestellung(client, e["id"], l["id"], vk=9000, kuerzel="TGF", bestelldatum="2026-09-01", verkaeufer_id=benutzer("TVK"))["id"]
+    p = projekt_neu(client, "Paar Projekt", kuerzel="TGF", verantwortlich="TID")["id"]
+    rechnung(client, "ausgang", "PA1", e["id"], "2026-09-05", 8000, bestellung_id=b)
+    v1 = rechnung(client, "eingang", "PE1", l["id"], "2026-09-06", 5123.45, bestellung_id=b)
+    rechnung(client, "eingang", "PE2", m["id"], "2026-09-07", 700, projekt_id=p)
+    v2 = rechnung(client, "ausgang", "PA2", f["id"], "2026-09-08", 1234.56, projekt_id=p)
+    als(client, "TGF")   # volle Sicht: 9234,56 - 5823,45 = 3411,11 = 36,94 %
+    assert felder(auswertung(client, "umsatz-marge", gj=2026)["summe"], "umsatz_rechnung", "ek_rechnung", *MARGE_R) == (
+        9234.56, 5823.45, 3411.11, 36.94, 0, 0)
+    rechte_setzen(client, "TID", {"firma.lesen_alle": False, "auswertung.alle": True})
+    als(client, "TID")
+    for x in (f, l):
+        assert client.get(f"{API}/firmen/{x['id']}").status_code == 404   # Vorbedingungen
+    for x in (e, m):
+        assert client.get(f"{API}/firmen/{x['id']}").status_code == 200
+
+    gruppen = ("verkaeufer", "team", "kunde", "konzern", "lieferant", "monat")
+
+    def antworten() -> dict:
+        return {g: auswertung(client, "umsatz-marge", gruppe=g, gj=2026) for g in gruppen}
+
+    vor = antworten()
+    for g, a in vor.items():
+        assert felder(a["summe"], "umsatz_rechnung", "ek_rechnung", *MARGE_R) == (8000.0, 700.0, 0.0, None, 1, 1), (g, a["summe"])
+        roh = str(a)
+        assert not [w for w in ("5123.45", "2876.55", "1234.56", "534.56", "3411.11", "Verborgen F") if w in roh], g
+    # Filter auf die verborgene Seite verrät ebenfalls nichts
+    assert auswertung(client, "umsatz-marge", gj=2026, kunde_id=f["id"])["summe"]["marge_rechnung_anzahl_ohne_ek"] == 0
+    s = auswertung(client, "umsatz-marge", gj=2026, lieferant_id=l["id"])["summe"]
+    assert felder(s, "ek_rechnung", *MARGE_R) == (0.0, 0.0, None, 1, 0)   # AR an E zur Bestellung bei L, sonst nichts
+    sql("DELETE FROM rechnung WHERE id IN (:a, :b)", a=v1, b=v2)
+    assert antworten() == vor
 
 
 def test_abnahme_w01_w02_export_csv_gleiche_zahlen(client, testnutzer):

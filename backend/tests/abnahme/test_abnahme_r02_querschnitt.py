@@ -754,11 +754,12 @@ def test_abnahme_r02_querschnitt_lesende_post_und_downloads(client, testnutzer, 
 
 
 EK_SPALTEN_UMSATZ = {"ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek",
-                     "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct"}   # §15.2
+                     "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct",
+                     "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz"}   # §15.2, neun seit §15.14
 
 
 def test_abnahme_r02_w02_exporte_ohne_ek_recht_verlieren_genau_die_ek_spalten(client, testnutzer, umgebung, tmp_path):
-    """Dieselbe Person mit und ohne preise.ek_sehen: Der Export verliert genau die sieben EK-Spalten (csv und xlsx), sonst nichts.
+    """Dieselbe Person mit und ohne preise.ek_sehen: Der Export verliert genau die neun EK-Spalten (csv und xlsx), sonst nichts.
     Der Vergleich findet auch deutsche Überschriften, die kein Muster trifft [R-02] [W-01] bis [W-04]."""
     umgebung(DATEIEN_VERZEICHNIS=str(tmp_path))
     _aufbau(client)
@@ -791,7 +792,7 @@ def test_abnahme_r02_w02_exporte_ohne_ek_recht_verlieren_genau_die_ek_spalten(cl
         elif schl[-1] == "csv":
             assert weg == [EK_SPALTEN_UMSATZ], (schl, weg)
         else:
-            assert len(weg) == 1 and len(weg[0]) == 7, (schl, weg)
+            assert len(weg) == 1 and len(weg[0]) == 9, (schl, weg)
         if schl[0] == "umsatz-marge":   # Gegenprobe: mit dem Recht schlägt die Prüfregel an
             assert any(a.startswith("ek_ueberschrift") for _, a in mit[schl][1]), schl
         assert [x for x in funde if "ek_" in x[1]] == [], (schl, funde)

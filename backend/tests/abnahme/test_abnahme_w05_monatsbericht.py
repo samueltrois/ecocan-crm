@@ -20,11 +20,12 @@ from tests.abnahme._basis import API, als, benutzer, fehlercode, projekt_neu
 from tests.abnahme._bestellung_basis import bestellung, kunde, lieferant
 from tests.hilfen import als_admin
 
-EK = {"ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek", "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct"}
+EK = {"ek_bestellung", "marge_bestellung_eur", "marge_bestellung_pct", "anzahl_ohne_ek", "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct",
+      "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz"}   # neun seit §15.14
 ERSTER_DEZEMBER = date(2026, 12, 1)   # der Job läuft am 1. und berichtet über den Vormonat November 2026
 MAIL = {"TGF": "gf.test@ecocan.example", "TID": "innendienst.test@ecocan.example"}
-# EK 9123,45 und 1111,11 bei VK 10000 -> Marge 876,55 (8,77 %); Eingang 1111,11 bei Rechnungen 2000 -> 888,89
-EK_WERTE = ("9123.45", "9123,45", "9.123,45", "876.55", "876,55", "8.77", "8,77", "1111.11", "1111,11", "1.111,11", "888.89", "888,89")
+# EK 9123,45 und 1111,11 bei VK 10000 -> Marge 876,55 (8,77 %); Eingang 1111,11 bei Rechnungen 2000 -> 888,89 (44,44 %)
+EK_WERTE = ("9123.45", "9123,45", "9.123,45", "876.55", "876,55", "8.77", "8,77", "1111.11", "1111,11", "1.111,11", "888.89", "888,89", "44.44", "44,44")
 
 
 def _rechte(client, kuerzel: str, **abw: bool) -> None:
@@ -43,12 +44,12 @@ def november(client, testnutzer):
     lief = lieferant(client, "Lumenta Leuchten AG")
     konzern(client, "Holding Abnahme Morgenrot", ka, kb)
     tvk = benutzer("TVK")
-    bestellung(client, ka["id"], lief["id"], vk=10000, ek_netto=9123.45, kuerzel="TGF", bestelldatum="2026-11-05", verkaeufer_id=tvk)
+    b = bestellung(client, ka["id"], lief["id"], vk=10000, ek_netto=9123.45, kuerzel="TGF", bestelldatum="2026-11-05", verkaeufer_id=tvk)
     bestellung(client, kb["id"], lief["id"], vk=2000, kuerzel="TGF", bestelldatum="2026-11-30", verkaeufer_id=tvk)
     bestellung(client, ka["id"], lief["id"], vk=77777, kuerzel="TGF", bestelldatum="2026-12-01", verkaeufer_id=tvk)   # schon Dezember
     bestellung(client, ka["id"], lief["id"], vk=5000, kuerzel="TGF", bestelldatum="2025-11-10", verkaeufer_id=tvk)
-    rechnung(client, "ausgang", "N1", ka["id"], "2026-11-06", 2000)
-    rechnung(client, "eingang", "N2", lief["id"], "2026-11-07", 1111.11)
+    rechnung(client, "ausgang", "N1", ka["id"], "2026-11-06", 2000, bestellung_id=b["id"])   # beide an derselben Bestellung: Paar (§15.14)
+    rechnung(client, "eingang", "N2", lief["id"], "2026-11-07", 1111.11, bestellung_id=b["id"])
     soll(client, 2026, {"2026-11": 40000})
     for i in range(3):
         projekt_neu(client, f"Halle Geheimname {i}", budgetpreis=10000, wahrscheinlichkeit_pct=50, marge_pct=20, vergabemonat="2027-01-01",
@@ -115,7 +116,7 @@ def test_abnahme_w05_bericht_vormonat_zahlen_versand_und_auslassungen(client, no
     assert (m["ist"], m["soll"], m["erreichung_pct"], m["vorjahr_ist"], m["umsatz_rechnung"]) == (12000.0, 40000.0, 30.0, 5000.0, 2000.0)
     g = b["inhalt"]["umsatz_marge"]["gesamt_monat"]
     assert (g["ek_bestellung"], g["marge_bestellung_eur"], g["marge_bestellung_pct"], g["anzahl_ohne_ek"]) == (9123.45, 876.55, 8.77, 1)
-    assert (g["ek_rechnung"], g["marge_rechnung_eur"]) == (1111.11, 888.89)
+    assert (g["ek_rechnung"], g["marge_rechnung_eur"], g["marge_rechnung_pct"]) == (1111.11, 888.89, 44.44)
     assert [(k["kunde"]["name"], k["auftragseingang"]) for k in b["inhalt"]["umsatz_marge"]["top_kunden"]] == [
         ("Sonnwend Werk Alpha GmbH", 10000.0), ("Birkenhof Logistik KG", 2000.0)]
     assert [(k["konzern"]["name"], k["auftragseingang"]) for k in b["inhalt"]["umsatz_marge"]["top_konzerne"]] == [("Holding Abnahme Morgenrot", 12000.0)]
@@ -153,7 +154,7 @@ def test_abnahme_w05_r02_bericht_ohne_ek_recht(client, november):
 
     mit, ohne = {p for p, _ in wege(gf["inhalt"])}, {p for p, _ in wege(vl["inhalt"])}
     weg = {p.rsplit(".", 1)[1] for p in mit - ohne}
-    assert weg == EK and ohne <= mit   # genau die sieben EK-Schlüssel fehlen, sonst nichts
+    assert weg == EK and ohne <= mit   # genau die neun EK-Schlüssel fehlen, sonst nichts
     planwerte = {p for p, k in wege(vl) if "marge" in k or "faktor" in k or k.startswith("ek_") and k != "ek_sichtbar"}
     fremd = {p for p in planwerte if not (p.startswith((".inhalt.forecast.", ".inhalt.pipeline.")) and p.rsplit(".", 1)[1].startswith("erwartete_marge"))}
     # §15.2: Planmarge nur in Forecast und Pipeline. „umsatz_marge“ ist nur der Name des Abschnitts (W8), kein Wert.
@@ -170,6 +171,22 @@ def test_abnahme_w05_r02_bericht_ohne_ek_recht(client, november):
         assert [w for w in EK_WERTE if w in text_] == []
         assert not [h for h in nur_ek if h in text_]
     assert all(h in mail_gf.text for h in nur_ek)   # Gegenprobe: mit Recht stehen die Hinweise in der Mail
+
+
+def test_abnahme_w05_w02_rechnungsmarge_im_bericht_nur_mit_gegenstueck(client, testnutzer):
+    """§15.14: November mit Ausgang 2000 und Eingang 300 ohne Bezug, dazu Ausgang 1000, dessen Eingang 600 schon im Oktober liegt.
+    Bericht: keine Marge, kein Prozentwert (2 ohne EK, 1 ohne Umsatz). Kumuliert im GJ zählt das Paar: 1000 - 600 = 400 = 40 %."""
+    k, lief = kunde(client, "Bezug Kunde"), lieferant(client, "Bezug Lieferant")
+    p = projekt_neu(client, "Bezug Projekt")["id"]
+    rechnung(client, "ausgang", "O1", k["id"], "2026-11-06", 2000)
+    rechnung(client, "eingang", "O2", lief["id"], "2026-11-07", 300)
+    rechnung(client, "eingang", "O3", lief["id"], "2026-10-31", 600, projekt_id=p)
+    rechnung(client, "ausgang", "O4", k["id"], "2026-11-01", 1000, projekt_id=p)
+    monatsbericht_erstellen(ERSTER_DEZEMBER)
+    u = _bericht(client)["inhalt"]["umsatz_marge"]
+    n = ("umsatz_rechnung", "ek_rechnung", "marge_rechnung_eur", "marge_rechnung_pct", "marge_rechnung_anzahl_ohne_ek", "marge_rechnung_anzahl_ohne_umsatz")
+    assert tuple(u["gesamt_monat"][x] for x in n) == (3000.0, 300.0, 0.0, None, 2, 1)
+    assert tuple(u["gesamt_gj"][x] for x in n) == (3000.0, 900.0, 400.0, 40.0, 1, 1)
 
 
 def test_abnahme_w05_ki_hinweise_zu_auffaelligkeiten_ohne_namen(client, november):

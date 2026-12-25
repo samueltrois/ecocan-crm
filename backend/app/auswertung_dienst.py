@@ -483,6 +483,14 @@ def _summe_objekt(soll: dict, gj: int, stichtag: date, akt_b, akt_r, vor_b, vor_
     }
 
 
+def _umsatz_verteilt(je_gruppe: dict) -> dict:
+    """[W-01] (15.15) Umsatz aller Gruppen samt Sonderzeilen mit größtem Rest auf Cent verteilt. Reihenfolge der Schlüssel wie in
+    umsatz_marge(), damit beide Auswertungen bei gleichem Zeitraum je Person und Team denselben Betrag nennen (Befund B-W2)."""
+    schluessel = sorted(je_gruppe, key=str)
+    betraege = verteilt_runden([je_gruppe[k]["umsatz"] for k in schluessel])
+    return {k: {**je_gruppe[k], "umsatz": b} for k, b in zip(schluessel, betraege)}
+
+
 def ist_soll(
     sitzung: Session, angemeldet: Angemeldet, *, gj: int | None = None, ebene: str | None = None, benutzer_id: int | None = None,
     team_id: int | None = None, vergleich: str | None = None, stichtag: date, volle_sicht: bool = False,
@@ -525,6 +533,7 @@ def ist_soll(
         ar = {_schluessel(gruppe, k): v for k, v in rechnung_summen(sitzung, rb, von, bis, gruppe=rg).items()}
         vb = {_schluessel(gruppe, k): v for k, v in bd.kennzahlen(sitzung, bb, vvon, vbis, gruppe=bestellung_gruppe(gruppe)).items()}
         vr = {_schluessel(gruppe, k): v for k, v in rechnung_summen(sitzung, rb, vvon, vbis, gruppe=rg).items()}
+        ar, vr = _umsatz_verteilt(ar), _umsatz_verteilt(vr)   # vor der Auswahl der Zeilen, das Vorjahr für sich
         if gruppe == "verkaeufer":
             mit_soll = set(sitzung.scalars(select(SollWert.benutzer_id).where(SollWert.geschaeftsjahr == gj, SollWert.benutzer_id.is_not(None))))
             ids = {k for k in (ab.keys() | ar.keys() | vb.keys() | vr.keys()) if isinstance(k, int)} | mit_soll

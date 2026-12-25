@@ -226,3 +226,42 @@ def test_w01_beispieldaten_fuer_die_vorfuehrung(client, testnutzer):
     assert d["summe"]["soll"] == 60000.0 and d["summe"]["ist"] > 0
     k = get(client, "/auswertungen/umsatz-marge", gruppe="konzern")
     assert any(z.get("konzern", {}).get("name") == "Beispiel Sonnenschein Holding" for z in k["eintraege"])
+
+
+def test_w01_bw2_zeilen_auf_den_cent_mit_sonderzeilen_und_vorjahr(client, testnutzer):
+    """Befund B-W2 (15.15): Zeilen je Verkäufer/Team werden mit größtem Rest über alle Gruppen verteilt, auch über die nicht
+    ausgegebenen Sonderzeilen; das Vorjahr für sich.
+    100,00 zu 25/25/50 (Partner) und 100,01 zu 50/50: TVK und TEA je 25 + 50,005 = 75,005, einzeln 75,01, Partner 50. Σ einzeln 200,02
+    statt 200,01, also bekommt eine Person 75,00. Vorjahr 100,00 und 100,03: je 25 + 50,015 = 75,015, einzeln 75,02, Σ 200,04 statt 200,03."""
+    from tests.hilfen_w import firma, projekt, provision, rechnung, sql, team
+
+    k, partner = firma("Restcent GmbH"), firma("Restcent Partner KG")
+    p = projekt("Restcent", "TVK", k)
+    provision(p, [("TVK", 25), ("TEA", 25), (partner, 50)])
+    q = projekt("Restcent Hälfte", "TVK", k)
+    provision(q, [("TVK", 50), ("TEA", 50)])
+    rechnung("ausgang", k, "2026-08-01", 100, projekt_id=p)
+    rechnung("ausgang", k, "2026-08-02", 100.01, projekt_id=q)
+    rechnung("ausgang", k, "2025-08-01", 100, projekt_id=p)
+    rechnung("ausgang", k, "2025-08-02", 100.03, projekt_id=q)
+    team("Team Eins", "TVK")
+    team("Team Zwei", "TEA")
+    sql("UPDATE einstellung SET wert = '\"rechnung\"' WHERE schluessel = 'auswertung_ist_basis'")
+    als(client, "TGF")
+    gesamt = get(client, "/auswertungen/ist-soll", gj=2026, stichtag="2026-12-23")["summe"]
+    assert (gesamt["umsatz_rechnung"], gesamt["vorjahr_umsatz_rechnung"]) == (200.01, 200.03)
+    for ebene, objekt, sonder in (("verkaeufer", "benutzer", "partneranteile"), ("team", "team", "ohne_team")):
+        d = get(client, "/auswertungen/ist-soll", gj=2026, stichtag="2026-12-23", ebene=ebene)
+        for feld, spanne in (("umsatz_rechnung", d["zeitraum"]), ("vorjahr_umsatz_rechnung", d["vorjahr_zeitraum"])):
+            um = get(client, "/auswertungen/umsatz-marge", gruppe=ebene, stichtag="2026-12-23", **spanne)
+            je = {z[ebene]["id"]: z["umsatz_rechnung"] for z in um["eintraege"] if z["art"] == "eintrag"}
+            rest = sum(z["umsatz_rechnung"] for z in um["eintraege"] if z["art"] == sonder)
+            zeilen = {z[objekt]["id"]: z["summe"][feld] for z in d["zeilen"] if z["summe"][feld]}
+            assert zeilen == je and len(zeilen) == 2, (ebene, feld)
+            assert sorted(zeilen.values()) == ([75.0, 75.01] if feld == "umsatz_rechnung" else [75.01, 75.02])
+            assert round(sum(zeilen.values()) + rest, 2) == gesamt[feld], (ebene, feld)
+        for z in d["zeilen"]:
+            s = z["summe"]
+            assert (s["ist"], s["vorjahr_ist"]) == (s["umsatz_rechnung"], s["vorjahr_umsatz_rechnung"])
+            if s["vorjahr_ist"]:
+                assert s["veraenderung_pct"] == pytest.approx((s["ist"] - s["vorjahr_ist"]) / s["vorjahr_ist"] * 100, abs=0.0051)

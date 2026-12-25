@@ -1382,6 +1382,8 @@ Manuelle Erfassung von Kunden- (`ausgang`) und Lieferantenrechnungen (`eingang`)
 
 Ohne Provision und ohne Verantwortlichen ist `aufteilung` leer (Marge „nicht zugeordnet“).
 
+Kommt in `rechnungen` nur `ausgang` oder nur `eingang` vor, sind `materialmarge` und `materialmarge_anteil` vorläufig. Die API ändert die Werte nicht, die Oberfläche kennzeichnet sie bei `ek_sichtbar: true` (§15.14).
+
 ## Ausschreibungen [P-12]
 
 ```jsonc
@@ -3129,8 +3131,8 @@ Zusätzlich gilt:
 - `umsatz_rechnung` = Σ `betrag_anteil` der Ausgangsrechnungen nach `rechnungsdatum` (Gutschriften negativ); `anzahl_rechnungen` (verschiedene Rechnungen);
 - **nur mit `preise.ek_sehen`** (sonst fehlen die Schlüssel ganz):
   - `ek_bestellung` (Σ EK der Bestellungen **mit** EK), `marge_bestellung_eur`, `marge_bestellung_pct` (über Bestellungen mit EK), `anzahl_ohne_ek`;
-  - `ek_rechnung` (Σ Eingangsrechnungen), `marge_rechnung_eur` = `umsatz_rechnung − ek_rechnung`, `marge_rechnung_pct` = `marge_rechnung_eur / umsatz_rechnung × 100`.
-- Diese sieben EK-Schlüssel stehen in **einer** Liste `auswertung_dienst.EK_SCHLUESSEL`; `ohne_ek()` entfernt sie überall (API, Export, Bericht). Sortierung nach einem davon ohne Recht → 403 `ek_recht_noetig`.
+  - `ek_rechnung` (Σ aller Eingangsrechnungen), `marge_rechnung_eur`, `marge_rechnung_pct` (nur Rechnungen mit Gegenstück, **nicht** `umsatz_rechnung − ek_rechnung`), `marge_rechnung_anzahl_ohne_ek`, `marge_rechnung_anzahl_ohne_umsatz`. Regel: „Festlegungen des architekt zur Rechnungsmarge“ am Ende von Block W (§15.14).
+- Diese neun EK-Schlüssel stehen in **einer** Liste `auswertung_dienst.EK_SCHLUESSEL`; `ohne_ek()` entfernt sie überall (API, Export, Bericht). Sortierung nach einem davon ohne Recht → 403 `ek_recht_noetig`.
 
 **Kopf jeder Antwort** (W2–W7):
 ```jsonc
@@ -3227,6 +3229,7 @@ Zusätzlich gilt:
 - Monat im laufenden Monat: `abgeschlossen: false`, Ist bis Stichtag, Vorjahr bis zum selben Tag (bei `vergleich=zeitraum`). Künftige Monate: Ist und Vorjahres-Ist 0, bei `zeitraum` ist das Vorjahr dort 0 (außerhalb des Vergleichszeitraums).
 - Team = Σ der Verkäufer mit aktuellem `team_id` (Zuordnung §15.3). Gesamt = alle Zeilen des Basisfilters (auch Partneranteile, nicht zugeordnet).
 - Kein EK-Schlüssel in dieser Antwort.
+- **Rundung der `zeilen` (B-W2, §15.15):** `umsatz_rechnung` und `vorjahr_umsatz_rechnung` werden je Zeitraum mit größtem Rest verteilt, wie in W4 und über dieselben Gruppen samt der hier nicht ausgegebenen Sonderzeilen. Σ Zeilen + Sonderzeilen = Gesamtwert. `ist`, `vorjahr_ist` und die Prozentwerte folgen daraus. Die Einzelansicht mit Id rundet für sich und kann um 1 Cent abweichen.
 
 ## W4. Umsatz und Marge, Konzernumsatz [W-02] [K-06] (§15.5) – Teil 1
 
@@ -3259,7 +3262,8 @@ Zusätzlich gilt:
  "umsatz_rechnung": 8000.00, "anzahl_rechnungen": 2,
  // nur mit preise.ek_sehen:
  "ek_bestellung": 8000.00, "marge_bestellung_eur": 4000.00, "marge_bestellung_pct": 33.33, "anzahl_ohne_ek": 0,
- "ek_rechnung": 5000.00, "marge_rechnung_eur": 3000.00, "marge_rechnung_pct": 37.50}
+ "ek_rechnung": 5000.00, "marge_rechnung_eur": 2000.00, "marge_rechnung_pct": 28.57|null,   // 7000 − 5000; 1 Rechnung über 1000 ohne EK
+ "marge_rechnung_anzahl_ohne_ek": 1, "marge_rechnung_anzahl_ohne_umsatz": 0}                // §15.14
 ```
 
 **Sonderzeilen** (`art`, ohne Gruppenschlüssel, nur wenn ein Wert ≠ 0):
@@ -3499,6 +3503,15 @@ Gebaut: W8 (Monatsbericht, vier Endpunkte, Worker-Job, KI-Hinweise, Mail). Block
 - **`ki_adapter`** in `BerichtKurz` und `Bericht`: Adapter beim Erstellen. Gespeichert in `inhalt.ki_adapter`, in der Antwort aber nicht in `inhalt`. Fehlt er in einem alten Bericht: `"test"` bei `ki_status: "ok"`, sonst `null`. Die Mail kennzeichnet Hinweise aus dem Testmodus.
 - **Nachholen:** Der Job läuft vom 1. bis 7. um 06:30. Fehlt der Bericht des Vormonats, erstellt er ihn und versendet einmal. Gibt es ihn schon, tut er nichts. Vom 2. bis 7. nur, wenn der älteste Benutzer vor dem Monatsersten angelegt wurde. Ab dem 8. entsteht der Bericht nur von Hand.
 - **Nachversand** (Fehler, Ausgelassene, neue Empfänger) nur über `POST /berichte/{bericht_id}/versenden`.
+
+### Festlegungen des architekt zur Rechnungsmarge (Stand 25.12.2026) [W-02] [W-05] [K-06] [P-10] [R-02] (§15.14) – noch zu bauen
+
+- **Vollständiger Bezug:** eine `projekt_id` oder `bestellung_id` mit mindestens einer Ausgangs- **und** einer Eingangsrechnung, beide mit `betrag_netto > 0`, `rechnungsdatum` in `von`–`bis` der ganzen Abfrage und erfülltem Basisfilter W0. **Mit Gegenstück** ist jede Rechnung oder Gutschrift, deren Projekt oder Bestellung vollständig ist. Die Prüfung läuft ohne die Filter `benutzer_id`, `team_id`, `kunde_id`, `konzern_id`, `lieferant_id` und ohne die Beschränkung auf eigene Anteile.
+- `marge_rechnung_eur` = Umsatz mit Gegenstück − EK mit Gegenstück. `marge_rechnung_pct` bezieht sich auf den Umsatz mit Gegenstück und ist `null`, wenn dieser Umsatz oder der angerechnete EK der Zeile ≤ 0 ist.
+- `marge_rechnung_anzahl_ohne_ek` und `marge_rechnung_anzahl_ohne_umsatz`: verschiedene Ausgangs- bzw. Eingangsrechnungen ohne Gegenstück. Σ Zeilen kann von `summe` abweichen (Provisionsaufteilung).
+- `umsatz_rechnung`, `anzahl_rechnungen` und `ek_rechnung` bleiben vollständig. Σ Zeilen = `summe` gilt weiter auch für `marge_rechnung_eur`.
+- Export: zwei neue Spalten nach `marge_rechnung_pct`. Sortierung nach den Anzahlen gibt es nicht (422).
+- Bericht: neue Berichte tragen die neuen Schlüssel, `version` bleibt 1. In älteren fehlen sie, dort gilt die alte Berechnung.
 
 ### Sicherheit und Datenschutz (Ergänzung Block W, backend) [T-02] [T-06] [A-08]
 

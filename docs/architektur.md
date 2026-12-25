@@ -630,6 +630,7 @@ Neue Fragen aus Phase 4, Block W (Startwert vorgegeben, Umsetzung mit Migration 
 51. **Löschen bei Monatsberichten und Einzelunternehmern (T-06, W-05; ergänzt Fragen 7 und 44):** (a) Nach wie vielen Monaten sollen Monatsberichte gelöscht werden? Sie enthalten Umsätze je Verkäufer. Startwert: keine Frist, es wird nichts gelöscht. (b) Trägt eine Firma den Namen einer Person (Einzelunternehmen), bleibt der Firmenname beim Anonymisieren der Person stehen, auch im Bericht und im Änderungsprotokoll. Soll man ihn mitschwärzen können, und ab wann erlaubt das die Aufbewahrungspflicht? Startwert: Er bleibt. Bitte rechtlich prüfen.
 52. **Kundennamen in der Berichts-Mail (W-05, T-06):** Die Mail nennt die Top 5 Kunden. Verschickte Mails kann das CRM nicht mehr ändern oder löschen. Startwert: Die Namen bleiben in der Mail. Oder sollen sie nur im CRM hinter dem Link stehen?
 53. **Monatsbericht nachholen (W-05):** Startwert: War der Server am 1. aus, wird der Bericht bis zum 7. automatisch nachgeholt, danach nur von Hand. Schlägt der Versand fehl oder wurde der Bericht von Hand erstellt, versendet das CRM nicht von selbst nach. Passt das?
+54. **Marge laut Rechnungen (W-02, W-05, P-10):** Startwert: Eine Kundenrechnung zählt für die Marge, sobald im Zeitraum mindestens eine Lieferantenrechnung zum selben Projekt oder zur selben Bestellung erfasst ist, und umgekehrt. Ob noch Rechnungen fehlen, erkennt das CRM nicht, die Marge ist dann falsch. Genügt das, oder soll man ein Projekt als „Rechnungen vollständig“ kennzeichnen?
 
 Technischer Prüfpunkt für Phase 3 (keine Frage an Samuel): Die Anmeldung der Claude-Apps an entfernten MCP-Servern per OAuth wird vor dem Bau gegen die aktuelle Dokumentation geprüft.
 
@@ -3694,7 +3695,7 @@ Grundsatz: Es gibt **keine neue Tabelle**. `soll_wert`, `team`, `bericht`, `rech
 | Größe | Quelle | Datum | Gutschrift / Storno | Marge |
 |---|---|---|---|---|
 | **Auftragseingang** | `bestellung.vk_netto` | `bestelldatum` | stornierte Bestellungen zählen nie (13.4, 13.7) | **Bestellmarge** = VK − EK, nur über Bestellungen mit EK (`kennzahlen()`, 13.7), dazu `anzahl_ohne_ek` |
-| **Umsatz laut Rechnungen** | `rechnung` mit `art = 'ausgang'` | `rechnungsdatum` | Gutschriften sind negativ und zählen im Monat ihres Datums (11.6) | **Rechnungsmarge** = Ausgangs- minus Eingangsrechnungen im Zeitraum (wie P-10, nur nach Datum statt nach Projekt) |
+| **Umsatz laut Rechnungen** | `rechnung` mit `art = 'ausgang'` | `rechnungsdatum` | Gutschriften sind negativ und zählen im Monat ihres Datums (11.6) | **Rechnungsmarge** = Ausgangs- minus Eingangsrechnungen im Zeitraum, nur Rechnungen mit Gegenstück (15.14), dazu zwei Anzahlen ohne Gegenstück |
 
 **Entscheidung:** Die API berechnet und liefert **immer beide** Größen nebeneinander (Felder `auftragseingang` und `umsatz_rechnung`, mit EK-Recht dazu beide Margen). Eine neue Einstellung **`auswertung_ist_basis`** (`"auftragseingang"` | `"rechnung"`) bestimmt nur:
 - welche Größe in W-01 als „Ist“ gegen das Soll läuft (Feld `ist`);
@@ -3709,7 +3710,7 @@ Antwortet Samuel anders als der Startwert, wird nur die Einstellung geändert. C
 
 Die zweite Teilfrage aus Frage 4 (wie Rechnungsbeträge ins CRM kommen: von Hand, Lexware-Export oder Import) bleibt offen. `rechnung.quelle` kennt `lexware` und `import` seit 0001, ein späterer Import braucht keine Schemaänderung. **Frage 45.**
 
-**Rechnungsmarge im Zeitraum:** Eine Eingangsrechnung zählt im Monat ihres eigenen Datums. Monatswerte der Rechnungsmarge schwanken dadurch, über das Geschäftsjahr stimmen sie. Die genaue Marge je Projekt bleibt die Nachkalkulation (P-10, unverändert).
+**Rechnungsmarge im Zeitraum:** Eine Eingangsrechnung zählt im Monat ihres eigenen Datums. Monatswerte der Rechnungsmarge schwanken dadurch. Es zählen nur Rechnungen, deren Gegenstück im abgefragten Zeitraum liegt (15.14, dort auch die Grenzen). Die Marge je Projekt über alle Zeiträume bleibt die Nachkalkulation (P-10, unverändert).
 
 ### 15.2 R-02 für Summen: eine Regel für alle Auswertungen [R-02] [K-06] [W-01] … [W-05]
 
@@ -3743,7 +3744,7 @@ Mit `firma.lesen_alle` sind beide Bedingungen `true`. Der Filter läuft in der S
 
 **Pipeline-Ampel (P-09) zieht nach:** `GET /auswertungen/pipeline-ampel` rechnet heute über `v_pipeline_ampel` **ohne** Sichtbarkeitsfilter. Ab Block W gilt auch dort der Basisfilter (nur sichtbare Projekte). Das ist eine Code-Änderung ohne Migration: Die Werte werden aus `v_projekt_forecast` und `v_wiedervorlage` mit `projekt_sichtbar` gebildet. Die Sicht `v_pipeline_ampel` bleibt bestehen und gibt für Personen mit `firma.lesen_alle` dieselben Zahlen (Test). Die Antwort bleibt gleich (ergänzt um den optionalen Filter `team_id`).
 
-**EK und Marge (R-02):** Ohne `preise.ek_sehen` fehlen die Schlüssel `ek_rechnung`, `marge_rechnung_eur`, `marge_rechnung_pct`, `ek_bestellung`, `marge_bestellung_eur`, `marge_bestellung_pct` und `anzahl_ohne_ek` ganz. Sortierung oder Filter danach ergeben 403 `ek_recht_noetig` (wie 13.10). Es gibt **eine** Funktion `auswertung_dienst.ohne_ek(zeile)` mit **einer** Schlüsselliste. API, Export und Monatsbericht nutzen sie. Ein Test vergleicht die Liste mit allen Feldern der Ausgabe-Schemas, die auf die Muster aus 14.7 passen.
+**EK und Marge (R-02):** Ohne `preise.ek_sehen` fehlen die neun Schlüssel `ek_rechnung`, `marge_rechnung_eur`, `marge_rechnung_pct`, `marge_rechnung_anzahl_ohne_ek`, `marge_rechnung_anzahl_ohne_umsatz` (beide 15.14), `ek_bestellung`, `marge_bestellung_eur`, `marge_bestellung_pct` und `anzahl_ohne_ek` ganz. Sortierung oder Filter danach ergeben 403 `ek_recht_noetig` (wie 13.10). Es gibt **eine** Funktion `auswertung_dienst.ohne_ek(zeile)` mit **einer** Schlüsselliste. API, Export und Monatsbericht nutzen sie. Ein Test vergleicht die Liste mit allen Feldern der Ausgabe-Schemas, die auf die Muster aus 14.7 passen.
 
 **Planwerte im Forecast (Frage 41, Startwert):** `erwartete_marge` und `erwartete_marge_gewichtet` sind Schätzungen des Verkäufers, keine Einkaufspreise. Sie bleiben in W-03 (Forecast und Pipeline je Phase) für alle sichtbar, wie im Projekt. Dafür bekommt 14.7 eine **an den Ort gebundene** Ausnahme: nur in den Zeilen und Summen von `GET /auswertungen/forecast` und `GET /auswertungen/pipeline` sowie in `bericht.inhalt.forecast`/`.pipeline`. Die Namen sind die der Projekt-API (`erwartete_marge_gewichtet`, nicht `gewichtete_marge` aus der Sicht). Die Alternative wäre, die Planmarge im Forecast ohne EK-Recht wegzulassen, im Projekt aber zu zeigen. Das widerspräche dem Startwert von Frage 41. Entscheidet Samuel bei Frage 41 „verbergen“, entfallen beide Stellen gemeinsam über eine Funktion `planwerte_sichtbar(angemeldet)` (heute immer `true`).
 
@@ -3788,7 +3789,7 @@ Mit `firma.lesen_alle` sind beide Bedingungen `true`. Der Filter läuft in der S
 
 ### 15.5 W-02 und K-06: Umsatz und Marge je Verkäufer, Kunde, Konzern, Lieferant [W-02] [K-06]
 
-- Ein Endpunkt `GET /auswertungen/umsatz-marge` mit `gruppe = verkaeufer | team | kunde | konzern | lieferant | monat` (Standard `verkaeufer`), Zeitraum `gj` **oder** `von`/`bis`, Filter `benutzer_id`, `team_id`, `kunde_id`, `konzern_id`, `lieferant_id`. Jede Zeile hat beide Größen (15.1), mit EK-Recht beide Margen.
+- Ein Endpunkt `GET /auswertungen/umsatz-marge` mit `gruppe = verkaeufer | team | kunde | konzern | lieferant | monat` (Standard `verkaeufer`), Zeitraum `gj` **oder** `von`/`bis`, Filter `benutzer_id`, `team_id`, `kunde_id`, `konzern_id`, `lieferant_id`. Jede Zeile hat beide Größen (15.1), mit EK-Recht beide Margen. Rechnungsmarge bei fehlenden Rechnungen: 15.14.
 - **Sonderzeilen** (Feld `art`, ohne Firmennamen), damit Σ Zeilen = `summe`:
   - `verkaeufer`: `partneranteile`, `nicht_zugeordnet`;
   - `team`: `ohne_team`;
@@ -4164,3 +4165,64 @@ Der erste Zweig in 15.11 ist jetzt mit `p.` qualifiziert, wie in der angewendete
 - `[W-05]` `ki_adapter` bleibt `test`, nachdem der Adapter umgestellt wurde; Altbericht ohne Schlüssel: `ok` → `test`, `fehler`/`aus` → `null`. Die Mail nennt den Testmodus.
 - `[W-05]` Lauf am 3. holt nach, der Lauf am 4. tut nichts. Lauf am 3. bei neuer Installation: kein Bericht.
 - `[W-05]` Von Hand mit `versenden: false` erstellt: Der Job versendet nicht. Alle Empfänger auf `fehler`: Der nächste Lauf versendet nicht, `POST …/versenden` schon.
+
+### 15.14 Rechnungsmarge bei fehlenden Rechnungen [W-02] [W-05] [K-06] [P-10] [R-02] – Frage 54, Startwert
+
+**Befund:** Ohne erfasste Eingangsrechnung war die Marge gleich dem Umsatz („100 %“). Die Zahl sah aus wie ein Ergebnis, es fehlte aber nur der Einkauf.
+
+**Regel: Die Rechnungsmarge zählt nur Rechnungen mit Gegenstück.** Das entspricht der Bestellmarge, die nur Bestellungen mit EK zählt (13.7).
+
+- **Vollständiger Bezug:** Ein Projekt (`projekt_id`) oder eine Bestellung (`bestellung_id`) ist vollständig, wenn es dazu mindestens eine Ausgangsrechnung **und** mindestens eine Eingangsrechnung gibt. Beide müssen
+  - `betrag_netto > 0` haben (eine Gutschrift allein belegt weder Einkauf noch Umsatz);
+  - ihr Rechnungsdatum im **abgefragten Zeitraum** haben (`von` bis `bis` der ganzen Abfrage, auch bei `gruppe=monat`);
+  - den Basisfilter aus 15.2 erfüllen (beide Bedingungen). Verborgene Rechnungen verraten sich so nicht.
+- **Mit Gegenstück** ist jede Rechnung oder Gutschrift, deren Projekt **oder** Bestellung vollständig ist. Gutschriften mindern dann Umsatz bzw. EK.
+- Die Filter nach Verkäufer, Team, Kunde, Konzern und Lieferant gelten für die Prüfung auf Vollständigkeit **nicht**, ebenso wenig die Beschränkung auf eigene Anteile. Sonst fiele z. B. beim Filter auf einen Lieferanten der Bezug über das Projekt weg.
+- Ein Bezug über `bestellung.projekt_id` wird **nicht** hergestellt. Es zählen nur die Angaben an der Rechnung (wie 11.6). Rechnungen ohne Projekt und ohne Bestellung haben nie ein Gegenstück.
+
+| Wert | Berechnung |
+|---|---|
+| `umsatz_rechnung`, `anzahl_rechnungen`, `ek_rechnung` | unverändert und vollständig, über alle Rechnungen |
+| `marge_rechnung_eur` | Umsatz der Ausgangsrechnungen mit Gegenstück − EK der Eingangsrechnungen mit Gegenstück |
+| `marge_rechnung_pct` | `marge_rechnung_eur` / Umsatz mit Gegenstück × 100. **`null`**, wenn dieser Umsatz ≤ 0 ist oder der angerechnete EK der Zeile ≤ 0 ist |
+| `marge_rechnung_anzahl_ohne_ek` (neu) | Zahl verschiedener Ausgangsrechnungen ohne Gegenstück |
+| `marge_rechnung_anzahl_ohne_umsatz` (neu) | Zahl verschiedener Eingangsrechnungen ohne Gegenstück |
+
+**Warum auf beiden Seiten?** Würde nur der Umsatz ohne EK weggelassen, der EK ohne Umsatz aber abgezogen, entstünden falsche Verluste, sobald beide Rechnungen ohne Bezug erfasst sind. Die Marge ist deshalb nicht mehr `umsatz_rechnung − ek_rechnung`. Die beiden Anzahlen erklären den Unterschied.
+
+**Wo die Regel gilt:**
+- **Zeile und Summe:** dieselbe Regel. Σ Zeilen = `summe` bleibt für `marge_rechnung_eur` auf den Cent: Umsatz und EK mit Gegenstück werden je für sich mit `verteilt_runden` verteilt, die Summe wird getrennt gerundet (B-W1). Die Anzahlen sind bei Provisionsaufteilung nicht addierbar, eine Rechnung zählt in jeder Zeile mit Anteil.
+- **Sortierung** `marge_rechnung_eur`: nach dem neuen Wert. Keine Sortierung nach den Anzahlen.
+- **Export** (csv, xlsx): zwei neue Spalten, `null` als leere Zelle.
+- **Ist-Soll:** keine Änderung, dort gibt es keine Marge.
+- **Monatsbericht:** übernimmt die Werte für seinen Zeitraum. Die Mail nennt nur die Bestellmarge und bleibt gleich. Gespeicherte Berichte werden nicht umgerechnet. Ihnen fehlen die neuen Schlüssel, daran erkennt die Oberfläche die alte Berechnung.
+- **KI-Eingabe:** Die Schlüssel gehen über `EK_SCHLUESSEL` in den Teil „margen“. Die Test-KI bekommt keine neue Regel. Ein echter Adapter muss im Prompt erklären, dass die Marge nur Rechnungen mit Gegenstück umfasst.
+- **R-02:** Beide neuen Schlüssel stehen in `EK_SCHLUESSEL` (jetzt neun) und fehlen ohne `preise.ek_sehen`.
+
+**Grenzen, die bleiben:**
+- **Teilweise erfasste Rechnungen sind nicht erkennbar.** Fehlt eine von zwei Lieferantenrechnungen, ist die Marge zu hoch. Fehlt eine von zwei Kundenrechnungen, ist sie zu niedrig. Kein Feld sagt, ob ein Projekt vollständig erfasst ist. **Frage 54.** Startwert: Eine Rechnung der Gegenseite genügt.
+- **Zeitraum:** Liegen Kunden- und Lieferantenrechnung in verschiedenen Monaten, fehlt das Paar in beiden Monatsberichten, in der Jahresauswertung zählt es. Die Monatsberichte ergeben zusammen also nicht die Jahresmarge. Paare über den 30.6. hinweg fehlen in beiden Geschäftsjahren. Beides ist an den Anzahlen zu sehen.
+- **`gruppe=monat` und `gruppe=lieferant`:** Umsatz und EK eines Paares können in verschiedenen Zeilen stehen. Der Eurobetrag der Zeile ist dann nur ein Teil des Paares und bleibt stehen, damit die Summe stimmt. Steht in der Zeile kein EK, ist der Prozentwert `null`. Aussagekräftig ist hier die Summe ohne weitere Filter. Mit Filter `lieferant_id` enthält auch sie nur einen Teil der Paare.
+
+**Nachkalkulation (P-10):** Derselbe Fall tritt je Projekt auf. Formel, Sicht und API bleiben, denn P-10 verlangt Kunden- minus Lieferantenrechnungen, und die Seite zeigt die Rechnungen daneben. Die Oberfläche kennzeichnet Materialmarge und Margenanteile mit EK-Recht als **vorläufig**, wenn in `rechnungen` nur eine der beiden Arten vorkommt. Ohne EK-Recht erscheint kein Hinweis.
+
+**Keine Migration.** Die Regel ist eine Abfrage auf `v_rechnung_zuordnung`.
+
+#### Tests mit Kennung
+
+- `[W-02]` Ausgangsrechnung 25.000 ohne Eingangsrechnung: Umsatz 25.000, Marge 0, % `null`, ohne EK 1.
+- `[W-02]` Bezug über Projekt und über Bestellung; beide Seiten ohne Bezug: Marge 0, Anzahlen 1 und 1.
+- `[W-02]` Gutschriften im selben Projekt: Ausgang 1000 mit nur Eingangsgutschrift −50, ebenso Eingang 500 mit nur Ausgangsgutschrift −500: jeweils Marge 0, % `null`, Anzahlen 1 und 1.
+- `[W-02]` Alle Gruppen: Σ Zeilen = Summe. `ohne_lieferant` und Monatszeilen ohne EK haben % `null`, nie 100.
+- `[W-05]` Eingang im Oktober, Ausgang im November: im Novemberbericht kein Prozentwert, in der Jahresauswertung zählt das Paar.
+- `[R-02]` Ohne `preise.ek_sehen` fehlen alle neun Schlüssel in API, Export und Bericht. Ein nicht sichtbares Gegenstück zählt nicht.
+
+### 15.15 Ist-Soll: Zeilen auf den Cent verteilen [W-01] [W-05] – Befund B-W2
+
+**Regel:** `ist-soll` ohne Id (`ebene=verkaeufer` oder `team`) verteilt `umsatz_rechnung` wie `umsatz-marge` mit `verteilt_runden`.
+- Verteilt wird über **alle** Gruppen, auch über die Sonderzeilen (`partneranteile`, `nicht_zugeordnet`, `ohne_team`), die `ist-soll` nicht ausgibt. Die Reihenfolge der Schlüssel ist dieselbe wie in `umsatz-marge`. Bei gleichem Zeitraum nennen beide Auswertungen daher je Person und Team denselben Betrag.
+- Es gilt: Σ Zeilen + nicht ausgegebene Sonderzeilen = Gesamtwert. Ohne Sonderzeilen ergeben die Zeilen genau den Gesamtwert.
+- **Vorjahr:** eigene Verteilung über den Vorjahreszeitraum, nach derselben Regel.
+- `ist`, `vorjahr_ist`, `erreichung_pct` und `veraenderung_pct` rechnen mit den verteilten Beträgen. Der Auftragseingang wird nicht aufgeteilt und bleibt unverändert.
+- **Einzelansicht** (mit `benutzer_id` oder `team_id`) und `ebene=gesamt` runden ihren eigenen exakten Wert. Eine Zeile der Liste kann davon um 1 Cent abweichen. Das ist gewollt: Eine Liste muss in sich aufgehen, und der halbe Cent lässt sich nicht in beiden Ansichten gleich runden.
+- **Monatsbericht:** `ist_soll.je_verkaeufer` und `je_team` kommen aus derselben Funktion und folgen der Regel ohne eigenen Code. Gespeicherte Berichte bleiben, wie sie sind.

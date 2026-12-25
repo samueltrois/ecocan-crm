@@ -330,7 +330,7 @@ function FeldKarte({
               {[feld.code, t(DATENTYP_TEXT[feld.datentyp] ?? feld.datentyp), listenName ? t('verwaltung.felder.listeText', { liste: listenName }) : null].filter(Boolean).join(' · ')}
             </Text>
             <Text size="xs" c="dimmed">
-              {t('verwaltung.felder.anzahlWerte', { anzahl: feld.anzahl_werte ?? 0 })}
+              {t('verwaltung.felder.anzahlWerte', { count: feld.anzahl_werte ?? 0, anzahl: feld.anzahl_werte ?? 0 })}
               {feld.pflicht && typeof feld.anzahl_ohne_wert === 'number' && feld.anzahl_ohne_wert > 0
                 ? ` · ${t('verwaltung.felder.ohneWert', { anzahl: feld.anzahl_ohne_wert })}`
                 : ''}

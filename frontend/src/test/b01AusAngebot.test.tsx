@@ -51,7 +51,7 @@ describe('b01 a01: Bestellung aus dem Angebot', () => {
     expect(erste.getByTestId('gruppe-ek')).toHaveTextContent(/10\.100,00/);
     await user.click(erste.getByRole('checkbox', { name: /Notlichtmodul/ }));
     expect(erste.getByTestId('gruppe-vk')).toHaveTextContent(/16\.400,00/);
-    expect(within(gruppen[1] as HTMLElement).getByTestId('gruppe-ek')).toHaveTextContent(de.bestellungen.ausAngebotDialog.ekUnvollstaendig.replace('{{anzahl}}', '1'));
+    expect(within(gruppen[1] as HTMLElement).getByTestId('gruppe-ek')).toHaveTextContent(de.bestellungen.ausAngebotDialog.ekUnvollstaendig_one.replace('{{anzahl}}', '1'));
     await user.click(erste.getByRole('button', { name: de.bestellungen.ausAngebotDialog.anlegenFuer.replace('{{gruppe}}', 'Leuchten Beispiel AG') }));
     await waitFor(() => expect(posts(protokoll)).toHaveLength(1));
     expect(posts(protokoll)[0]?.body).toEqual({ aus_angebot: { angebot_id: 5, gruppe_lieferant_id: 9, optionen: [81] }, lieferant_firma_id: 9 });

@@ -29,7 +29,7 @@ export function Rollenvorlagen() {
                 {v.bezeichnung}
               </Title>
               <Text size="xs" c="dimmed">
-                {t('verwaltung.rollenvorlagen.anzahl', { anzahl: v.rechte.length })}
+                {t('verwaltung.rollenvorlagen.anzahl', { count: v.rechte.length, anzahl: v.rechte.length })}
               </Text>
               <Stack gap={2} component="ul" style={{ margin: 0, paddingLeft: 18 }}>
                 {[...v.rechte].sort().map((r) => (

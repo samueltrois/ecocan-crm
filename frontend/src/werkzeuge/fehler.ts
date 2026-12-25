@@ -293,7 +293,7 @@ export function fehlerText(t: TFunction, fehler: unknown): string {
   if (code === 'feld_in_verwendung') {
     // [R-03] Löschen eines Feldes mit Werten: Anzahl aus details.anzahl
     const anzahl = fehlerDetails(fehler).anzahl;
-    if (typeof anzahl === 'number') return t('fehler.api.feld_in_verwendung_mit', { anzahl });
+    if (typeof anzahl === 'number') return t('fehler.api.feld_in_verwendung_mit', { count: anzahl, anzahl });
   }
   if (code === 'bestellung_vorhanden') {
     const nummer = fehlerDetails(fehler).nummer;

@@ -121,7 +121,7 @@ function Kanban({ projekte, geaendert }: { projekte: ProjektAusgabe[]; geaendert
                 <Stack gap={0}>
                   <Text fw={700}>{phase.label}</Text>
                   <Text size="xs" c="dimmed">
-                    {t('projekte.spalteAnzahl', { anzahl: inPhase.length })}
+                    {t('projekte.spalteAnzahl', { count: inPhase.length, anzahl: inPhase.length })}
                     {summe > 0 ? ` · ${t('projekte.spalteSumme', { betrag: betragAnzeigen(summe, i18n.language) })}` : ''}
                   </Text>
                 </Stack>

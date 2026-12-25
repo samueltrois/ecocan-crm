@@ -87,9 +87,9 @@ export function ReferenzlisteBereich() {
               <Table.Tfoot>
                 <Table.Tr data-testid="referenz-summe" fw={700}>
                   <Table.Td colSpan={4}>
-                    {t('referenzliste.summe', { anzahl: r.summe.projekte })}
+                    {t('referenzliste.summe', { count: r.summe.projekte, anzahl: r.summe.projekte })}
                     <Text size="xs" c="dimmed" fw={400}>
-                      {t('referenzliste.co2Anteil', { mit: r.summe.projekte_mit_co2, gesamt: r.summe.projekte })}
+                      {t('referenzliste.co2Anteil', { count: r.summe.projekte, mit: r.summe.projekte_mit_co2, gesamt: r.summe.projekte })}
                     </Text>
                   </Table.Td>
                   <Table.Td ta="right">{zahl(r.summe.einsparung_kwh_jahr)}</Table.Td>

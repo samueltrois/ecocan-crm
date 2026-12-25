@@ -107,7 +107,7 @@ function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
       <Stack gap="xs">
         <Group justify="space-between" wrap="wrap" gap="xs">
           <Text fw={600}>{name}</Text>
-          <Text size="sm">{t('bestellungen.ausAngebotDialog.positionen', { anzahl: g.anzahl_positionen })}</Text>
+          <Text size="sm">{t('bestellungen.ausAngebotDialog.positionen', { count: g.anzahl_positionen, anzahl: g.anzahl_positionen })}</Text>
         </Group>
         {g.lieferant && !g.lieferant.ist_lieferant && (
           <Alert color="yellow" variant="light" data-testid="kein-lieferant">
@@ -135,7 +135,7 @@ function Gruppe({ angebotId, g, neuLaden }: GruppeProps) {
         {g.ek_netto !== undefined && (
           <Text size="sm" data-testid="gruppe-ek">
             {g.ek_netto === null
-              ? t('bestellungen.ausAngebotDialog.ekUnvollstaendig', { anzahl: g.anzahl_ohne_ek ?? 0 })
+              ? t('bestellungen.ausAngebotDialog.ekUnvollstaendig', { count: g.anzahl_ohne_ek ?? 0, anzahl: g.anzahl_ohne_ek ?? 0 })
               : t('bestellungen.ausAngebotDialog.ek', { betrag: betragAnzeigen(g.ek_netto, s) })}
           </Text>
         )}

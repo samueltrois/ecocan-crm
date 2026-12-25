@@ -224,7 +224,7 @@ function LieferungFormular({
         </SimpleGrid>
         <TextInput
           label={t('lieferungen.felder.garantieMonate')}
-          description={standard !== null ? t('lieferungen.formular.garantieVorschlag', { monate: standard }) : t('lieferungen.formular.garantieOhneStandard')}
+          description={standard !== null ? t('lieferungen.formular.garantieVorschlag', { count: standard, monate: standard }) : t('lieferungen.formular.garantieOhneStandard')}
           inputMode="numeric"
           value={werte.garantie_monate}
           onChange={(e) => setzen({ garantie_monate: e.currentTarget.value })}
@@ -348,7 +348,7 @@ export function LieferungKarte({ l, mitBestellung = false, hervorheben = false, 
         <Text size="sm" data-testid="garantie-bis">
           {l.garantie_monate === 0
             ? t('lieferungen.garantie.keineGarantie')
-            : t('lieferungen.garantie.bis', { monate: l.garantie_monate, datum: datumAnzeigen(l.garantie_bis, s) })}
+            : t('lieferungen.garantie.bis', { count: l.garantie_monate, monate: l.garantie_monate, datum: datumAnzeigen(l.garantie_bis, s) })}
         </Text>
         {l.reklamationen > 0 && (
           <Text size="sm" c="orange.8">

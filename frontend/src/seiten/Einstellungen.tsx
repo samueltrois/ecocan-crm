@@ -270,7 +270,7 @@ export function Einstellungen() {
       {liste.laden && !liste.daten && <Loader aria-label={t('allgemein.laden')} />}
       {offen > 0 && (
         <Alert color="orange" variant="light" role="note">
-          {t('einstellungen.offeneStartwerte', { anzahl: offen })}
+          {t('einstellungen.offeneStartwerte', { count: offen, anzahl: offen })}
         </Alert>
       )}
       {eintraege.map((e) => (

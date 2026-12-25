@@ -212,7 +212,7 @@ function ProfilFormular({
                     aria-label={t('exportprofile.feldVon', { feld: t('exportprofile.felder.spaltenformat'), nr })}
                     data={SPALTEN_FORMATE.map((f) => {
                       const { schluessel, n } = formatSchluessel(f);
-                      return { value: f, label: t(schluessel, { n }) };
+                      return { value: f, label: t(schluessel, { count: Number(n ?? 0), n }) };
                     })}
                     value={s.format ?? 'text'}
                     onChange={(e) => spalteSetzen(i, { format: e.currentTarget.value })}

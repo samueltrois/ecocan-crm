@@ -21,7 +21,7 @@ const GRUENDE = ['angenommen', 'abgelehnt', 'storniert', 'alle_stufen', 'abgelau
 export function nachfassZustand(a: Angebot): { schluessel: string; werte: Record<string, string | number>; fortsetzbar: boolean; stoppbar: boolean } | null {
   const n = a.nachfass;
   if (!n) return null;
-  const werte = { stufe: n.stufe, gesamt: n.stufen_gesamt };
+  const werte = { count: n.stufen_gesamt, stufe: n.stufe, gesamt: n.stufen_gesamt };
   const grund = n.gestoppt_grund ?? null;
   if (grund === null) {
     if (a.status === 'versendet' && n.naechstes_am) {

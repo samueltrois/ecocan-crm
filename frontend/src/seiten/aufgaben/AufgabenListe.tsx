@@ -134,6 +134,7 @@ function KalenderAbgleichKnopf({ fertig }: { fertig: () => void }) {
             <Alert color="green" variant="light" role="status" data-testid="kalender-ergebnis" withCloseButton onClose={() => setErgebnis(null)}>
               <Text size="sm">
                 {t('aufgaben.outlook.ergebnis', {
+                  count: ergebnis.in_outlook_geloescht + ergebnis.geloescht_nachgeholt,
                   angelegt: ergebnis.angelegt,
                   aktualisiert: ergebnis.aktualisiert,
                   uebernommen: ergebnis.uebernommen,

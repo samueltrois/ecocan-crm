@@ -224,8 +224,8 @@ export function Vergleich({ filter, modus, modusAendern }: VergleichProps) {
                 zusatz={[
                   v.veraenderung.marge_pct_punkte === null || v.veraenderung.marge_pct_punkte === undefined
                     ? null
-                    : t('bestellungen.vergleich.punkte', { wert: vorzeichen(zahlAnzeigen(v.veraenderung.marge_pct_punkte, s, 2), v.veraenderung.marge_pct_punkte) }),
-                  v.aktuell.anzahl_ohne_ek ? t('bestellungen.vergleich.ohneEk', { anzahl: v.aktuell.anzahl_ohne_ek }) : null,
+                    : t('bestellungen.vergleich.punkte', { count: v.veraenderung.marge_pct_punkte, wert: vorzeichen(zahlAnzeigen(v.veraenderung.marge_pct_punkte, s, 2), v.veraenderung.marge_pct_punkte) }),
+                  v.aktuell.anzahl_ohne_ek ? t('bestellungen.vergleich.ohneEk', { count: v.aktuell.anzahl_ohne_ek, anzahl: v.aktuell.anzahl_ohne_ek }) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

@@ -171,7 +171,7 @@ function WertZeile({
       const neu = await auswahlwertAendern(liste.code, wert.id, { aktiv });
       geaendert(
         !aktiv && typeof neu.anzahl_verwendet === 'number'
-          ? t('verwaltung.listen.deaktiviertVerwendet', { wert: wert.bezeichnung, anzahl: neu.anzahl_verwendet })
+          ? t('verwaltung.listen.deaktiviertVerwendet', { count: neu.anzahl_verwendet, wert: wert.bezeichnung, anzahl: neu.anzahl_verwendet })
           : undefined,
       );
     } catch (err) {
@@ -402,7 +402,7 @@ export function Auswahllisten() {
           key={l.code}
           active={l.code === gewaehlt}
           label={l.bezeichnung}
-          description={t('verwaltung.listen.anzahlWerte', { anzahl: l.werte.length })}
+          description={t('verwaltung.listen.anzahlWerte', { count: l.werte.length, anzahl: l.werte.length })}
           leftSection={l.system ? <IconLock size={14} aria-hidden /> : undefined}
           onClick={() => setGewaehlt(l.code)}
         />

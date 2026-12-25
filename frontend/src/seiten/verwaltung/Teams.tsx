@@ -18,7 +18,10 @@ import { useAnfrage } from '../../werkzeuge/useAnfrage';
 function verwendungText(t: TFunction, fehler: unknown): string | null {
   if (fehlerCode(fehler) !== 'team_in_verwendung') return null;
   const d = fehlerDetails(fehler);
-  return t('teams.inVerwendung', { benutzer: typeof d.benutzer === 'number' ? d.benutzer : 0, soll: typeof d.soll_werte === 'number' ? d.soll_werte : 0 });
+  return t('teams.inVerwendung', {
+    mitglieder: t('teams.anzahlMitglieder', { count: typeof d.benutzer === 'number' ? d.benutzer : 0 }),
+    sollWerte: t('teams.anzahlSollWerte', { count: typeof d.soll_werte === 'number' ? d.soll_werte : 0 }),
+  });
 }
 
 function NameFormular({ start, knopf, speichern, abbrechen }: { start: string; knopf: string; speichern: (name: string) => Promise<void>; abbrechen?: () => void }) {

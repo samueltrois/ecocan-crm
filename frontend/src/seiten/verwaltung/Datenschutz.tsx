@@ -73,11 +73,11 @@ function LoeschregelZeile({ regel, gespeichert }: { regel: Loeschregel; gespeich
             </Badge>
           ) : regel.aktiv ? (
             <Badge color="green" variant="light">
-              {t('dsgvo.loeschregeln.aktivText', { monate: regel.frist_monate })}
+              {t('dsgvo.loeschregeln.aktivText', { count: regel.frist_monate, monate: regel.frist_monate })}
             </Badge>
           ) : (
             <Badge color="gray" variant="light">
-              {t('dsgvo.loeschregeln.inaktivText', { monate: regel.frist_monate })}
+              {t('dsgvo.loeschregeln.inaktivText', { count: regel.frist_monate, monate: regel.frist_monate })}
             </Badge>
           )}
         </Group>

@@ -52,10 +52,10 @@ function Frist({ f }: { f: Foerderung }) {
   const art = t(n.art === 'antrag' ? 'foerderungen.fristArt.antrag' : 'foerderungen.fristArt.nachweis');
   const text =
     n.tage < 0
-      ? t('foerderungen.fristUeberfaellig', { art, tage: -n.tage })
+      ? t('foerderungen.fristUeberfaellig', { count: -n.tage, art, tage: -n.tage })
       : n.tage === 0
         ? t('foerderungen.fristHeute', { art })
-        : t('foerderungen.fristIn', { art, tage: n.tage });
+        : t('foerderungen.fristIn', { count: n.tage, art, tage: n.tage });
   const farbe = STUFE_FARBE[stufe];
   return (
     <Text size="sm" c={farbe ? `${farbe}.8` : undefined} fw={farbe ? 600 : undefined}>

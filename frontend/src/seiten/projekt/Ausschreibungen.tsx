@@ -237,7 +237,11 @@ export function Ausschreibungen({ p }: { p: ProjektAusgabe }) {
               ) : (
                 <Text size="xs" c="dimmed">
                   {a.erinnerung_tage_vorher.length > 0
-                    ? t('ausschreibungen.erinnerungAn', { tage: a.erinnerung_tage_vorher.join(', ') })
+                    ? t('ausschreibungen.erinnerungAn', {
+                        // Einzahl nur bei genau einer Erinnerung („1 Tag vorher“), eine Liste („7, 1 Tage“) ist Mehrzahl
+                        count: a.erinnerung_tage_vorher.length === 1 ? (a.erinnerung_tage_vorher[0] ?? 0) : a.erinnerung_tage_vorher.length,
+                        tage: a.erinnerung_tage_vorher.join(', '),
+                      })
                     : t('ausschreibungen.keineErinnerung')}
                 </Text>
               )}

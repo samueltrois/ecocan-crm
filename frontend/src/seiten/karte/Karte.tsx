@@ -195,7 +195,7 @@ export function Karte() {
     setFehler(null);
     try {
       const e = await geokodieren(ohne.map((f) => f.id));
-      setMeldung(t('karte.geokodiert', { ergaenzt: e.ergaenzt, nichtGefunden: e.nicht_gefunden.length }));
+      setMeldung(t('karte.geokodiert', { count: e.ergaenzt, ergaenzt: e.ergaenzt, nichtGefunden: e.nicht_gefunden.length }));
       karte.neuLaden();
     } catch (err) {
       setFehler(err);
@@ -288,7 +288,7 @@ export function Karte() {
                 <Group gap="xs">
                   {vorschlag.v.gesamt_km !== null ? (
                     <Text size="sm" fw={600}>
-                      {t('karte.tour.gesamt', { km: zahl(vorschlag.v.gesamt_km, i18n.language), minuten: Math.round(vorschlag.v.dauer_minuten ?? 0) })}
+                      {t('karte.tour.gesamt', { count: Math.round(vorschlag.v.dauer_minuten ?? 0), km: zahl(vorschlag.v.gesamt_km, i18n.language), minuten: Math.round(vorschlag.v.dauer_minuten ?? 0) })}
                     </Text>
                   ) : (
                     // [R-02] E4: Stopps nicht sichtbarer Firmen fehlen, die Summe würde sie verraten

@@ -100,7 +100,7 @@ describe('p08 p09: Einstellungen', () => {
     await user.click(screen.getByRole('button', { name: `Startwert von ${de.einstellungen.namen.ampel_rot_ab_ueberfaellig} bestätigen` }));
     await waitFor(() => expect(anfragen(protokoll, 'PATCH', '/einstellungen/ampel_rot_ab_ueberfaellig')).toHaveLength(1));
     expect(anfragen(protokoll, 'PATCH', '/einstellungen/ampel_rot_ab_ueberfaellig')[0]?.body).toEqual({ wert: 3 });
-    await waitFor(() => expect(screen.getByText('1 Startwerte sind noch nicht bestätigt.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('1 Startwert ist noch nicht bestätigt.')).toBeInTheDocument());
   });
 
   it('p09: Ampelgrenze ändern; ungültige Eingabe wird vor dem Senden gemeldet; leer = nicht festgelegt (null)', async () => {

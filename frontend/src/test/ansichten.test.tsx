@@ -67,14 +67,14 @@ describe('Leere Ansichten aus architektur.md Abschnitt 6 [T-01]', () => {
   });
 
   it.each(platzhalter.map((a) => [a.kennungen.map((k) => `[${k}]`).join(' '), a.code, a] as const))(
-    '%s Ansicht %s zeigt Titel, Beschreibung und Phase-4-Hinweis',
+    '%s Ansicht %s zeigt Titel, Beschreibung und Hinweis „noch nicht verfügbar“',
     async (_kennungen, _code, a) => {
     apiAttrappe({ angemeldet: testBenutzer(ALLE_RECHTE) });
     const pfad = a.pfad.replace(':id', '7');
     appRendern(pfad);
     expect(await screen.findByRole('heading', { level: 1, name: i18n.t(a.titelSchluessel) })).toBeInTheDocument();
     expect(screen.getByText(i18n.t(a.beschreibungSchluessel))).toBeInTheDocument();
-    expect(screen.getByText(de.allgemein.phase4)).toBeInTheDocument();
+    expect(screen.getByText(de.allgemein.nochNichtVerfuegbar)).toBeInTheDocument();
     if (a.pfad.includes(':id')) {
       expect(screen.getByText(i18n.t('allgemein.kennung', { id: '7' }))).toBeInTheDocument();
     }

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { handbuchPlugin } from './handbuch-plugin.ts';
 import de from './src/i18n/de.json' with { type: 'json' };
 
 // [T-01] Installierbar am Handy (PWA). [T-04] Name und Beschreibung des
@@ -8,6 +9,7 @@ import de from './src/i18n/de.json' with { type: 'json' };
 export default defineConfig({
   plugins: [
     react(),
+    handbuchPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

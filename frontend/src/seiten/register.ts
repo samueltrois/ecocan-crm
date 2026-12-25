@@ -44,6 +44,9 @@ import { Wiedervorlagen } from './Wiedervorlagen';
 // [K-18] Die Karte (Leaflet) wird erst beim Öffnen geladen, damit die App am Handy schnell startet.
 const Karte = lazy(() => import('./karte/Karte').then((m) => ({ default: m.Karte })));
 
+// [Z-03] Handbuch und Markdown-Darstellung ebenfalls erst beim Öffnen.
+const Hilfe = lazy(() => import('./hilfe/Hilfe').then((m) => ({ default: m.Hilfe })));
+
 export const SEITEN: Readonly<Record<string, ComponentType>> = {
   heute: HeuteAnrufen,
   anrufe: Anrufe,
@@ -58,6 +61,7 @@ export const SEITEN: Readonly<Record<string, ComponentType>> = {
   meineVorschlaege: MeineVorschlaege,
   mailings: Mailings,
   karte: Karte,
+  hilfe: Hilfe,
   projekte: Projekte,
   projektAnlegen: ProjektAnlegen,
   projektDetail: ProjektDetail,

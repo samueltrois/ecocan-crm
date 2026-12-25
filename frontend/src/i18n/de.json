@@ -11,7 +11,7 @@
   "allgemein": {
     "laden": "Wird geladen …",
     "erneutLaden": "Erneut laden",
-    "phase4": "Diese Ansicht wird in Phase 4 gebaut.",
+    "nochNichtVerfuegbar": "Dieser Bereich ist noch nicht verfügbar. Er kommt mit einer späteren Version.",
     "schliessen": "Schließen",
     "kennung": "Kennung: {{id}}",
     "anforderungen": "Anforderungen: {{kennungen}}",
@@ -24,6 +24,18 @@
     "ja": "Ja",
     "nein": "Nein"
   },
+  "hilfe": {
+    "suche": "Im Handbuch suchen",
+    "sucheBeispiel": "z. B. Wiedervorlage",
+    "treffer": "{{count}} Stellen gefunden",
+    "treffer_one": "{{count}} Stelle gefunden",
+    "treffer_other": "{{count}} Stellen gefunden",
+    "keineTreffer": "Nichts gefunden. Bitte ein anderes oder kürzeres Wort versuchen.",
+    "inhalt": "Inhalt",
+    "nachOben": "Zum Inhalt",
+    "fehlt": "Das Handbuch ist in dieser Installation nicht enthalten. Bitte wenden Sie sich an die Person, die das CRM betreut.",
+    "technikFehler": "Die Anhänge für die Technik konnten nicht geladen werden. Bitte die Seite neu laden."
+  },
   "anmeldung": {
     "titel": "Anmelden",
     "untertitel": "Bitte mit Ihrem Benutzernamen und Passwort anmelden.",
@@ -34,7 +46,11 @@
     "fehler": {
       "ungueltig": "Benutzername oder Passwort ist falsch.",
       "pflicht": "Bitte Benutzername und Passwort eingeben.",
-      "allgemein": "Die Anmeldung ist gerade nicht möglich. Bitte später erneut versuchen."
+      "allgemein": "Die Anmeldung ist gerade nicht möglich. Bitte später erneut versuchen.",
+      "gesperrt": "Zu viele fehlgeschlagene Anmeldeversuche. Zum Schutz ist die Anmeldung vorübergehend gesperrt, auch mit richtigem Passwort. Bitte später erneut versuchen.",
+      "gesperrtMinuten": "Zu viele fehlgeschlagene Anmeldeversuche. Zum Schutz ist die Anmeldung noch etwa {{count}} Minuten gesperrt, auch mit richtigem Passwort.",
+      "gesperrtMinuten_one": "Zu viele fehlgeschlagene Anmeldeversuche. Zum Schutz ist die Anmeldung noch etwa {{count}} Minute gesperrt, auch mit richtigem Passwort.",
+      "gesperrtMinuten_other": "Zu viele fehlgeschlagene Anmeldeversuche. Zum Schutz ist die Anmeldung noch etwa {{count}} Minuten gesperrt, auch mit richtigem Passwort."
     }
   },
   "benutzer": {
@@ -974,7 +990,7 @@
     "zusatzBearbeiten": "Weitere Angaben bearbeiten"
   },
   "leads": {
-    "hinweis": "Website-Anfragen, Kundentipps aus Sprachnotizen und Messe-Kontakte. Umwandeln in Firma oder Projekt folgt.",
+    "hinweis": "Website-Anfragen, Kundentipps aus Sprachnotizen und Messe-Kontakte. Öffnen Sie einen Lead und wählen Sie „Umwandeln“, um daraus eine Firma und auf Wunsch ein Projekt zu machen.",
     "leer": "Keine Leads in dieser Auswahl.",
     "oeffnen": "Lead {{name}} öffnen",
     "detailTitel": "Lead",

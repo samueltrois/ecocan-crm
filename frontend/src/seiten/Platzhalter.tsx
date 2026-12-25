@@ -1,4 +1,4 @@
-// Leere Ansicht für Phase 3: Titel, kurze Beschreibung, Hinweis auf Phase 4.
+// Ansicht, die es noch nicht gibt: Titel, kurze Beschreibung und ein verständlicher Hinweis.
 import { Alert, Badge, Group, Stack, Text, Title } from '@mantine/core';
 import { IconTools } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +21,7 @@ export function Platzhalter({ ansicht }: { ansicht: Ansicht }) {
       {id !== undefined && <Text c="dimmed">{t('allgemein.kennung', { id })}</Text>}
       <Text>{t(ansicht.beschreibungSchluessel)}</Text>
       <Alert variant="light" color="gray" icon={<IconTools size={18} />}>
-        {t('allgemein.phase4')}
+        {t('allgemein.nochNichtVerfuegbar')}
       </Alert>
       <Group gap={6}>
         {ansicht.kennungen.map((k) => (

@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BerichtKurz } from '../../api/auswertungen';
 import { useAuth } from '../../auth/kontext';
-import { useAdapterStatus } from '../../komponenten/Testmodus';
 import { KeinZugriff } from '../auswertung/teile';
 
 /** Reihenfolge wie im Vertrag W8 („das erste fehlende Recht“). Es braucht alle drei. */
@@ -28,12 +27,6 @@ export function OhneVolleSicht({ recht }: { recht: string }) {
       </Text>
     </Stack>
   );
-}
-
-/** Läuft der Dienst (z. B. mailversand) gerade im Testmodus? Unbekannt = nein. */
-export function useTestmodus(): (dienst: string) => boolean {
-  const status = useAdapterStatus();
-  return (dienst) => (status.daten?.adapter ?? []).some((a) => a.dienst === dienst && a.testmodus);
 }
 
 export function TestmodusText({ children, testId }: { children: ReactNode; testId: string }) {

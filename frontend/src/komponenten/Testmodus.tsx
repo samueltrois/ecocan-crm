@@ -41,6 +41,12 @@ export function useAdapterStatus() {
   return useAnfrage('system-adapter', (signal) => adapterStatusLaden(signal));
 }
 
+/** Läuft der Dienst (z. B. mailversand, telefon) gerade im Testmodus? Unbekannt = nein. */
+export function useTestmodus(): (dienst: string) => boolean {
+  const status = useAdapterStatus();
+  return (dienst) => (status.daten?.adapter ?? []).some((a) => a.dienst === dienst && a.testmodus);
+}
+
 function DienstName({ a }: { a: AdapterEintrag }) {
   const { t } = useTranslation();
   const schluessel = DIENST_SCHLUESSEL[a.dienst];

@@ -28,6 +28,23 @@ describe('Anmeldung [R-01]', () => {
     expect(JSON.parse(String(anmeldeAufruf?.[1]?.body))).toEqual({ login: 'tv', passwort: 'falsch' });
   });
 
+  it.each([
+    [{ retry_after: 721 }, 'noch etwa 13 Minuten gesperrt'],
+    [{ retry_after: 42 }, 'noch etwa 1 Minute gesperrt'],
+    [null, 'Bitte später erneut versuchen'],
+  ])('[R-01] [T-02] Sperre nach zu vielen Versuchen (429, details %j) nennt Grund und Wartezeit', async (details, text) => {
+    apiAttrappe({ angemeldet: null, anmeldung: [429, { code: 'zu_viele_versuche', meldung: 'x', details }] });
+    const user = userEvent.setup();
+    appRendern('/');
+    await user.type(await screen.findByLabelText(de.anmeldung.login, { exact: false }), 'tv');
+    await user.type(screen.getByLabelText(de.anmeldung.passwort, { exact: false }), 'falsch');
+    await user.click(screen.getByRole('button', { name: de.anmeldung.absenden }));
+    const meldung = await screen.findByRole('alert');
+    expect(meldung).toHaveTextContent('Zu viele fehlgeschlagene Anmeldeversuche');
+    expect(meldung).toHaveTextContent(text);
+    expect(meldung).toHaveTextContent('auch mit richtigem Passwort');
+  });
+
   it('[R-01] nach erfolgreicher Anmeldung erscheint „Heute anrufen“', async () => {
     apiAttrappe({ angemeldet: null, nachAnmeldung: testBenutzer(RECHTE_VERKAUF) });
     const user = userEvent.setup();

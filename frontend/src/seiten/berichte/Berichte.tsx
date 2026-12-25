@@ -9,11 +9,12 @@ import { berichteLaden, monatsberichtErstellen, type BerichtKurz } from '../../a
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { useTestmodus } from '../../komponenten/Testmodus';
 import { lokalesDatum, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { fehlerCode } from '../../werkzeuge/fehler';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { AuswertungFehler, AuswertungTabelle, monatText, useHandy, type Spalte } from '../auswertung/teile';
-import { KiStatus, OhneVolleSicht, TestmodusText, useFehlendesBerichtRecht, useTestmodus, VersandZaehler } from './teile';
+import { KiStatus, OhneVolleSicht, TestmodusText, useFehlendesBerichtRecht, VersandZaehler } from './teile';
 
 const PRO_SEITE = 24;
 const MONATE_ZURUECK = 24;

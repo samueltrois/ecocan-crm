@@ -180,6 +180,35 @@ describe('k17: Klick zum Wählen und Telefonnotiz', () => {
 });
 
 describe('k17: Anrufliste und Anrufer erkennen', () => {
+  const adapter = (testmodus: boolean) => ({
+    adapter: [
+      { dienst: 'telefon', bezeichnung: 'Telefonie', adapter: testmodus ? 'test' : 'tel_link', testmodus, bereit: true, kennungen: 'K-17' },
+      { dienst: 'ki', bezeichnung: 'KI', adapter: 'test', testmodus: true, bereit: true, kennungen: 'K-15' },
+    ],
+  });
+
+  it('[K-17] Block „Testanruf“ nur, wenn die Telefonie im Testmodus läuft (nicht wegen anderer Dienste)', async () => {
+    let imTest = true;
+    const basis = routen([]);
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: (a) => (a.pfad === '/system/adapter' ? [200, adapter(imTest)] : basis(a)) });
+    const { unmount } = appRendern('/anrufe');
+    expect(await screen.findByTestId('testanruf')).toBeInTheDocument();
+    unmount();
+    imTest = false;
+    appRendern('/anrufe');
+    expect(await screen.findByTestId('testmodus-band')).toBeInTheDocument();
+    expect(screen.queryByTestId('testanruf')).not.toBeInTheDocument();
+  });
+
+  it('[K-17] Adapterstand unbekannt (Fehler): kein Block „Testanruf“', async () => {
+    const protokoll: TestAnfrage[] = [];
+    apiAttrappe({ angemeldet: testBenutzer(RECHTE_VERKAUF), routen: routen(protokoll) });
+    appRendern('/anrufe');
+    await screen.findByText(de.anrufe.leer);
+    await waitFor(() => expect(protokoll.some((a) => a.pfad === '/system/adapter')).toBe(true));
+    expect(screen.queryByTestId('testanruf')).not.toBeInTheDocument();
+  });
+
   it('k17: Anrufliste zeigt Richtung, erkannte Firma, verpasste Anrufe und Notiz-Status', async () => {
     const protokoll: TestAnfrage[] = [];
     apiAttrappe({

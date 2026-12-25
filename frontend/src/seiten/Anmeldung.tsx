@@ -1,18 +1,30 @@
 // [R-01] Anmeldung. [T-04] Sprachauswahl aus den vorhandenen Sprachdateien.
 import { Alert, Button, Center, Paper, PasswordInput, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
+import type { TFunction } from 'i18next';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiFehler } from '../api/client';
 import { useAuth } from '../auth/kontext';
 import { spracheSpeichern, verfuegbareSprachen } from '../i18n';
+import { fehlerDetails } from '../werkzeuge/fehler';
 
 function zielNachAnmeldung(state: unknown): string {
   if (state && typeof state === 'object' && 'von' in state && typeof state.von === 'string' && state.von.startsWith('/')) {
     return state.von;
   }
   return '/';
+}
+
+/** [R-01] Falsche Daten, Sperre nach zu vielen Versuchen (429, `details.retry_after` in Sekunden) oder Störung. */
+function anmeldeFehler(t: TFunction, err: unknown): string {
+  if (err instanceof ApiFehler && err.status === 401) return t('anmeldung.fehler.ungueltig');
+  if (err instanceof ApiFehler && err.status === 429) {
+    const sekunden = fehlerDetails(err).retry_after;
+    return typeof sekunden === 'number' && sekunden > 0 ? t('anmeldung.fehler.gesperrtMinuten', { count: Math.ceil(sekunden / 60) }) : t('anmeldung.fehler.gesperrt');
+  }
+  return t('anmeldung.fehler.allgemein');
 }
 
 export function Anmeldung() {
@@ -44,9 +56,7 @@ export function Anmeldung() {
       navigate(ziel, { replace: true });
     } catch (err) {
       // Texte kommen aus der Sprachdatei, nicht aus der Server-Meldung (T-04).
-      setFehler(
-        err instanceof ApiFehler && err.status === 401 ? t('anmeldung.fehler.ungueltig') : t('anmeldung.fehler.allgemein'),
-      );
+      setFehler(anmeldeFehler(t, err));
       setPasswort('');
     } finally {
       setSendet(false);

@@ -125,6 +125,8 @@ export const BENUTZER_AUSWAHL = [
 export function apiAttrappe(optionen: {
   angemeldet: BenutzerIch | null;
   nachAnmeldung?: BenutzerIch;
+  /** feste Antwort auf POST /auth/anmelden, z. B. 429 */
+  anmeldung?: [number, unknown];
   routen?: TestRoute;
 }) {
   let aktuell = optionen.angemeldet;
@@ -135,6 +137,7 @@ export function apiAttrappe(optionen: {
       return aktuell ? json(200, aktuell) : json(401, NICHT_ANGEMELDET);
     }
     if (url === '/api/v1/auth/anmelden' && methode === 'POST') {
+      if (optionen.anmeldung) return json(...optionen.anmeldung);
       const body = JSON.parse(String(init?.body)) as { login: string; passwort: string };
       if (body.passwort === 'richtig' && optionen.nachAnmeldung) {
         aktuell = optionen.nachAnmeldung;

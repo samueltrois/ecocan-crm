@@ -21,6 +21,7 @@ import {
 import { Fehlerhinweis } from '../../komponenten/Fehlerhinweis';
 import { Rueckfrage } from '../../komponenten/Rueckfrage';
 import { Seitenkopf } from '../../komponenten/Seitenkopf';
+import { useTestmodus } from '../../komponenten/Testmodus';
 import { datumAnzeigen, zeitpunktAnzeigen } from '../../werkzeuge/datum';
 import { useAnfrage } from '../../werkzeuge/useAnfrage';
 import { Ampelkarte } from '../auswertung/Ampel';
@@ -29,7 +30,7 @@ import { Einheitentabelle, groesseAusBasis } from '../auswertung/IstSoll';
 import { LeadQuellenTabelle, VerlustTabellen } from '../auswertung/LeadsVerlust';
 import { AuswertungFehler, AuswertungTabelle, IST_BASIS_SCHLUESSEL, Kacheln, Kennzahl, monatText, useFormat, type Spalte } from '../auswertung/teile';
 import { hatEk, hatGegenstueckAnzahl, UmsatzZeileName, useWerteSpalten } from '../auswertung/UmsatzMarge';
-import { OhneVolleSicht, TestmodusText, useFehlendesBerichtRecht, useTestmodus, VersandZaehler } from './teile';
+import { OhneVolleSicht, TestmodusText, useFehlendesBerichtRecht, VersandZaehler } from './teile';
 
 function Abschnitt({ titel, testId, children }: { titel: string; testId: string; children: ReactNode }) {
   return (

@@ -11,6 +11,7 @@ import { useAuth } from '../auth/kontext';
 import { Fehlerhinweis } from '../komponenten/Fehlerhinweis';
 import { Seitenblaettern } from '../komponenten/Seitenblaettern';
 import { Seitenkopf } from '../komponenten/Seitenkopf';
+import { useTestmodus } from '../komponenten/Testmodus';
 import { useTelefon, useWaehlen } from '../telefon/kontext';
 import { zeitpunktAnzeigen } from '../werkzeuge/datum';
 import { useAnfrage } from '../werkzeuge/useAnfrage';
@@ -185,6 +186,8 @@ function AnrufKarte({ a }: { a: AnrufAusgabe }) {
 export function Anrufe() {
   const { t } = useTranslation();
   const telefon = useTelefon();
+  // [K-17] Testanrufe gibt es nur mit dem Test-Adapter (sonst 409 nur_im_testmodus); solange der Stand unbekannt ist, kein Block.
+  const telefonTest = useTestmodus()('telefon');
   const [richtung, setRichtung] = useState('');
   const [alle, setAlle] = useState(false);
   const [seite, setSeite] = useState(1);
@@ -243,28 +246,30 @@ export function Anrufe() {
         ))}
       </Stack>
       {liste.daten && <Seitenblaettern gesamt={liste.daten.gesamt} seite={seite} proSeite={PRO_SEITE} aendern={setSeite} />}
-      <Paper withBorder p="sm" radius="md" data-testid="testanruf">
-        <form onSubmit={(e) => void testanrufAusloesen(e)} noValidate>
-          <Stack gap="xs">
-            <Text size="sm" c="dimmed">
-              {t('anrufe.testanrufHinweis')}
-            </Text>
-            <Group align="flex-end" gap="xs" wrap="nowrap">
-              <TextInput
-                type="tel"
-                label={t('anrufe.testanrufNummer')}
-                value={testNummer}
-                onChange={(ev) => setTestNummer(ev.currentTarget.value)}
-                style={{ flex: 1 }}
-              />
-              <Button type="submit" variant="default" disabled={!testNummer.trim()}>
-                {t('anrufe.testanruf')}
-              </Button>
-            </Group>
-            <Fehlerhinweis fehler={testFehler} />
-          </Stack>
-        </form>
-      </Paper>
+      {telefonTest && (
+        <Paper withBorder p="sm" radius="md" data-testid="testanruf">
+          <form onSubmit={(e) => void testanrufAusloesen(e)} noValidate>
+            <Stack gap="xs">
+              <Text size="sm" c="dimmed">
+                {t('anrufe.testanrufHinweis')}
+              </Text>
+              <Group align="flex-end" gap="xs" wrap="nowrap">
+                <TextInput
+                  type="tel"
+                  label={t('anrufe.testanrufNummer')}
+                  value={testNummer}
+                  onChange={(ev) => setTestNummer(ev.currentTarget.value)}
+                  style={{ flex: 1 }}
+                />
+                <Button type="submit" variant="default" disabled={!testNummer.trim()}>
+                  {t('anrufe.testanruf')}
+                </Button>
+              </Group>
+              <Fehlerhinweis fehler={testFehler} />
+            </Stack>
+          </form>
+        </Paper>
+      )}
     </Stack>
   );
 }

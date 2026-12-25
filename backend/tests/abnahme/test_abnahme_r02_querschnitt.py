@@ -26,6 +26,7 @@ import io
 import itertools
 import json
 import re
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -44,8 +45,8 @@ EK_WERTE = ("7777.77", "7777,77", "6543.21", "6543,21", "333.33", "333,33", "432
             # Margen daraus: E 8888 - 6543,21 und 10000 - 2222,22; F 9999 - 7777,77 und 12000 - 4321,09
             "2344.79", "2344,79", "7777.78", "7777,78", "2221.23", "2221,23", "7678.91", "7678,91")
 # Beträge von F (Bestellung, Rechnung, Budget offen/verloren, gewichtet) und Summen E+F: dürfen nirgends stehen [W-01..W-04]
-FREMD_WERTE = ("9999", "12000", "71111", "61111", "21333.3", "21333,3", "14933.31", "14933,31",
-               "18887", "22000", "123333", "102222", "47444.3", "47444,3")
+FREMD_WERTE = ("9999", "12000", "71111", "61111", "21333.3", "21333,3", "14933.31", "14933,31", "81111",
+               "18887", "22000", "123333", "102222", "47444.3", "47444,3", "152222", "204444", "133333")
 
 # Verbotene Schlüssel (§14.7): ^ek_ verankert, die übrigen als Teilwort
 VERBOTEN_ANKER = re.compile(r"^ek_")
@@ -78,6 +79,14 @@ def _sql(befehl: str, **p):
 
 
 # ---------------------------------------------------------------- Datenaufbau
+
+
+def _im_gj(delta: int, heute: date | None = None) -> str:
+    """Heute + delta, aber nie vor dem 1.7. des laufenden Geschäftsjahres: Die Auswertungen rechnen im Standard mit dem laufenden
+    Geschäftsjahr. Ohne die Grenze lägen die Belege vom 1. bis 3. Juli im Vorjahr (H-W5)."""
+    heute = heute or date.today()
+    beginn = date(heute.year if heute.month >= 7 else heute.year - 1, 7, 1)
+    return max(heute + timedelta(days=delta), beginn).isoformat()
 
 
 def _aufbau(client) -> dict:
@@ -124,6 +133,11 @@ def _aufbau(client) -> dict:
         beteiligen(client, r.json()["id"], [(fid, "auftraggeber")], kuerzel="TGF")
         r = client.patch(f"{API}/projekte/{r.json()['id']}", json={"phase": "verloren", "verlustgrund": "preis"})
         assert r.status_code == 200, r.text
+    # Ampel (P-09): Projekt von F bei einem Verkäufer (TEA), Wiedervorlage überfällig
+    r = client.post(f"{API}/projekte", json={"name": f"{FREMD} Ampel", "phase": "anfrage", "wiedervorlage_am": tag(-1),
+                                             "verantwortlich_id": benutzer("TEA"), "budgetpreis": 81111})
+    assert r.status_code == 201, r.text
+    beteiligen(client, r.json()["id"], [(f["id"], "auftraggeber")], kuerzel="TGF")
     als(client, "TVK")
     r = client.post(f"{API}/projekte", json={"name": "Eigenhalle E", "phase": "anfrage", "wiedervorlage_am": tag(7), "verantwortlich_id": tvk,
                                              "budgetpreis": 52222, "wahrscheinlichkeit_pct": 50, "marge_pct": 10, "vergabemonat": monat})
@@ -151,12 +165,12 @@ def _aufbau(client) -> dict:
     _sql("UPDATE angebot SET status = 'versendet', annahme_token = gen_random_uuid() WHERE id = :a", a=ae["id"])
     _sql("UPDATE angebot SET status = 'angenommen', angenommen_am = now(), angenommen_name = 'Eva Eigen' WHERE id = :a", a=ae["id"])
     # Bestellungen: F (Lieferant L), E (Lieferant L) mit EK, Lieferungen, Reklamationen
-    bf = bestellung(client, f["id"], l["id"], vk=9999.0, ek_netto=7777.77, kuerzel="TGF", bestelldatum=tag(-3),
+    bf = bestellung(client, f["id"], l["id"], vk=9999.0, ek_netto=7777.77, kuerzel="TGF", bestelldatum=_im_gj(-3),
                     projekt_id=pf["id"], konditionen=f"{FREMD} Skonto", verkaeufer_id=tgf)
-    lf = lieferung(client, bf["id"], tag(-2), lieferschein_nr=f"{FREMD}-LS")
-    be = bestellung(client, e["id"], l["id"], vk=8888.0, ek_netto=6543.21, kuerzel="TVK", bestelldatum=tag(-3),
+    lf = lieferung(client, bf["id"], _im_gj(-2), lieferschein_nr=f"{FREMD}-LS")
+    be = bestellung(client, e["id"], l["id"], vk=8888.0, ek_netto=6543.21, kuerzel="TVK", bestelldatum=_im_gj(-3),
                     projekt_id=pe["id"], angebot_id=ae["id"], verkaeufer_id=tvk)
-    le = lieferung(client, be["id"], tag(-2), lieferschein_nr="EIGEN-LS")
+    le = lieferung(client, be["id"], _im_gj(-2), lieferschein_nr="EIGEN-LS")
     als(client, "TGF")
     rf = client.post(f"{API}/reklamationen", json={"art": "reklamation", "firma_id": f["id"], "beschreibung": f"{FREMD} flackert",
                                                    "lieferung_id": lf["id"]})
@@ -173,7 +187,7 @@ def _aufbau(client) -> dict:
                                             ("e_aus", "ausgang", e["id"], pe["id"], "EIGEN-AR", 10000),
                                             ("e_ein", "eingang", l["id"], pe["id"], "EIGEN-ER", 2222.22)):
         r = client.post(f"{API}/rechnungen", json={"art": art, "nummer": nr, "firma_id": fid, "projekt_id": pid,
-                                                  "rechnungsdatum": tag(-2), "betrag_netto": betrag})
+                                                  "rechnungsdatum": _im_gj(-2), "betrag_netto": betrag})
         assert r.status_code == 201, r.text
         rechnungen[schl] = r.json()["id"]
     # Verlauf und Dokumente (F, L, E)
@@ -597,7 +611,10 @@ def _auswertungen_positiv(client, d: dict, alle: bool) -> None:
     assert p["summe_offen"]["anzahl"] == p["summe_pipeline"]["anzahl"] == 1 and p["summe_offen"]["budget"] == 52222.0
     ampel = {z["benutzer"]["kuerzel"]: z for z in hole("pipeline-ampel")["verkaeufer"]}
     assert (ampel["TVK"]["anzahl_offen"], ampel["TVK"]["volumen"]) == (1, 52222.0)
+    assert set(ampel) == ({"TVK", "TEA"} if alle else {"TVK"})
     if alle:
+        # TEA hat nur ein überfälliges Projekt bei F: Zeile bleibt, aber mit 0
+        assert (ampel["TEA"]["anzahl_offen"], ampel["TEA"]["volumen"], ampel["TEA"]["anzahl_ueberfaellig"]) == (0, 0.0, 0)
         q = hole("lead-quellen")["summe"]   # sichtbar: Firmen E und G, Projekte „Eigenhalle E“ und „Eigen verloren“, kein Lead
         assert (q["leads"], q["firmen_neu"], q["projekte_neu"], q["projekte_verloren"]) == (0, 2, 2, 1), q
         v = hole("verlustgruende")["summe"]
@@ -622,9 +639,21 @@ def _bewerten(funde: list[tuple[str, str]], bekannt: dict | None = None) -> None
 # ---------------------------------------------------------------- Tests
 
 
+def test_abnahme_r02_querschnitt_testdaten_an_jedem_tag_im_laufenden_geschaeftsjahr():
+    """H-W5: 1. bis 3. Juli und Jahresende; die Lieferung liegt nie vor der Bestellung, nichts in der Zukunft."""
+    for h, erwartet in ((date(2027, 7, 1), ("2027-07-01", "2027-07-01")), (date(2027, 7, 3), ("2027-07-01", "2027-07-01")),
+                        (date(2027, 7, 4), ("2027-07-01", "2027-07-02")), (date(2027, 6, 30), ("2027-06-27", "2027-06-28")),
+                        (date(2027, 1, 2), ("2026-12-30", "2026-12-31"))):
+        assert (_im_gj(-3, h), _im_gj(-2, h)) == erwartet, h
+
+
 def test_abnahme_r02_querschnitt_alle_get_pfade_aus_openapi(client, testnutzer, umgebung, tmp_path):
     umgebung(DATEIEN_VERZEICHNIS=str(tmp_path))
     d = _aufbau(client)
+    # Gegenprobe: Mit vollen Rechten schlägt die Regel in jeder Auswertung an, auch in der Ampel (sonst prüfte sie nichts)
+    als(client, "TGF")
+    for a in ("ist-soll", "umsatz-marge", "forecast", "pipeline", "pipeline-ampel", "lead-quellen", "verlustgruende"):
+        assert any(x.startswith("fremd_wert") for _, x in _funde_antwort(client.get(f"{API}/auswertungen/{a}"), f"/auswertungen/{a}")), a
     _pruefer(client)
     funde, status = _get_durchlauf(client, d)
     # Der Test darf nicht leer bestehen: diese Aufrufe müssen 200 liefern

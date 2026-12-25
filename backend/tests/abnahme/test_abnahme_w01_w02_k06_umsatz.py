@@ -11,9 +11,9 @@ import io
 
 import pytest
 
-from tests.abnahme._auswertung_basis import auswertung, einstellung, felder, konzern, rechnung, soll, sql, team, welt
-from tests.abnahme._basis import API, als, benutzer, fehlercode, neue_firma, protokoll, rechte_setzen
-from tests.abnahme._bestellung_basis import bestellung, lieferant
+from tests.abnahme._auswertung_basis import auswertung, einstellung, felder, konzern, provisionen, rechnung, soll, sql, team, welt
+from tests.abnahme._basis import API, als, benutzer, fehlercode, neue_firma, projekt_neu, protokoll, rechte_setzen
+from tests.abnahme._bestellung_basis import beteiligen, bestellung, lieferant
 
 STICHTAG = "2026-11-15"
 MONATE = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"]
@@ -287,6 +287,29 @@ def test_abnahme_w02_befund_bw1_zeilen_ergeben_summe_auf_den_cent_auch_mit_filte
     als(client, "TVK")
     pruefen("eigene Sicht", "TVK", 3060.01)
     assert falsch == [], "\n".join(map(str, falsch))
+
+
+@pytest.mark.parametrize("ebene", ["verkaeufer", "team"])
+def test_abnahme_w01_ist_soll_zeilen_ergeben_gesamt_auf_den_cent(client, testnutzer, ebene):
+    """Rechnung 100,01 mit Provision 50/50 (je 50,005), TVK und TEA in zwei Teams, sonst nichts: Die Zeilen je Verkäufer bzw. Team
+    ergeben zusammen die Rechnung (100,01) und stimmen mit umsatz-marge überein."""
+    team(client, "Team Nord", "TVK")
+    team(client, "Team Süd", "TEA")
+    k = neue_firma(client, "Halbcent Kunde")
+    p = projekt_neu(client, "Halbcent Projekt")["id"]
+    beteiligen(client, p, [(k["id"], "auftraggeber")], kuerzel="TGF")
+    provisionen(client, p, [{"benutzer_id": benutzer("TVK"), "anteil_pct": 50}, {"benutzer_id": benutzer("TEA"), "anteil_pct": 50}])
+    rechnung(client, "ausgang", "HALB", k["id"], "2026-10-01", 100.01, projekt_id=p)
+    rechnung(client, "ausgang", "HALB-VJ", k["id"], "2025-10-01", 100.01, projekt_id=p)
+    als(client, "TGF")
+    gesamt = auswertung(client, "ist-soll", gj=2026, stichtag=STICHTAG)["summe"]
+    assert felder(gesamt, "umsatz_rechnung", "vorjahr_umsatz_rechnung") == (100.01, 100.01)
+    z = auswertung(client, "ist-soll", gj=2026, stichtag=STICHTAG, ebene=ebene)["zeilen"]
+    um = auswertung(client, "umsatz-marge", gj=2026, gruppe=ebene)["eintraege"]
+    ist = {"ist-soll": [x["summe"]["umsatz_rechnung"] for x in z], "vorjahr": [x["summe"]["vorjahr_umsatz_rechnung"] for x in z],
+           "umsatz-marge": [x["umsatz_rechnung"] for x in um]}
+    assert {n: round(sum(w), 2) for n, w in ist.items()} == {"ist-soll": 100.01, "vorjahr": 100.01, "umsatz-marge": 100.01}, ist
+    assert sorted(ist["ist-soll"]) == sorted(ist["umsatz-marge"]), ist
 
 
 def test_abnahme_w01_w02_export_csv_gleiche_zahlen(client, testnutzer):

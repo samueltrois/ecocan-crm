@@ -113,6 +113,33 @@ def test_abnahme_w03_pipeline_dashboard_je_phase(client, testnutzer):
     assert a["summe_pipeline"]["anzahl_ueberfaellig"] == a["summe_offen"]["anzahl_ueberfaellig"] == 2
 
 
+def test_abnahme_w03_zeilen_ergeben_summe_auf_den_cent(client, testnutzer):
+    """Halbe Cent: Budget 100,01 × 50 % = 50,005 je Projekt. In Forecast (alle Gruppen) und Pipeline gilt Σ Zeilen = summe, und
+    alle Sichten nennen dieselbe Summe."""
+    team(client, "Team Nord", "TVK")
+    for i, (verk, phase, monat) in enumerate([("TVK", "anfrage", "2026-11"), ("TEA", "angebot", "2026-12"), ("TVK", "verhandlung", "2027-01"),
+                                              ("TEA", "lichtplanung", None), ("TVK", "auftrag", "2026-09")]):
+        _projekt(client, f"H{i}", verk, phase, 100.01, 50, 50, monat)
+    als(client, "TGF")
+    falsch, summen = [], {}
+
+    def pruefen(ort, umfang, zeilen, summe):
+        for feld in PLAN:
+            if round(sum(z[feld] for z in zeilen), 2) != summe[feld]:
+                falsch.append((ort, umfang, feld, [z[feld] for z in zeilen], "summe", summe[feld]))
+        summen.setdefault(umfang, set()).add(felder(summe, *PLAN))
+
+    for umfang in ("pipeline", "offen"):
+        for g in ("monat", "verkaeufer", "team", "gesamt"):
+            a = auswertung(client, "forecast", gruppe=g, umfang=umfang, stichtag=STICHTAG)
+            pruefen(f"forecast {g}", umfang, a["zeilen"], a["summe"])
+    a = auswertung(client, "pipeline", stichtag=STICHTAG)
+    pruefen("pipeline", "pipeline", [p for p in a["phasen"] if p["ist_pipeline"]], a["summe_pipeline"])
+    pruefen("pipeline", "offen", a["phasen"], a["summe_offen"])
+    assert falsch == [], "\n".join(map(str, falsch))
+    assert {u: len(x) for u, x in summen.items()} == {"pipeline": 1, "offen": 1}, summen
+
+
 # ---------------------------------------------------------------- P-09 / R-02
 
 

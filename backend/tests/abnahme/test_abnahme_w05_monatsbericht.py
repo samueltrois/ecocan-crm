@@ -6,13 +6,14 @@ Mailserver und ein echter KI-Dienst sind hier nicht nachgewiesen.
 """
 
 import json
-from datetime import date
+import threading
+from datetime import date, timedelta
 
 import pytest
 
 from app.integrationen.ki.test import BERICHT_EINGABEN, TestAdapter
 from app.integrationen.mailversand import TestVersand
-from app.worker.jobs import jobs_registrieren, monatsbericht_erstellen
+from app.worker.jobs import jobs_registrieren, loeschfristen_entwuerfe, monatsbericht_erstellen
 from tests.abnahme._angebot_basis import gesendet, gesendet_leeren
 from tests.abnahme._auswertung_basis import konzern, rechnung, soll, sql
 from tests.abnahme._basis import API, als, benutzer, fehlercode, projekt_neu
@@ -97,6 +98,12 @@ def test_abnahme_w05_laeuft_automatisch_am_monatsersten(client, testnutzer):
     # ab dem 8. gefragt: unabhängig davon, ob der Job bis zum 7. nachholt (§15.13)
     naechster = job.trigger.get_next_fire_time(None, datetime(2026, 11, 8, 12, 0, tzinfo=ZoneInfo("Europe/Vienna")))
     assert naechster.strftime("%Y-%m-%d %H:%M") == "2026-12-01 06:30" and job.func is monatsbericht_erstellen
+    # §15.13: Nachholen täglich bis zum 7., danach erst wieder im nächsten Monat
+    t, laeufe = datetime(2026, 12, 1, 0, 0, tzinfo=ZoneInfo("Europe/Vienna")), []
+    for _ in range(8):
+        t = job.trigger.get_next_fire_time(t, t + timedelta(seconds=1))
+        laeufe.append(t.strftime("%m-%d %H:%M"))
+    assert laeufe == [f"12-0{i} 06:30" for i in range(1, 8)] + ["01-01 06:30"]
 
 
 def test_abnahme_w05_bericht_vormonat_zahlen_versand_und_auslassungen(client, november):
@@ -239,6 +246,184 @@ def test_abnahme_w05_von_hand_erstellen_regeln_und_rechte(client, november):
         for methode, pfad in (("GET", "/berichte"), ("GET", f"/berichte/{bid}"), ("POST", "/berichte/monatsbericht"), ("POST", f"/berichte/{bid}/versenden")):
             r = client.request(methode, API + pfad)
             assert r.status_code == 403 and r.json()["details"]["recht"] == recht, (k, pfad, r.text)
+
+
+# ---------------------------------------------------------------- §15.13
+
+NAMEN = ("Sonnwend", "Birkenhof", "Morgenrot", "Probst", "Viktor", "Beispielmann", "Emil")   # Kunden, Konzern, Verkäufer
+
+
+def _gespeichert() -> str:
+    return sql("SELECT inhalt::text FROM bericht")
+
+
+def _in_betrieb_seit(zeitpunkt: str) -> None:
+    sql("UPDATE benutzer SET erstellt_am = CAST(:z AS timestamptz)", z=zeitpunkt)
+
+
+def _ohne_namen(x):
+    """Inhalt ohne den Schlüssel name: so lassen sich Zahlen vor und nach dem Umbenennen vergleichen."""
+    if isinstance(x, dict):
+        return {k: _ohne_namen(v) for k, v in x.items() if k != "name"}
+    return [_ohne_namen(v) for v in x] if isinstance(x, list) else x
+
+
+def test_abnahme_w05_t06_keine_namen_gespeichert_umbenennen_wirkt(client, november):
+    def sauber(wann: str) -> None:
+        g = _gespeichert()
+        assert [n for n in NAMEN if n in g] == [], wann
+        assert '"TVK"' in g, wann   # Kürzel und Zahlen bleiben
+
+    als(client, "TGF")
+    r = client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "versenden": False})
+    assert r.status_code == 201 and "Sonnwend" in r.text and "Morgenrot" in r.text and "Probst" in r.text   # Ausgabe nennt Namen
+    sauber("erstellt")
+    vor = _bericht(client)["inhalt"]
+    sauber("nach GET")
+    r = client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "neu_berechnen": True, "versenden": False})
+    assert r.status_code == 200, r.text
+    sauber("nach neu_berechnen")
+    ids = {n: sql(f"SELECT id FROM {t} WHERE name LIKE :n", n=n + "%") for t, n in (("firma", "Sonnwend"), ("konzern", "Holding Abnahme"))}
+    als(client, "TID")
+    for pfad, neu in ((f"/firmen/{ids['Sonnwend']}", "Tannhof Werk GmbH"), (f"/konzerne/{ids['Holding Abnahme']}", "Holding Abendstern")):
+        r = client.patch(API + pfad, json={"name": neu})
+        assert r.status_code == 200, r.text
+    als_admin(client)
+    r = client.patch(f"{API}/benutzer/{benutzer('TVK')}", json={"nachname": "Neumannstein"})
+    assert r.status_code == 200, r.text
+    bid = sql("SELECT id FROM bericht")
+    als(client, "TGF")
+    r = client.post(f"{API}/berichte/{bid}/versenden")
+    assert r.status_code == 200, r.text
+    sauber("nach Versand")
+    b = _bericht(client)
+    roh = json.dumps(b["inhalt"], ensure_ascii=False)
+    assert all(n in roh for n in ("Tannhof", "Abendstern", "Neumannstein")) and not any(n in roh for n in ("Sonnwend", "Morgenrot", "Probst"))
+    assert _ohne_namen(b["inhalt"]) == _ohne_namen(vor)   # Zahlen unverändert
+    for n in _mails("TGF") + _mails("TID"):
+        assert "Tannhof" in n.text and "Tannhof" in n.html and "Sonnwend" not in n.text + n.html
+    assert len(_mails("TGF")) == len(_mails("TID")) == 1
+    assert not any(n in _gespeichert() for n in ("Tannhof", "Abendstern", "Neumannstein"))
+
+
+def test_abnahme_w05_t06_altbericht_wird_bereinigt_zweimal(client, november):
+    """Bericht von vor §15.13: Namen im Inhalt, kein ki_adapter, schon versendet."""
+    monatsbericht_erstellen(ERSTER_DEZEMBER)
+    vor = _bericht(client)
+    sql("UPDATE bericht SET inhalt = CAST(:i AS jsonb) - 'ki_adapter'", i=json.dumps(vor["inhalt"]))
+    assert all(n in _gespeichert() for n in ("Sonnwend", "Birkenhof", "Morgenrot", "Probst"))   # Vorbedingung
+    zeile = "SELECT (to_jsonb(b) - 'inhalt')::text FROM bericht b"
+    rest, mails = sql(zeile), len(gesendet())
+    assert _bericht(client)["ki_adapter"] == "test"   # Altbestand mit ki_status ok
+    loeschfristen_entwuerfe()
+    einmal, stand = _gespeichert(), sql("SELECT xmin::text FROM bericht")
+    assert [n for n in NAMEN if n in einmal] == []
+    loeschfristen_entwuerfe()
+    assert _gespeichert() == einmal and sql("SELECT xmin::text FROM bericht") == stand   # zweiter Lauf schreibt nichts
+    assert sql(zeile) == rest and len(gesendet()) == mails   # Empfänger, Hinweise, Versand unberührt
+    nach = _bericht(client)
+    assert nach["inhalt"] == vor["inhalt"] and nach["ki_adapter"] == "test"
+    for status in ("fehler", "aus"):
+        sql("UPDATE bericht SET ki_status = :s", s=status)
+        assert _bericht(client)["ki_adapter"] is None, status
+
+
+@pytest.mark.parametrize("tag_, seit, erwartet", [
+    (1, "2026-12-01 05:00+01", 1),    # am 1. auch bei neuer Installation
+    (3, "2026-11-30 23:30+01", 1),    # vor dem Monatsersten in Betrieb: nachholen
+    (7, "2026-01-01 08:00+01", 1),
+    (8, "2026-01-01 08:00+01", 0),    # ab dem 8. nur von Hand
+    (3, "2026-12-02 10:00+01", 0),    # neue Installation: kein leerer Bericht
+    (3, "2026-12-01 00:30+01", 0),    # Ortszeit zählt (in UTC wäre das noch der 30.11.)
+])
+def test_abnahme_w05_nachholen_bis_zum_siebten(client, november, tag_, seit, erwartet):
+    _in_betrieb_seit(seit)
+    monatsbericht_erstellen(date(2026, 12, tag_))
+    assert sql("SELECT count(*) FROM bericht") == erwartet
+    assert len(_mails("TGF")) == len(_mails("TID")) == erwartet
+    if erwartet:
+        assert _bericht(client)["monat"] == "2026-11"
+
+
+def test_abnahme_w05_job_versendet_nie_ein_zweites_mal(client, november, monkeypatch):
+    _in_betrieb_seit("2026-01-01 08:00+01")
+    # von Hand ohne Versand erstellt: Der Job schickt nichts hinaus
+    als(client, "TGF")
+    assert client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "versenden": False}).status_code == 201
+    for t in range(1, 8):
+        monatsbericht_erstellen(date(2026, 12, t))
+    assert gesendet() == [] and _bericht(client)["versendet_am"] is None
+    sql("DELETE FROM bericht")
+
+    def kaputt(self, n):
+        raise RuntimeError("Mailserver aus")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(TestVersand, "senden", kaputt)
+        monatsbericht_erstellen(date(2026, 12, 3))
+    assert _status(_bericht(client))["TGF"] == ("fehler", "Mailserver aus")
+    monatsbericht_erstellen(date(2026, 12, 4))
+    assert gesendet() == []   # Nachversand nur von Hand
+    als(client, "TGF")
+    assert client.post(f"{API}/berichte/{sql('SELECT id FROM bericht')}/versenden").status_code == 200
+    assert len(_mails("TGF")) == len(_mails("TID")) == 1
+
+
+def test_abnahme_w05_gleichzeitige_laeufe_ein_bericht_eine_mail(client, november):
+    start, fehler = threading.Barrier(3), []
+
+    def lauf():
+        start.wait()
+        try:
+            monatsbericht_erstellen(ERSTER_DEZEMBER)
+        except Exception as e:  # noqa: BLE001
+            fehler.append(repr(e))
+
+    faeden = [threading.Thread(target=lauf) for _ in range(3)]
+    for f in faeden:
+        f.start()
+    for f in faeden:
+        f.join()
+    assert fehler == [] and sql("SELECT count(*) FROM bericht") == 1
+    assert len(_mails("TGF")) == len(_mails("TID")) == 1
+
+
+def test_abnahme_w05_t03_ki_adapter_bleibt_am_bericht(client, november, umgebung, monkeypatch):
+    def neu() -> dict:
+        als(client, "TGF")
+        r = client.post(f"{API}/berichte/monatsbericht", json={"monat": "2026-11", "neu_berechnen": True, "versenden": False})
+        assert r.status_code in (200, 201), r.text
+        return r.json()
+
+    def stand() -> tuple:
+        b = _bericht(client)
+        k = client.get(f"{API}/berichte").json()["eintraege"][0]
+        assert k["ki_adapter"] == b["ki_adapter"] and "ki_adapter" not in b["inhalt"]
+        return b["ki_status"], b["ki_adapter"]
+
+    neu()
+    assert stand() == ("ok", "test")
+    for spaeter in ("ollama", "aus"):   # Umstellen ändert einen vorhandenen Bericht nicht
+        umgebung(KI_ADAPTER=spaeter)
+        assert stand() == ("ok", "test"), spaeter
+    # Neuberechnen hält den versuchten Adapter fest
+    for adapter, erwartet in (("ollama", ("fehler", "ollama")), ("anthropic", ("fehler", "anthropic")), ("aus", ("aus", None)),
+                              ("gibtesnicht", ("fehler", None))):
+        umgebung(KI_ADAPTER=adapter)
+        neu()
+        assert stand() == erwartet, adapter
+    umgebung(KI_ADAPTER="test")
+
+    def kaputt(self, *a, **k):
+        raise RuntimeError("KI-Dienst nicht erreichbar")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(TestAdapter, "bericht_hinweise", kaputt)
+        neu()
+    assert stand() == ("fehler", "test")
+    neu()
+    client.post(f"{API}/berichte/{sql('SELECT id FROM bericht')}/versenden")
+    assert "Auffälligkeiten (KI-Hinweise, Testmodus)" in _mails("TGF")[0].text and "Testmodus" in _mails("TGF")[0].html
 
 
 def test_abnahme_w01_w03_w05_t08_mcp_token_schreibt_nicht(client, testnutzer):

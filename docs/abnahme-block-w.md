@@ -1,6 +1,7 @@
 # Abnahme Block W (W-01 bis W-05, K-06, Ampel P-09/R-02)
 
-Unabhängige Prüfung durch den **tester** gegen den Wortlaut von `ANFORDERUNGEN.md`, Stand 25.12.2026.
+Unabhängige Prüfung durch den **tester** gegen den Wortlaut von `ANFORDERUNGEN.md`, Stand 25.12.2026,
+mit Nachprüfung vom selben Tag (B-W1 aus `84a5a0f`, §15.13 aus `4c42201`).
 `docs/architektur.md` §15 und `backend/API-VERTRAG.md` „# Block W“ (mit Ergänzungen Teil 1–3) dienten nur für Schnittstellen
 und festgelegte Startwerte. Die Erwartungswerte sind von Hand gerechnet; der Rechenweg steht im Kommentar der Tests.
 
@@ -19,11 +20,12 @@ und festgelegte Startwerte. Die Erwartungswerte sind von Hand gerechnet; der Rec
 
 | Kennung | Ergebnis | Bemerkung |
 |---|---|---|
-| W-01 | API grün, Oberfläche nicht geprüft | |
-| W-02 | **API mit Befund B-W1 (mittel, Test rot)** | Bei Filter oder eigener Sicht kann eine Zeile oder die Summe um 1 Cent falsch sein |
+| W-01 | **API mit Befund B-W2 (niedrig, Test rot)** | Zeilen je Verkäufer/Team können zusammen 1 Cent neben dem Gesamtwert liegen; Oberfläche nicht geprüft |
+| W-02 | API grün, Oberfläche nicht geprüft | B-W1 behoben |
 | W-03 | API grün, Oberfläche („Pipeline-Dashboard“) nicht geprüft | |
 | W-04 | API grün, Oberfläche nicht geprüft | |
-| W-05 | API und Job grün, **Mail und KI nur im Testmodus nachgewiesen** | echter Mailserver und KI-Dienst offen |
+| W-05 | API und Job grün, **Mail und KI nur im Testmodus nachgewiesen** | mit §15.13; echter Mailserver und KI-Dienst offen |
+| T-06 (Monatsbericht) | **offen: keine Löschfrist für Berichte** (Frage 51) | Namen stehen nicht mehr im gespeicherten Inhalt (grün); die Teilanforderung „Löschfristen“ ist für Berichte nicht erfüllt |
 | K-06 | API grün, Kachel „Konzernumsatz“ nicht geprüft | |
 | P-09 | API grün (Sichtbarkeitsfilter) | |
 | R-02 | grün über alle neuen Endpunkte, Dateien und MCP-Werkzeuge | |
@@ -47,7 +49,7 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 | 7 | W-01 bis W-04 | Nur eigene Auswertung bzw. kein Recht: 403 | u `w01_rechte` | grün |
 | 8 | W-02, K-06 | Je Verkäufer, Team, Kunde, Konzern, Lieferant: Auftragseingang, Umsatz, EK, beide Margen; Provision 60/40 von 100,01, Partneranteil, ohne Verkäufer, ohne EK; Σ Zeilen = Summe (48 000 / 6 000,01 / Marge 11 600 = 26,98 % / 4 510,01 = 75,17 %) | u `w02_umsatz_und_marge_je_gruppe` (5 Fälle) | grün |
 | 9 | W-02 | Je Monat, Filter Verkäufer/Lieferant, Zeitraum inklusiv, Sortierung | u `w02_je_monat_filter_zeitraum_und_sortierung` | grün |
-| 10 | W-02 | Σ Zeilen = Summe auf den Cent auch mit Verkäufer-Filter und bei eigener Sicht | u `w02_befund_bw1_zeilen_ergeben_summe_auf_den_cent_auch_mit_filter` | **rot, B-W1** |
+| 10 | W-02 | Σ Zeilen = Summe auf den Cent auch mit Verkäufer-Filter und bei eigener Sicht; Summe = Ist-Soll | u `w02_befund_bw1_zeilen_ergeben_summe_auf_den_cent_auch_mit_filter` | grün (Nachprüfung, vorher rot) |
 | 11 | W-02, R-02 | Ohne `preise.ek_sehen` fehlen alle EK- und Margenschlüssel, Sortierung nach Marge 403 | u `w02_r02_ohne_ek_recht_keine_marge` | grün |
 | 12 | W-02 | Eigene Auswertung: nur eigene Anteile, Team und fremde Person 403 | u `w02_eigene_auswertung_nur_eigene_anteile` | grün |
 | 13 | W-01, W-02 | csv mit denselben Zahlen (Semikolon, Dezimalkomma, BOM, Dateiname) | u `w01_w02_export_csv_gleiche_zahlen` | grün |
@@ -61,7 +63,7 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 | 21 | P-09, R-02 | Ampel zählt nur sichtbare Projekte: voll 4 überfällig und rot, eingeschränkt 1 und nicht rot; volle Sicht = `v_pipeline_ampel`; Teamfilter | f `p09_r02_ampel_zaehlt_nur_sichtbare_projekte` | grün |
 | 22 | W-04 | Lead-Quellen: Leads je Status, neue Firmen, Projekte, Quote 66,67 %, Umsatz mit Teillieferung an ein anderes Projekt | f `w04_lead_quellen` | grün |
 | 23 | W-04 | Verlustgründe: 66,67 % / 33,33 %, Budget, Vergabepreise, Mitbewerber, Zeitraum | f `w04_verlustgruende` | grün |
-| 24 | W-05 | Automatisch: Job im Planer, nächster Lauf 1. des Monats 06:30 | m `w05_laeuft_automatisch_am_monatsersten` | grün |
+| 24 | W-05 | Automatisch: Job im Planer, 1. des Monats 06:30, Nachholtermine bis zum 7. | m `w05_laeuft_automatisch_am_monatsersten` | grün |
 | 25 | W-05 | Zahlen des Vormonats, Versand, Auslassung mit Grund, zweiter Lauf schickt nichts doppelt | m `w05_bericht_vormonat_zahlen_versand_und_auslassungen` | grün, **Mail nur Testmodus** |
 | 26 | W-05, R-02 | Person mit `bericht.empfangen`, `auswertung.alle`, `firma.lesen_alle`, ohne `preise.ek_sehen`: in API, Mail-Text und Mail-HTML fehlen genau die sieben EK-Schlüssel, alle EK-Werte und beide EK-Hinweise | m `w05_r02_bericht_ohne_ek_recht` | grün, **Mail und KI nur Testmodus** |
 | 27 | W-05 | KI-Hinweise zu fünf Auffälligkeiten; Eingabe an die KI ohne Firmen-, Konzern-, Projekt-, Mitbewerber- und Personennamen | m `w05_ki_hinweise_zu_auffaelligkeiten_ohne_namen` | grün, **KI nur Testmodus** |
@@ -74,7 +76,20 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 | 34 | R-02 | Exporte derselben Person mit und ohne EK-Recht: genau die sieben EK-Spalten fehlen (csv und xlsx) | q `r02_w02_exporte_ohne_ek_recht_verlieren_genau_die_ek_spalten` | grün |
 | 35 | R-02, T-08 | MCP `ist_soll_lesen`, `forecast_lesen` | q `r02_t08_querschnitt_alle_lesenden_mcp_werkzeuge` | grün |
 
-35 Prüfpunkte: 34 grün, 1 rot (B-W1).
+Nachprüfung:
+
+| Nr. | Kennung | Prüfpunkt | Test | Ergebnis |
+|---|---|---|---|---|
+| 36 | W-01 | Ist-Soll: Zeilen je Verkäufer und je Team ergeben den Gesamtwert auf den Cent und gleichen `umsatz-marge` | u `w01_ist_soll_zeilen_ergeben_gesamt_auf_den_cent` (2 Fälle) | **rot, B-W2** |
+| 37 | W-03 | Forecast (Monat, Verkäufer, Team, gesamt) und Pipeline mit halben Cent: Σ Zeilen = Summe, alle Sichten gleich, beide Umfänge | f `w03_zeilen_ergeben_summe_auf_den_cent` | grün |
+| 38 | W-05, T-06 | Kein Kunden-, Konzern- oder Verkäufername in `bericht.inhalt` nach Erstellen, GET, `neu_berechnen`, Versand; Umbenennen wirkt in GET und Mail, Zahlen gleich | m `w05_t06_keine_namen_gespeichert_umbenennen_wirkt` | grün, **Mail nur Testmodus** |
+| 39 | W-05, T-06 | Altbericht mit Namen: nächtlicher Job bereinigt, zweiter Lauf schreibt nichts; Ausgabe, Empfänger und Versand unverändert; `ki_adapter` für Altbestand | m `w05_t06_altbericht_wird_bereinigt_zweimal` | grün |
+| 40 | W-05 | Läufe am 1., 3., 7. holen nach, am 8. nicht; neue Installation am 3. nicht, auch bei Anlage am 1. um 00:30 Ortszeit | m `w05_nachholen_bis_zum_siebten` (6 Fälle) | grün |
+| 41 | W-05 | Kein Jobversand nach `versenden: false` (1. bis 7.) und nach Mailfehler; Nachversand von Hand genau einmal | m `w05_job_versendet_nie_ein_zweites_mal` | grün, **Mail nur Testmodus** |
+| 42 | W-05 | Drei gleichzeitige Läufe: ein Bericht, eine Mail je Person | m `w05_gleichzeitige_laeufe_ein_bericht_eine_mail` | grün, **Mail nur Testmodus** |
+| 43 | W-05, T-03 | `ki_adapter` bleibt nach Adapterwechsel, nennt bei Fehler den versuchten Adapter, `null` bei `aus` und unbekanntem Namen; Mail nennt den Testmodus | m `w05_t03_ki_adapter_bleibt_am_bericht` | grün, **KI nur Testmodus** |
+
+43 Prüfpunkte: 42 grün, 1 rot (B-W2).
 
 ## Änderungen am R-02-Querschnitt
 
@@ -86,8 +101,10 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
   `gruppe=lieferant` erlaubt.
 - **Selbstprüfung** (Sondenlauf, gelöscht): Mit vollen Rechten melden dieselben Regeln 3 613 Funde, darunter in jeder
   Auswertung, die F-Daten enthält. Mit den beiden eingeschränkten Rechtelagen sind es 0.
-  Ausnahme: Für die Ampel meldet der Querschnitt auch mit vollen Rechten nichts, weil der Verantwortliche von F kein Verkäufer
-  ist. Der Nachweis für die Ampel ist allein Prüfpunkt 21.
+  Die Zahl stammt aus der ersten Abnahme. Die Gegenprobe ist jetzt fest im Test: Mit vollen Rechten muss die Regel in jeder der
+  sieben Auswertungen anschlagen.
+- **Ampel (nachgezogen):** Ein überfälliges Projekt von F liegt jetzt bei einer Verkäuferperson. Damit erkennt auch der
+  Querschnitt ein Leck in der Ampel, zusätzlich zu Prüfpunkt 21.
 
 | Ausnahme | Erlaubt nur hier | Grundlage |
 |---|---|---|
@@ -100,7 +117,17 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 
 ## Befunde
 
-**B-W1 – W-02, Zeilen oder Summe um 1 Cent falsch (mittel).**
+**B-W2 – W-01, Ist-Soll: Zeilen ergeben nicht den Gesamtwert (niedrig, offen).**
+- Reproduktion: eine Ausgangsrechnung 100,01 am 1.10.2026, Provision TVK 50 % / TEA 50 % (je 50,005).
+  `GET /auswertungen/ist-soll?gj=2026&ebene=verkaeufer` liefert `umsatz_rechnung` 50,01 + 50,01 = 100,02, `ebene=gesamt` 100,01.
+  `umsatz-marge?gruppe=verkaeufer` zeigt für dieselben Personen 50,01 + 50,00. Gleich bei `ebene=team` mit zwei Teams und beim
+  Vorjahreswert. Mit Ist-Basis „Rechnung“ betrifft es auch das Ist.
+- Maßstab: Übereinstimmung der Auswertungen (§15.2, §15.3 „Σ Anteile = Rechnungsbetrag“). Der Vertrag sichert die exakte Summe
+  ausdrücklich nur für `umsatz-marge` und die zwölf Monate zu, für diese Zeilen steht nichts fest.
+- Vorschlag: Zeilen wie in `umsatz-marge` verteilen. Dann kann die Zeile um 1 Cent von der Einzelansicht der Person abweichen, so
+  wie heute schon bei `umsatz-marge` mit und ohne Filter. Entscheidung architekt.
+
+**B-W1 – W-02, Zeilen oder Summe um 1 Cent falsch (mittel) – behoben in `84a5a0f`, nachgeprüft: grün.** Text der ersten Abnahme:
 - Betroffen: `GET /auswertungen/umsatz-marge`, wenn Rechnungen nach Provision auf Bruchteile von Cent aufgeteilt sind.
   Nachgewiesen mit Verkäufer-Filter und mit nur `auswertung.eigene`. Es geht immer um 1 Cent. Mittel, weil auch die Gesamtsumme
   falsch sein kann und dann `ist-soll` widerspricht.
@@ -122,19 +149,20 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
   Im Vertrag (Teil 2) als Abweichung festgehalten; es wird nichts Fremdes sichtbar.
 - **H-W2 (W-05):** „Verkaufsleitung“ gibt es nicht als Rollenvorlage. Sie bekommt den Bericht nur, wenn ihr `bericht.empfangen`
   und `auswertung.alle` je Person gegeben werden (Frage 8 an Samuel). Bis dahin geht der Bericht nur an die Geschäftsführung.
-- **H-W3 (W-05, §15.13):** Während der Abnahme hat der architekt §15.13 ergänzt (Namen nur als Id gespeichert, KI-Adapter am
-  Bericht, Nachholen vom 1. bis 7. des Monats). Beim geprüften Stand war das im Backend noch nicht umgesetzt: War der Worker am
-  1. um 06:30 aus, entsteht der Bericht nicht von selbst nach. §15.13 braucht nach dem Bau eine eigene Abnahme.
-- **H-W4 (W-05):** Der Test-Hinweis „1 Leads, noch keine Umwandlung“ ist sprachlich falsch (Einzahl).
-- **H-W5 (Tests):** Der Querschnitt legt Bestellung und Rechnung zwei bzw. drei Tage vor heute an. Vom 1. bis 3. Juli liegen sie
-  im vorigen Geschäftsjahr; dann wird die Gegenprobe rot, ohne dass die Anwendung einen Fehler hat.
+- **H-W3 (§15.13) und H-W4 (Einzahl):** gebaut in `4c42201`. §15.13 ist abgenommen (Prüfpunkte 38 bis 43). Für H-W4 gibt es
+  keinen eigenen Abnahmetest.
+- **H-W5 (Tests), behoben:** Die Belege im Querschnitt liegen jetzt an jedem Tag im laufenden Geschäftsjahr. Der Test
+  `test_abnahme_r02_querschnitt_testdaten_an_jedem_tag_im_laufenden_geschaeftsjahr` prüft die Daten für Anfang Juli, Ende Juni
+  und den Jahreswechsel.
+- **H-W6 (T-06, offen):** Für Monatsberichte gibt es keine Löschfrist (Frage 51 an Samuel). Umsatz und Ampel je Verkäufer bleiben
+  personenbezogen, auch nur mit Id und Kürzel. Bis zur Antwort ist das **nicht erfüllt**. Ebenfalls offen: Firmenname von
+  Einzelunternehmern beim Anonymisieren (Frage 51), Kundennamen in schon verschickten Mails (Frage 52).
 - **Startwerte:** Die Zahlen gelten für die Startwerte zu den Fragen 3, 4, 13, 41 und 45 bis 50. Andere Antworten von Samuel
   können Erwartungswerte ändern.
 
 ## Nicht geprüft
 
 - Oberfläche: Auswertungen, Dashboard, Konzern-Kachel, Soll-Werte, Teams, Berichte; am PC und am Handy (T-01, T-04).
-- §15.13 (siehe H-W3).
 - Echter Mailserver und echter KI-Dienst; Qualität echter KI-Texte.
 - Grenze von 10 000 Zeilen beim Export (`zu_viele_zeilen`), Laufzeit mit großen Datenmengen, echte importierte Daten.
 - Migration 0010 (Up/Down): nur über die Entwicklertests im Gesamtlauf.
@@ -152,7 +180,12 @@ Der Test heißt jeweils `test_abnahme_` + angegebener Name.
 `tests/conftest.py` setzt `angebot_oeffnung_verfolgen` jetzt für alle Tests auf den Startwert `false`. Betroffen war nur
 `test_abnahme_a08_oeffnung_wird_gezaehlt`: Der Test prüft den Startwert und schaltet die Verfolgung selbst ein.
 
-## Gesamtlauf
+## Nachprüfung, Läufe
+
+Gezielt auf `ecocan_tester`, Backend-Stand `4c42201`: Dateien `u`, `f`, `m` 49 Tests, 47 grün, 2 rot (B-W2, je ein Fall für
+Verkäufer und Team); `q` 7 grün. Die volle Suite startet der orchestrator getrennt.
+
+## Gesamtlauf der ersten Abnahme
 
 Ganze Backend-Suite auf `ecocan_tester`, Stand `bc4d902` (Backend-Code während des Laufs unverändert):
 

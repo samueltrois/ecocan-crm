@@ -9,10 +9,12 @@ export LC_ALL=en_US.UTF-8
 case "${1:-start}" in
   start)
     [ -d "$DIR/data" ] || "$PGBIN/initdb" -D "$DIR/data" -U ecocan --auth=trust -E UTF8 >/dev/null
-    # Nach einem Neustart des Mac kann die alte postmaster.pid auf einen fremden Prozess zeigen: nur dann beiseitelegen
-    if [ -f "$DIR/data/postmaster.pid" ] && ! ps -p "$(head -1 "$DIR/data/postmaster.pid")" -o command= 2>/dev/null | grep -q postgres; then
-      mv "$DIR/data/postmaster.pid" "$DIR/postmaster.pid.alt"
-    fi
+    # Nach einem Neustart des Mac können alte Sperrdateien auf einen fremden Prozess zeigen: nur dann beiseitelegen
+    for sperre in "$DIR/data/postmaster.pid" "$DIR/.s.PGSQL.$PORT.lock"; do
+      if [ -f "$sperre" ] && ! ps -p "$(head -1 "$sperre")" -o command= 2>/dev/null | grep -q postgres; then
+        mv "$sperre" "$DIR/$(basename "$sperre" | sed 's/^\.//').alt"
+      fi
+    done
     # pg_isready statt "pg_ctl status": nach einem Neustart des Mac kann die alte postmaster.pid auf einen fremden Prozess zeigen
     "$PGBIN/pg_isready" -q -h localhost -p "$PORT" || \
       "$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=localhost" -l "$DIR/log" -w start >/dev/null

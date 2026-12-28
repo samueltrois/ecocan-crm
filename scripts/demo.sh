@@ -29,6 +29,7 @@ cd "$ROOT/backend"
 $V/alembic upgrade head >/dev/null
 $V/python -m app.seed_test >/dev/null
 $V/python -m app.seed_demo
+DEMO_DATEN=1 $V/python -m app.demo_auffrischen
 
 $V/uvicorn app.main:app --port 8000 &
 API_PID=$!

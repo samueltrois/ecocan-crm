@@ -17,6 +17,7 @@ alembic upgrade head
 if [ "${DEMO_DATEN:-0}" = "1" ]; then
   python -m app.seed_test
   python -m app.seed_demo
+  python -m app.demo_auffrischen
 fi
 
 exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips='*'

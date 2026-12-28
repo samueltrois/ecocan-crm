@@ -894,7 +894,7 @@ Die Übernahme der drei Excel-Listen und die Prüfliste für mögliche Doppelein
 | Nr. | Folge | Ziel | Wer | Gezeigte Schritte | Beispieldaten | Kapitel |
 |---|---|---|---|---|---|---|
 | 1 | Willkommen | Anmelden und zurechtfinden | Viktor, PC und Handy | Anmelden, Menü, Leiste am Handy, Glocke, Abmelden | keine | 2 |
-| 2 | Wen rufe ich heute an? | Anrufliste abarbeiten | Viktor, Handy | **Heute anrufen**, roter Eintrag, Nummer, **In zwei Wochen** | Marktgemeinde Probenau (überfällig) | 8 |
+| 2 | Wen rufe ich heute an? | Anrufliste abarbeiten | Viktor, Handy | **Heute anrufen**, Eintrag öffnen, Nummer, **In zwei Wochen** | Marktgemeinde Probenau (heute fällig) | 8 |
 | 3 | Nach dem Besuch | Sprachnotiz erfassen | Viktor, Handy | **Sprachnotiz**, **Text eintippen**, **Auswerten**, prüfen, **Bestätigen und speichern** | Beispieltext aus Kapitel 5, Alpenhof Kühllager | 5 |
 | 4 | Keine Doppeleinträge | Firma richtig anlegen | Ida, PC | Ähnlichen Namen eintippen, Treffer zeigen, abbrechen. Dann **Freigaben** mit dem Ansprechpartner | Alpenhof Logistik GmbH. Vorher Folge 3 durchspielen (Stefan Huemer) | 4 |
 | 5 | Von der Anfrage zum Projekt | Lead umwandeln | Ida, PC | **Leads-Eingang**, **Umwandeln**, **Neue Firma**, **Gleich ein Projekt anlegen** | Lead Autohaus Beispielberg | 6 |
@@ -914,7 +914,7 @@ Die Übernahme der drei Excel-Listen und die Prüfliste für mögliche Doppelein
 **Muster für den Sprechtext (Folge 2)**
 
 1. „Guten Morgen. Wir schauen, wen wir heute anrufen sollen.“
-2. „Rot heißt: Der Termin ist vorbei. Hier ist es die Marktgemeinde Probenau.“
+2. „Heute steht die Marktgemeinde Probenau an. Rot würde heißen: Der Termin ist schon vorbei.“
 3. „Ich drücke auf die Nummer und rufe an.“
 4. „Nach dem Gespräch setze ich den nächsten Kontakt. In zwei Wochen. Fertig.“
 
@@ -930,7 +930,7 @@ Mit dieser Liste prüfen Sie nach einer neuen Version, ob das Wichtigste funktio
 | 2 | Innendienst | Neue Firma mit dem Namen „Alpenhof Logistik“ eintippen | Ähnliche Firma erscheint | K-03 |
 | 3 | Innendienst | Firma mit einer schon vorhandenen UID anlegen | Programm sperrt | K-02 |
 | 4 | Verkauf | Neue Firma eingeben | Nur ein Vorschlag, noch keine Firma | K-04 |
-| 5 | Verkauf | **Heute anrufen** öffnen | Marktgemeinde Probenau ist rot | K-09 |
+| 5 | Verkauf | **Heute anrufen** öffnen | Marktgemeinde Probenau steht in der Liste | K-09 |
 | 6 | Verkauf | Beispieltext als Sprachnotiz auswerten | Vorschau, erst nach Bestätigung gespeichert | K-15 |
 | 7 | Verkauf | Offenes Projekt ohne Wiedervorlage speichern | Programm verlangt das Datum | P-08 |
 | 8 | Verkauf | Projekt auf **Verloren** ohne Grund setzen | Programm verlangt den Verlustgrund | P-07 |

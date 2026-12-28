@@ -64,7 +64,7 @@ neuen Ansprechpartner, neuen Lead und nächsten Termin richtig zugeordnet an. He
 Excel-Listen – oder gar nicht.
 
 1. Als **Viktor Probst (Verkauf)** anmelden. Startseite **„Heute anrufen“**: Die Marktgemeinde Probenau
-   ist rot, weil der vereinbarte Kontakt überfällig ist. *Niemand wird mehr vergessen.*
+   steht heute an. Wird ein Kontakt versäumt, erscheint er rot als überfällig. *Niemand wird mehr vergessen.*
 2. Unten rechts **„Sprachnotiz“**. (Am echten Handy wird gesprochen; in der Vorführung den Text
    eintippen, genau so:)
    > War gerade bei Alpenhof Kühllager. Herr Stefan Huemer ist neuer Einkaufsleiter. Tipp: Nachbarfirma

@@ -3,6 +3,7 @@
 !backend/
 !frontend/
 !deploy/render/start.sh
+!docs/handbuch.md
 backend/.venv
 backend/**/__pycache__
 backend/.pytest_cache

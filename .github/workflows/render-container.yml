@@ -2,7 +2,7 @@
 name: Render-Container
 on:
   push:
-    paths: ["deploy/render/**", "render.yaml", "backend/**", "frontend/**", ".github/workflows/render-container.yml"]
+    paths: ["deploy/render/**", "render.yaml", "backend/**", "frontend/**", "docs/handbuch.md", "docker-compose.yml", ".env.example", ".github/workflows/render-container.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,4 +39,25 @@ jobs:
           curl -fs http://localhost:10000/anmelden | grep -q "EcoCan"
           curl -fs -o /dev/null -H 'Content-Type: application/json' -d "{\"login\":\"gf.test@ecocan.example\",\"passwort\":\"$PW\"}" http://localhost:10000/api/v1/auth/anmelden
           echo "Anmeldung erfolgreich"
+          docker exec app sh -c 'grep -rlq "Drehplan" /srv' && echo "Handbuch enthalten [Z-03]"
           docker exec app sh -c 'tr "\\0" "\\n" < /proc/1/environ | grep -qx "OEFFENTLICHE_URL=https://ecocan-demo.onrender.com"'
+
+  # docker compose up wie in BETRIEB.md, mit den Startwerten aus .env.example [T-03]
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Starten
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait --wait-timeout 300
+      - name: Oberfläche, API und Handbuch prüfen
+        run: |
+          docker compose ps
+          curl -fs http://localhost:8080/anmelden | grep -q "EcoCan"
+          curl -fs http://localhost:8080/api/v1/gesundheit
+          docker compose exec -T web sh -c 'grep -rlq "Drehplan" /srv' && echo "Handbuch enthalten [Z-03]"
+      - name: Protokolle bei Fehlern
+        if: failure()
+        run: docker compose logs --tail 80

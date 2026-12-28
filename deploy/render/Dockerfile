@@ -8,6 +8,8 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# [Z-03] Handbuch für die Hilfe-Seite (frontend/handbuch-plugin.ts liest ../docs/handbuch.md)
+COPY docs/handbuch.md /docs/handbuch.md
 RUN npm run build
 
 # Stufe 2: Caddy-Programm

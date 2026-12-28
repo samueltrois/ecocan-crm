@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# [Z-03] Handbuch für die Hilfe-Seite; Kontext `docs` kommt aus docker-compose.yml (additional_contexts)
+COPY --from=docs handbuch.md /docs/handbuch.md
 RUN npm run build
 
 # Stufe 2: Caddy liefert die SPA aus und leitet /api an den Dienst `api` weiter
